@@ -23,6 +23,7 @@ log = "0.4"
 chrono = "0.4"
 tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 
 # platform::fatal_dialog 의 MessageBoxW(Windows 전용, 가벼운 FFI 바인딩).
 [target.'cfg(windows)'.dependencies]

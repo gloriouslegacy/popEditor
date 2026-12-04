@@ -6,13 +6,25 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State, Url};
 
 use crate::error::{AppError, ErrorCode};
 use crate::storage;
 
 /// 스모크 정상 종료 코드(R8).
 const EXIT_OK: i32 = 0;
+/// smoke_ready 의 screen 길이 상한(문자 수). 넘으면 표식에 쓰지 않는다.
+const SCREEN_MAX_CHARS: usize = 64;
+
+/// 화면 준비 표식 뒤 할 일.
+#[derive(Debug, PartialEq, Eq)]
+enum Next {
+    Exit,
+    /// HOLD: 두 번째 실행을 기다린다.
+    Wait,
+    /// AUTO_UPDATE: 업데이트가 있어 "지금 재시작"을 자동 선택한다.
+    Install,
+}
 
 /// 환경변수에서 읽은 설정. 변수 목록은 **v0.1.0 바이너리에 굳는 계약** — 추가만(R8).
 #[derive(Debug, PartialEq, Eq)]
@@ -63,18 +75,22 @@ struct Progress {
 pub(crate) struct Smoke {
     config: SmokeConfig,
     progress: Mutex<Progress>,
+    /// AUTO_UPDATE 설치 시작. boot 가 update 설치로 잇는다(smoke 는 update 를 모름).
+    auto_install: fn(&AppHandle),
 }
 
 impl Smoke {
-    pub(crate) fn from_env() -> Option<Self> {
-        let smoke = Self::new(SmokeConfig::from_vars(|k| std::env::var_os(k))?);
+    pub(crate) fn from_env(auto_install: fn(&AppHandle)) -> Option<Self> {
+        let config = SmokeConfig::from_vars(|k| std::env::var_os(k))?;
+        let smoke = Self::new(config, auto_install);
         let c = &smoke.config;
+        let update_url = c.update_url.as_deref().map(origin);
         log::info!(target: "smoke", "smoke mode on out={} hold={} data_dir={:?} update_url={:?} auto_update={}",
-            c.out.display(), c.hold, c.data_dir, c.update_url, c.auto_update);
+            c.out.display(), c.hold, c.data_dir, update_url, c.auto_update);
         Some(smoke)
     }
 
-    fn new(config: SmokeConfig) -> Self {
+    fn new(config: SmokeConfig, auto_install: fn(&AppHandle)) -> Self {
         let marker = Marker {
             v: 1,
             version: env!("CARGO_PKG_VERSION"),
@@ -91,12 +107,42 @@ impl Smoke {
                 marker,
                 ready: false,
             }),
+            auto_install,
         }
     }
 
     /// `POPEDITOR_SMOKE_DATA_DIR` 덮어쓰기 값(boot 가 storage::init 에 넘김).
     pub(crate) fn data_dir_override(&self) -> Option<PathBuf> {
         self.config.data_dir.clone()
+    }
+
+    /// `POPEDITOR_SMOKE_UPDATE_URL` 덮어쓰기 값(boot 가 update 에 넘김).
+    pub(crate) fn update_url_override(&self) -> Option<String> {
+        self.config.update_url.clone()
+    }
+
+    /// AUTO_UPDATE: 서명 검증을 통과해 설치를 시작한다(update=installing). 종료는 설치 쪽이 한다.
+    pub(crate) fn update_installing(&self) {
+        let mut p = self.lock();
+        p.marker.update = Some("installing".to_owned());
+        self.write(&p.marker);
+    }
+
+    /// AUTO_UPDATE 설치 실패 표식 뒤 종료 0.
+    pub(crate) fn update_failed<R: Runtime>(&self, app: &AppHandle<R>, code: ErrorCode) {
+        self.record_update_failure(code);
+        exit(app);
+    }
+
+    /// 서명 실패는 update=E_UPDATE_VERIFY(R8), 그 밖은 update 를 그대로 두고 error=<코드>.
+    fn record_update_failure(&self, code: ErrorCode) {
+        let mut p = self.lock();
+        if code == ErrorCode::UpdateVerify {
+            p.marker.update = Some(code.as_str().to_owned());
+        } else {
+            p.marker.error = Some(code.as_str());
+        }
+        self.write(&p.marker);
     }
 
     pub(crate) fn data_dir_ready(&self, dir: &Path) {
@@ -118,18 +164,27 @@ impl Smoke {
         self.write(&p.marker);
     }
 
-    /// 화면 준비 표식을 쓰고 종료해야 하면 true(HOLD 가 아니거나 두 번째 실행이 이미 왔음).
-    fn ready(&self, screen: String, update: String) -> bool {
-        if self.config.auto_update && update.starts_with("available:") {
-            // D6: 자동 설치 연결
-            log::info!(target: "smoke", "auto update requested, installer not wired update={update}");
-        }
+    /// 화면 준비 표식을 쓰고 다음 할 일을 돌려준다. 규약 밖 screen·update 값은 표식에 쓰지 않는다.
+    fn ready(&self, screen: String, update: String) -> Next {
+        let screen = valid_screen(screen);
+        let update = valid_update(update);
+        let install = self.config.auto_update
+            && update
+                .as_deref()
+                .is_some_and(|u| u.starts_with("available:"));
         let mut p = self.lock();
-        p.marker.screen = Some(screen);
-        p.marker.update = Some(update);
+        p.marker.screen = screen;
+        p.marker.update = update;
         p.ready = true;
         self.write(&p.marker);
-        !self.config.hold || p.marker.second_instance
+        if install {
+            log::info!(target: "smoke", "auto update install requested");
+            Next::Install
+        } else if !self.config.hold || p.marker.second_instance {
+            Next::Exit
+        } else {
+            Next::Wait
+        }
     }
 
     /// 두 번째 실행 신호. 화면 준비 뒤면 표식을 갱신하고, HOLD 대기 중이면 종료해야 하므로 true.
@@ -162,18 +217,63 @@ impl Smoke {
 
 /// 화면 shell 이 첫 렌더 + 업데이트 확인 뒤 부른다. 일반 모드면 아무것도 안 한다(R8).
 #[tauri::command]
-pub(crate) fn smoke_ready<R: Runtime>(
-    app: AppHandle<R>,
+pub(crate) fn smoke_ready(
+    app: AppHandle,
     smoke: State<'_, Option<Smoke>>,
     screen: String,
     update: String,
 ) -> Result<(), AppError> {
     if let Some(smoke) = smoke.inner() {
-        if smoke.ready(screen, update) {
-            exit(&app);
+        match smoke.ready(screen, update) {
+            Next::Exit => exit(&app),
+            Next::Install => (smoke.auto_install)(&app),
+            Next::Wait => {}
         }
     }
     Ok(())
+}
+
+fn valid_screen(screen: String) -> Option<String> {
+    let chars = screen.chars().count();
+    if chars <= SCREEN_MAX_CHARS {
+        return Some(screen);
+    }
+    log::warn!(target: "smoke", "smoke_ready screen ignored, too long chars={chars}");
+    None
+}
+
+/// R8 표식 update 값: none | failed | available:<semver> | E_UPDATE_VERIFY | installing.
+fn valid_update(update: String) -> Option<String> {
+    let ok = matches!(
+        update.as_str(),
+        "none" | "failed" | "E_UPDATE_VERIFY" | "installing"
+    ) || update.strip_prefix("available:").is_some_and(is_semver);
+    if ok {
+        return Some(update);
+    }
+    log::warn!(target: "smoke", "smoke_ready update ignored, not an R8 value len={}", update.len());
+    None
+}
+
+/// `x.y.z`(숫자) + 선택 `-pre`·`+build`(영숫자·`.`·`-`·`+`).
+fn is_semver(v: &str) -> bool {
+    let (core, rest) = v.split_at(v.find(['-', '+']).unwrap_or(v.len()));
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && rest
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-+.".contains(&b))
+}
+
+/// 로그용: URL 의 scheme+host 만.
+fn origin(raw: &str) -> String {
+    Url::parse(raw).map_or_else(
+        |_| "invalid".to_owned(),
+        |u| format!("{}://{}", u.scheme(), u.host_str().unwrap_or("")),
+    )
 }
 
 /// single-instance 콜백에서 부른다. HOLD 대기 중이면 secondInstance=true 표식 뒤 종료(T1.5).
@@ -214,7 +314,7 @@ mod tests {
         let mut c = config(&[("POPEDITOR_SMOKE_OUT", "x")]).unwrap();
         c.out = out.clone();
         c.hold = hold;
-        (Smoke::new(c), out)
+        (Smoke::new(c, |_| {}), out)
     }
 
     fn read(out: &PathBuf) -> serde_json::Value {
@@ -259,7 +359,7 @@ mod tests {
     fn ready_writes_r8_marker_and_exits() {
         let (s, out) = smoke("ready", false);
         s.data_dir_ready(&std::env::temp_dir());
-        assert!(s.ready("home".into(), "failed".into()));
+        assert_eq!(s.ready("home".into(), "failed".into()), Next::Exit);
         let m = read(&out);
         assert_eq!(
             m,
@@ -286,7 +386,7 @@ mod tests {
     #[test]
     fn hold_waits_for_second_instance() {
         let (s, out) = smoke("hold", true);
-        assert!(!s.ready("home".into(), "none".into()));
+        assert_eq!(s.ready("home".into(), "none".into()), Next::Wait);
         assert_eq!(read(&out)["secondInstance"], false);
         assert!(s.second_instance());
         assert_eq!(read(&out)["secondInstance"], true);
@@ -297,7 +397,62 @@ mod tests {
         let (s, out) = smoke("early", true);
         assert!(!s.second_instance());
         assert!(!out.exists());
-        assert!(s.ready("home".into(), "none".into()));
+        assert_eq!(s.ready("home".into(), "none".into()), Next::Exit);
         assert_eq!(read(&out)["secondInstance"], true);
+    }
+
+    /// T1.4: AUTO_UPDATE + available 이면 설치 경로, 서명 실패는 update=E_UPDATE_VERIFY.
+    #[test]
+    fn auto_update_installs_and_records_verify_failure() {
+        let (mut s, out) = smoke("auto", false);
+        s.config.auto_update = true;
+        let next = s.ready("home".into(), "available:99.0.0".into());
+        assert_eq!(next, Next::Install);
+        assert_eq!(read(&out)["update"], "available:99.0.0");
+        s.record_update_failure(ErrorCode::UpdateVerify);
+        let m = read(&out);
+        assert_eq!(m["update"], "E_UPDATE_VERIFY");
+        assert!(m["error"].is_null());
+        s.record_update_failure(ErrorCode::UpdateDownload);
+        assert_eq!(read(&out)["error"], "E_UPDATE_DOWNLOAD");
+        s.update_installing();
+        assert_eq!(read(&out)["update"], "installing");
+    }
+
+    #[test]
+    fn auto_update_off_or_no_update_does_not_install() {
+        let (s, out) = smoke("noauto", false);
+        assert_eq!(s.ready("home".into(), "available:1.0.0".into()), Next::Exit);
+        read(&out);
+        let (mut s, out) = smoke("auto-none", false);
+        s.config.auto_update = true;
+        assert_eq!(s.ready("home".into(), "none".into()), Next::Exit);
+        read(&out);
+    }
+
+    #[test]
+    fn values_outside_r8_contract_are_not_written() {
+        let (s, out) = smoke("invalid", false);
+        let next = s.ready("x".repeat(65), "available:latest".into());
+        assert_eq!(next, Next::Exit);
+        let m = read(&out);
+        assert!(m["screen"].is_null() && m["update"].is_null());
+        assert_eq!(valid_screen("가".repeat(64)), Some("가".repeat(64)));
+        let ok = "none failed E_UPDATE_VERIFY installing available:0.0.1 available:1.2.3-rc.1+b5";
+        for v in ok.split(' ') {
+            assert_eq!(valid_update(v.into()).as_deref(), Some(v));
+        }
+        let bad =
+            ",None,available:,available:1.2,available:1.x.3,available:1.2.3 ,E_UPDATE_DOWNLOAD";
+        for v in bad.split(',') {
+            assert_eq!(valid_update(v.into()), None, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn origin_keeps_scheme_and_host_only() {
+        let url = "https://raw.example.com/a/feed.json?t=1";
+        assert_eq!(origin(url), "https://raw.example.com");
+        assert_eq!(origin("not a url"), "invalid");
     }
 }

@@ -22,8 +22,20 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1MzYwQzA2MTZEMDQwRTgKUldUb1FOQVdCZ3cyaFdvdW9DWVdPT2dUZjVwZFdnZTNMdXBUYzRLYWdwR1R6eEJlZVRKbWdINVIK",
+      "endpoints": [
+        "https://github.com/gloriouslegacy/popEditor/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",

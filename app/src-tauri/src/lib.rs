@@ -1,17 +1,17 @@
 // boot: 플러그인·setup·명령 등록 조립(baseline D3). 플러그인 순서: single-instance → log → updater(D6).
-// shortcut: update 오류 코드가 아직 쓰이지 않아 비테스트 빌드에서 dead_code, update(D6)가 쓰기 시작하면 이 allow 를 지운다.
-#[cfg_attr(not(test), allow(dead_code))]
 mod error;
 mod logging;
 mod platform;
 mod redact;
 mod smoke;
 mod storage;
+mod update;
 
 use tauri::{AppHandle, Manager};
 
 use error::AppError;
 use smoke::Smoke;
+use update::UpdateState;
 
 /// 데이터 폴더를 쓸 수 없을 때의 종료 코드(release R8). 스모크 모드는 대화상자 없이 2.
 const EXIT_DATA_DIR: i32 = 1;
@@ -25,12 +25,19 @@ pub fn run() {
             smoke::on_second_instance(app);
         }))
         .plugin(logging::plugin())
-        .invoke_handler(tauri::generate_handler![app_version, smoke::smoke_ready])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            app_version,
+            smoke::smoke_ready,
+            update::update_check,
+            update::update_install
+        ])
         .setup(|app| {
             log::info!("boot start version={}", app.package_info().version);
-            app.manage(Smoke::from_env());
+            app.manage(Smoke::from_env(smoke_auto_update));
             let smoke = app.state::<Option<Smoke>>();
             let smoke = smoke.as_ref();
+            app.manage(UpdateState::new(smoke.and_then(Smoke::update_url_override)));
             let dir = storage::init(app.handle(), smoke.and_then(Smoke::data_dir_override))
                 .unwrap_or_else(|err| abort_data_dir(&err, smoke));
             if let Some(s) = smoke {
@@ -54,6 +61,21 @@ fn abort_data_dir(err: &AppError, smoke: Option<&Smoke>) -> ! {
         platform::fatal_dialog(&err.to_string());
     }
     std::process::exit(code);
+}
+
+/// 스모크 AUTO_UPDATE: smoke 가 부르고 boot 가 update 설치로 잇는다(smoke·update 는 서로 모름).
+fn smoke_auto_update(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let smoke = app.state::<Option<Smoke>>();
+        let smoke = smoke
+            .as_ref()
+            .expect("auto update is wired only in smoke mode");
+        let updates = app.state::<UpdateState>();
+        if let Err(code) = update::install(&app, &updates, || smoke.update_installing()).await {
+            smoke.update_failed(&app, code);
+        }
+    });
 }
 
 /// 앱 버전 = Cargo 패키지 버전(R6 버전 원천).
