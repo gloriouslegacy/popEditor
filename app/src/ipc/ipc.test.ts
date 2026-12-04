@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { error as logError } from "@tauri-apps/plugin-log";
 import type { Preset } from "../domain";
-import { AppError, app, fonts, presets, smoke, update } from "./index";
+import { AppError, app, assetUrl, fonts, presets, smoke, update } from "./index";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
@@ -209,6 +209,24 @@ describe("presets", () => {
     invokeMock.mockRejectedValueOnce("command presets_add_logo not found");
     await expect(presets.addLogo(new File([], "a.png"))).rejects.toMatchObject({ code: "E_IPC", params: { cmd: "presets_add_logo" } });
     expect(logMock).toHaveBeenCalledExactlyOnceWith("presets_add_logo E_IPC");
+  });
+});
+
+describe("assetUrl", () => {
+  const KEY = `${"ab12".repeat(16)}.svg`;
+  const asUserAgent = (ua: string) => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ua);
+  afterEach(() => vi.restoreAllMocks());
+
+  it("Windows 는 http://popasset.localhost, 그 밖은 popasset://localhost — 영역·키를 인코딩하지 않는다", () => {
+    asUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/120");
+    expect(assetUrl("preset", KEY)).toBe(`http://popasset.localhost/preset/${KEY}`);
+    expect(assetUrl("project/0123456789abcdef", KEY)).toBe(`http://popasset.localhost/project/0123456789abcdef/${KEY}`);
+    asUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)");
+    expect(assetUrl("fonts", `${"0".repeat(64)}.ttf`)).toBe(`popasset://localhost/fonts/${"0".repeat(64)}.ttf`);
+  });
+
+  it.each([`${"AB12".repeat(16)}.png`, `${"ab12".repeat(16)}.gif`, "a.png", `../${KEY}`, `${KEY}/x`])("키 형식 밖 %s 은 E_FORMAT 으로 던진다", (key) => {
+    expect(() => assetUrl("preset", key)).toThrow(expect.objectContaining({ code: "E_FORMAT" }));
   });
 });
 

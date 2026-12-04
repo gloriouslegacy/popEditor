@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AppError, presets } from "../../ipc";
 import { format } from "../../ui/messages";
+import { BrandKit } from "./BrandKit";
 import { OutputFields, ResolutionFields, SafeFields, TextInput, type Section } from "./FormFields";
-import { FORM_FIELDS, checkDraft, errorText, fromValidate, newPreset, toDraft, toPreset, type Check, type Draft } from "./presetDraft";
+import { FORM_FIELDS, checkDraft, errorText, fromValidate, newPreset, previewOf, toDraft, toPreset, type Check, type Draft } from "./presetDraft";
+import { Preview } from "./Preview";
 import styles from "./PresetForm.module.css";
 
 const DEBOUNCE_MS = 300;
@@ -56,7 +58,7 @@ function useCheck(draft: Draft | null, invalid: boolean, onError: (e: unknown) =
   return [check, setCheck] as const;
 }
 
-/** 프리셋 편집 폼(F3, 브랜드 킷 제외): 즉시 검사·validate 결과·저장. */
+/** 프리셋 편집 폼(F3): 즉시 검사·validate 결과·저장. */
 export function PresetForm({ id, onSaved, onError, onSaving, disabled }: Props) {
   const [draft, setDraft] = useDraft(id, onError);
   const local = draft ? checkDraft(draft) : {};
@@ -100,7 +102,14 @@ export function PresetForm({ id, onSaved, onError, onSaving, disabled }: Props) 
       <TextInput field="name" testId="pname" s={s} />
       <ResolutionFields s={s} />
       <OutputFields s={s} example={c.example} />
+      <BrandKit
+        brand={draft.preset.brand}
+        errors={s.errors}
+        update={(f) => setDraft((d) => d && { ...d, preset: { ...d.preset, brand: { ...d.preset.brand, ...f(d.preset.brand) } } })}
+        onError={onError}
+      />
       <SafeFields s={s} />
+      <Preview {...previewOf(draft)} />
       {other.length > 0 && (
         <ul className={styles.errors} role="alert">
           {other.map(([f, text]) => (

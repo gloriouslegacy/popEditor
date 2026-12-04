@@ -1,0 +1,56 @@
+/* 모양은 prototype/presets.html #brand .drop·.swatch 를 손으로 옮김(D2), 값은 tokens.css 변수. 칸·라벨은 PresetForm.module.css. */
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.logo,
+.color {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.thumb {
+  width: 64px;
+  height: 40px;
+  object-fit: contain;
+  background: var(--panel);
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.remove {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  cursor: pointer;
+}

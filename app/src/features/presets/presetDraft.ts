@@ -1,4 +1,4 @@
-import { limits as L, type LogoAnchor, type OutputFormat, type Preset } from "../../domain";
+import { limits as L, type LogoAnchor, type OutputFormat, type Preset, type RequiredTextPlacement } from "../../domain";
 import type { presets } from "../../ipc";
 import { format, formatError, type MessageParams } from "../../ui/messages";
 
@@ -119,6 +119,13 @@ export function toPreset({ preset, text }: Draft): Preset {
 /** 빈 칸 null, 0 이상 정수가 아니면 NaN. */
 const intOf = (s: string): number | null => (s.trim() === "" ? null : /^\d+$/.test(s.trim()) ? Number(s) : NaN);
 
+/** 미리보기 props(F3): 0 이상 정수가 아닌 칸은 NaN 으로 넘긴다(범위 밖과 함께 Preview 가 빈 상자로 그림). */
+export function previewOf({ preset, text }: Draft) {
+  const n = (k: TextField) => intOf(text[k]) ?? NaN;
+  const safe = { top: n("safeMargin.top"), bottom: n("safeMargin.bottom"), left: n("safeMargin.left"), right: n("safeMargin.right") };
+  return { w: n("w"), h: n("h"), cols: n("grid.cols"), rows: n("grid.rows"), safe, anchor: preset.logoAnchor };
+}
+
 const rangeCode = (v: number | null, min: number, max: number): string | null =>
   v === null ? "E_REQUIRED" : Number.isInteger(v) && v >= min && v <= max ? null : "E_RANGE";
 
@@ -143,9 +150,9 @@ const MARGIN_SIDES: [TextField, TextField][] = [
 /** 즉시 검사(domain limits 범위만, 그 밖은 presets.validate). 이름은 앞뒤 공백을 빼고 센다. */
 export function checkDraft({ preset, text }: Draft): Errors {
   const out: Errors = {};
-  const put = (field: string, code: string | null, min = 0, max = 0) => {
+  const put = (field: string, code: string | null, min = 0, max = 0, key = field) => {
     const params: MessageParams = code === "E_RANGE" ? { field, min, max } : { field };
-    if (code) out[field] = errorText({ code, params });
+    if (code) out[key] = errorText({ code, params });
   };
   for (const [f, min, max] of CHAR_RANGES) {
     const n = [...(f === "name" ? text[f].trim() : text[f])].length;
@@ -158,8 +165,17 @@ export function checkDraft({ preset, text }: Draft): Errors {
     put(f, rangeCode(intOf(text[f]), 0, max), 0, max);
   }
   put("outputs", preset.outputs.length < L.outputsMin ? "E_REQUIRED" : null);
+  // 필수 문구는 줄마다 `brand.requiredTexts.<i>` 칸에(라벨은 brand.requiredTexts). 개수 상한은 추가 버튼이 막는다.
+  const [tMin, tMax] = [L.requiredTextMinChars, L.requiredTextMaxChars];
+  preset.brand.requiredTexts.forEach((t, i) =>
+    put("brand.requiredTexts", rangeCode([...t].length || null, tMin, tMax), tMin, tMax, `brand.requiredTexts.${i}`),
+  );
   return out;
 }
+
+/** 색 입력 칸 즉시 검사(`#RRGGBB`, 소문자 허용 — 저장 때 백엔드가 대문자로). 빈 칸은 오류가 아니라 추가만 막는다. */
+export const hexError = (s: string): string | null =>
+  s === "" || /^#[0-9a-fA-F]{6}$/.test(s) ? null : errorText({ code: "E_FORMAT", params: { field: "brand.colors", example: "#RRGGBB" } });
 
 /** presets.validate·save 결과의 화면용 모양. */
 export type Check = { errors: Errors; warnings: string[]; example: string | null };
@@ -201,4 +217,9 @@ export const LOGO_ANCHORS: [LogoAnchor, string][] = [
   ["bl", "L_ANCHOR_BL"],
   ["br", "L_ANCHOR_BR"],
   ["bc", "L_ANCHOR_BC"],
+];
+
+export const TEXT_PLACEMENTS: [RequiredTextPlacement, string][] = [
+  ["bottomMargin", "L_PLACE_BOTTOM_MARGIN"],
+  ["besideLogo", "L_PLACE_BESIDE_LOGO"],
 ];

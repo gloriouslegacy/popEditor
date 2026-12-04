@@ -10,6 +10,7 @@ import { newPreset } from "./presetDraft";
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   presets: { list: vi.fn(), get: vi.fn(), validate: vi.fn(), save: vi.fn(), duplicate: vi.fn(), remove: vi.fn() },
+  fonts: { list: vi.fn(async () => [{ family: "Pretendard", weights: [400, 700], source: "builtin", files: [] }]) },
 }));
 
 const listMock = vi.mocked(presets.list);
@@ -177,6 +178,33 @@ describe("PresetForm validate", () => {
     expect(byId("save")).toBeEnabled();
     await userEvent.click(byId("save"));
     expect(saveMock).toHaveBeenCalledWith(P1);
+  });
+});
+
+describe("PresetForm 미리보기", () => {
+  it("너비·분할을 바꾸면 viewBox·분할선 수가 따라간다", async () => {
+    renderForm();
+    await screen.findByTestId("w");
+    expect(byId("preview")).toHaveAttribute("viewBox", "0 0 1920 1080");
+    expect(screen.getAllByTestId("vline")).toHaveLength(1);
+    await retype("w", "3840");
+    await retype("cols", "4");
+    expect(byId("preview")).toHaveAttribute("viewBox", "0 0 3840 1080");
+    expect(screen.getAllByTestId("vline")).toHaveLength(3);
+    expect(screen.getAllByTestId("hline")).toHaveLength(1);
+  });
+
+  it.each([
+    ["w", "abc"],
+    ["w", "15"],
+    ["cols", ""],
+    ["margin-top", "541"],
+  ])("%s = %j 이면 빈 상자", async (id, value) => {
+    renderForm();
+    await screen.findByTestId("w");
+    await retype(id, value);
+    expect(byId("preview")).not.toHaveAttribute("viewBox");
+    expect(screen.queryAllByTestId("vline")).toHaveLength(0);
   });
 });
 

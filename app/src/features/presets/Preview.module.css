@@ -1,0 +1,32 @@
+/* 모양은 prototype/presets.html .safe·.in·.logo 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.box {
+  width: 240px;
+  height: 240px;
+}
+
+/* viewBox 비율을 유지한 채 상자 안에 맞춘다(preserveAspectRatio 기본값 meet). */
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bg {
+  fill: var(--hover);
+}
+
+.cut {
+  stroke: var(--dim);
+  stroke-width: 1;
+}
+
+.safe {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.logo {
+  fill: var(--acc);
+}

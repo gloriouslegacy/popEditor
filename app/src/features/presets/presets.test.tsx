@@ -8,6 +8,7 @@ import { newPreset } from "./presetDraft";
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   presets: { list: vi.fn(), duplicate: vi.fn(), remove: vi.fn(), get: vi.fn(), validate: vi.fn(), save: vi.fn() },
+  fonts: { list: vi.fn(async () => [{ family: "Pretendard", weights: [400, 700], source: "builtin", files: [] }]) },
 }));
 
 const listMock = vi.mocked(presets.list);
