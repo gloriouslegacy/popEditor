@@ -1,0 +1,21 @@
+{
+  "presetNameMinChars": 1,
+  "presetNameMaxChars": 40,
+  "presetSizeMinPx": 16,
+  "presetSizeMaxPx": 16384,
+  "gridMin": 1,
+  "gridMax": 8,
+  "outputsMin": 1,
+  "dpiMin": 72,
+  "dpiMax": 600,
+  "fileNamePatternMinChars": 1,
+  "fileNamePatternMaxChars": 100,
+  "fileNameMaxChars": 120,
+  "brandLogosMax": 5,
+  "brandColorsMax": 12,
+  "requiredTextsMax": 5,
+  "requiredTextMinChars": 1,
+  "requiredTextMaxChars": 100,
+  "safeMarginMaxPercentOfSide": 50,
+  "pdfPageMaxMm": 5080
+}
