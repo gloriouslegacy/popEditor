@@ -1,5 +1,5 @@
 // platform: OS 차이(baseline D3·D4). OS 분기(`#[cfg]`)는 이 모듈 안에만 둔다.
-// 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs, 그 밖 → other.rs).
+// 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs·windows_cred.rs, 그 밖 → other.rs).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -9,11 +9,17 @@ use std::process::{Child, Command};
 mod other;
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+mod windows_cred;
 
 #[cfg(not(windows))]
 use other as imp;
+#[cfg(not(windows))]
+use other as cred_imp;
 #[cfg(windows)]
 use windows as imp;
+#[cfg(windows)]
+use windows_cred as cred_imp;
 
 /// 치명 오류를 OS 기본 메시지 상자로 보여 주고 닫힐 때까지 기다린다. `message` 는 `코드: 문구` 형태.
 /// Windows 외 OS 는 대화상자 없이 로그만 남긴다.
@@ -40,6 +46,62 @@ pub(crate) fn prepare_child(cmd: &mut Command) {
 /// Unix 그룹 SIGKILL). 트리 종료가 실패하면 자식만 죽인다(WARN).
 pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     imp::kill_tree(child)
+}
+
+// 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), 그 밖은 프로세스 메모리 대역.
+// `target` 이름 규칙은 호출자 몫이다. 예: `popeditor:<제공자 id>` → `popeditor:claude`.
+// 오류에는 OS 코드만 담고 비밀은 넣지 않는다.
+
+/// `target` 에 `secret` 을 쓴다(있으면 덮어쓴다). Windows 는 UTF-16 바이트가 2560 바이트를 넘으면 InvalidInput.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai 키 저장(F2 ai/keys.rs)이 호출할 crate 진입점")
+)]
+pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
+    #[cfg(test)]
+    {
+        let mut fail = CRED_FAIL_NEXT
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(i) = fail.iter().position(|t| t == target) {
+            fail.swap_remove(i);
+            return Err(std::io::Error::other(
+                "credential write failed (test injection)",
+            ));
+        }
+    }
+    cred_imp::cred_write(target, secret)
+}
+
+/// `target` 의 비밀. 없으면 `Ok(None)`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai 키 읽기(F2 ai/keys.rs)가 호출할 crate 진입점")
+)]
+pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
+    cred_imp::cred_read(target)
+}
+
+/// `target` 을 지운다. 없어도 `Ok`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai 키 삭제(F2 ai/keys.rs)가 호출할 crate 진입점")
+)]
+pub(crate) fn cred_delete(target: &str) -> std::io::Result<()> {
+    cred_imp::cred_delete(target)
+}
+
+/// 테스트용 실패 주입 대상(정확히 같은 target 만, 한 번씩). target 단위라 병렬 테스트끼리 간섭하지 않는다.
+#[cfg(test)]
+static CRED_FAIL_NEXT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// 테스트용: 다음 `cred_write(target, _)` 한 번을 저장소에 닿기 전에 실패시킨다(모든 OS 공통).
+#[cfg(test)]
+pub(crate) fn cred_fail_next_write(target: &str) {
+    CRED_FAIL_NEXT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(target.to_owned());
 }
 
 /// 테스트용 가짜 CLI 를 `dir` 에 쓰고 경로를 돌려준다(Unix `#!/bin/sh` + 실행 권한, Windows `.cmd`).
