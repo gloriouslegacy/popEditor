@@ -1,0 +1,150 @@
+# 검사 + Windows 설치 파일 빌드·무인 설치 스모크·artifact (docs/design/release.md R7)
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # 1. 준비
+      - uses: actions/checkout@v4
+
+      # jsdom 31 은 node ^22.22.2 를 요구한다. 러너 툴캐시의 22.x 가 그보다 낮을 수 있어
+      # check-latest 로 22.x 최신을 받는다(lts/* 는 시점에 따라 22 가 아닐 수 있어 쓰지 않음).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          check-latest: true
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      # 2. 화면 검사
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+      - name: typecheck
+        working-directory: app
+        run: npm run typecheck
+      - name: lint
+        working-directory: app
+        run: npm run lint
+      - name: test
+        working-directory: app
+        run: npm test
+
+      # 3. 백엔드 검사(cfg(windows) 코드 포함)
+      - name: cargo fmt
+        working-directory: app/src-tauri
+        run: cargo fmt --check
+      - name: cargo clippy
+        working-directory: app/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: cargo test
+        working-directory: app/src-tauri
+        run: cargo test
+
+      # 4. 설치 파일 빌드
+      # secret 이 등록되지 않으면 Actions 는 빈 문자열을 넣는다. createUpdaterArtifacts 를 켜기 전(D6)에는
+      # 키 없이도 빌드돼야 하므로, 빈 값을 Tauri 에 넘기지 않고 값이 있을 때만 TAURI_SIGNING_* 를 설정한다.
+      # D6 뒤 secret 이 없으면 Tauri 가 서명 단계에서 실패한다(release.md R10, 의도된 실패). 값은 출력하지 않는다.
+      - name: tauri build
+        working-directory: app
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ($env:SIGNING_KEY) {
+            $env:TAURI_SIGNING_PRIVATE_KEY = $env:SIGNING_KEY
+            $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $env:SIGNING_KEY_PASSWORD
+            Write-Host 'signing=on'
+          } else {
+            Write-Host 'signing=off reason=secret_missing'
+          }
+          npm run tauri build
+
+      - name: find installer
+        id: bundle
+        run: |
+          $setup = @(Get-ChildItem -Path app/src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
+          if ($setup.Count -ne 1) { throw "installer count=$($setup.Count) expected=1 dir=app/src-tauri/target/release/bundle/nsis" }
+          Write-Host "installer=$($setup[0].FullName)"
+          "installer=$($setup[0].FullName)" >> $env:GITHUB_OUTPUT
+          "short_sha=$($env:GITHUB_SHA.Substring(0, 7))" >> $env:GITHUB_OUTPUT
+
+      # 5. WebView2 설치 여부(로그만, 실패시키지 않음)
+      - name: webview2 check
+        continue-on-error: true
+        run: |
+          $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = @(
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id",
+            "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\$id",
+            "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$id"
+          )
+          foreach ($k in $keys) {
+            $pv = (Get-ItemProperty -Path $k -Name pv -ErrorAction SilentlyContinue).pv
+            Write-Host "webview2 key=$k pv=$(if ($pv) { $pv } else { 'none' })"
+          }
+          exit 0
+
+      # 6. 무인 설치 스모크(release.md R8)
+      - name: smoke
+        env:
+          INSTALLER: ${{ steps.bundle.outputs.installer }}
+        run: ./app/scripts/smoke.ps1 -Installer $env:INSTALLER
+
+      # 7. artifact
+      - uses: actions/upload-artifact@v4
+        with:
+          name: popEditor-${{ steps.bundle.outputs.short_sha }}
+          path: |
+            app/src-tauri/target/release/bundle/nsis/*-setup.exe
+            app/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+          if-no-files-found: error
+          retention-days: 14
+
+      # 실패 진단: 스모크 표식 JSON(RUNNER_TEMP 아래)과 앱 로그 폴더를 한 폴더로 모아 올린다
+      # (드라이브가 다른 두 경로를 upload-artifact 에 바로 주지 않기 위함).
+      - name: collect diagnostics
+        if: failure()
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'diag'
+          New-Item -ItemType Directory -Force -Path (Join-Path $out 'markers') | Out-Null
+          Get-ChildItem -Path $env:RUNNER_TEMP -Recurse -Filter '*.json' -File -ErrorAction SilentlyContinue |
+            Where-Object { -not $_.FullName.StartsWith($out) } |
+            Copy-Item -Destination (Join-Path $out 'markers') -Force
+          $logs = Join-Path $env:LOCALAPPDATA 'io.github.gloriouslegacy.popeditor\logs'
+          if (Test-Path -LiteralPath $logs) { Copy-Item -LiteralPath $logs -Destination (Join-Path $out 'logs') -Recurse -Force }
+          Get-ChildItem -Path $out -Recurse -File | ForEach-Object { Write-Host "diag file=$($_.FullName)" }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: popEditor-diag-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/diag
+          if-no-files-found: warn
+          retention-days: 14
