@@ -1,0 +1,21 @@
+[package]
+name = "popeditor"
+version = "0.0.1"
+description = "popEditor"
+edition = "2021"
+publish = false
+
+# 빈 워크스페이스: 상위 폴더 탐색을 막고 target 을 app/src-tauri/target 에 고정한다(baseline D3).
+[workspace]
+
+[lib]
+name = "popeditor_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

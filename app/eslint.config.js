@@ -1,0 +1,43 @@
+import { defineConfig, globalIgnores } from "eslint/config";
+import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+
+// D2 의존 방향(docs/design/baseline.md). flat config 는 같은 규칙의 옵션을 합치지 않고 덮어쓰므로
+// 폴더마다 금지 목록 전체를 restrict() 로 조립한다.
+const deny = (regex, message) => ({ regex, message });
+const PROTOTYPE = deny("(^|/)prototype(/|$)", "prototype/ 은 import 금지 — 모양은 손으로 옮겨 다시 쓴다(D2).");
+const FEATURE_INTERNAL = deny(
+  "(^|/)features/[^/]+/(?!index(\\.tsx?)?$)",
+  "다른 feature 는 그 폴더의 index.ts 로만 import 한다(D2).",
+);
+const TAURI = deny("^@tauri-apps/", "@tauri-apps/* 는 ipc/ 에서만 쓴다(D2).");
+const restrict = (...patterns) => ({
+  "no-restricted-imports": ["error", { patterns: [PROTOTYPE, FEATURE_INTERNAL, ...patterns] }],
+});
+
+export default defineConfig(
+  globalIgnores(["dist", "src-tauri", "node_modules"]),
+  tseslint.configs.recommended,
+  reactHooks.configs.flat.recommended,
+  { files: ["**/*.{ts,tsx}"], rules: restrict() },
+  { files: ["src/{features,shell,domain}/**/*.{ts,tsx}"], rules: restrict(TAURI) },
+  {
+    // shortcut: features/<x>/ 바로 아래 파일만 형제 feature 내부 상대 경로(../y/z)를 잡는다, feature 안 하위 폴더가 생기면 다시 본다.
+    files: ["src/features/*/*.{ts,tsx}"],
+    rules: restrict(
+      TAURI,
+      deny("^\\.\\./[^/.][^/]*/(?!index(\\.tsx?)?$)", "다른 feature 는 그 폴더의 index.ts 로만 import 한다(D2)."),
+    ),
+  },
+  {
+    files: ["src/ui/**/*.{ts,tsx}"],
+    rules: restrict(TAURI, deny("(^|/)(ipc|features|shell|domain)(/|$)", "ui 는 ipc·features·shell·domain 을 import 하지 않는다(D2).")),
+  },
+  {
+    files: ["src/ipc/**/*.{ts,tsx}"],
+    rules: restrict(
+      deny("^react(-dom)?(/|$)", "ipc 는 react 를 import 하지 않는다(D2)."),
+      deny("(^|/)(features|shell|ui)(/|$)", "ipc 는 features·shell·ui 를 import 하지 않는다(D2)."),
+    ),
+  },
+);
