@@ -28,6 +28,12 @@ describe("format", () => {
     expect(format("E_NOPE")).toBe("E_NOPE");
     expect(warn).toHaveBeenCalledOnce();
   });
+
+  it("프로토타입 키(toString 등)는 없는 키로 본다", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(format("toString")).toBe("toString");
+    expect(format("__proto__")).toBe("__proto__");
+  });
 });
 
 describe("formatError", () => {

@@ -9,7 +9,8 @@ const messages: Record<string, string> = catalog;
  * 값 안의 `{…}` 는 다시 바꾸지 않고, params 에 없는 이름은 그대로 둔다. 없는 키면 코드 그대로.
  */
 export function format(code: string, params: MessageParams = {}): string {
-  const template = messages[code];
+  // 프로토타입 키(toString 등)는 카탈로그 키가 아니다.
+  const template = Object.hasOwn(messages, code) ? messages[code] : undefined;
   if (template === undefined) {
     if (import.meta.env.DEV) console.warn(`messages.ko.json 에 없는 키: ${code}`);
     return code;

@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from "react";
+import { app, smoke, update } from "../ipc";
+import { format } from "../ui/messages";
+import { SCREENS, type ScreenId } from "./screens";
+import { Sidebar } from "./Sidebar";
+import { StatusBar } from "./StatusBar";
+import { UpdateBar } from "./UpdateBar";
+import styles from "./AppFrame.module.css";
+
+type UpdateCheck = update.UpdateCheck;
+
+/** R8 표식 `update` 값. */
+function toSmokeUpdate(result: UpdateCheck): smoke.SmokeUpdate {
+  return result.status === "available" ? `available:${result.version}` : result.status;
+}
+
+/** 앱 창 껍데기(명세 공통 "앱 창"): 알림줄·사이드바·현재 화면·상태줄. */
+export function AppFrame() {
+  const [screen, setScreen] = useState<ScreenId>("home");
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
+  const [version, setVersion] = useState("");
+  // smoke.ready 가 확인이 끝난 시점의 화면을 보내도록 state 와 함께 갱신한다.
+  const screenRef = useRef<ScreenId>("home");
+  // StrictMode 개발 실행의 effect 두 번 실행에도 확인·smoke_ready 는 1회만.
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    // 실패는 ipc call 이 이미 로그로 남겼다. 버전 칸만 비우고 화면은 계속.
+    app.version().then(
+      (v) => setVersion(`v${v}`),
+      () => setVersion(""),
+    );
+    // ipc 실패(E_IPC 등)도 확인 실패와 같이 상태줄 문구로 보인다(R4: 작업 계속).
+    update
+      .check()
+      .catch((): UpdateCheck => ({ status: "failed" }))
+      .then((result) => {
+        setUpdateCheck(result);
+        // 스모크 표식 실패는 화면을 막지 않는다(ipc call 이 로그를 남김).
+        return smoke.ready({ screen: screenRef.current, update: toSmokeUpdate(result) });
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const select = (id: ScreenId) => {
+    screenRef.current = id;
+    setScreen(id);
+  };
+  const current = SCREENS.find((s) => s.id === screen)!;
+  const Screen = current.component;
+
+  return (
+    <div className={styles.frame}>
+      <div className={styles.notice}>
+        {updateCheck?.status === "available" && <UpdateBar version={updateCheck.version} />}
+      </div>
+      <div className={styles.side}>
+        <Sidebar current={screen} onSelect={select} />
+      </div>
+      <main className={styles.main}>
+        <Screen title={current.label} />
+      </main>
+      <div className={styles.status}>
+        <StatusBar
+          left={updateCheck?.status === "failed" ? format("I_UPDATE_CHECK_FAILED") : null}
+          version={version}
+          connBadge={format("I_CONN_PENDING")}
+        />
+      </div>
+    </div>
+  );
+}

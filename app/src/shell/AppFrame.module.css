@@ -1,0 +1,30 @@
+.frame {
+  display: grid;
+  grid-template:
+    "notice notice" auto
+    "side main" 1fr
+    "status status" var(--statusbar-height)
+    / var(--sidebar-width) 1fr;
+  height: 100%;
+  overflow: hidden;
+}
+
+.notice {
+  grid-area: notice;
+}
+
+.side {
+  grid-area: side;
+  min-height: 0;
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.status {
+  grid-area: status;
+}
