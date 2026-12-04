@@ -42,5 +42,16 @@
   "L_SCREEN_SETTINGS": "설정",
   "L_UPDATE_NOW": "지금 재시작",
   "L_UPDATE_LATER": "나중에",
-  "L_NAV": "화면 이동"
+  "L_NAV": "화면 이동",
+  "L_ORIENT_LANDSCAPE": "가로",
+  "L_ORIENT_PORTRAIT": "세로",
+  "L_ORIENT_SQUARE": "정사각",
+  "L_PRESET_ROW": "{name} · {w}×{h} · {orient}",
+  "L_PRESET_ADD": "+ 새 프리셋",
+  "L_PRESET_NEW": "새 프리셋",
+  "L_PRESET_DUP": "복제",
+  "L_PRESET_DEL": "삭제",
+  "L_CANCEL": "취소",
+  "I_PRESET_EMPTY": "프리셋이 없습니다. 새 프리셋을 추가하세요",
+  "I_PRESET_DEL_CONFIRM": "{name}을(를) 삭제할까요?"
 }

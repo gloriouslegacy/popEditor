@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AppError, presets } from "../../ipc";
+import { PresetsScreen } from "./index";
+
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  presets: { list: vi.fn(), duplicate: vi.fn(), remove: vi.fn() },
+}));
+
+const listMock = vi.mocked(presets.list);
+const duplicateMock = vi.mocked(presets.duplicate);
+const removeMock = vi.mocked(presets.remove);
+
+type Summary = presets.PresetSummary;
+const PORTRAIT: Summary = { id: "p1", name: "본관 1F 세로", w: 1080, h: 1920, orientation: "portrait" };
+const LANDSCAPE: Summary = { id: "p2", name: "에스컬레이터 가로", w: 1920, h: 1080, orientation: "landscape" };
+const SQUARE: Summary = { id: "p3", name: "기둥 정사각", w: 1080, h: 1080, orientation: "square" };
+const PORTRAIT_ROW = "본관 1F 세로 · 1080×1920 · 세로";
+
+const renderScreen = () => render(<PresetsScreen title="프리셋" />);
+/** 테스트가 직접 풀 때까지 대기하는 Promise(요청 중 상태 확인용). */
+const deferred = <T,>() => {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+};
+const items = () => screen.getByTestId("items");
+
+beforeEach(() => {
+  listMock.mockReset();
+  duplicateMock.mockReset();
+  removeMock.mockReset();
+});
+
+describe("PresetsScreen 목록", () => {
+  it("이름 · 너비×높이 · 방향을 명세 예시 그대로 보인다", async () => {
+    listMock.mockResolvedValue([PORTRAIT]);
+    renderScreen();
+    expect(await within(items()).findByRole("button", { name: PORTRAIT_ROW })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "프리셋" })).toBeInTheDocument();
+  });
+
+  it("방향 3종을 가로·세로·정사각으로 보인다", async () => {
+    listMock.mockResolvedValue([LANDSCAPE, PORTRAIT, SQUARE]);
+    renderScreen();
+    await within(items()).findByRole("button", { name: PORTRAIT_ROW });
+    expect(within(items()).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "에스컬레이터 가로 · 1920×1080 · 가로",
+      PORTRAIT_ROW,
+      "기둥 정사각 · 1080×1080 · 정사각",
+    ]);
+  });
+
+  it("빈 목록이면 안내 문구를 보인다", async () => {
+    listMock.mockResolvedValue([]);
+    renderScreen();
+    expect(await screen.findByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).toBeInTheDocument();
+  });
+
+  it("목록 실패는 formatError 문구로 보이고 빈 목록 안내는 띄우지 않는다", async () => {
+    listMock.mockRejectedValue(new AppError("E_IPC", "presets_list E_IPC", { cmd: "presets_list" }));
+    renderScreen();
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (presets_list)");
+    expect(screen.queryByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).not.toBeInTheDocument();
+  });
+
+  it("AppError 가 아닌 예외도 E_IPC 문구로 보이고 원래 값은 콘솔에 남긴다", async () => {
+    const boom = new TypeError("boom");
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    listMock.mockRejectedValue(boom);
+    renderScreen();
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (presets)");
+    expect(errSpy).toHaveBeenCalledWith(boom);
+    errSpy.mockRestore();
+  });
+});
+
+describe("PresetsScreen 선택·추가", () => {
+  it("선택하면 임시 편집 자리에 이름, 추가하면 새 프리셋", async () => {
+    listMock.mockResolvedValue([PORTRAIT, LANDSCAPE]);
+    renderScreen();
+    expect(screen.getByTestId("dup")).toBeDisabled();
+    expect(screen.getByTestId("del")).toBeDisabled();
+    await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    expect(screen.getByTestId("editor")).toHaveTextContent("본관 1F 세로");
+    expect(within(items()).getByRole("button", { name: PORTRAIT_ROW })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("dup")).toBeEnabled();
+    await userEvent.click(screen.getByTestId("add"));
+    expect(screen.getByTestId("editor")).toHaveTextContent("새 프리셋");
+    expect(screen.getByTestId("dup")).toBeDisabled();
+    expect(screen.getByTestId("del")).toBeDisabled();
+  });
+});
+
+describe("PresetsScreen 복제", () => {
+  it("복제하면 목록을 다시 읽고 복사본을 선택한다", async () => {
+    const copy: Summary = { ...PORTRAIT, id: "p9", name: "본관 1F 세로 복사본" };
+    listMock.mockResolvedValueOnce([PORTRAIT]).mockResolvedValueOnce([PORTRAIT, copy]);
+    duplicateMock.mockResolvedValue({ preset: { id: "p9" } as presets.SaveResult["preset"], warnings: [] });
+    renderScreen();
+    await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    await userEvent.click(screen.getByTestId("dup"));
+    expect(duplicateMock).toHaveBeenCalledWith("p1");
+    expect(await within(items()).findByRole("button", { name: "본관 1F 세로 복사본 · 1080×1920 · 세로" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("editor")).toHaveTextContent("본관 1F 세로 복사본");
+  });
+
+  it("복제 실패는 formatError 문구로 보인다", async () => {
+    listMock.mockResolvedValue([PORTRAIT]);
+    duplicateMock.mockRejectedValue(new AppError("E_SAVE", "presets_duplicate E_SAVE", { path: "presets" }));
+    renderScreen();
+    await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    await userEvent.click(screen.getByTestId("dup"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_SAVE: 저장하지 못했습니다: presets — 디스크 공간·권한을 확인하세요");
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("요청 중에는 버튼을 막아 더블클릭해도 duplicate 를 한 번만 부른다", async () => {
+    const pending = deferred<presets.SaveResult | null>();
+    listMock.mockResolvedValue([PORTRAIT]);
+    duplicateMock.mockReturnValue(pending.promise);
+    renderScreen();
+    await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    await userEvent.dblClick(screen.getByTestId("dup"));
+    expect(screen.getByTestId("add")).toBeDisabled();
+    expect(screen.getByTestId("dup")).toBeDisabled();
+    expect(screen.getByTestId("del")).toBeDisabled();
+    pending.resolve(null);
+    await waitFor(() => expect(screen.getByTestId("dup")).toBeEnabled());
+    expect(duplicateMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PresetsScreen 삭제", () => {
+  const openConfirm = async () => {
+    await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    await userEvent.click(screen.getByTestId("del"));
+    expect(screen.getByText("본관 1F 세로을(를) 삭제할까요?")).toBeInTheDocument();
+  };
+
+  it("확인하면 remove(id) 후 목록을 다시 읽고 선택을 푼다", async () => {
+    listMock.mockResolvedValueOnce([PORTRAIT, LANDSCAPE]).mockResolvedValueOnce([LANDSCAPE]);
+    removeMock.mockResolvedValue(null);
+    renderScreen();
+    await openConfirm();
+    expect(removeMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId("delYes"));
+    expect(removeMock).toHaveBeenCalledWith("p1");
+    await waitFor(() => expect(within(items()).queryByRole("button", { name: PORTRAIT_ROW })).not.toBeInTheDocument());
+    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("editor")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("del")).toBeDisabled();
+  });
+
+  it("취소하면 remove 를 부르지 않고 삭제 버튼으로 돌아간다", async () => {
+    listMock.mockResolvedValue([PORTRAIT]);
+    renderScreen();
+    await openConfirm();
+    await userEvent.click(screen.getByTestId("delNo"));
+    expect(removeMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("본관 1F 세로을(를) 삭제할까요?")).not.toBeInTheDocument();
+    expect(screen.getByTestId("del")).toBeEnabled();
+  });
+
+  it("요청 중에는 확인 버튼을 막아 더블클릭해도 remove 를 한 번만 부른다", async () => {
+    const pending = deferred<null>();
+    listMock.mockResolvedValue([PORTRAIT]);
+    removeMock.mockReturnValue(pending.promise);
+    renderScreen();
+    await openConfirm();
+    await userEvent.dblClick(screen.getByTestId("delYes"));
+    expect(screen.getByTestId("delYes")).toBeDisabled();
+    pending.resolve(null);
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    expect(removeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("삭제 실패는 formatError 문구로 보이고 목록은 그대로다", async () => {
+    listMock.mockResolvedValue([PORTRAIT]);
+    removeMock.mockRejectedValue(new AppError("E_SAVE", "presets_remove E_SAVE", { path: "presets" }));
+    renderScreen();
+    await openConfirm();
+    await userEvent.click(screen.getByTestId("delYes"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_SAVE: 저장하지 못했습니다: presets");
+    expect(within(items()).getByRole("button", { name: PORTRAIT_ROW })).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { PresetsScreen } from "../features/presets";
 import { format } from "../ui/messages";
 import { Placeholder } from "../ui/Placeholder";
 
@@ -21,7 +22,7 @@ export const SCREENS: readonly Screen[] = (
   [
     { id: "home", labelKey: "L_SCREEN_HOME", icon: "⌂", group: "main", component: Placeholder },
     { id: "projects", labelKey: "L_SCREEN_PROJECTS", icon: "▦", group: "main", component: Placeholder },
-    { id: "presets", labelKey: "L_SCREEN_PRESETS", icon: "☰", group: "main", component: Placeholder },
+    { id: "presets", labelKey: "L_SCREEN_PRESETS", icon: "☰", group: "main", component: PresetsScreen },
     { id: "generate", labelKey: "L_SCREEN_GENERATE", icon: "✦", group: "main", component: Placeholder },
     { id: "editor", labelKey: "L_SCREEN_EDITOR", icon: "✎", group: "main", component: Placeholder },
     { id: "export", labelKey: "L_SCREEN_EXPORT", icon: "⇪", group: "main", component: Placeholder },
