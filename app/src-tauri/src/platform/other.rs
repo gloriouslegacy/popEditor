@@ -1,5 +1,6 @@
 // platform(Windows 외): mod.rs 가 `#[cfg(not(windows))]` 로 고르는 구현. 시그니처·설명은 mod.rs.
 
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
@@ -58,6 +59,32 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
         }
     }
     child.wait().map(drop)
+}
+
+/// 자격 증명 대역(개발·테스트용): 프로세스 메모리 맵이라 앱을 다시 시작하면 사라진다.
+/// 실제 저장소는 Windows 판(windows_cred.rs)만 있다(V5 전까지).
+static CREDS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// 락이 오염돼도 계속 쓴다: 맵 연산은 한 번에 끝나 반쯤 바뀐 상태가 없다.
+fn creds() -> std::sync::MutexGuard<'static, HashMap<String, String>> {
+    CREDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(super) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
+    creds().insert(target.to_owned(), secret.to_owned());
+    Ok(())
+}
+
+pub(super) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
+    Ok(creds().get(target).cloned())
+}
+
+pub(super) fn cred_delete(target: &str) -> std::io::Result<()> {
+    creds().remove(target);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -146,6 +173,37 @@ mod tests {
         assert_eq!(
             known_bin_dirs(),
             vec![home.join(".local/bin"), home.join(".npm-global/bin")]
+        );
+    }
+
+    #[test]
+    fn cred_round_trip_overwrite_delete() {
+        use crate::platform::{cred_delete, cred_read, cred_write};
+        let t = "popeditor-test:roundtrip";
+        cred_write(t, "sk-first").expect("write");
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-first"));
+        cred_write(t, "sk-second").expect("overwrite");
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-second"));
+        cred_delete(t).expect("delete");
+        assert_eq!(cred_read(t).expect("read"), None);
+        cred_delete(t).expect("delete missing is ok");
+    }
+
+    #[test]
+    fn cred_injected_write_failure_keeps_old_value_and_hides_secret() {
+        use crate::platform::{cred_fail_next_write, cred_read, cred_write};
+        let t = "popeditor-test:inject";
+        cred_write(t, "sk-old-value").expect("write");
+        cred_fail_next_write(t);
+        let err = cred_write(t, "sk-new-secret").expect_err("injected failure");
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-old-value"));
+        for text in [err.to_string(), format!("{err:?}")] {
+            assert!(!text.contains("sk-new-secret"), "{text}");
+        }
+        cred_write(t, "sk-new-secret").expect("injection is one-shot");
+        assert_eq!(
+            cred_read(t).expect("read").as_deref(),
+            Some("sk-new-secret")
         );
     }
 
