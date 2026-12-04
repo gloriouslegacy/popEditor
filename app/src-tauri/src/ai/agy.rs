@@ -15,10 +15,13 @@ impl Provider for Agy {
     }
 
     fn parse_status(&self, out: &CliOutput, _now: DateTime<Utc>) -> (Login, Plan) {
+        let is_json = || serde_json::from_str::<serde_json::Value>(out.stdout.trim()).is_ok();
         let login = match out.code {
-            Some(0) => Login::LoggedIn,
+            _ if out.too_large() => Login::CheckFailed,
+            Some(0) if is_json() => Login::LoggedIn,
+            // 126·127 = 실행 불가(권한·명령 없음). 그 밖의 실패 종료는 안 됨(단계 7 Windows 재판정).
+            Some(0 | 126 | 127) | None => Login::CheckFailed,
             Some(_) => Login::LoggedOut,
-            None => Login::CheckFailed,
         };
         (login, Plan::Unknown)
     }
@@ -32,14 +35,20 @@ mod tests {
     fn exit_code_table() {
         // 41 = 인증 없음(gemini 실측 stderr 문구 본뜸).
         let no_auth = "Please set an Auth method ... GEMINI_API_KEY";
+        let json = " {\"model\":\"x\"}\n";
         let cases = [
-            (Some(0), "", Login::LoggedIn),
-            (Some(1), "", Login::LoggedOut),
-            (Some(41), no_auth, Login::LoggedOut),
-            (None, "", Login::CheckFailed),
+            (Some(0), json, "", Login::LoggedIn),
+            (Some(0), "", "", Login::CheckFailed),
+            (Some(0), "  \n", "", Login::CheckFailed),
+            (Some(0), "not json", "", Login::CheckFailed),
+            (Some(1), "", "", Login::LoggedOut),
+            (Some(41), "", no_auth, Login::LoggedOut),
+            (Some(126), "", "", Login::CheckFailed),
+            (Some(127), "", "", Login::CheckFailed),
+            (None, json, "", Login::CheckFailed),
         ];
-        for (code, stderr, want) in cases {
-            let got = Agy.parse_status(&CliOutput::new(code, "", stderr), Utc::now());
+        for (code, stdout, stderr, want) in cases {
+            let got = Agy.parse_status(&CliOutput::new(code, stdout, stderr), Utc::now());
             assert_eq!(got, (want, Plan::Unknown), "{code:?}");
         }
     }

@@ -7,7 +7,7 @@ use std::process::{Child, Command, Stdio};
 
 /// Windows 외 OS(V5 전까지 개발용): 기본 대화상자 수단을 두지 않고 로그만 남긴다.
 pub(super) fn fatal_dialog(message: &str) {
-    log::warn!(target: "platform", "fatal dialog unsupported on this OS, logged only message={message}");
+    log::warn!(target: "platform", "fatal dialog unsupported on this OS, logged only message={message:?}");
 }
 
 pub(super) fn exe_names(cmd: &str) -> Vec<OsString> {
@@ -15,12 +15,17 @@ pub(super) fn exe_names(cmd: &str) -> Vec<OsString> {
 }
 
 pub(super) fn known_bin_dirs() -> Vec<PathBuf> {
-    std::env::var_os("HOME")
-        .map(|home| {
-            let home = PathBuf::from(home);
+    bin_dirs_from(std::env::var_os("HOME"))
+}
+
+/// HOME 값이 비었거나 상대 경로면(작업 폴더 기준 탐색이 되므로) 알려진 폴더를 두지 않는다.
+fn bin_dirs_from(home: Option<OsString>) -> Vec<PathBuf> {
+    match home.map(PathBuf::from) {
+        Some(home) if home.is_absolute() => {
             vec![home.join(".local/bin"), home.join(".npm-global/bin")]
-        })
-        .unwrap_or_default()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// 자식을 새 프로세스 그룹(pgid = 자식 pid)의 리더로 띄워 kill_tree 가 손자까지 한 번에 죽이게 한다.
@@ -29,10 +34,17 @@ pub(super) fn prepare_child(cmd: &mut Command) {
 }
 
 /// std 에 killpg 가 없어 `kill` 명령으로 그룹 전체에 SIGKILL 을 보낸다(libc 새 의존·unsafe 없이).
+/// PATH 조작을 피하려고 `/bin/kill` 이 있으면 그것을 쓴다.
 /// 자식을 아직 거두지 않았으므로 그 pid·pgid 는 재사용되지 않는다.
 pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     let pid = child.id();
-    let group = Command::new("kill")
+    let kill = std::path::Path::new("/bin/kill");
+    let program = if kill.is_file() {
+        kill
+    } else {
+        "kill".as_ref()
+    };
+    let group = Command::new(program)
         .args(["-KILL", "--", &format!("-{pid}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -41,7 +53,7 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     match group {
         Ok(s) if s.success() => log::debug!(target: "platform", "process group killed pgid={pid}"),
         other => {
-            log::warn!(target: "platform", "process group kill failed pgid={pid} result={other:?}, killing child only");
+            log::warn!(target: "platform", "process group kill failed pgid={pid} result={other:?}, killing child only, grandchild processes may remain");
             child.kill()?;
         }
     }
@@ -61,7 +73,10 @@ pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &st
 
 #[cfg(test)]
 mod tests {
-    use crate::platform::{exe_names, kill_tree, known_bin_dirs, prepare_child, write_fake_cli};
+    use super::bin_dirs_from;
+    use crate::platform::{
+        exe_names, kill_tree, known_bin_dirs, prepare_child, spawn_fake_cli, write_fake_cli,
+    };
     use std::io::{BufRead, BufReader};
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
@@ -115,8 +130,10 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("create dir");
         let path = write_fake_cli(&dir, "claude", "echo \"hello $1\"\nexit 3");
 
-        let out = Command::new(&path).arg("x").output().expect("run fake cli");
+        let child = spawn_fake_cli(Command::new(&path).arg("x").stdout(Stdio::piped()));
+        let out = child.and_then(|c| c.wait_with_output());
         std::fs::remove_dir_all(&dir).expect("cleanup");
+        let out = out.expect("run fake cli");
 
         assert_eq!(String::from_utf8_lossy(&out.stdout), "hello x\n");
         assert_eq!(out.status.code(), Some(3));
@@ -129,6 +146,20 @@ mod tests {
         assert_eq!(
             known_bin_dirs(),
             vec![home.join(".local/bin"), home.join(".npm-global/bin")]
+        );
+    }
+
+    #[test]
+    fn bin_dirs_skip_empty_relative_or_missing_home() {
+        for home in [None, Some(""), Some("."), Some("rel/home")] {
+            assert!(bin_dirs_from(home.map(Into::into)).is_empty(), "{home:?}");
+        }
+        assert_eq!(
+            bin_dirs_from(Some("/h".into())),
+            vec![
+                std::path::PathBuf::from("/h/.local/bin"),
+                "/h/.npm-global/bin".into()
+            ]
         );
     }
 }

@@ -17,6 +17,7 @@ impl Provider for Codex {
     fn parse_status(&self, out: &CliOutput, _now: DateTime<Utc>) -> (Login, Plan) {
         let not_logged_in = |s: &str| s.contains("Not logged in");
         let login = match out.code {
+            _ if out.too_large() => Login::CheckFailed,
             Some(0) => Login::LoggedIn,
             Some(1) if not_logged_in(&out.stdout) || not_logged_in(&out.stderr) => Login::LoggedOut,
             _ => Login::CheckFailed,
