@@ -1,0 +1,211 @@
+{
+  "input": {
+    "align": "left",
+    "content": "가나다라마바사아자차카타파하",
+    "family": "Pretendard",
+    "lineHeight": 1.2,
+    "size": 24.0,
+    "weight": 400,
+    "width": 100.0
+  },
+  "layout": {
+    "contentHeight": 115.2,
+    "fallback": false,
+    "lines": [
+      {
+        "baselineY": 22.93,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 0,
+                "id": 1536,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 3,
+                "id": 2712,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 6,
+                "id": 3300,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 9,
+                "id": 4476,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 12,
+              "start": 0
+            },
+            "width": 82.97
+          }
+        ],
+        "textRange": {
+          "end": 12,
+          "start": 0
+        },
+        "width": 82.97,
+        "x": 0.0
+      },
+      {
+        "baselineY": 51.73,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 12,
+                "id": 5064,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 15,
+                "id": 5652,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 18,
+                "id": 6828,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 21,
+                "id": 8004,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 24,
+              "start": 12
+            },
+            "width": 82.97
+          }
+        ],
+        "textRange": {
+          "end": 24,
+          "start": 12
+        },
+        "width": 82.97,
+        "x": 0.0
+      },
+      {
+        "baselineY": 80.53,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 24,
+                "id": 8592,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 27,
+                "id": 9768,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 30,
+                "id": 10356,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 33,
+                "id": 10944,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 36,
+              "start": 24
+            },
+            "width": 82.97
+          }
+        ],
+        "textRange": {
+          "end": 36,
+          "start": 24
+        },
+        "width": 82.97,
+        "x": 0.0
+      },
+      {
+        "baselineY": 109.33,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 36,
+                "id": 11532,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 39,
+                "id": 12120,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 42,
+              "start": 36
+            },
+            "width": 41.48
+          }
+        ],
+        "textRange": {
+          "end": 42,
+          "start": 36
+        },
+        "width": 41.48,
+        "x": 0.0
+      }
+    ]
+  }
+}

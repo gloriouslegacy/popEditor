@@ -1,0 +1,110 @@
+{
+  "input": {
+    "align": "left",
+    "content": "漢字 테스트 😀",
+    "family": "Pretendard",
+    "lineHeight": 1.2,
+    "size": 24.0,
+    "weight": 400,
+    "width": 500.0
+  },
+  "layout": {
+    "contentHeight": 28.8,
+    "fallback": true,
+    "lines": [
+      {
+        "baselineY": 22.93,
+        "runs": [
+          {
+            "font": {
+              "family": "Noto Sans KR",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 0,
+                "id": 21607,
+                "xAdvance": 24.0,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 3,
+                "id": 3955,
+                "xAdvance": 24.0,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 6,
+              "start": 0
+            },
+            "width": 48.0
+          },
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 6,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 7,
+                "id": 11084,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 10,
+                "id": 7332,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 13,
+                "id": 11448,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 16,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 17,
+                "id": 0,
+                "xAdvance": 24.0,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 21,
+              "start": 6
+            },
+            "width": 98.27
+          }
+        ],
+        "textRange": {
+          "end": 21,
+          "start": 0
+        },
+        "width": 146.27,
+        "x": 0.0
+      }
+    ]
+  }
+}

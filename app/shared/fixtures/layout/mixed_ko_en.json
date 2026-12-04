@@ -1,0 +1,323 @@
+{
+  "input": {
+    "align": "left",
+    "content": "Hello 세계, popEditor로 만든 포스터 2026년",
+    "family": "Pretendard",
+    "lineHeight": 1.2,
+    "size": 24.0,
+    "weight": 400,
+    "width": 160.0
+  },
+  "layout": {
+    "contentHeight": 115.2,
+    "fallback": false,
+    "lines": [
+      {
+        "baselineY": 22.93,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 0,
+                "id": 110,
+                "xAdvance": 16.95,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 1,
+                "id": 489,
+                "xAdvance": 13.27,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 2,
+                "id": 605,
+                "xAdvance": 5.23,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 3,
+                "id": 605,
+                "xAdvance": 5.23,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 4,
+                "id": 645,
+                "xAdvance": 13.62,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 5,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 6,
+                "id": 6968,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 9,
+                "id": 1732,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 12,
+                "id": 13146,
+                "xAdvance": 6.15,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 13,
+              "start": 0
+            },
+            "width": 107.94
+          }
+        ],
+        "textRange": {
+          "end": 13,
+          "start": 0
+        },
+        "width": 107.94,
+        "x": 0.0
+      },
+      {
+        "baselineY": 51.73,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 14,
+                "id": 683,
+                "xAdvance": 13.9,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 15,
+                "id": 645,
+                "xAdvance": 13.62,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 16,
+                "id": 683,
+                "xAdvance": 13.9,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 17,
+                "id": 64,
+                "xAdvance": 13.62,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 18,
+                "id": 471,
+                "xAdvance": 14.18,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 19,
+                "id": 570,
+                "xAdvance": 5.23,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 20,
+                "id": 723,
+                "xAdvance": 8.03,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 21,
+                "id": 645,
+                "xAdvance": 13.62,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 22,
+                "id": 692,
+                "xAdvance": 8.39,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 23,
+                "id": 4700,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 26,
+              "start": 14
+            },
+            "width": 125.21
+          }
+        ],
+        "textRange": {
+          "end": 26,
+          "start": 14
+        },
+        "width": 125.21,
+        "x": 0.0
+      },
+      {
+        "baselineY": 80.53,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 27,
+                "id": 5068,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 30,
+                "id": 3808,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 33,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 34,
+                "id": 11756,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 37,
+                "id": 7332,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 40,
+                "id": 11056,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 43,
+              "start": 27
+            },
+            "width": 109.73
+          }
+        ],
+        "textRange": {
+          "end": 43,
+          "start": 27
+        },
+        "width": 109.73,
+        "x": 0.0
+      },
+      {
+        "baselineY": 109.33,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 44,
+                "id": 13003,
+                "xAdvance": 14.09,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 45,
+                "id": 13001,
+                "xAdvance": 14.3,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 46,
+                "id": 13003,
+                "xAdvance": 14.09,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 47,
+                "id": 13007,
+                "xAdvance": 14.72,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 48,
+                "id": 2884,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 51,
+              "start": 44
+            },
+            "width": 77.93
+          }
+        ],
+        "textRange": {
+          "end": 51,
+          "start": 44
+        },
+        "width": 77.93,
+        "x": 0.0
+      }
+    ]
+  }
+}

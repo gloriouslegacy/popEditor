@@ -12,7 +12,23 @@ name = "popeditor_render"
 ttf-parser = "0.25.1"
 # SVG 정리용 XML 파서 — DTD 엔티티 확장·노드 수 상한 내장. MIT OR Apache-2.0
 roxmltree = "0.21.2"
+# 텍스트 셰이핑(HarfBuzz 포팅, render.md R1 layout). ttf-parser 0.25 를 공유. MIT
+rustybuzz = "0.20.1"
+# 줄 나눔 후보 UAX#14(render.md R2). Apache-2.0
+unicode-linebreak = "0.1.5"
+# 긴 어절의 글자(grapheme) 경계(render.md R2). MIT OR Apache-2.0
+unicode-segmentation = "1.13.3"
+# TextLayout 직렬화(fonts_layout 명령·골든). MIT OR Apache-2.0
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
+# 줄바꿈 골든 JSON 비교. MIT OR Apache-2.0
+serde_json = "1"
 # 정리 결과가 렌더 가능한 SVG 인지 테스트에서만 확인한다. Apache-2.0 OR MIT
 usvg = { version = "0.50.0", default-features = false }
+# 렌더 스파이크(E10b, tests/spike_output.rs) — 본체 채택은 단계 6 결정. BSD-3-Clause
+tiny-skia = "0.12.0"
+# 스파이크 PDF(서브셋 임베드·ToUnicode). MIT OR Apache-2.0
+krilla = { version = "0.8.2", default-features = false }
+# 스파이크 PDF 재파싱·텍스트 추출(lopdf 재노출). MIT
+pdf-extract = "0.12.1"

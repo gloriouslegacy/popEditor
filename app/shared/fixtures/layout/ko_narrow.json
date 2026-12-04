@@ -1,0 +1,253 @@
+{
+  "input": {
+    "align": "left",
+    "content": "오늘 하루도 행복한 일만 가득하길 바랍니다",
+    "family": "Pretendard",
+    "lineHeight": 1.2,
+    "size": 24.0,
+    "weight": 400,
+    "width": 150.0
+  },
+  "layout": {
+    "contentHeight": 115.2,
+    "fallback": false,
+    "lines": [
+      {
+        "baselineY": 22.93,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 0,
+                "id": 8228,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 3,
+                "id": 3224,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 6,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 7,
+                "id": 12120,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 10,
+                "id": 4840,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 13,
+                "id": 3524,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 16,
+              "start": 0
+            },
+            "width": 109.73
+          }
+        ],
+        "textRange": {
+          "end": 16,
+          "start": 0
+        },
+        "width": 109.73,
+        "x": 0.0
+      },
+      {
+        "baselineY": 51.73,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 17,
+                "id": 12169,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 20,
+                "id": 5877,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 23,
+                "id": 12124,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 26,
+                "id": 2,
+                "xAdvance": 6.02,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 27,
+                "id": 8572,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 30,
+                "id": 5068,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 33,
+              "start": 17
+            },
+            "width": 109.73
+          }
+        ],
+        "textRange": {
+          "end": 33,
+          "start": 17
+        },
+        "width": 109.73,
+        "x": 0.0
+      },
+      {
+        "baselineY": 80.53,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 34,
+                "id": 1536,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 37,
+                "id": 3805,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 40,
+                "id": 12120,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 43,
+                "id": 2104,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 46,
+              "start": 34
+            },
+            "width": 82.97
+          }
+        ],
+        "textRange": {
+          "end": 46,
+          "start": 34
+        },
+        "width": 82.97,
+        "x": 0.0
+      },
+      {
+        "baselineY": 109.33,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 400
+            },
+            "glyphs": [
+              {
+                "cluster": 47,
+                "id": 5652,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 50,
+                "id": 4493,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 53,
+                "id": 3272,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 56,
+                "id": 3300,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 59,
+              "start": 47
+            },
+            "width": 82.97
+          }
+        ],
+        "textRange": {
+          "end": 59,
+          "start": 47
+        },
+        "width": 82.97,
+        "x": 0.0
+      }
+    ]
+  }
+}

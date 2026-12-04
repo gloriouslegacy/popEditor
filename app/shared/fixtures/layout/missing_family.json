@@ -1,0 +1,62 @@
+{
+  "input": {
+    "align": "left",
+    "content": "가나다",
+    "family": "BrandSans",
+    "lineHeight": 1.2,
+    "size": 24.0,
+    "weight": 600,
+    "width": 300.0
+  },
+  "layout": {
+    "contentHeight": 28.8,
+    "fallback": true,
+    "lines": [
+      {
+        "baselineY": 22.93,
+        "runs": [
+          {
+            "font": {
+              "family": "Pretendard",
+              "weight": 500
+            },
+            "glyphs": [
+              {
+                "cluster": 0,
+                "id": 1536,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 3,
+                "id": 2712,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              },
+              {
+                "cluster": 6,
+                "id": 3300,
+                "xAdvance": 20.74,
+                "xOffset": 0.0,
+                "yOffset": 0.0
+              }
+            ],
+            "textRange": {
+              "end": 9,
+              "start": 0
+            },
+            "width": 62.23
+          }
+        ],
+        "textRange": {
+          "end": 9,
+          "start": 0
+        },
+        "width": 62.23,
+        "x": 0.0
+      }
+    ]
+  }
+}

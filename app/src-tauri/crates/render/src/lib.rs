@@ -2,9 +2,14 @@
 //! 입력은 바이트·구조체만 — tauri·파일·시스템 폰트·시계에 의존하지 않는다.
 
 mod font_info;
+mod layout;
+mod layout_chars;
 mod svg_clean;
 mod svg_css;
 mod svg_limits;
 
 pub use font_info::{font_info, Embedding, FontError, FontInfo};
+pub use layout::{
+    layout, Align, FontKey, FontSet, Glyph, LayoutError, Line, Run, TextInput, TextLayout,
+};
 pub use svg_clean::{svg_clean, SvgError, MAX_SVG_BYTES};

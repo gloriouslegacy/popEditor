@@ -12,6 +12,7 @@
 ## 결정
 
 ### R1 렌더 구조 = "레이아웃은 Rust 한 번, 그리기는 두 번" — 지금 도입(단계 4 첫 발주부터, 크레이트 뼈대는 단계 2) (2026-12-04 사용자 승인: Rust 레이아웃 + SVG 화면 + Rust 출력. tiny-skia·krilla 는 [추정] 유지, 스파이크에서 확인)
+- **스파이크 결과(2026-12-05, E10, Linux)** [실측]: rustybuzz 0.20 + unicode-linebreak + ttf-parser 0.25 조합 막힘 없음(줄바꿈 골든 11건, 커닝 켬, Noto fi 합자 — Pretendard 는 liga 없음). tiny-skia 0.12 로 1080×1920 PNG 33ms(debug). krilla 0.8.2(기본 기능 끔, layout 글리프를 그대로 draw_glyphs)로 CFF OTF → CID Type 0C·Identity-H·서브셋·ToUnicode, 한글·영문·한자 추출 가능, PDF 11KB. 남은 확인: 업로드 TTF(glyf), 작은 글자 힌팅, 화면 SVG 와 진행폭 0.5px 비교(단계 4), release 시간. 주의: krilla 0.x API 변동·MSRV 1.92
 - 새 크레이트 `app/src-tauri/crates/render`(패키지 `popeditor-render`, tauri 의존 없음, core 의존). 입력은 Design + 폰트 바이트 + 이미지 바이트, **파일·시계 I/O 없음**.
   1. `layout`: 텍스트 요소마다 줄 나눔·줄별 기준선 y·줄별 x(정렬 반영)·글꼴 런(대체 폰트 분리)·내용 높이·대체 여부를 계산. 셰이핑 rustybuzz(HarfBuzz 포팅), 글꼴 파싱 ttf-parser 또는 skrifa, 줄 나눔 후보 unicode-linebreak + 한글 맞춤(R2) [추정: 크레이트 조합, 단계 2 하니스에서 확정].
   2. `scene`: Design + 레이아웃 → 그리기 목록(도형 경로·이미지 배치·글리프 런, 모두 캔버스 px 좌표 + 요소 변환 행렬).
