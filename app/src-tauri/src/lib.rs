@@ -38,6 +38,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_version,
             fonts::fonts_list,
+            fonts::fonts_upload,
+            fonts::fonts_delete,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
@@ -53,6 +55,7 @@ pub fn run() {
             if let Some(s) = smoke {
                 s.data_dir_ready(&dir);
             }
+            app.manage(fonts::FontStore::new(&dir));
             app.manage(DataDir(dir));
             Ok(())
         })

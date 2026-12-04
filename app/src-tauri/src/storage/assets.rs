@@ -28,6 +28,10 @@ impl AssetKey {
     pub(crate) fn parse(key: &str) -> Option<Self> {
         popeditor_core::asset_key::is_valid(key).then(|| Self(key.to_owned()))
     }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 /// 컨테이너 폴더 안 자산 파일 경로. 키가 검증돼 있어 폴더 밖으로 나갈 수 없다.
@@ -37,7 +41,6 @@ fn asset_path(dir: &Path, key: &AssetKey) -> PathBuf {
 
 /// `bytes` 를 SHA-256 키로 `dir`(컨테이너의 `assets/`)에 원자적으로 쓴다. 같은 키 파일이 있으면 쓰지 않는다.
 /// ext 는 png·jpg·svg·ttf·otf(jpeg → jpg). 실패 = E_SAVE.
-#[cfg_attr(not(test), expect(dead_code, reason = "E6b·E8 업로드가 호출할 진입점"))]
 pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey, AppError> {
     let ext = if ext == "jpeg" { "jpg" } else { ext };
     let hash: String = Sha256::digest(bytes)

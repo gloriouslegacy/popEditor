@@ -41,6 +41,10 @@ error_codes! {
     Save => "E_SAVE" ["path"],
     UpdateVerify => "E_UPDATE_VERIFY" [],
     UpdateDownload => "E_UPDATE_DOWNLOAD" [],
+    FileType => "E_FILE_TYPE" ["file", "allowed"],
+    FileSize => "E_FILE_SIZE" ["file", "limit"],
+    FileBroken => "E_FILE_BROKEN" ["file"],
+    ReadOnly => "E_READONLY" [],
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).

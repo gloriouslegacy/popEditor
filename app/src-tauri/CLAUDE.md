@@ -5,13 +5,13 @@
 설계: docs/design/baseline.md D3~D6 · docs/design/release.md R2~R8 · docs/design/design-format.md · docs/design/render.md
 
 공개 진입점
-- 명령: `update_check` · `update_install` · `smoke_ready` · `fonts_list` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속, Cargo 버전)
+- 명령: `update_check` · `update_install` · `smoke_ready` · `fonts_list` · `fonts_upload` · `fonts_delete` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속, Cargo 버전)
 - URI 스킴 `popasset://<영역>/<키>`(boot 등록, builtin-fonts → fonts, 그 밖 → storage::resolve). Windows 는 `http://popasset.localhost/<영역>/<키>`. 형식 밖 404·본문 없음
 - `tauri.conf.json`(식별자 `io.github.gloriouslegacy.popeditor`, NSIS currentUser, updater) · `Cargo.toml`(버전 원천) · `resources/fonts/`(내장 폰트 6종 + OFL)
 
 의존
 - 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음
-- 안쪽 → 바깥 금지: error·redact 는 아무것도 import 안 함, storage·update 는 smoke·fonts 를 모름(boot 가 값·fn 포인터 전달). smoke → error·storage
+- 안쪽 → 바깥 금지: error·redact 는 아무것도 import 안 함, storage·update 는 smoke·fonts 를 모름(boot 가 값·fn 포인터·상태 전달). smoke → error·storage
 - 다른 모듈은 `mod.rs` 의 `pub(crate)` 항목만. 기능 모듈끼리 가로 의존은 baseline D3 표에 있는 것만
 - OS 분기는 `platform` 안 `#[cfg]` 로만(다른 모듈에 `cfg(windows)` 금지)
 
@@ -20,6 +20,7 @@
 - 데이터 폴더 생성 실패: 로그 → `platform::fatal_dialog`(E_DATA_DIR) → 종료 코드 1(스모크 모드면 대화상자 없이 표식 후 2)
 - core 검증 enum·MigrateError, render SvgError·FontError 를 E_ 코드로 바꾸는 곳은 앱 명령 경계
 - 파일 쓰기는 storage 의 원자적 쓰기만(tmp 이름 pid-카운터). 자산은 `put_asset`(sha256 키, `AssetKey` 만 경로 조립). 데이터 폴더에 `meta.json {formatVersion:1}`
+- 외부 바이트 입력(업로드)은 경로가 아니라 raw invoke 본문으로 받는다. 무거운 해시·쓰기는 상태 락 밖에서
 - 로그 한 줄: `<RFC3339> <LEVEL> [s=<세션>] [j=<작업>] <target>: <msg>`, 포맷터에서 redact 후 줄바꿈 이스케이프
 - 스모크 환경변수·표식 JSON 필드는 추가만. 스모크 피드 URL 에 비밀값을 넣지 않는다
 

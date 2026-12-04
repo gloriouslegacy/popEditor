@@ -1,9 +1,7 @@
 // storage: 데이터 폴더 배치·생성·원자적 쓰기·meta.json(baseline D5). 파일 쓰기는 모두 write_atomic 을 거친다.
 mod assets;
 
-#[expect(unused_imports, reason = "E6b·E8 업로드가 쓸 진입점")]
-pub(crate) use assets::put_asset;
-pub(crate) use assets::{allowed_ext, asset_response, read_asset, resolve, split_uri};
+pub(crate) use assets::{allowed_ext, asset_response, put_asset, read_asset, resolve, split_uri};
 
 use std::fs;
 use std::io::{self, Write};
