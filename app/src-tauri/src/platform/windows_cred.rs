@@ -19,15 +19,26 @@ fn last_error_unless_not_found() -> Option<io::Error> {
     (e.raw_os_error() != Some(ERROR_NOT_FOUND as i32)).then_some(e)
 }
 
+/// 비밀 사본을 0 으로 덮는다. `write_volatile` 이라 "곧 버려질 버퍼 쓰기"로 보고 최적화가 지우지 않는다.
+fn wipe<T: Copy + Default>(buf: &mut [T]) {
+    for x in buf {
+        // SAFETY: x 는 살아 있는 슬라이스 원소의 유일한 &mut 라 정렬·유효한 쓰기 대상이다.
+        unsafe { std::ptr::write_volatile(x, T::default()) };
+    }
+}
+
 pub(super) fn cred_write(target: &str, secret: &str) -> io::Result<()> {
     let mut blob: Vec<u8> = secret.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let result = write_blob(target, &mut blob);
+    wipe(&mut blob);
+    result
+}
+
+fn write_blob(target: &str, blob: &mut [u8]) -> io::Result<()> {
     if blob.len() > CRED_MAX_CREDENTIAL_BLOB_SIZE as usize {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!(
-                "credential blob too large bytes={} max={CRED_MAX_CREDENTIAL_BLOB_SIZE}",
-                blob.len()
-            ),
+            format!("credential blob too large max={CRED_MAX_CREDENTIAL_BLOB_SIZE}"),
         ));
     }
     let mut name = wide(target);
@@ -81,8 +92,10 @@ fn decode_utf16_le(bytes: &[u8]) -> io::Result<String> {
     if !rest.is_empty() {
         return Err(invalid());
     }
-    let units: Vec<u16> = pairs.iter().map(|&b| u16::from_le_bytes(b)).collect();
-    String::from_utf16(&units).map_err(|_| invalid())
+    let mut units: Vec<u16> = pairs.iter().map(|&b| u16::from_le_bytes(b)).collect();
+    let decoded = String::from_utf16(&units).map_err(|_| invalid());
+    wipe(&mut units);
+    decoded
 }
 
 pub(super) fn cred_delete(target: &str) -> io::Result<()> {
@@ -94,4 +107,40 @@ pub(super) fn cred_delete(target: &str) -> io::Result<()> {
     }
     log::debug!(target: "platform", "credential deleted target={target:?}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::platform::{cred_delete, cred_read, cred_write};
+
+    /// 테스트가 어디서 끝나든(패닉 포함) 실제 자격 증명 관리자에 항목을 남기지 않는다.
+    struct DeleteOnDrop(String);
+
+    impl Drop for DeleteOnDrop {
+        fn drop(&mut self) {
+            if let Err(e) = cred_delete(&self.0) {
+                eprintln!("credential cleanup failed target={:?} err={e}", self.0);
+            }
+        }
+    }
+
+    #[test]
+    fn real_credential_manager_round_trip() {
+        let n = getrandom::u64().expect("random");
+        let guard = DeleteOnDrop(format!("popeditor-test-{n:016x}:k"));
+        let t = guard.0.as_str();
+
+        cred_write(t, "sk-first").expect("write");
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-first"));
+        cred_write(t, "sk-second").expect("overwrite");
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-second"));
+        cred_delete(t).expect("delete");
+        assert_eq!(cred_read(t).expect("read"), None);
+        cred_delete(t).expect("delete missing is ok");
+
+        let err = cred_write(t, &"a".repeat(1281)).expect_err("2562 bytes > 2560");
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+        assert!(!err.to_string().contains("2562"), "{err}");
+        assert_eq!(cred_read(t).expect("read"), None);
+    }
 }

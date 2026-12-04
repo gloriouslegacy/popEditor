@@ -61,8 +61,8 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     child.wait().map(drop)
 }
 
-/// 자격 증명 대역(개발·테스트용): 프로세스 메모리 맵이라 앱을 다시 시작하면 사라진다.
-/// 실제 저장소는 Windows 판(windows_cred.rs)만 있다(V5 전까지).
+/// 자격 증명 대역: 개발·테스트 전용, 프로세스 메모리 맵이라 재시작하면 사라짐 —
+/// 비Windows 배포 대상이 생기면 Unsupported 로 바꿀 것. 실제 저장소는 Windows 판(windows_cred.rs)만 있다.
 static CREDS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
     std::sync::LazyLock::new(Default::default);
 
