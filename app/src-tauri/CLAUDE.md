@@ -1,0 +1,23 @@
+# app/src-tauri — Rust 백엔드
+
+역할: 모든 외부 I/O(데이터 폴더·업데이트·OS·이후 AI CLI·렌더). F1 뼈대 단계 모듈: boot(lib.rs)·error·redact·logging·platform·storage·update·smoke.
+설계: docs/design/baseline.md D3~D6 · docs/design/release.md R2~R8
+
+공개 진입점
+- 명령: `update_check` · `update_install` · `smoke_ready` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`)
+- `tauri.conf.json`(식별자 `io.github.gloriouslegacy.popeditor`, NSIS currentUser, updater) · `Cargo.toml`(버전 원천)
+
+의존
+- 안쪽 → 바깥 금지: error·redact 는 아무것도 import 안 함, storage·update 는 smoke 를 모름(boot 가 값 전달)
+- 다른 모듈은 `mod.rs` 의 `pub(crate)` 항목만. 기능 모듈끼리 가로 의존은 baseline D3 표에 있는 것만
+- OS 분기는 `platform` 안 `#[cfg]` 로만(다른 모듈에 `cfg(windows)` 금지)
+
+규칙
+- 플러그인 등록 순서: single-instance 첫 번째 → log → updater
+- 데이터 폴더 생성 실패: 로그 → `platform::fatal_dialog`(E_DATA_DIR) → 종료 코드 1(스모크 모드면 표식 후 2)
+- 업데이트 오류: 서명 실패 E_UPDATE_VERIFY, 그 밖 내려받기 실패 E_UPDATE_DOWNLOAD
+- 로그 한 줄: `<RFC3339> <LEVEL> [s=<세션>] [j=<작업>] <target>: <msg>`, 포맷터에서 redact 통과
+- 파일 쓰기는 storage 의 원자적 쓰기만. 데이터 폴더에 `meta.json {formatVersion:1}`
+- 스모크 환경변수·표식 JSON 필드는 추가만(삭제·의미 변경 금지)
+
+테스트: `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test`

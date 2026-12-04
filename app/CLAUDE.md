@@ -1,0 +1,24 @@
+# app/ — popEditor Tauri 앱
+
+역할: 화면(React, `src/`)과 백엔드(Rust, `src-tauri/`)를 담는 앱 전체. 레포 루트에는 앱 파일을 두지 않는다.
+설계: docs/design/baseline.md(경계·공통 규칙) · docs/design/release.md(번들·업데이트·CI·스모크)
+
+공개 진입점
+- `npm run tauri dev` 개발 실행 · `npm run tauri build` 설치 파일(서명 키 env 필요, 없으면 `-- --no-bundle`)
+- `shared/messages.ko.json` 오류·안내 문구 단일 원천(키 = 코드, 자리표시 `{name}`) — 문구 추가는 여기만
+- `scripts/smoke.ps1` Windows 스모크(CI 전용)
+
+의존
+- 허용: `src/` ↔ `src-tauri/` 는 Tauri 명령으로만, 둘 다 `shared/` 를 읽기만
+- 금지: `../prototype/` import·복사 import(모양은 손으로 다시 씀), 레포 루트에 새 설정 파일
+
+테스트 명령(이 폴더에서)
+- `npm ci` · `npm run typecheck` · `npm run lint` · `npm test`
+- `cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
+
+규칙
+- 줄 수: TS/TSX·Rust 파일 350, 테스트 500, 함수 50(컴포넌트 80), CSS 300
+- 버전 원천은 `src-tauri/Cargo.toml` 한 곳(개발 중 0.0.1). 올리면 `cargo check` 후 Cargo.lock 함께 커밋
+- `package-lock.json`·`Cargo.lock`·`src-tauri/icons/` 는 커밋한다
+- 화면 문구는 한국어
+- `src/domain/`(F3 이후 생김)은 이 안내 파일을 따른다

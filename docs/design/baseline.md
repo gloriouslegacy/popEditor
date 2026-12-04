@@ -1,0 +1,126 @@
+# baseline 구조 기준선 — 모듈 경계·의존 방향·공통 규칙
+상태: 확정      날짜: 2026-12-04
+
+## 조건
+
+- C1·C8: Tauri 2, 화면 React+TS(표시·편집만), Rust 백엔드(AI CLI 실행·렌더·파일 저장). 서버·포트 없음.
+- C9·V5: 1단계 Windows 만, 이후 Linux·Mac·Android — OS 차이가 Windows 전용 코드로 굳지 않게.
+- V1 출력 형식 / V2 입력 종류 / V3 AI 제공자 / V4 템플릿·프리셋(데이터) 이 늘어난다.
+- Q3 로컬 보존·실패해도 작업 유지, Q4 API 키 가림·키는 화면으로 보내지 않음.
+- 명세 공통: 오류 코드 표, "오류는 화면 메시지와 앱 로그에 함께", 데이터 폴더 = `%APPDATA%\<앱 식별자>`.
+- 외부 I/O: 파일(데이터 폴더·출력 폴더), OS 자격 증명 저장소, 자식 프로세스(AI CLI), 네트워크(업데이트 피드), OS 대화상자, 시계(`{date}`·수정 시각), 난수(내부 ID).
+
+## 결정
+
+### D1 두 쪽과 그 사이 경계 — 지금 도입
+- 화면(`app/src`, React) 은 **표시·입력 검증·편집 상태**만. 파일·프로세스·네트워크·키 접근 금지.
+- 백엔드(`app/src-tauri`, Rust) 가 모든 외부 I/O 를 맡는다.
+- 경계는 **Tauri 명령(invoke) + 이벤트/Channel** 하나뿐. 화면에서 `@tauri-apps/*` 를 import 하는 곳은 `app/src/ipc/` 하나(로그 플러그인 JS 포함).
+- 명령 이름 `<모듈>_<동사>` snake_case(예 `update_check`). 반환 `Result<T, AppError>`, AppError 직렬화 = `{ code, message, params }`.
+- 오래 걸리는 작업(F5~F9)의 진행 보고: 도입 조건 F5 착수 — 작업 ID 를 돌려주고 진행은 `tauri::ipc::Channel` 로(요청별 스트림, 전역 이벤트보다 누수가 적음).
+- 명령·타입 자동 생성(tauri-specta 등): 도입 조건 — 명령 15개 초과 또는 TS/Rust 타입 불일치 결함 1건 발생.
+
+### D2 화면(React) 모듈과 의존 방향 — 지금 도입
+`shell → features → (ipc, ui, domain)`, `ipc → domain`, `ui`·`domain` 은 아무것도 import 하지 않는다(react 제외).
+- `shell/`: 앱 창 껍데기(사이드바·상태줄·알림줄)와 화면 전환 등록표. F1 업데이트 알림줄 포함.
+- `features/<화면>/`: 화면 하나 = 폴더 하나. 다른 feature 는 그 폴더의 `index.ts` 로만 import(내부 파일 직접 참조 금지).
+- `ipc/`: 백엔드 명령 래퍼(타입 붙인 함수). 실패를 로그로 남기는 유일한 지점.
+- `ui/`: 공통 컴포넌트·스타일 토큰·메시지 포맷(`app/shared/messages.ko.json` 소비).
+- `domain/`: TS 도메인 타입(시안·프리셋…, Rust serde 타입의 거울). 도입 조건 F3 착수.
+- 화면 전환은 shell 의 상태 하나(라우터 라이브러리 없음). 도입 조건: 화면 안 하위 경로·뒤로가기 요구가 생기면 react-router.
+- 전역 상태 라이브러리 없음(React state·context). 도입 조건: F8 편집기 상태가 3개 이상 화면에서 공유되면 Zustand 검토.
+- 스타일: 전역 토큰 `ui/tokens.css` + 컴포넌트별 CSS Modules. `prototype/` 은 import 금지 — 모양은 손으로 옮겨 다시 쓴다.
+
+### D3 백엔드(Rust) 모듈과 의존 방향 — 지금 도입(1단계 전체, F1 뼈대 단계는 ★)
+안쪽부터: `domain` ← 기능 모듈 ← `boot`. 기능 모듈은 I/O 를 `storage`·`platform`·`ai` 를 통해서만 한다.
+
+| 모듈 | 역할 | 의존 | 수정되는 때 |
+|---|---|---|---|
+| ★`boot`(lib.rs) | 플러그인·setup·명령 등록 조립 | 전부 | 플러그인·시작 순서·명령 추가 |
+| ★`error` | AppError·코드·메시지 카탈로그 조회 | (없음) | 오류 코드·문구 추가 |
+| ★`redact` | 키 가림 순수 함수 + 비밀값 등록부 | (없음) | 가림 규칙 변경 |
+| ★`logging` | 로그 플러그인 설정·한 줄 형식·세션 ID | redact | 로그 형식·회전 변경 |
+| ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더) | error | OS 추가(V5)·OS API 변경 |
+| ★`storage` | 데이터 폴더 배치·생성·원자적 쓰기·JSON 읽기/쓰기·`meta.json` | error, platform | 폴더 배치·저장 방식 변경 |
+| ★`update` | 업데이트 확인·설치 명령, 오류 → 코드 매핑 | error | 업데이트 정책 변경 |
+| ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error | 스모크 계약 변경 |
+| `domain` | 시안·프리셋·템플릿 타입과 순수 검증·파일명 규칙 | (serde 만) | 도메인 규칙 변경 |
+| `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) | storage, domain | 설정 항목 추가 |
+| `ai` | 제공자 trait + claude·codex·agy 어댑터·기능 표·CLI 실행·오류 분류 | platform, redact, domain | 제공자 추가(V3)·CLI 출력 변화 |
+| `fonts` | 내장·업로드 폰트 목록·검증·저장 | storage, domain | 폰트 규칙 |
+| `presets` | 프리셋 CRUD·로고 | storage, domain | 프리셋 항목(V4) |
+| `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
+| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리·임시 폴더 | storage, domain | 입력 종류 추가 |
+| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, presets, templates, assets, domain | 생성·수정 흐름 |
+| `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
+| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform | 출력 형식 추가 |
+
+- 모듈 안 내부 파일은 `mod.rs` 에서 `pub(crate)` 로 공개한 항목만 쓴다(컴파일러가 내부 직접 참조를 막음).
+- `domain` 은 tauri·파일·프로세스를 import 하지 않는다. 강제 수단: 도입 조건 F3 착수 — `app/src-tauri/crates/core`(워크스페이스 멤버, tauri 의존 없음)로 분리. 지금은 `src-tauri/Cargo.toml` 에 `[workspace]` 만 선언해 target 경로(`app/src-tauri/target`)를 미리 고정한다.
+- 기능 모듈끼리는 `jobs → ai/presets/templates/assets` 외 가로 의존을 두지 않는다. 새 가로 의존은 이 문서에 절을 더한 뒤.
+
+### D4 인터페이스(trait) 위치 — 변경 축·I/O 경계에만
+- `ai::Provider`(V3): 도입 조건 F2 착수 전 확정(C10 실측 뒤). 방향: `capabilities()`·`status(timeout 10s)`·`run(request, progress, cancel)`. 실행 타임아웃 180s(F6), 자동 재시도는 응답 형식 오류 1회만, 제공자 자동 전환 없음, 인증 = 계정 로그인 또는 환경변수 키(명령줄 금지). 측정: 작업 ID·제공자·경과 ms·종료 코드·분류 코드를 로그 한 줄로.
+- CLI 방식/API 방식 교체(C8): `Provider` 구현체 두 종류로. API 방식 구현은 도입 조건: 사용자가 API 방식을 요구하거나 Android 단계.
+- `export::Exporter`(V1), `assets::Importer`(V2): 형식이 이미 4종·3종이라 F9·F5 착수 때 지금 도입.
+- `platform`: trait 아님. 같은 함수 시그니처를 `#[cfg(windows)]`/`#[cfg(not(windows))]` 파일로(한 빌드에 구현체 1개).
+- 그 밖(저장소·설정·프로젝트 등): trait 없음. 도입 조건: 두 번째 구현체가 생기면.
+- 시계·난수: trait 없음. 순수 함수는 `now`·ID 를 인자로 받고, 실제 값은 명령 경계에서 만든다.
+
+### D5 데이터 소유권 — 지금 도입
+- 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`(settings) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움).
+- `meta.json { "formatVersion": 1 }` 을 F1 뼈대의 첫 실행부터 만든다. 저장 JSON 은 파일마다 `"v": 1`. **되돌리기 어려움(저장 데이터 형식)** — 바꿀 때는 읽기 쪽 확장 → 쓰기 전환 → 옛 형식 읽기 제거 순, 이전 버전 롤백 대비로 쓰기 전환 전 `<파일>.bak` 보관.
+- 쓰기는 모두 `<파일>.tmp` 쓰고 rename(원자적). API 키는 데이터 폴더·로그·화면 응답 어디에도 두지 않는다(F2).
+
+### D6 공통 규칙 — 지금 도입
+- **줄 수 상한**(경계 재검토 신호): TS/TSX·Rust 파일 350줄, 테스트 파일 500줄, 함수 50줄(React 컴포넌트 본문 80줄), CSS 300줄. 데이터 JSON 은 제외. Rust 단위 테스트가 길면 `<모듈>/tests.rs` 로 뺀다.
+- **오류·문구 카탈로그**: `app/shared/messages.ko.json` 이 단일 원천(키 = 오류 코드·안내 ID, 값 = 명세 문구, 자리표시 `{name}`). Rust 는 `include_str!`, TS 는 JSON import. 양쪽 테스트가 "모든 코드에 문구가 있다"를 검사.
+- **로그**: `tauri-plugin-log`(Rust `log` + JS 플러그인이 같은 파일). 위치 = OS 로그 폴더(Windows `%LOCALAPPDATA%\<식별자>\logs`, 데이터 폴더 실패와 무관하게 남도록 데이터 폴더 밖). 파일 2MB 회전·5개 보관. 릴리스 Info, 개발 Debug.
+- **로그 한 줄 형식**: `<RFC3339 로컬시각> <LEVEL> [s=<세션ID 8hex>] [j=<작업ID>] <target>: <메시지>` — 세션 ID 는 실행마다, 작업 ID 는 AI·출력 작업에만(F5~). 화면 오류는 `ipc` 래퍼가 명령 이름과 함께 JS 로그로 보낸다.
+- **키 가림**: 로그 포맷터가 모든 줄을 `redact` 에 통과(등록된 비밀값 + 패턴 `sk-…`·`AIza…` 등) → 끝 4자리 외 `*`. 화면으로 가는 오류 메시지(E_CLI 원문 등)도 `error` 가 만들 때 `redact` 를 거친다.
+- **CSP**: F1 뼈대 단계는 번들 자산만 읽으므로 `null`. 도입 조건 F5 착수(외부 SVG·AI 응답이 화면에 들어오기 전) — `default-src 'self'` 기반으로 켜고 스모크로 빈 화면 회귀 확인.
+- **캐시**: 응답 시간(Q1)은 AI 호출이 지배해 캐시로 줄지 않음 → 도입 안 함. 예외 2개를 지금 정함: ① F2 CLI 상태는 시작 때·"다시 확인" 때만 조회해 메모리 보관(무효화 = 다시 확인·인증 방식 변경, 소유 = `ai`). ② 폰트 메트릭 캐시는 렌더 방식 결정 때 위치 결정.
+
+### D7 해당 단계 착수 전 별도 결정(도입 조건)
+- 시안 데이터 형식(요소 스키마·버전 필드) — F3 착수 전(F4·F5·F8·F9·F10 공통).
+- 렌더 방식(편집기 표시와 PNG/PDF 줄바꿈 일치, T9.8) — F8 착수 전, F5 카드 미리보기도 이 결정을 따름.
+- AI 연결 경계(CLI/API, `Provider` 확정) — F2 착수 전, C10 실측 결과 필요.
+
+### D8 자동 검사 — 7종 전부 승인(2026-12-04 사용자), 첫 구현 단계에 설정
+| 검사 | 명령(`app/` 기준) | 잡는 것 |
+|---|---|---|
+| TS 타입 | `npm run typecheck`(tsc --noEmit) | 타입 오류 |
+| ESLint + 의존 방향 | `npm run lint` — typescript-eslint, react-hooks, `no-restricted-imports`(features·ui·domain 의 `@tauri-apps/*` 금지, 다른 feature 내부 경로 금지, `prototype/` 금지) | D2 위반 |
+| 단위 테스트(화면) | `npm test`(Vitest + jsdom + Testing Library) | 화면 상태 |
+| Rust 형식 | `cargo fmt --check` | 형식 |
+| Rust 린트 | `cargo clippy --all-targets -- -D warnings` | 결함 냄새 |
+| Rust 테스트 | `cargo test` | 백엔드 규칙 |
+| Windows 스모크 | `app/scripts/smoke.ps1`(CI) | 설치·실행·첫 화면(release.md) |
+Prettier 는 넣지 않는다(검사 1개 줄임). 도입 조건: 형식 차이 리뷰 지적이 반복되면.
+
+### D9 모듈 안내 파일 — 전체 적용 승인(2026-12-04 사용자), 7개 작성 완료. 스위치는 사용자가 켬(`FABLE_REQUIRE_FOLDER_MD` 켬)
+- 안내 파일 위치: `app/`, `app/src/shell`, `app/src/ipc`, `app/src/ui`, `app/src/features`, `app/src-tauri`, `.github/`. 초안 = `docs/nav-drafts/`.
+- Rust 기능 모듈(`ai`·`export` 등)과 `app/src/domain` 은 폴더를 만드는 발주 전에 architect 가 초안을 추가한다.
+
+## 근거
+
+- C8 이 "React 는 표시·편집만"을 확정했고 F2 완료 기준이 "키 원문이 백엔드가 화면으로 보내는 데이터에 없음"을 요구 → 키·파일·프로세스를 Rust 에 두는 것은 선택이 아니라 조건.
+- 경계를 `ipc/` 한 곳에 모으면 화면 테스트에서 백엔드를 모의하기 쉽고(Vitest), 명령 시그니처 변경이 한 폴더로 모인다.
+- 변경 축별 수정 파일 수(목표): V3 제공자 추가 = `ai/<제공자>.rs` + 기능 표 1줄 + 설정 화면 표시 문구(2모듈) / V1 형식 추가 = `export/<형식>.rs` + 출력 화면 선택지(2모듈) / V2 = `assets/<종류>.rs` + 생성 화면 / V4 = 데이터 파일만 / V5 = `platform/<os>.rs` + 번들 설정.
+- 메시지 카탈로그 공유: E_DATA_DIR 은 화면이 뜨기 전 Rust 대화상자로, 나머지는 화면으로 나가므로 양쪽이 같은 문구를 써야 한다.
+
+## 검토한 대안
+
+| 대안 | 얻는 것 | 잃는 것 | 판정 |
+|---|---|---|---|
+| A. 화면 두껍게(JS 플러그인 fs·updater·shell 로 화면이 I/O 직접) | Rust 코드 적음, 화면 반복 빠름 | 키가 웹뷰에 닿음(F2 완료 기준 위반 위험), fs 권한 범위 설정 복잡, C8 위반 | 기각 |
+| B. Cargo 워크스페이스 + 크레이트 다수(core·ai·export…)를 지금 | 의존 방향 컴파일 강제 | F1 뼈대 단계에 도메인 코드가 없어 빈 크레이트만 늘고 빌드 설정 실패 지점 증가 | 보류 — F3 에 core 1개만 |
+| C. 오류 문구를 TS 에만, Rust 는 코드만 | 카탈로그 1벌·i18n 쉬움 | 화면 전 대화상자(E_DATA_DIR)·로그에 문구 없음 → Rust 에 하드코딩 중복 | 기각(공유 JSON 채택) |
+| D. 로그 `tracing` + tracing-appender | 스팬으로 작업 상관 자연스러움 | JS 로그 연결 명령을 직접 만들어야 함, 설정 늘어남 | 도입 조건: F5 에서 작업 ID 로 상관 추적이 부족하다는 결함이 나오면 |
+| E. 의존 검사에 dependency-cruiser | 그래프 규칙 표현력 | 도구 1개 더 | 기각 — ESLint 규칙으로 충분 |
+
+## 결과
+
+- 영향 모듈: 위 표 ★ 8개가 F1 뼈대 단계 범위(나머지는 이름만, 폴더 만들지 않음).
+- 설정할 검사: D8 중 승인된 것. 줄 수 상한 D6. 로그 형식·세션/작업 ID D6.
+- 명세 "배치" 칸은 구조 확정 후 메인이 1회 보강(F1 → `app/src-tauri` boot·storage·update·smoke, `app/src/shell`).
