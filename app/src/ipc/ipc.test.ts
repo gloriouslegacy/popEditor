@@ -50,10 +50,24 @@ describe("update.install", () => {
     await expect(update.install()).rejects.toMatchObject({ code: "E_UPDATE_DOWNLOAD", params: {} });
   });
 
-  it("AppError 형태가 아닌 reject 는 원래 값을 올리고 unexpected 로 로그를 남긴다", async () => {
-    invokeMock.mockRejectedValueOnce("command update_install not found");
-    await expect(update.install()).rejects.toBe("command update_install not found");
-    expect(logMock).toHaveBeenCalledExactlyOnceWith("update_install unexpected");
+  it.each(["command update_install not found", { code: 1 }, null])(
+    "백엔드 형태가 아닌 reject %o 는 AppError(E_IPC, {cmd}) 로 감싸고 E_IPC 로 로그를 남긴다",
+    async (rejected) => {
+      invokeMock.mockRejectedValueOnce(rejected);
+      const err = await update.install().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({ code: "E_IPC", params: { cmd: "update_install" }, cause: rejected });
+      expect(logMock).toHaveBeenCalledExactlyOnceWith("update_install E_IPC");
+    },
+  );
+
+  it("로그 호출이 실패해도 원래 AppError 를 던지고 처리 안 된 Promise 오류를 남기지 않는다", async () => {
+    const logFailure = Promise.reject(new Error("log down"));
+    const handled = vi.spyOn(logFailure, "catch");
+    logMock.mockReturnValueOnce(logFailure);
+    invokeMock.mockRejectedValueOnce({ code: "E_UPDATE_DOWNLOAD", message: "문구" });
+    await expect(update.install()).rejects.toMatchObject({ code: "E_UPDATE_DOWNLOAD" });
+    expect(handled).toHaveBeenCalledOnce();
   });
 });
 

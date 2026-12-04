@@ -25,6 +25,9 @@
   "E_CLI": "{provider} 오류: {detail}",
   "E_CANCELLED": "취소했습니다",
   "E_PATH_TOO_LONG": "저장 경로가 너무 깁니다. 더 짧은 폴더를 고르세요",
+  "E_IPC": "내부 오류가 발생했습니다 ({cmd})",
   "I_UPDATE_AVAILABLE": "새 버전 {version}",
-  "I_UPDATE_CHECK_FAILED": "업데이트를 확인하지 못했습니다"
+  "I_UPDATE_CHECK_FAILED": "업데이트를 확인하지 못했습니다",
+  "I_PLACEHOLDER": "준비 중",
+  "I_CONN_PENDING": "AI: 확인 전"
 }

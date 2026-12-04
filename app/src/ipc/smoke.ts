@@ -1,4 +1,4 @@
-import { call } from "./index";
+import { call } from "./invoke";
 
 /** R8 표식 `update` 값(v0.1.0 바이너리에 굳는 계약). */
 export type SmokeUpdate = "none" | `available:${string}` | "failed" | "E_UPDATE_VERIFY" | "installing";
