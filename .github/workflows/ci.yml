@@ -1,10 +1,9 @@
 # 검사 + Windows 설치 파일 빌드·무인 설치 스모크·artifact (docs/design/release.md R7)
 name: ci
 
+# 수동 실행 전용(2026-12-04 사용자 결정): CI·빌드는 1단계 완료 때 v0.1.0 직전에 1~2회만 돌린다.
+# 그 전에는 로컬 검사(fmt·clippy·test·typecheck·lint)만. 자동 트리거를 되살리지 않는다.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

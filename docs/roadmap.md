@@ -1,11 +1,13 @@
 # popEditor 로드맵 — 1단계 (Windows)
 
 > 근거: docs/spec/popeditor.md (F1~F11 확정) · docs/design/baseline.md · docs/design/release.md · docs/structure.md
-> 태그·릴리스는 단계 7 에서 v0.1.0 한 번. 그 전에는 CI artifact 만 (2026-12-04 사용자 확정).
+> 태그·릴리스는 단계 7 에서 v0.1.0 한 번 (2026-12-04 사용자 확정).
+> CI·Tauri 빌드는 단계 7 직전 최종 1~2회만. ci.yml 은 수동 실행 전용, 구현 발주는 tauri build 없이 fmt·clippy·test·typecheck·lint 만 (2026-12-04 사용자 결정).
+> 단계 7 직전 보강 후보: updater `requireSignedVersion`(CLI 서명에 버전 기록 여부 확인 뒤), update.rs install 직전 로그 flush.
 
 | 단계 | 묶음 | 완료 기준 | 상태 |
 |---|---|---|---|
-| 1 | F1 뼈대 + CI artifact (D1~D10) | F1 완료 기준 중 T1.1~T1.5 가 Windows CI 에서 녹색, 설치 파일 artifact 업로드. T1.6 은 v0.1.0 다음 릴리스 | 진행 |
+| 1 | F1 뼈대 (D1~D10) | 로컬 검사 통과 + Linux 스모크 T1.1~T1.3·T1.5. Windows CI(T1.1~T1.5)는 단계 7 직전 수동 1~2회로 미룸(2026-12-04 사용자 결정), T1.6 은 v0.1.0 다음 릴리스 | 완료(CI 보류) |
 | 2 | F11·F3 + core 크레이트 분리 (선행: 시안 데이터 형식 결정) | F3·F11 완료 기준 | 대기 |
 | 3 | F2 (선행: C10 실측 → AI 경계 결정) | F2 완료 기준 | 대기 |
 | 4 | F4·F5·F6·F10 | 각 F 완료 기준 | 대기 |
