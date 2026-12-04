@@ -59,4 +59,24 @@ describe("UpdateBar", () => {
     expect(screen.getByRole("button", { name: "지금 재시작" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "나중에" })).toBeEnabled();
   });
+
+  it("실패 후 재시도를 시작하면 이전 오류 문구를 지운다", async () => {
+    installMock.mockRejectedValueOnce(new AppError("E_UPDATE_DOWNLOAD", "update_install E_UPDATE_DOWNLOAD"));
+    installMock.mockReturnValueOnce(new Promise(() => {}));
+    render(<UpdateBar version="0.2.0" />);
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(await screen.findByText("E_UPDATE_DOWNLOAD: 업데이트를 내려받지 못했습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(screen.queryByText("E_UPDATE_DOWNLOAD: 업데이트를 내려받지 못했습니다")).not.toBeInTheDocument();
+    expect(screen.getByText("새 버전 0.2.0 —")).toBeInTheDocument();
+  });
+
+  it("install 이 성공(resolve)하면 앱 재시작까지 두 버튼을 비활성으로 둔다", async () => {
+    installMock.mockResolvedValueOnce(undefined);
+    render(<UpdateBar version="0.2.0" />);
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(installMock).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "지금 재시작" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "나중에" })).toBeDisabled();
+  });
 });
