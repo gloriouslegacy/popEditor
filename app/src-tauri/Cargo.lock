@@ -2777,6 +2777,7 @@ name = "popeditor"
 version = "0.0.1"
 dependencies = [
  "chrono",
+ "getrandom 0.3.4",
  "log",
  "popeditor-core",
  "popeditor-render",

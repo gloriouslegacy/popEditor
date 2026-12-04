@@ -111,9 +111,11 @@ pub fn normalize_preset(p: &mut Preset) {
 }
 
 /// 복제 이름(F3): `<이름> 복사본`, 이미 있으면 `<이름> 복사본 2`, `3`…
-/// 이름 상한(char)을 넘으면 원 이름 끝을 잘라 맞춘다.
+/// 이름 상한(char)을 넘으면 원 이름 끝을 잘라 맞춘다. 비교는 중복 검사와 같이 trim·소문자.
 pub fn copy_name(name: &str, existing: &[&str]) -> String {
     let max = limits().preset_name_max_chars;
+    let key = |s: &str| s.trim().to_lowercase();
+    let taken: Vec<String> = existing.iter().map(|s| key(s)).collect();
     let mut i = 1;
     loop {
         let suffix = if i == 1 {
@@ -123,7 +125,7 @@ pub fn copy_name(name: &str, existing: &[&str]) -> String {
         };
         let keep = max.saturating_sub(suffix.chars().count());
         let candidate: String = name.chars().take(keep).chain(suffix.chars()).collect();
-        if !existing.contains(&candidate.as_str()) {
+        if !taken.contains(&key(&candidate)) {
             return candidate;
         }
         i += 1;
@@ -149,6 +151,15 @@ mod tests {
         assert_eq!(
             copy_name("본관 1F 세로", &existing[1..]),
             "본관 1F 세로 복사본"
+        );
+    }
+
+    #[test]
+    fn t3_5_copy_name_compares_trimmed_case_insensitive() {
+        assert_eq!(copy_name("Hall", &["Hall", "hall 복사본"]), "Hall 복사본 2");
+        assert_eq!(
+            copy_name("Hall", &[" HALL 복사본 2 ", "hall 복사본"]),
+            "Hall 복사본 3"
         );
     }
 

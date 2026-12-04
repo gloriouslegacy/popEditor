@@ -45,6 +45,13 @@ error_codes! {
     FileSize => "E_FILE_SIZE" ["file", "limit"],
     FileBroken => "E_FILE_BROKEN" ["file"],
     ReadOnly => "E_READONLY" [],
+    Required => "E_REQUIRED" ["field"],
+    Range => "E_RANGE" ["field", "min", "max"],
+    TooMany => "E_TOO_MANY" ["field", "n"],
+    Format => "E_FORMAT" ["field", "example"],
+    DupName => "E_DUP_NAME" [],
+    Token => "E_TOKEN" ["token"],
+    Filename => "E_FILENAME" [],
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).

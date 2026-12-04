@@ -3,6 +3,7 @@ mod error;
 mod fonts;
 mod logging;
 mod platform;
+mod presets;
 mod redact;
 mod smoke;
 mod storage;
@@ -40,6 +41,12 @@ pub fn run() {
             fonts::fonts_list,
             fonts::fonts_upload,
             fonts::fonts_delete,
+            presets::presets_list,
+            presets::presets_get,
+            presets::presets_save,
+            presets::presets_duplicate,
+            presets::presets_delete,
+            presets::presets_validate,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
@@ -56,6 +63,7 @@ pub fn run() {
                 s.data_dir_ready(&dir);
             }
             app.manage(fonts::FontStore::new(&dir));
+            app.manage(presets::PresetStore::new(&dir));
             app.manage(DataDir(dir));
             Ok(())
         })

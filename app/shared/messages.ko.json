@@ -26,6 +26,8 @@
   "E_CANCELLED": "취소했습니다",
   "E_PATH_TOO_LONG": "저장 경로가 너무 깁니다. 더 짧은 폴더를 고르세요",
   "E_IPC": "내부 오류가 발생했습니다 ({cmd})",
+  "W_TILE_UNEVEN": "타일 크기가 고르지 않습니다(나머지 px 는 마지막 열·행에 더함)",
+  "W_PDF_PAGE_TOO_LARGE": "PDF 페이지가 너무 큽니다. DPI 를 {dpi} 이상으로 올리세요",
   "I_UPDATE_AVAILABLE": "새 버전 {version} —",
   "I_UPDATE_CHECK_FAILED": "업데이트를 확인하지 못했습니다",
   "I_PLACEHOLDER": "준비 중",
