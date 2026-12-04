@@ -46,7 +46,7 @@
 | ★`update` | 업데이트 확인·설치 명령, 오류 → 코드 매핑 | error | 업데이트 정책 변경 |
 | ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error, storage(write_atomic — 2026-12-04 D9a 반영) | 스모크 계약 변경 |
 | `domain` | 시안·프리셋·템플릿 타입과 순수 검증·파일명 규칙 | (serde 만) | 도메인 규칙 변경 |
-| `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) | storage, domain | 설정 항목 추가 |
+| `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) + `settings_*` 명령(F2 상태 조회·키 저장은 ai 경유) | storage, ai, domain (ai 는 2026-12-05 사용자 확정) | 설정 항목 추가 |
 | `ai` | 제공자 trait + claude·codex·agy 어댑터·기능 표·CLI 실행·오류 분류 | platform, redact, domain | 제공자 추가(V3)·CLI 출력 변화 |
 | `fonts` | 내장·업로드 폰트 목록·검증·저장·폰트 메모리 캐시·`fonts_layout` | storage, domain, render | 폰트 규칙 |
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |

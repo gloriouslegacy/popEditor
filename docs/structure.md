@@ -30,7 +30,7 @@
 - ★`smoke` — 스모크 모드 설정·표식 파일 · 의존: error
 - `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·마이그레이션(F3, design-format.md, 초안) · 의존: serde(+dev ts-rs)
 - `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
-- `settings` — settings.json(F2·F9) · 의존: storage, domain
+- `settings` — settings.json(F2·F9)·`settings_*` 명령 · 의존: storage, ai, domain
 - `ai` — Provider trait·claude/codex/agy·기능 표·CLI 실행·오류 분류(F2·F5~F7) · 의존: platform, redact, domain
 - `fonts` — 폰트 목록·업로드·폰트 바이트 메모리 캐시(F11) · 의존: storage, domain, render(font_info)
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
