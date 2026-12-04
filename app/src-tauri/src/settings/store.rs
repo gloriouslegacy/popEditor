@@ -19,6 +19,8 @@ const CORRUPT_FILE: &str = "settings.json.corrupt";
 const FORMAT_VERSION: u64 = 1;
 /// 이보다 큰 파일은 해석하지 않고 손상 취급.
 const MAX_FILE_BYTES: u64 = 64 * 1024;
+/// 손상 사유 상한(문자). serde 오류에 섞인 파일 내용이 로그에 길게 남지 않도록.
+const MAX_REASON_CHARS: usize = 200;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,32 +77,35 @@ fn read_capped(path: &Path) -> io::Result<Vec<u8>> {
 
 fn parse(bytes: &[u8]) -> Result<Prefs, Unreadable> {
     if bytes.len() as u64 > MAX_FILE_BYTES {
-        return Err(Unreadable::Corrupt(format!(
-            "larger than {MAX_FILE_BYTES} bytes"
-        )));
+        return Err(corrupt(format!("larger than {MAX_FILE_BYTES} bytes")));
     }
-    let corrupt = |e: serde_json::Error| Unreadable::Corrupt(e.to_string());
+    let serde_err = |e: serde_json::Error| corrupt(e.to_string());
     match serde_json::from_slice::<Version>(bytes)
-        .map_err(corrupt)?
+        .map_err(serde_err)?
         .format_version
     {
         FORMAT_VERSION => {}
         v if v > FORMAT_VERSION => return Err(Unreadable::Newer(v)),
-        v => return Err(Unreadable::Corrupt(format!("formatVersion={v}"))),
+        v => return Err(corrupt(format!("formatVersion={v}"))),
     }
-    let file: SettingsFile<Prefs> = serde_json::from_slice(bytes).map_err(corrupt)?;
+    let file: SettingsFile<Prefs> = serde_json::from_slice(bytes).map_err(serde_err)?;
     Ok(file.ai)
+}
+
+/// 사유를 MAX_REASON_CHARS 문자에서 자른다(char 단위라 경계 안전).
+fn corrupt(reason: String) -> Unreadable {
+    Unreadable::Corrupt(reason.chars().take(MAX_REASON_CHARS).collect())
 }
 
 /// 손상 원본을 CORRUPT_FILE 로 옮긴다. 성공 = 저장 가능. 실패면 원본을 지키려고 저장 불가.
 fn backup(dir: &Path, err: &str) -> bool {
     match fs::rename(dir.join(FILE), dir.join(CORRUPT_FILE)) {
         Ok(()) => {
-            log::warn!(target: "settings", "settings corrupt, using defaults, original moved path={CORRUPT_FILE} err={err}");
+            log::warn!(target: "settings", "settings corrupt, using defaults, original moved path={CORRUPT_FILE} err={err:?}");
             true
         }
         Err(e) => {
-            log::warn!(target: "settings", "settings corrupt and backup failed, using defaults, saving disabled path={FILE} err={err} backup_kind={:?} backup_err={e}", e.kind());
+            log::warn!(target: "settings", "settings corrupt and backup failed, using defaults, saving disabled path={FILE} err={err:?} backup_kind={:?} backup_err={e}", e.kind());
             false
         }
     }
@@ -115,18 +120,27 @@ pub(super) fn write(dir: &Path, prefs: &Prefs) -> Result<(), AppError> {
     let json = serde_json::to_vec(&file).expect("Prefs serializes to JSON (string keys only)");
     storage::write_atomic(&dir.join(FILE), &json).map_err(|e| {
         log::error!(target: "settings", "settings write failed path={FILE} kind={:?} err={e}", e.kind());
-        save_error(dir)
+        save_error()
     })
 }
 
-pub(super) fn save_error(dir: &Path) -> AppError {
-    let path = dir.join(FILE).display().to_string();
-    AppError::new(ErrorCode::Save, &[("path", &path)])
+/// 오류 params 의 path 는 데이터 폴더 기준 상대 이름만(절대 경로는 로그에만).
+pub(super) fn save_error() -> AppError {
+    AppError::new(ErrorCode::Save, &[("path", FILE)])
+}
+
+/// 알려진 제공자 id(기본 순서).
+fn known_ids() -> Vec<&'static str> {
+    ai::PROVIDERS.iter().map(|p| p.spec().id).collect()
+}
+
+pub(super) fn is_known(id: &str) -> bool {
+    known_ids().contains(&id)
 }
 
 /// 모르는 id 버림·중복 제거·빠진 id 는 기본 순서대로 뒤에 붙임. auth 는 알려진 id 마다 하나(빠지면 account).
 pub(super) fn normalize(prefs: Prefs) -> Prefs {
-    let known: Vec<&str> = ai::PROVIDERS.iter().map(|p| p.spec().id).collect();
+    let known = known_ids();
     let mut order: Vec<String> = Vec::with_capacity(known.len());
     for id in prefs
         .order
@@ -271,7 +285,7 @@ mod tests {
         let store = SettingsStore::load(&tmp.0);
         assert_eq!(store.get(), defaults());
         let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
-        assert_eq!(err, save_error(&tmp.0));
+        assert_eq!(err, save_error());
         assert_eq!(store.get(), defaults());
         assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
         assert!(!tmp.0.join(CORRUPT_FILE).exists());
@@ -289,13 +303,75 @@ mod tests {
         let err = store
             .set_auth("claude", AuthMode::ApiKey)
             .expect_err("must fail");
-        assert_eq!(err, save_error(&dir));
+        // params 는 데이터 폴더 기준 상대 이름만(절대 경로 없음).
+        let expected = AppError::new(ErrorCode::Save, &[("path", "settings.json")]);
+        assert_eq!(err, expected);
+        assert!(!err.to_string().contains(&*dir.to_string_lossy()), "{err}");
         assert_eq!(err.to_string().split(':').next(), Some("E_SAVE"));
         assert_eq!(store.get(), before);
     }
 
+    /// 값이 이전과 같으면 쓰지 않는다(폴더를 지워도 실패하지 않음).
     #[test]
-    fn oversized_input_is_e_format_and_not_saved() {
+    fn unchanged_value_skips_write() {
+        let tmp = TempDir::new("unchanged");
+        let dir = tmp.0.join("data");
+        fs::create_dir(&dir).unwrap();
+        let store = SettingsStore::load(&dir);
+        store.set_auth("claude", AuthMode::ApiKey).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        store
+            .set_auth("claude", AuthMode::ApiKey)
+            .expect("no write");
+        store
+            .set_order(ids(&["claude", "codex"]))
+            .expect("no write");
+    }
+
+    /// 칸 하나 빠진 v1 파일은 손상이 아니라 정규화로 채운다.
+    #[test]
+    fn missing_field_is_filled_not_corrupt() {
+        let cases = [
+            ("noauth", r#"{"formatVersion":1,"ai":{"order":["codex"]}}"#),
+            (
+                "noorder",
+                r#"{"formatVersion":1,"ai":{"auth":{"agy":"apiKey"}}}"#,
+            ),
+        ];
+        let expected = [
+            prefs(&["codex", "claude", "agy"], &[]),
+            prefs(&["claude", "codex", "agy"], &["agy"]),
+        ];
+        for ((name, raw), want) in cases.into_iter().zip(expected) {
+            let tmp = TempDir::new(&format!("missing-{name}"));
+            fs::write(tmp.0.join(FILE), raw).unwrap();
+            assert_eq!(SettingsStore::load(&tmp.0).get(), want, "{name}");
+            assert!(!tmp.0.join(CORRUPT_FILE).exists(), "{name}");
+        }
+    }
+
+    /// 읽을 수 없는 자리(디렉터리) → 기본값, 원본을 지키려고 저장 거부(E_SAVE).
+    #[test]
+    fn unreadable_path_is_read_only_defaults() {
+        let tmp = TempDir::new("unreadable");
+        fs::create_dir(tmp.0.join(FILE)).unwrap();
+        let store = SettingsStore::load(&tmp.0);
+        assert_eq!(store.get(), defaults());
+        let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
+        assert_eq!(err, save_error());
+        assert!(tmp.0.join(FILE).is_dir());
+    }
+
+    #[test]
+    fn corrupt_reason_is_capped_on_char_boundary() {
+        let Unreadable::Corrupt(reason) = corrupt("가".repeat(300)) else {
+            panic!("corrupt");
+        };
+        assert_eq!(reason.chars().count(), MAX_REASON_CHARS);
+    }
+
+    #[test]
+    fn invalid_input_is_e_format_and_not_saved() {
         let tmp = TempDir::new("input");
         let store = SettingsStore::load(&tmp.0);
         let long = "a".repeat(33);
@@ -309,13 +385,15 @@ mod tests {
         let id_err = AppError::new(ErrorCode::Format, &[("field", "id"), ("example", "claude")]);
         assert_eq!(store.set_order(vec!["claude".into(); 17]), Err(order_err));
         assert_eq!(store.set_order(vec![long.clone()]), Err(id_err.clone()));
-        assert_eq!(store.set_auth(&long, AuthMode::ApiKey), Err(id_err));
+        assert_eq!(store.set_auth(&long, AuthMode::ApiKey), Err(id_err.clone()));
+        // 모르는 id 는 정규화로 버리지 않고 거부한다(파일을 쓰지 않음).
+        assert_eq!(store.set_order(ids(&["agy", "x"])), Err(id_err.clone()));
+        assert_eq!(store.set_auth("x", AuthMode::ApiKey), Err(id_err));
+        assert!(!tmp.0.join(FILE).exists());
+        assert_eq!(store.get(), defaults());
         store
-            .set_order(vec!["claude".into(); 16])
+            .set_order(vec!["codex".into(); 16])
             .expect("16 is allowed");
-        store
-            .set_auth(&"b".repeat(32), AuthMode::ApiKey)
-            .expect("32 is allowed");
     }
 
     /// 파일에는 인증 방식 값 `apiKey` 말고 키 관련 칸·값이 없다.
