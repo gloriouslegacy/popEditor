@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { error as logError } from "@tauri-apps/plugin-log";
-import { AppError, app, smoke, update } from "./index";
+import { AppError, app, fonts, smoke, update } from "./index";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
@@ -76,6 +76,30 @@ describe("smoke.ready", () => {
     invokeMock.mockResolvedValueOnce(undefined);
     await smoke.ready({ screen: "home", update: "available:1.2.3" });
     expect(invokeMock).toHaveBeenCalledWith("smoke_ready", { screen: "home", update: "available:1.2.3" });
+  });
+});
+
+describe("fonts.list", () => {
+  it("T11.1 내장 2종 목록을 그대로 돌려준다", async () => {
+    const families = [
+      {
+        family: "Pretendard",
+        weights: [400, 500, 700, 900],
+        source: "builtin",
+        files: [{ weight: 400, asset: "builtin-fonts/Pretendard-Regular.otf" }],
+      },
+      { family: "Noto Sans KR", weights: [400, 700], source: "builtin", files: [] },
+    ];
+    invokeMock.mockResolvedValueOnce(families);
+    await expect(fonts.list()).resolves.toEqual(families);
+    expect(invokeMock).toHaveBeenCalledWith("fonts_list", undefined);
+    expect(logMock).not.toHaveBeenCalled();
+  });
+
+  it("명령이 없으면 AppError(E_IPC) 로 던지고 로그를 남긴다", async () => {
+    invokeMock.mockRejectedValueOnce("command fonts_list not found");
+    await expect(fonts.list()).rejects.toMatchObject({ code: "E_IPC", params: { cmd: "fonts_list" } });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("fonts_list E_IPC");
   });
 });
 

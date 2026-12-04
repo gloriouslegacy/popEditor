@@ -1,5 +1,6 @@
 // boot: 플러그인·setup·명령 등록 조립(baseline D3). 플러그인 순서: single-instance → log → updater(D6).
 mod error;
+mod fonts;
 mod logging;
 mod platform;
 mod redact;
@@ -28,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             app_version,
+            fonts::fonts_list,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
