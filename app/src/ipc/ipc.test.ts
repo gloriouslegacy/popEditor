@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { error as logError } from "@tauri-apps/plugin-log";
+import { AppError, app, smoke, update } from "./index";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
+
+const invokeMock = vi.mocked(invoke);
+const logMock = vi.mocked(logError);
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  logMock.mockClear();
+});
+
+describe("update.check", () => {
+  it.each([
+    [{ status: "none" }],
+    [{ status: "available", version: "1.2.3" }],
+    [{ status: "failed" }],
+  ])("백엔드 결과 %o 를 그대로 돌려준다", async (result) => {
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(update.check()).resolves.toEqual(result);
+    expect(invokeMock).toHaveBeenCalledWith("update_check", undefined);
+    expect(logMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("update.install", () => {
+  it("성공하면 resolve 하고 로그를 남기지 않는다", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+    await expect(update.install()).resolves.toBeUndefined();
+    expect(invokeMock).toHaveBeenCalledWith("update_install", undefined);
+    expect(logMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["E_UPDATE_VERIFY", "E_UPDATE_DOWNLOAD"])("%s reject 를 AppError 로 던지고 명령·코드를 로그로 남긴다", async (code) => {
+    const rejected = { code, message: "문구", params: { k: "v" } };
+    invokeMock.mockRejectedValueOnce(rejected);
+    const err = await update.install().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).toMatchObject({ code, message: "문구", params: { k: "v" }, cause: rejected });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith(`update_install ${code}`);
+  });
+
+  it("params 가 없는 reject 는 빈 params 로 감싼다", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "E_UPDATE_DOWNLOAD", message: "문구" });
+    await expect(update.install()).rejects.toMatchObject({ code: "E_UPDATE_DOWNLOAD", params: {} });
+  });
+
+  it("AppError 형태가 아닌 reject 는 원래 값을 올리고 unexpected 로 로그를 남긴다", async () => {
+    invokeMock.mockRejectedValueOnce("command update_install not found");
+    await expect(update.install()).rejects.toBe("command update_install not found");
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("update_install unexpected");
+  });
+});
+
+describe("smoke.ready", () => {
+  it("screen·update 인자를 그대로 넘긴다", async () => {
+    invokeMock.mockResolvedValueOnce(undefined);
+    await smoke.ready({ screen: "home", update: "available:1.2.3" });
+    expect(invokeMock).toHaveBeenCalledWith("smoke_ready", { screen: "home", update: "available:1.2.3" });
+  });
+});
+
+describe("app.version", () => {
+  it("app_version 결과를 돌려준다", async () => {
+    invokeMock.mockResolvedValueOnce("0.0.1");
+    await expect(app.version()).resolves.toBe("0.0.1");
+    expect(invokeMock).toHaveBeenCalledWith("app_version", undefined);
+  });
+});
