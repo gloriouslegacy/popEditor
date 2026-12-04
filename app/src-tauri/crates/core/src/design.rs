@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// 시안 한 장. `elements` 의 배열 순서가 겹침 순서(0 = 맨 아래).
+/// 모르는 필드는 읽을 때 무시되고 다시 쓸 때 사라진다 — 같은 v 에서 필드 추가는 F6 규칙.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Design {
     /// 형식 버전(F6). 없으면 역직렬화 실패.
@@ -181,5 +182,13 @@ mod tests {
         json.as_object_mut().unwrap().remove("v");
         let err = serde_json::from_value::<Design>(json).unwrap_err();
         assert!(err.to_string().contains("`v`"), "{err}");
+    }
+
+    #[test]
+    fn integer_rotation_is_read() {
+        let mut json = basic();
+        json["elements"][0]["rotation"] = Value::from(0);
+        let design: Design = serde_json::from_value(json).unwrap();
+        assert_eq!(design.elements[0].rotation, 0.0);
     }
 }
