@@ -17,7 +17,7 @@ interface Props {
   items: Summary[] | null;
   /** null = 선택 없음, "" = 새 프리셋 편집. */
   selected: string | null;
-  /** 요청 중이면 추가·복제·삭제(확인 포함)를 막는다. */
+  /** 요청·저장 중이면 항목 선택·추가·복제·삭제(확인 포함)를 막는다. */
   busy: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
@@ -51,6 +51,7 @@ export function PresetList({ title, items, selected, busy, onSelect, onAdd, onDu
             key={p.id}
             className={`${styles.item} ${p.id === selected ? styles.sel : ""}`}
             aria-pressed={p.id === selected}
+            disabled={busy}
             onClick={() => select(p.id)}
           >
             {format("L_PRESET_ROW", { name: p.name, w: p.w, h: p.h, orient: format(ORIENT_KEY[p.orientation]) })}

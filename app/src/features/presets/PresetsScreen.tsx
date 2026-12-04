@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppError, presets } from "../../ipc";
-import { format, formatError } from "../../ui/messages";
+import { formatError } from "../../ui/messages";
+import { PresetForm } from "./PresetForm";
 import { PresetList } from "./PresetList";
 import styles from "./PresetList.module.css";
 
@@ -11,12 +12,15 @@ export function PresetsScreen({ title }: { title: string }) {
   const [error, setError] = useState<string | null>(null);
   // 요청(목록 읽기·복제·삭제) 중 true: 버튼을 막아 같은 요청이 겹치지 않게 한다.
   const [busy, setBusy] = useState(true);
+  // 폼 저장 중 true: 목록 조작(선택·추가·복제·삭제)을 막아 저장과 겹치지 않게 한다.
+  const [saving, setSaving] = useState(false);
 
   const reload = useCallback(
     () =>
       presets.list().then((list) => {
         setItems(list);
         setError(null);
+        return list;
       }),
     [],
   );
@@ -33,8 +37,10 @@ export function PresetsScreen({ title }: { title: string }) {
       .finally(() => setBusy(false));
   };
 
+  // 처음 열 때 목록 첫 항목을 고른다(목업 동작, 메인 결정).
   useEffect(() => {
     reload()
+      .then((list) => setSelected((s) => s ?? list[0]?.id ?? null))
       .catch(fail)
       .finally(() => setBusy(false));
   }, [reload, fail]);
@@ -53,6 +59,7 @@ export function PresetsScreen({ title }: { title: string }) {
         .then(() => setSelected(null))
         .then(reload),
     );
+  const saved = (id: string) => run(() => reload().then(() => setSelected(id)));
 
   return (
     <div className={styles.wrap}>
@@ -60,7 +67,7 @@ export function PresetsScreen({ title }: { title: string }) {
         title={title}
         items={items}
         selected={selected}
-        busy={busy}
+        busy={busy || saving}
         onSelect={setSelected}
         onAdd={() => setSelected("")}
         onDuplicate={duplicate}
@@ -72,8 +79,9 @@ export function PresetsScreen({ title }: { title: string }) {
             {error}
           </p>
         )}
-        {/* 임시 편집 자리: E9b 에서 PresetForm 으로 교체. */}
-        <p data-testid="editor">{selected === "" ? format("L_PRESET_NEW") : items?.find((p) => p.id === selected)?.name}</p>
+        {selected !== null && (
+          <PresetForm key={selected} id={selected} onSaved={saved} onError={fail} onSaving={setSaving} disabled={busy} />
+        )}
       </section>
     </div>
   );

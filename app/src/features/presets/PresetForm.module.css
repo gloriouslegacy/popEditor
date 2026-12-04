@@ -1,0 +1,123 @@
+/* 모양은 prototype/presets.html .field·.chips·.chip·.foot 을 손으로 옮김(D2), 값은 tokens.css 변수. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.section {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.heading {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.input {
+  min-width: 90px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.err {
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.on {
+  border-color: var(--acc);
+}
+
+.note {
+  min-height: 1em;
+  margin: 0;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.errors,
+.warnings {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.errors {
+  color: var(--bad);
+}
+
+.warnings {
+  color: var(--warn);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.save {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--acc);
+  border-radius: var(--radius);
+  background: var(--acc);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
