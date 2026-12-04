@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor 목업 — S1 프리셋</title>
+<!--
+  버리는 GUI 목업. S1 프리셋 관리: 목록 + 편집 폼(탭 4개). 저장·복제·삭제는 목록만 바꾸는 가짜 동작.
+-->
+<style>
+  :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#e6e8ee; --dim:#9aa1b1; --acc:#4f8cff; --ok:#38c172; --warn:#f0b429; --bad:#ef5350; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .top { display:flex; align-items:center; gap:4px; height:52px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .top .logo { font-weight:700; margin-right:16px; }
+  .top a { color:var(--dim); text-decoration:none; padding:6px 10px; border-radius:6px; }
+  .top a:hover, .top a.on { color:var(--text); background:#272b34; }
+  .top .sp { flex:1; }
+  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); }
+  .badge.ok { color:var(--ok) !important; } .badge.key { color:var(--warn) !important; } .badge.off { color:var(--bad) !important; }
+  main { max-width:1280px; margin:0 auto; padding:24px 20px; }
+  .btn { background:#2a2f3a; color:var(--text); border:1px solid var(--line); padding:7px 14px; border-radius:6px; cursor:pointer; font:inherit; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .btn.danger { color:var(--bad); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#2a2f3a; color:var(--dim); }
+  input, select, textarea { background:#111318; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font:inherit; }
+
+  .wrap { display:grid; grid-template-columns:280px 1fr; gap:18px; }
+  .list .item { padding:10px 12px; border-radius:8px; cursor:pointer; border:1px solid transparent; margin-bottom:6px; }
+  .list .item:hover { background:#232731; }
+  .list .item.sel { border-color:var(--acc); background:#1a2233; }
+  .list .item small { display:block; color:var(--dim); }
+  .head { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .head input { flex:1; font-size:16px; font-weight:600; }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:16px; }
+  .tabs button { background:none; border:none; color:var(--dim); padding:9px 14px; cursor:pointer; font:inherit; border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--acc); }
+  .pane { display:none; } .pane.on { display:block; }
+  .field { display:grid; grid-template-columns:160px 1fr; gap:10px; align-items:center; margin-bottom:12px; }
+  .field > label { color:var(--dim); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { padding:8px 12px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  .chip.sel { border-color:var(--acc); background:#1a2233; }
+  .chip small { display:block; color:var(--dim); font-size:11px; }
+  .ratio { display:flex; align-items:center; gap:14px; margin-top:10px; }
+  .ratio .box { background:#2a2f3a; border:1px dashed var(--dim); display:grid; }
+  .ratio .box div { border:1px dashed #555c6b; }
+  .drop { border:1px dashed var(--line); border-radius:8px; padding:16px; text-align:center; color:var(--dim); }
+  .swatch { width:34px; height:34px; border-radius:6px; border:1px solid var(--line); display:inline-block; }
+  .safe { position:relative; width:150px; height:266px; background:#2a2f3a; border-radius:4px; }
+  .safe .in { position:absolute; inset:16px; border:1px dashed var(--warn); }
+  .safe .logo { position:absolute; width:40px; height:14px; background:var(--acc); }
+  .disabled { opacity:.45; }
+  .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#2a2f3a; border:1px solid var(--line); padding:10px 18px; border-radius:8px; display:none; }
+</style>
+</head>
+<body>
+<nav class="top">
+  <span class="logo">popEditor</span>
+  <a href="index.html">홈</a>
+  <a href="presets.html" class="on">S1 프리셋</a>
+  <a href="generate.html">S2 시안 생성</a>
+  <a href="editor.html">S3·S4 편집</a>
+  <a href="export.html">S5 출력</a>
+  <span class="sp"></span>
+  <a id="connBadge" class="badge ok" href="index.html#settings">● 구독 로그인됨</a>
+</nav>
+
+<main>
+  <div class="wrap">
+    <div class="card list">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b>프리셋</b><button class="btn" id="add">+ 새 프리셋</button></div>
+      <div id="items"></div>
+    </div>
+
+    <div class="card">
+      <div class="head"><input id="pname" value=""><span class="tag">S1</span></div>
+      <div class="tabs">
+        <button class="on" data-t="res">해상도·방향</button>
+        <button data-t="out">출력</button>
+        <button data-t="brand">브랜드 킷</button>
+        <button data-t="safe">안전 여백·배치 규칙</button>
+      </div>
+
+      <div class="pane on" id="res">
+        <div class="chips" id="resChips">
+          <div class="chip" data-w="1080" data-h="1920">1080×1920<small>세로 DID</small></div>
+          <div class="chip" data-w="1920" data-h="1080">1920×1080<small>가로 FHD</small></div>
+          <div class="chip" data-w="3840" data-h="2160">3840×2160<small>가로 4K</small></div>
+          <div class="chip" data-w="3840" data-h="2160" data-wall="1">비디오월 2×2<small>1920×1080 × 4면</small></div>
+          <div class="chip" data-custom="1">직접 입력<small>너비 × 높이</small></div>
+        </div>
+        <div class="field" style="margin-top:16px"><label>크기 (px)</label><div><input id="w" size="6"> × <input id="h" size="6"></div></div>
+        <div class="field"><label>방향</label><div id="orient" style="color:var(--dim)"></div></div>
+        <div class="ratio"><div class="box" id="rbox"></div><span id="rinfo" style="color:var(--dim)"></span></div>
+      </div>
+
+      <div class="pane" id="out">
+        <div class="field"><label>기본 형식</label><div class="chips">
+          <label class="chip"><input type="checkbox" checked> PNG</label>
+          <label class="chip"><input type="checkbox"> JPG</label>
+          <label class="chip"><input type="checkbox" checked> PDF</label>
+          <label class="chip"><input type="checkbox"> .ai <small>PDF 호환</small></label>
+        </div></div>
+        <div class="field"><label>DPI</label><select><option>72 (화면)</option><option selected>150</option><option>300</option></select></div>
+        <div class="field"><label>색공간</label><div><span class="chip sel">sRGB (고정)</span> <span class="chip disabled">CMYK <span class="tag">차후</span></span></div></div>
+        <div class="field"><label>파일명 규칙</label><div><input id="fname" style="width:100%" value="{프리셋}_{프로젝트}_{날짜}_{번호}"><div id="fprev" style="color:var(--dim);font-size:12px;margin-top:4px"></div></div></div>
+      </div>
+
+      <div class="pane" id="brand">
+        <div class="field"><label>로고</label><div class="drop">로고 파일을 끌어다 놓거나 클릭해 업로드 (PNG·SVG)<br><small>현재: logo_dept_white.svg (가짜)</small></div></div>
+        <div class="field"><label>색 팔레트</label><div>
+          <span class="swatch" style="background:#c8102e"></span>
+          <span class="swatch" style="background:#1b1b1b"></span>
+          <span class="swatch" style="background:#f5efe6"></span>
+          <span class="swatch" style="background:#b08d57"></span>
+          <button class="btn" style="vertical-align:top">+ 색 추가</button>
+        </div></div>
+        <div class="field"><label>제목 폰트</label><select><option>Pretendard Bold (내장)</option><option>Noto Sans KR Black (내장)</option><option>업로드: BrandSans.otf</option></select></div>
+        <div class="field"><label>본문 폰트</label><select><option>Pretendard Regular (내장)</option><option>Noto Sans KR Regular (내장)</option></select></div>
+        <div class="field"><label>폰트 업로드</label><div class="drop" style="padding:10px">.ttf · .otf 파일 업로드 — 상업 사용 가능 여부는 사용자 확인</div></div>
+        <div class="field"><label>필수 문구</label><textarea rows="2" style="width:100%">* 일부 품목 제외 · 행사 기간 내 한정 수량</textarea></div>
+      </div>
+
+      <div class="pane" id="safe">
+        <div style="display:flex;gap:28px">
+          <div style="flex:1">
+            <div class="field"><label>안전 여백 (px)</label><input id="margin" type="number" value="80" style="width:90px"></div>
+            <div class="field"><label>로고 고정 위치</label><select id="logoPos">
+              <option value="tl">왼쪽 위</option><option value="tr" selected>오른쪽 위</option>
+              <option value="bl">왼쪽 아래</option><option value="br">오른쪽 아래</option><option value="bc">아래 가운데</option>
+            </select></div>
+            <div class="field"><label>필수 문구 위치</label><select><option>아래 여백 안</option><option>로고 옆</option></select></div>
+            <div class="field"><label>최소 글자 크기</label><input type="number" value="28" style="width:90px"> px</div>
+          </div>
+          <div><div class="safe" id="safeBox"><div class="in"></div><div class="logo" id="logoMark"></div></div><small style="color:var(--dim)">노란 점선 = 안전 영역</small></div>
+        </div>
+      </div>
+
+      <div class="foot">
+        <button class="btn danger" id="del">삭제</button>
+        <button class="btn" id="dup">복제</button>
+        <button class="btn pri" id="save">저장</button>
+        <a class="btn" href="generate.html" style="text-decoration:none">이 프리셋으로 시안 만들기 →</a>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+  { const L = {sub:['ok','● 구독 로그인됨'], key:['key','● API 키'], off:['off','● 연결 안 됨']}[localStorage.getItem('pe_conn') || 'sub'];
+    const b = document.getElementById('connBadge'); b.className = 'badge ' + L[0]; b.textContent = L[1]; }
+
+  const $ = id => document.getElementById(id);
+  let presets = [
+    { name:'본관 1F 세로 DID', w:1080, h:1920 },
+    { name:'에스컬레이터 가로', w:1920, h:1080 },
+    { name:'아트리움 비디오월 2×2', w:3840, h:2160, wall:true },
+    { name:'식품관 4K', w:3840, h:2160 },
+  ];
+  let cur = 0;
+  const toast = msg => { $('toast').textContent = msg; $('toast').style.display = 'block'; setTimeout(() => $('toast').style.display = 'none', 1800); };
+
+  function renderList() {
+    $('items').innerHTML = presets.map((p, i) =>
+      `<div class="item ${i === cur ? 'sel' : ''}" data-i="${i}">${p.name}<small>${p.w}×${p.h}${p.wall ? ' · 2×2 분할' : ''}</small></div>`).join('');
+    document.querySelectorAll('.item').forEach(el => el.onclick = () => { cur = +el.dataset.i; load(); });
+  }
+  function renderRes() {
+    const p = presets[cur];
+    $('w').value = p.w; $('h').value = p.h;
+    $('orient').textContent = p.h > p.w ? '세로' : '가로';
+    const s = 140 / Math.max(p.w, p.h);
+    const box = $('rbox');
+    box.style.width = p.w * s + 'px'; box.style.height = p.h * s + 'px';
+    box.style.gridTemplateColumns = p.wall ? '1fr 1fr' : '1fr';
+    box.innerHTML = p.wall ? '<div></div><div></div><div></div><div></div>' : '';
+    $('rinfo').textContent = p.wall ? '전체 3840×2160 → 출력 때 1920×1080 4장으로 분할' : `비율 ${(p.w / p.h).toFixed(3)}`;
+    document.querySelectorAll('#resChips .chip').forEach(c =>
+      c.classList.toggle('sel', !c.dataset.custom && +c.dataset.w === p.w && +c.dataset.h === p.h && !!c.dataset.wall === !!p.wall));
+  }
+  function renderSafe() {
+    const m = Math.max(0, +$('margin').value || 0) / presets[cur].h * 266;
+    document.querySelector('.safe .in').style.inset = m + 'px';
+    const lm = $('logoMark').style, pos = $('logoPos').value;
+    lm.left = lm.right = lm.top = lm.bottom = 'auto';
+    if (pos[0] === 't') lm.top = m + 'px'; else lm.bottom = m + 'px';
+    if (pos[1] === 'l') lm.left = m + 'px'; else if (pos[1] === 'r') lm.right = m + 'px'; else lm.left = 'calc(50% - 20px)';
+  }
+  function renderFname() {
+    $('fprev').textContent = '예: ' + $('fname').value.replace('{프리셋}', presets[cur].name.replace(/\s/g, ''))
+      .replace('{프로젝트}', '가을정기세일').replace('{날짜}', '20261204').replace('{번호}', '01') + '.png';
+  }
+  function load() { $('pname').value = presets[cur].name; renderList(); renderRes(); renderSafe(); renderFname(); }
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button, .pane').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); $(b.dataset.t).classList.add('on');
+  });
+  document.querySelectorAll('#resChips .chip').forEach(c => c.onclick = () => {
+    if (c.dataset.custom) { $('w').focus(); return; }
+    Object.assign(presets[cur], { w:+c.dataset.w, h:+c.dataset.h, wall:!!c.dataset.wall });
+    renderList(); renderRes(); renderSafe();
+  });
+  ['w', 'h'].forEach(k => $(k).oninput = () => {
+    const v = parseInt($(k).value, 10);
+    if (v > 0) { presets[cur][k] = v; presets[cur].wall = false; renderList(); renderRes(); renderSafe(); }
+  });
+  $('margin').oninput = renderSafe; $('logoPos').onchange = renderSafe; $('fname').oninput = renderFname;
+  $('save').onclick = () => { presets[cur].name = $('pname').value || '이름 없음'; renderList(); toast('프리셋을 저장했어요 (목업)'); };
+  $('dup').onclick = () => { presets.splice(cur + 1, 0, { ...presets[cur], name:presets[cur].name + ' 복사본' }); cur++; load(); toast('복제했어요'); };
+  $('del').onclick = () => {
+    if (presets.length === 1 || !confirm(`'${presets[cur].name}' 프리셋을 삭제할까요?`)) return;
+    presets.splice(cur, 1); cur = Math.max(0, cur - 1); load();
+  };
+  $('add').onclick = () => { presets.push({ name:'새 프리셋', w:1080, h:1920 }); cur = presets.length - 1; load(); $('pname').select(); };
+  load();
+</script>
+</body>
+</html>

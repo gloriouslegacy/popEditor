@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor 목업 — 홈</title>
+<!--
+  버리는 GUI 목업(요구사항 1단계 승인용). 제품 코드 아님.
+  화면: 홈 + S12 Claude 연결 설정 모달. 연결 상태는 localStorage 'pe_conn' 에 저장해 다른 화면 배지와 공유한다.
+-->
+<style>
+  :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#e6e8ee; --dim:#9aa1b1; --acc:#4f8cff; --ok:#38c172; --warn:#f0b429; --bad:#ef5350; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .top { display:flex; align-items:center; gap:4px; height:52px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .top .logo { font-weight:700; margin-right:16px; }
+  .top a { color:var(--dim); text-decoration:none; padding:6px 10px; border-radius:6px; }
+  .top a:hover, .top a.on { color:var(--text); background:#272b34; }
+  .top .sp { flex:1; }
+  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); cursor:pointer; }
+  .badge.ok { color:var(--ok) !important; } .badge.key { color:var(--warn) !important; } .badge.off { color:var(--bad) !important; }
+  main { max-width:1280px; margin:0 auto; padding:28px 20px; }
+  .btn { background:#2a2f3a; color:var(--text); border:1px solid var(--line); padding:7px 14px; border-radius:6px; cursor:pointer; font:inherit; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#2a2f3a; color:var(--dim); }
+  input, select, textarea { background:#111318; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font:inherit; }
+
+  h1 { margin:0 0 6px; font-size:26px; }
+  .lead { color:var(--dim); margin:0 0 28px; }
+  .flow { display:flex; align-items:stretch; gap:10px; margin-bottom:32px; }
+  .flow .step { flex:1; text-decoration:none; color:var(--text); }
+  .flow .step:hover { border-color:var(--acc); }
+  .flow .step b { display:block; font-size:16px; margin:6px 0 4px; }
+  .flow .step p { margin:0; color:var(--dim); font-size:13px; }
+  .flow .arrow { align-self:center; color:var(--dim); font-size:20px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; font-size:12px; }
+  td a { color:var(--acc); }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; }
+  .modal-bg.show { display:flex; }
+  .modal { width:480px; }
+  .modal h2 { margin:0 0 4px; font-size:18px; }
+  .opt { display:flex; gap:10px; padding:12px; border:1px solid var(--line); border-radius:8px; margin-top:10px; cursor:pointer; }
+  .opt.sel { border-color:var(--acc); background:#1a2233; }
+  .opt small { color:var(--dim); display:block; }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
+  #keyBox { margin-top:12px; display:none; }
+  #keyBox input { width:100%; }
+  .hint { color:var(--dim); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<nav class="top">
+  <span class="logo">popEditor</span>
+  <a href="index.html" class="on">홈</a>
+  <a href="presets.html">S1 프리셋</a>
+  <a href="generate.html">S2 시안 생성</a>
+  <a href="editor.html">S3·S4 편집</a>
+  <a href="export.html">S5 출력</a>
+  <span class="sp"></span>
+  <a id="connBadge" class="badge ok" href="#settings">● 구독 로그인됨</a>
+</nav>
+
+<main>
+  <h1>popEditor</h1>
+  <p class="lead">백화점 DID 화면·광고 시안을 프롬프트로 Claude 에게 만들게 하고, 대화와 편집기로 고쳐 PNG·JPG·PDF·.ai 로 내보내는 1인용 로컬 도구. <span class="tag">1단계 목업 · 가짜 데이터</span></p>
+
+  <h3>작업 흐름</h3>
+  <div class="flow">
+    <a class="card step" href="presets.html"><span class="tag">S1</span><b>프리셋 고르기</b><p>해상도·출력·브랜드 킷·여백 규칙을 한 번 저장해 두고 고른다.</p></a>
+    <span class="arrow">→</span>
+    <a class="card step" href="generate.html"><span class="tag">S2 · S6</span><b>시안 생성</b><p>프롬프트·이미지 첨부 → 템플릿 자동 선택 → 3안 비교 후 하나 선택.</p></a>
+    <span class="arrow">→</span>
+    <a class="card step" href="editor.html"><span class="tag">S3 · S4</span><b>수정</b><p>AI 대화로 고치거나 캔버스에서 텍스트·위치·색을 직접 편집.</p></a>
+    <span class="arrow">→</span>
+    <a class="card step" href="export.html"><span class="tag">S5</span><b>출력</b><p>PNG·JPG·PDF·PDF 호환 .ai 로 내보내기 (화면용 sRGB).</p></a>
+  </div>
+
+  <h3>화면 목록</h3>
+  <div class="card">
+    <table>
+      <tr><th>화면</th><th>시나리오</th><th>내용</th></tr>
+      <tr><td><a href="index.html">홈</a></td><td>S12</td><td>흐름 안내 · 상단 배지 클릭 → Claude 연결 설정(구독 ↔ API 키)</td></tr>
+      <tr><td><a href="presets.html">프리셋</a></td><td>S1</td><td>해상도·방향 / 출력 / 브랜드 킷 / 안전 여백·배치 규칙 저장·복제·삭제</td></tr>
+      <tr><td><a href="generate.html">시안 생성</a></td><td>S2 · S6 · S13</td><td>프롬프트·첨부·템플릿 갤러리·시안 수 → 진행 단계 → 3안 비교 · 실패 안내 예시</td></tr>
+      <tr><td><a href="editor.html">편집기</a></td><td>S3 · S4(기본) · S6</td><td>캔버스 선택·드래그, 속성 패널, AI 대화 수정, 내 템플릿으로 저장</td></tr>
+      <tr><td><a href="export.html">출력</a></td><td>S5</td><td>형식 선택, 프리셋 해상도·DPI·파일명 확인, 내보내기</td></tr>
+    </table>
+  </div>
+  <p class="hint">Claude 는 픽셀 이미지를 만들지 않는다 — 사진·로고는 업로드, Claude 는 레이아웃·문구·도형·배경(벡터) 담당 (C3).</p>
+</main>
+
+<!-- S12 Claude 연결 설정 모달 -->
+<div class="modal-bg" id="settings">
+  <div class="card modal">
+    <h2>Claude 연결 설정</h2>
+    <p class="hint">서버가 로컬 Claude Code CLI 를 실행한다. 실패해도 다른 방식으로 자동 전환하지 않는다.</p>
+    <label class="opt" data-mode="sub"><input type="radio" name="mode" value="sub"><span><b>구독 로그인</b> (기본)<small>CLI 에 로그인된 Claude 구독 계정을 사용</small></span></label>
+    <label class="opt" data-mode="key"><input type="radio" name="mode" value="key"><span><b>API 키</b><small>입력한 키로 과금 (키는 이 PC 에만 저장)</small></span></label>
+    <div id="keyBox">
+      <input type="password" id="apiKey" placeholder="sk-ant-...">
+      <div class="hint">목업이라 실제로 저장·전송하지 않음</div>
+    </div>
+    <p class="hint">CLI 상태: <b style="color:var(--ok)">설치됨 v2.x (가짜)</b> · <a href="#" id="simOff" style="color:var(--dim)">연결 안 됨 상태 보기</a></p>
+    <div class="row">
+      <button class="btn" id="cancel">취소</button>
+      <button class="btn pri" id="save">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const LABEL = { sub:['ok','● 구독 로그인됨'], key:['key','● API 키'], off:['off','● 연결 안 됨'] };
+  const badge = document.getElementById('connBadge');
+  const bg = document.getElementById('settings');
+  function paint() {
+    const m = localStorage.getItem('pe_conn') || 'sub';
+    badge.className = 'badge ' + LABEL[m][0];
+    badge.textContent = LABEL[m][1];
+  }
+  function pick(mode) {
+    document.querySelectorAll('.opt').forEach(o => {
+      const on = o.dataset.mode === mode;
+      o.classList.toggle('sel', on);
+      o.querySelector('input').checked = on;
+    });
+    document.getElementById('keyBox').style.display = mode === 'key' ? 'block' : 'none';
+  }
+  function open() {
+    const m = localStorage.getItem('pe_conn') || 'sub';
+    pick(m === 'off' ? 'sub' : m);
+    bg.classList.add('show');
+  }
+  badge.onclick = e => { e.preventDefault(); open(); };
+  document.querySelectorAll('.opt').forEach(o => o.onclick = () => pick(o.dataset.mode));
+  document.getElementById('cancel').onclick = () => bg.classList.remove('show');
+  bg.onclick = e => { if (e.target === bg) bg.classList.remove('show'); };
+  document.getElementById('save').onclick = () => {
+    localStorage.setItem('pe_conn', document.querySelector('input[name=mode]:checked').value);
+    bg.classList.remove('show'); paint();
+  };
+  document.getElementById('simOff').onclick = e => {
+    e.preventDefault(); localStorage.setItem('pe_conn', 'off'); bg.classList.remove('show'); paint();
+  };
+  paint();
+  if (location.hash === '#settings') open();
+</script>
+</body>
+</html>
