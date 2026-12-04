@@ -71,6 +71,14 @@ pub(crate) fn bytes(family: &str, weight: u16) -> Option<&'static [u8]> {
         .map(|f| f.file.data)
 }
 
+/// `popasset://builtin-fonts/<name>` 용 내장 파일 바이트. 내장 목록에 없는 이름은 None.
+pub(crate) fn builtin_file(name: &str) -> Option<&'static [u8]> {
+    builtin::fonts()
+        .iter()
+        .find(|f| f.file.name == name)
+        .map(|f| f.file.data)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,5 +119,14 @@ mod tests {
         assert_eq!((info.family.as_str(), info.weight), ("Noto Sans KR", 700));
         assert!(bytes("Noto Sans KR", 500).is_none());
         assert!(bytes("BrandSans", 400).is_none());
+    }
+
+    #[test]
+    fn builtin_file_finds_listed_names_only() {
+        let data = builtin_file("Pretendard-Bold.otf").expect("listed");
+        assert_eq!(Some(data), bytes("Pretendard", 700));
+        for name in ["", "pretendard-bold.otf", "../Pretendard-Bold.otf"] {
+            assert!(builtin_file(name).is_none(), "{name}");
+        }
     }
 }

@@ -8,6 +8,10 @@ mod smoke;
 mod storage;
 mod update;
 
+use std::borrow::Cow;
+use std::path::PathBuf;
+
+use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager};
 
 use error::AppError;
@@ -18,6 +22,9 @@ use update::UpdateState;
 const EXIT_DATA_DIR: i32 = 1;
 const EXIT_SMOKE_DATA_DIR: i32 = 2;
 
+/// setup 이 정한 데이터 폴더(popasset 해석용 상태).
+struct DataDir(PathBuf);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -27,6 +34,7 @@ pub fn run() {
         }))
         .plugin(logging::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
         .invoke_handler(tauri::generate_handler![
             app_version,
             fonts::fonts_list,
@@ -45,6 +53,7 @@ pub fn run() {
             if let Some(s) = smoke {
                 s.data_dir_ready(&dir);
             }
+            app.manage(DataDir(dir));
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -78,6 +87,36 @@ fn smoke_auto_update(app: &AppHandle) {
             smoke.update_failed(&app, code);
         }
     });
+}
+
+/// `popasset://` 요청(design-format F4). builtin-fonts 는 fonts, 그 밖 영역은 storage 가 데이터 폴더 안으로 해석.
+/// 형식 밖·영역에 안 맞는 확장자·없는 파일은 본문 없는 404. 로그는 영역·키 앞 12자·상태만.
+fn popasset(app: &AppHandle, req: &Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
+    let (area, rest) = storage::split_uri(req.uri()).unwrap_or_default();
+    let body = if area == "builtin-fonts" {
+        fonts::builtin_file(rest)
+            .filter(|_| storage::allowed_ext(area, rest))
+            .map(Cow::Borrowed)
+            .ok_or(StatusCode::NOT_FOUND)
+    } else {
+        match app.try_state::<DataDir>() {
+            Some(dir) => storage::resolve(&dir.0, area, rest)
+                .ok_or(StatusCode::NOT_FOUND)
+                .and_then(|path| storage::read_asset(&path)),
+            None => Err(StatusCode::SERVICE_UNAVAILABLE),
+        }
+    };
+    let origin = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok());
+    let response = storage::asset_response(rest, origin, body);
+    let name = rest.rsplit_once('/').map_or(rest, |(_, name)| name);
+    let key: String = name.chars().take(12).collect();
+    let area: String = area.chars().take(12).collect();
+    let status = response.status().as_u16();
+    log::debug!("popasset request area={area} key={key} status={status}");
+    response
 }
 
 /// 앱 버전 = Cargo 패키지 버전(R6 버전 원천).

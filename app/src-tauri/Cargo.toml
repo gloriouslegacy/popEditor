@@ -22,6 +22,8 @@ popeditor-render = { path = "crates/render" }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# storage::put_asset 의 자산 키 해시(design-format F4).
+sha2 = "0.11"
 log = "0.4"
 chrono = "0.4"
 tauri-plugin-log = "2"

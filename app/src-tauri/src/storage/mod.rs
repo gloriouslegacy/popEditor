@@ -1,8 +1,14 @@
 // storage: 데이터 폴더 배치·생성·원자적 쓰기·meta.json(baseline D5). 파일 쓰기는 모두 write_atomic 을 거친다.
+mod assets;
+
+#[expect(unused_imports, reason = "E6b·E8 업로드가 쓸 진입점")]
+pub(crate) use assets::put_asset;
+pub(crate) use assets::{allowed_ext, asset_response, read_asset, resolve, split_uri};
 
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -54,12 +60,20 @@ fn data_dir_error(dir: &Path) -> AppError {
     AppError::new(ErrorCode::DataDir, &[("path", &dir.display().to_string())])
 }
 
-/// `<파일>.tmp` 에 쓰고 디스크에 내린 뒤 rename 으로 바꾼다. 실패하면 원본은 그대로이고 남은 tmp 는 지운다.
+/// 프로세스 안 tmp 이름 구분용 카운터.
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// `<파일>.<pid>-<카운터>.tmp` 를 새로 만들어 쓰고 디스크에 내린 뒤 rename 으로 바꾼다.
+/// 동시 쓰기끼리 tmp 가 겹치지 않는다. 실패하면 원본은 그대로이고 남은 tmp 는 지운다.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
+    tmp.push(format!(".{}-{seq}.tmp", std::process::id()));
     let tmp = PathBuf::from(tmp);
-    let result = fs::File::create(&tmp)
+    let result = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
         .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()))
         .and_then(|()| fs::rename(&tmp, path));
     if result.is_err() && tmp.is_file() {
@@ -74,11 +88,11 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 mod tests {
     use super::*;
 
-    /// 테스트마다 다른 임시 폴더. 끝나면 지운다.
-    struct TempDir(PathBuf);
+    /// 테스트마다 다른 임시 폴더. 끝나면 지운다(assets 테스트도 쓴다).
+    pub(super) struct TempDir(pub(super) PathBuf);
 
     impl TempDir {
-        fn new(name: &str) -> Self {
+        pub(super) fn new(name: &str) -> Self {
             let dir =
                 std::env::temp_dir().join(format!("popeditor-test-{}-{name}", std::process::id()));
             if dir.exists() {
@@ -97,13 +111,23 @@ mod tests {
         }
     }
 
+    /// 폴더에 남은 `.tmp` 파일 이름들(assets 테스트도 쓴다).
+    pub(super) fn tmp_leftovers(dir: &Path) -> Vec<String> {
+        fs::read_dir(dir)
+            .expect("read test dir")
+            .map(|e| e.expect("dir entry").file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect()
+    }
+
     #[test]
     fn creates_new_data_dir_with_meta() {
         let tmp = TempDir::new("new");
         let dir = tmp.0.join("a").join("io.example");
         ensure_data_dir(&dir).expect("data dir created");
         assert_eq!(fs::read(dir.join(META_FILE)).unwrap(), META_JSON);
-        assert!(!dir.join("meta.json.tmp").exists());
+        assert!(tmp_leftovers(&dir).is_empty());
     }
 
     #[test]
@@ -137,17 +161,18 @@ mod tests {
         fs::write(&file, b"old").unwrap();
         write_atomic(&file, b"new").expect("write ok");
         assert_eq!(fs::read(&file).unwrap(), b"new");
-        assert!(!tmp.0.join("a.json.tmp").exists());
+        assert!(tmp_leftovers(&tmp.0).is_empty());
     }
 
     #[test]
-    fn atomic_write_failure_keeps_original() {
+    fn atomic_write_failure_keeps_original_and_cleans_tmp() {
         let tmp = TempDir::new("fail");
-        let file = tmp.0.join("a.json");
-        fs::write(&file, b"old").unwrap();
-        // tmp 자리에 폴더를 두어 쓰기 단계에서 실패시킨다.
-        fs::create_dir(tmp.0.join("a.json.tmp")).unwrap();
-        write_atomic(&file, b"new").expect_err("must fail");
-        assert_eq!(fs::read(&file).unwrap(), b"old");
+        // 대상 자리에 비어 있지 않은 폴더를 두어 rename 단계에서 실패시킨다.
+        let target = tmp.0.join("a.json");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("old"), b"old").unwrap();
+        write_atomic(&target, b"new").expect_err("must fail");
+        assert_eq!(fs::read(target.join("old")).unwrap(), b"old");
+        assert!(tmp_leftovers(&tmp.0).is_empty());
     }
 }

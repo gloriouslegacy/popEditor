@@ -38,6 +38,7 @@ macro_rules! error_codes {
 
 error_codes! {
     DataDir => "E_DATA_DIR" ["path"],
+    Save => "E_SAVE" ["path"],
     UpdateVerify => "E_UPDATE_VERIFY" [],
     UpdateDownload => "E_UPDATE_DOWNLOAD" [],
 }
