@@ -10,3 +10,7 @@ name = "popeditor_core"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+# TS 타입 생성(design-format.md F1) — 테스트 빌드에만 들어간다.
+ts-rs = "12.0.1"

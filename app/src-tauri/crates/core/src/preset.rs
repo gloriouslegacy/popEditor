@@ -8,6 +8,7 @@ use crate::FontRef;
 
 /// `presets/<id>.json` 한 개. 방향은 저장하지 않고 w·h 로 계산한다.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Preset {
     /// 형식 버전(F6). 없으면 역직렬화 실패.
@@ -33,12 +34,14 @@ impl Format for Preset {
 
 /// 비디오월 분할 열·행.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Grid {
     pub cols: u32,
     pub rows: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     Png,
@@ -48,12 +51,14 @@ pub enum OutputFormat {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum ColorSpace {
     Srgb,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Brand {
     /// 자산 키(F4).
@@ -67,6 +72,7 @@ pub struct Brand {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum RequiredTextPlacement {
     BottomMargin,
@@ -75,6 +81,7 @@ pub enum RequiredTextPlacement {
 
 /// 안전 여백, px.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SafeMargin {
     pub top: u32,
     pub bottom: u32,
@@ -83,6 +90,7 @@ pub struct SafeMargin {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum LogoAnchor {
     None,

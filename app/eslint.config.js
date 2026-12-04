@@ -20,7 +20,7 @@ export default defineConfig(
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
   { files: ["**/*.{ts,tsx}"], rules: restrict() },
-  { files: ["src/{features,shell,domain}/**/*.{ts,tsx}"], rules: restrict(TAURI) },
+  { files: ["src/{features,shell}/**/*.{ts,tsx}"], rules: restrict(TAURI) },
   {
     // shortcut: features/<x>/ 바로 아래 파일만 형제 feature 내부 상대 경로(../y/z)를 잡는다, feature 안 하위 폴더가 생기면 다시 본다.
     files: ["src/features/*/*.{ts,tsx}"],
@@ -32,6 +32,14 @@ export default defineConfig(
   {
     files: ["src/ui/**/*.{ts,tsx}"],
     rules: restrict(TAURI, deny("(^|/)(ipc|features|shell|domain)(/|$)", "ui 는 ipc·features·shell·domain 을 import 하지 않는다(D2).")),
+  },
+  {
+    files: ["src/domain/**/*.{ts,tsx}"],
+    rules: restrict(
+      deny("^react(-dom)?(/|$)", "domain 은 react 를 import 하지 않는다(D2)."),
+      deny("^@tauri-apps/", "domain 은 @tauri-apps/* 를 import 하지 않는다(D2)."),
+      deny("(^|/)(ui|features|ipc|shell)(/|$)", "domain 은 ui·features·ipc·shell 을 import 하지 않는다(D2)."),
+    ),
   },
   {
     files: ["src/ipc/**/*.{ts,tsx}"],
