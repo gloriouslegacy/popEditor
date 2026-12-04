@@ -21,12 +21,13 @@
 - 명령·타입 자동 생성(tauri-specta 등): 도입 조건 — 명령 15개 초과 또는 TS/Rust 타입 불일치 결함 1건 발생.
 
 ### D2 화면(React) 모듈과 의존 방향 — 지금 도입
-`shell → features → (ipc, ui, domain)`, `ipc → domain`, `ui`·`domain` 은 아무것도 import 하지 않는다(react 제외).
+`shell → features → (ipc, ui, canvas, domain)`, `canvas → domain`, `ipc → domain`, `ui`·`domain` 은 아무것도 import 하지 않는다(react 제외).
 - `shell/`: 앱 창 껍데기(사이드바·상태줄·알림줄)와 화면 전환 등록표. F1 업데이트 알림줄 포함.
 - `features/<화면>/`: 화면 하나 = 폴더 하나. 다른 feature 는 그 폴더의 `index.ts` 로만 import(내부 파일 직접 참조 금지).
 - `ipc/`: 백엔드 명령 래퍼(타입 붙인 함수). 실패를 로그로 남기는 유일한 지점.
 - `ui/`: 공통 컴포넌트·스타일 토큰·메시지 포맷(`app/shared/messages.ko.json` 소비).
-- `domain/`: TS 도메인 타입(시안·프리셋…, Rust serde 타입의 거울). 도입 조건 F3 착수.
+- `domain/`: TS 도메인 타입(시안·프리셋…). Rust core 타입에서 ts-rs 로 생성(`domain/gen/`, design-format.md F1). 도입 조건 F3 착수.
+- `canvas/`: 시안을 SVG 로 그리는 화면 모듈(`DesignView` — Design + 레이아웃을 props 로 받고 ipc 를 직접 부르지 않음, render.md R1). 의존 `features → canvas → domain`. 도입: 단계 4(F5 카드) 착수.
 - 화면 전환은 shell 의 상태 하나(라우터 라이브러리 없음). 도입 조건: 화면 안 하위 경로·뒤로가기 요구가 생기면 react-router.
 - 전역 상태 라이브러리 없음(React state·context). 도입 조건: F8 편집기 상태가 3개 이상 화면에서 공유되면 Zustand 검토.
 - 스타일: 전역 토큰 `ui/tokens.css` + 컴포넌트별 CSS Modules. `prototype/` 은 import 금지 — 모양은 손으로 옮겨 다시 쓴다.
@@ -47,13 +48,15 @@
 | `domain` | 시안·프리셋·템플릿 타입과 순수 검증·파일명 규칙 | (serde 만) | 도메인 규칙 변경 |
 | `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) | storage, domain | 설정 항목 추가 |
 | `ai` | 제공자 trait + claude·codex·agy 어댑터·기능 표·CLI 실행·오류 분류 | platform, redact, domain | 제공자 추가(V3)·CLI 출력 변화 |
-| `fonts` | 내장·업로드 폰트 목록·검증·저장 | storage, domain | 폰트 규칙 |
-| `presets` | 프리셋 CRUD·로고 | storage, domain | 프리셋 항목(V4) |
+| `fonts` | 내장·업로드 폰트 목록·검증·저장·폰트 메모리 캐시·`fonts_layout` | storage, domain, render | 폰트 규칙 |
+| `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
-| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리·임시 폴더 | storage, domain | 입력 종류 추가 |
+| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render | 입력 종류 추가 |
 | `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, presets, templates, assets, domain | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
-| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform | 출력 형식 추가 |
+| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |
+
+- 크레이트 의존(render.md·design-format.md 확정): `domain` = `crates/core`(패키지 `popeditor-core`, serde 만), `crates/render`(패키지 `popeditor-render`, tauri 의존 없음, core 의존, 파일·시계 I/O 없음). 앱 크레이트 → render → core.
 
 - 모듈 안 내부 파일은 `mod.rs` 에서 `pub(crate)` 로 공개한 항목만 쓴다(컴파일러가 내부 직접 참조를 막음).
 - `domain` 은 tauri·파일·프로세스를 import 하지 않는다. 강제 수단: 도입 조건 F3 착수 — `app/src-tauri/crates/core`(워크스페이스 멤버, tauri 의존 없음)로 분리. 지금은 `src-tauri/Cargo.toml` 에 `[workspace]` 만 선언해 target 경로(`app/src-tauri/target`)를 미리 고정한다.
@@ -92,9 +95,9 @@
 | TS 타입 | `npm run typecheck`(tsc --noEmit) | 타입 오류 |
 | ESLint + 의존 방향 | `npm run lint` — typescript-eslint, react-hooks, `no-restricted-imports`(features·ui·domain 의 `@tauri-apps/*` 금지, 다른 feature 내부 경로 금지, `prototype/` 금지) | D2 위반 |
 | 단위 테스트(화면) | `npm test`(Vitest + jsdom + Testing Library) | 화면 상태 |
-| Rust 형식 | `cargo fmt --check` | 형식 |
-| Rust 린트 | `cargo clippy --all-targets -- -D warnings` | 결함 냄새 |
-| Rust 테스트 | `cargo test` | 백엔드 규칙 |
+| Rust 형식 | `cargo fmt --all --check` | 형식 |
+| Rust 린트 | `cargo clippy --workspace --all-targets -- -D warnings` | 결함 냄새 |
+| Rust 테스트 | `cargo test --workspace` | 백엔드 규칙 |
 | Windows 스모크 | `app/scripts/smoke.ps1`(CI) | 설치·실행·첫 화면(release.md) |
 Prettier 는 넣지 않는다(검사 1개 줄임). 도입 조건: 형식 차이 리뷰 지적이 반복되면.
 

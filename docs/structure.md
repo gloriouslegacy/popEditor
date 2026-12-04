@@ -16,7 +16,8 @@
 - ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·자리 화면(Placeholder) · 의존: 없음(shared JSON)
 - ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만 · 의존: ipc, ui, domain
   - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2)
-- `domain` — TS 도메인 타입(시안·프리셋…) — F3 · 의존: 없음
+- `domain` — TS 도메인 타입(시안·프리셋…) — Rust core 에서 ts-rs 로 생성한 `gen/` + limits(F3, design-format.md F1) · 의존: 없음(shared JSON)
+- `canvas` — Design + 레이아웃을 SVG 로 그리는 DesignView·레이아웃 메모(단계 4, render.md R1·R5, 초안) · 의존: domain
 
 ## 백엔드 `app/src-tauri/src`
 - ★`boot`(lib.rs) — 플러그인(단일 인스턴스 첫 번째)·setup·명령 등록·스모크 값 전달 · 의존: 전부
@@ -27,13 +28,15 @@
 - ★`storage` — 데이터 폴더 배치·생성·원자적 쓰기·meta.json · 의존: error, platform
 - ★`update` — 업데이트 확인·설치·E_UPDATE_VERIFY 매핑 · 의존: error
 - ★`smoke` — 스모크 모드 설정·표식 파일 · 의존: error
-- `domain` — 시안·프리셋·템플릿 타입·순수 검증(F3 에 `crates/core` 로 분리) · 의존: serde
+- `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·마이그레이션(F3, design-format.md, 초안) · 의존: serde(+dev ts-rs)
+- `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
 - `settings` — settings.json(F2·F9) · 의존: storage, domain
 - `ai` — Provider trait·claude/codex/agy·기능 표·CLI 실행·오류 분류(F2·F5~F7) · 의존: platform, redact, domain
-- `fonts` — 폰트 목록·업로드(F11) · 의존: storage, domain
-- `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain
+- `fonts` — 폰트 목록·업로드·폰트 바이트 메모리 캐시(F11) · 의존: storage, domain, render(font_info)
+- `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
-- `assets` — 첨부 importer·SVG 정리·tmp(F5) · 의존: storage, domain
+- `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render
 - `jobs` — AI 작업 조율·진행·취소·재시도(F5·F6·F7) · 의존: ai, presets, templates, assets, domain
 - `projects` — 프로젝트 저장·열기·재적용(F10) · 의존: storage, domain
-- `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명(F9) · 의존: fonts, domain, platform
+- `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
+- (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4
