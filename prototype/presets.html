@@ -10,11 +10,6 @@
   :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#e6e8ee; --dim:#9aa1b1; --acc:#4f8cff; --ok:#38c172; --warn:#f0b429; --bad:#ef5350; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  .top { display:flex; align-items:center; gap:4px; height:52px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
-  .top .logo { font-weight:700; margin-right:16px; }
-  .top a { color:var(--dim); text-decoration:none; padding:6px 10px; border-radius:6px; }
-  .top a:hover, .top a.on { color:var(--text); background:#272b34; }
-  .top .sp { flex:1; }
   .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); color:var(--text) !important; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:4px; }
   main { max-width:1280px; margin:0 auto; padding:24px 20px; }
@@ -54,20 +49,51 @@
   .disabled { opacity:.45; }
   .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
   .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#2a2f3a; border:1px solid var(--line); padding:10px 18px; border-radius:8px; display:none; }
+  /* shell:start */
+  /* 앱 창 껍데기(모든 화면 같은 블록): 회색 바탕 가운데 창 · Windows 11 기본 제목줄 흉내 · 왼쪽 사이드바 · 아래 상태줄 */
+  body { height:100vh; display:flex; align-items:center; justify-content:center; background:#5f636b; }
+  #winFrame { width:min(1280px, 100vw); height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--bg); border:1px solid #3a3a3a; box-shadow:0 8px 32px rgba(0,0,0,.45);
+    grid-template:"title title" 32px "notice notice" auto "side main" 1fr "status status" 28px / 184px 1fr; }
+  #winFrame > main { grid-area:main; min-width:0; min-height:0; max-width:none; margin:0; overflow:auto; }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:#202020; color:#fff; font:12px "Segoe UI",system-ui,sans-serif; user-select:none; }
+  .titlebar svg.app { margin:0 10px 0 12px; }
+  #winTitle { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  .titlebar .cap:hover { background:#2d2d2d; }
+  .titlebar .cap.x:hover { background:#c42b1c; }
+  #sidebar { grid-area:side; display:flex; flex-direction:column; gap:2px; padding:8px; overflow-y:auto; background:var(--panel); border-right:1px solid var(--line); }
+  #sidebar a { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; color:var(--dim); text-decoration:none; }
+  #sidebar a:hover, #sidebar a.on { color:var(--text); background:#272b34; }
+  #sidebar a.on { box-shadow:inset 3px 0 0 var(--acc); }
+  #sidebar .ic { width:18px; text-align:center; }
+  #sidebar .end { margin-top:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:12px; padding:0 10px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); }
+  #statusLeft { flex:1; display:flex; gap:12px; }
+  #statusBar .badge { padding:1px 8px !important; border-radius:4px; text-decoration:none; }
+  /* shell:end */
 </style>
 </head>
 <body>
-<nav class="top">
-  <span class="logo">popEditor</span>
-  <a href="index.html">홈</a>
-  <a href="projects.html">프로젝트</a>
-  <a href="presets.html" class="on">S1 프리셋</a>
-  <a href="generate.html">S2 시안 생성</a>
-  <a href="editor.html">S3·S4 편집</a>
-  <a href="export.html">S5 출력</a>
-  <span class="sp"></span>
-  <a id="connBadge" class="badge" href="index.html#settings">AI</a>
-</nav>
+<!-- shell:start -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록). 제목줄 이름·현재 화면 강조는 아래 껍데기 스크립트가 파일 이름으로 정한다. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#4f8cff"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.6"/></svg>
+    <span id="winTitle">popEditor</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="sidebar">
+    <a href="index.html"><span class="ic">⌂</span><span class="nm">홈</span></a>
+    <a href="projects.html"><span class="ic">▦</span><span class="nm">프로젝트</span></a>
+    <a href="presets.html"><span class="ic">☰</span><span class="nm">프리셋</span></a>
+    <a href="generate.html"><span class="ic">✦</span><span class="nm">시안 생성</span></a>
+    <a href="editor.html"><span class="ic">✎</span><span class="nm">편집</span></a>
+    <a href="export.html"><span class="ic">⇪</span><span class="nm">출력</span></a>
+    <a href="index.html#settings" id="navSettings" class="end"><span class="ic">⚙&#xFE0E;</span><span class="nm">설정</span></a>
+  </nav>
+<!-- shell:end -->
 
 <main>
   <div class="wrap">
@@ -150,6 +176,25 @@
     </div>
   </div>
 </main>
+
+<!-- shell:start -->
+<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 저장 상태, 오른쪽 AI 배지·버전) + 껍데기 스크립트 -->
+  <footer id="statusBar">
+    <span id="statusLeft"><span>저장됨 14:02</span></span>
+    <a id="connBadge" class="badge" href="index.html#settings">AI</a>
+    <span>v0.1.0</span>
+  </footer>
+</div>
+<script>
+  { // 현재 화면을 사이드바에서 강조하고 제목줄에 이름을 쓴다. data-status 요소는 상태줄 왼쪽으로 옮긴다
+    const page = location.pathname.split('/').pop() || 'index.html';
+    const cur = document.querySelector(`#sidebar a[href="${page}"]`) || document.querySelector('#sidebar a');
+    cur.classList.add('on');
+    document.getElementById('winTitle').textContent = 'popEditor — ' + cur.querySelector('.nm').textContent;
+    document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
+  }
+</script>
+<!-- shell:end -->
 <div class="toast" id="toast"></div>
 
 <script>
