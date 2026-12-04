@@ -24,7 +24,7 @@ const MAX_FILE_BYTES: u64 = 1 << 20;
 
 /// 프리셋 저장소(boot 가 데이터 폴더로 만들어 manage). 메모리 사본 없이 매번 파일을 읽는다.
 pub(crate) struct PresetStore {
-    dir: PathBuf,
+    pub(super) dir: PathBuf,
     lock: Mutex<()>,
 }
 
@@ -37,7 +37,7 @@ impl PresetStore {
     }
 
     /// 저장·중복 검사·삭제를 한 줄로 세운다(읽기만 하는 목록·조회는 잡지 않음 — 쓰기는 rename 으로 원자적).
-    fn lock(&self) -> MutexGuard<'_, ()> {
+    pub(super) fn lock(&self) -> MutexGuard<'_, ()> {
         self.lock.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -422,10 +422,10 @@ pub(super) mod tests {
     }
 
     /// 테스트마다 다른 데이터 폴더. 끝나면 지운다.
-    struct TempDir(PathBuf);
+    pub(in crate::presets) struct TempDir(pub(in crate::presets) PathBuf);
 
     impl TempDir {
-        fn new(name: &str) -> Self {
+        pub(in crate::presets) fn new(name: &str) -> Self {
             let pid = std::process::id();
             let dir = std::env::temp_dir().join(format!("popeditor-presets-{pid}-{name}"));
             if dir.exists() {

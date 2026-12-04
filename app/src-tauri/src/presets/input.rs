@@ -20,6 +20,8 @@ const MAX_STR_BYTES: usize = 4096;
 const TOKEN_MAX_CHARS: usize = 20;
 /// 로그에 남기는 오류 문구 상한(char).
 const LOG_MAX_CHARS: usize = 200;
+/// 업로드 파일 이름 상한(char).
+const NAME_MAX_CHARS: usize = 255;
 
 /// from_value 전 크기 검사: 배열 개수 상한 초과 = E_TOO_MANY, 문자열 칸(name·fileNamePattern·
 /// requiredTexts 각 항목) 4096 바이트 초과 = 글자 수 오류와 같은 E_RANGE. 모양 검사는 하지 않는다.
@@ -65,9 +67,18 @@ pub(super) fn key_range(field: &str) -> (String, String) {
 
 /// E_TOKEN params 용 토큰 이름: 숨은 문자 → `?`, 20자까지(fonts 의 이름 정리와 같은 규칙).
 pub(super) fn clean_token(name: &str) -> String {
-    name.chars()
+    clean(name, TOKEN_MAX_CHARS)
+}
+
+/// 로고 업로드 파일 이름(params·로그용): 숨은 문자 → `?`, 255자까지.
+pub(super) fn clean_name(name: &str) -> String {
+    clean(name, NAME_MAX_CHARS)
+}
+
+fn clean(s: &str, max: usize) -> String {
+    s.chars()
         .map(|c| if is_hidden(c) { '?' } else { c })
-        .take(TOKEN_MAX_CHARS)
+        .take(max)
         .collect()
 }
 

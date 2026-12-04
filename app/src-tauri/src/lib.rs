@@ -47,6 +47,7 @@ pub fn run() {
             presets::presets_duplicate,
             presets::presets_delete,
             presets::presets_validate,
+            presets::presets_add_logo,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
@@ -64,6 +65,7 @@ pub fn run() {
             }
             app.manage(fonts::FontStore::new(&dir));
             app.manage(presets::PresetStore::new(&dir));
+            presets::cleanup_logos(&app.state::<presets::PresetStore>());
             app.manage(DataDir(dir));
             Ok(())
         })

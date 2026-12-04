@@ -5,12 +5,13 @@
 설계: docs/design/baseline.md D3~D6 · docs/design/release.md R2~R8 · docs/design/design-format.md · docs/design/render.md
 
 공개 진입점
-- 명령: `update_check`·`update_install` · `smoke_ready` · `fonts_list`·`fonts_upload`·`fonts_delete` · `presets_list`·`presets_get`·`presets_save`·`presets_duplicate`·`presets_delete`·`presets_validate` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속)
+- 명령: `update_check`·`update_install` · `smoke_ready` · `fonts_list`·`fonts_upload`·`fonts_delete` · `presets_list`·`presets_get`·`presets_save`·`presets_duplicate`·`presets_delete`·`presets_validate`·`presets_add_logo` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속)
 - URI 스킴 `popasset://<영역>/<키>`(boot 등록, builtin-fonts → fonts, 그 밖 → storage::resolve). Windows 는 `http://popasset.localhost/<영역>/<키>`. 형식 밖 404·본문 없음
+- boot setup: 데이터 폴더 → 상태(FontStore·PresetStore) manage → 참조 없는 로고 정리 1회(실패해도 시작은 계속)
 - `tauri.conf.json`(식별자 `io.github.gloriouslegacy.popeditor`, NSIS currentUser, updater) · `Cargo.toml`(버전 원천) · `resources/fonts/`(내장 폰트 6종 + OFL)
 
 의존
-- 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음
+- 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음. 앱 직접 의존 추가분: sha2·getrandom·imagesize(헤더 크기만)
 - 안쪽 → 바깥 금지: error·redact 는 아무것도 import 안 함, storage·update 는 smoke·fonts·presets 를 모름(boot 가 값·fn 포인터·상태 전달). smoke → error·storage
 - 다른 모듈은 `mod.rs` 의 `pub(crate)` 항목만. 기능 모듈끼리 가로 의존은 baseline D3 표에 있는 것만(같은 작은 정리 함수라도 복사가 가로 의존보다 낫다)
 - OS 분기는 `platform` 안 `#[cfg]` 로만(다른 모듈에 `cfg(windows)` 금지)

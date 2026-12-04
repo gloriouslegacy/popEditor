@@ -2,6 +2,7 @@
 // core 검증 결과(Invalid·Warning)를 E_ 코드·경고 키로 바꾸는 곳은 여기(명령 경계)뿐이다.
 mod id;
 mod input;
+mod logos;
 mod store;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::error::{AppError, ErrorCode};
+pub(crate) use logos::*; // presets_add_logo(+ tauri 명령 매크로)·cleanup_logos
 pub(crate) use store::PresetStore;
 
 /// 수치 한계 단일 원천(E_RANGE·E_TOO_MANY 의 params 용). 화면·core 도 같은 파일을 읽는다.

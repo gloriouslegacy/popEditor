@@ -4,7 +4,7 @@
 > 태그·릴리스는 단계 7 에서 v0.1.0 한 번 (2026-12-04 사용자 확정).
 > CI·Tauri 빌드는 단계 7 직전 최종 1~2회만. ci.yml 은 수동 실행 전용, 구현 발주는 tauri build 없이 fmt·clippy·test·typecheck·lint 만 (2026-12-04 사용자 결정).
 > 단계 7 직전 보강 후보: updater `requireSignedVersion`(CLI 서명에 버전 기록 여부 확인 뒤), update.rs install 직전 로그 flush.
-> 단계 5~6(렌더·출력) 착수 때 함께: SVG 필터(feGaussianBlur·feTurbulence 등)·패턴·마스크 중첩의 렌더 CPU·메모리 상한과 타임아웃, usvg 이미지 로더가 `std::fs` 를 타지 않게 설정(E5 보안 검토 보류분).
+> 단계 5~6(렌더·출력) 착수 때 함께: 업로드 PNG/JPG 로고·첨부 픽셀 수 상한(디코드 폭탄, E8b 보류분), SVG 필터(feGaussianBlur·feTurbulence 등)·패턴·마스크 중첩의 렌더 CPU·메모리 상한과 타임아웃, usvg 이미지 로더가 `std::fs` 를 타지 않게 설정(E5 보안 검토 보류분).
 
 | 단계 | 묶음 | 완료 기준 | 상태 |
 |---|---|---|---|
