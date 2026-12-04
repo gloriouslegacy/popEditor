@@ -81,6 +81,18 @@ describe("BrandKit 로고", () => {
     resolve({ key: key("b") });
     await waitFor(() => expect(byId("logoFile")).toBeEnabled());
   });
+
+  it("로고 업로드 대기 중 색을 추가한 뒤 응답이 와도 색·로고 둘 다 남는다", async () => {
+    let resolve!: (r: presets.LogoResult) => void;
+    addLogoMock.mockReturnValue(new Promise((r) => (resolve = r)));
+    await renderForm();
+    await userEvent.upload(byId("logoFile"), new File(["x"], "a.png"));
+    await userEvent.type(byId("colorHex"), "#123456");
+    await userEvent.click(byId("colorAdd"));
+    resolve({ key: key("d") });
+    expect(await within(byId("logos")).findByRole("img")).toHaveAttribute("src", assetUrl("preset", key("d")));
+    expect(byId("colors")).toHaveTextContent("#123456");
+  });
 });
 
 describe("BrandKit 색", () => {

@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import type { FontRef } from "../../domain";
-import { fonts } from "../../ipc";
+import type { fonts } from "../../ipc";
 import { format } from "../../ui/messages";
-import { errorText, fieldLabel } from "./presetDraft";
+import { fieldLabel } from "./presetDraft";
 import form from "./PresetForm.module.css";
 
 type Role = "title" | "body";
@@ -64,20 +63,17 @@ function FontPicker({ role, value, families, onChange }: PickerProps) {
   );
 }
 
+interface Props {
+  title: FontRef;
+  body: FontRef;
+  /** useFonts 의 목록·오류(FontList 와 같은 한 벌). */
+  families: fonts.FontFamily[] | null;
+  error: string | null;
+  onChange: (role: Role, f: FontRef) => void;
+}
+
 /** 제목·본문 폰트(#titleFont #titleWeight #bodyFont #bodyWeight). 목록(fonts.list) 실패는 이 구획에 보인다. */
-export function FontFields({ title, body, onChange }: { title: FontRef; body: FontRef; onChange: (role: Role, f: FontRef) => void }) {
-  const [families, setFamilies] = useState<fonts.FontFamily[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    fonts.list().then(
-      (f) => live && setFamilies(f),
-      (e) => live && setError(errorText(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+export function FontFields({ title, body, families, error, onChange }: Props) {
   return (
     <>
       <FontPicker role="title" value={title} families={families} onChange={(f) => onChange("title", f)} />

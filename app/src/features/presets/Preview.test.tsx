@@ -56,7 +56,7 @@ describe("Preview 안전 여백·로고", () => {
   });
 
   it("anchor none 이면 로고 표시가 없다", () => {
-    draw({ safe: SAFE, logoUrl: "popasset://logos/a.png" });
+    draw({ safe: SAFE });
     expect(screen.queryByTestId("logoMark")).toBeNull();
   });
 
@@ -70,12 +70,6 @@ describe("Preview 안전 여백·로고", () => {
   ])("anchor %s 는 안전 영역 안쪽 (%d, %d)", (anchor, x, y) => {
     draw({ safe: SAFE, anchor });
     expect(attrs(screen.getByTestId("logoMark"), "x", "y", "width", "height")).toEqual([x, y, 270, 95]);
-  });
-
-  it("logoUrl 이 있어도 외부 이미지를 싣지 않는다", () => {
-    const { container } = draw({ anchor: "tl", logoUrl: "popasset://logos/a.png" });
-    expect(container.querySelector("image")).toBeNull();
-    expect(screen.getByTestId("logoMark")).toBeTruthy();
   });
 });
 

@@ -6,7 +6,7 @@
 공개 진입점
 - `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `assetUrl`·`AssetArea` · `AppError` · `call` — 이후 F 마다 같은 이름의 파일 추가
 - `invoke.ts`: `call(cmd, args?, options?)`·`AppError` 본체(로컬 파일을 import 하지 않음 — 순환 방지). options 는 Tauri `InvokeOptions`(headers). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
-- `assets.ts`: `assetUrl(area, key)` — 명령이 아닌 URL 헬퍼. Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지 — `/` 가 %2F 로 404), 키 형식 밖은 E_FORMAT throw
+- `assets.ts`: `assetUrl(area, key)` — 명령이 아닌 URL 헬퍼. Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지 — `/` 가 %2F 로 404). 키는 해시 키 형식, `builtin-fonts` 만 안전한 파일 이름(`..`·`/`·`\`·`%` 불가). 밖이면 E_FORMAT throw
 - 실패는 `AppError { code, message, params }` 로 throw. 백엔드 형태가 아닌 reject 는 `E_IPC`(params `{cmd}`, 원래 값은 cause)
 - `AppError.message` 는 진단용(`<명령> <코드>`). 화면 문구는 `ui/messages.formatError` 가 카탈로그로 만든다
 - ipc 전용 DTO 타입(PresetSummary·Warning·SaveResult 등)은 각 묶음 파일에 정의. 저장 형식 타입은 `domain`

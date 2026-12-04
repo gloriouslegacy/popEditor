@@ -9,8 +9,6 @@ interface Props {
   rows: number;
   safe: SafeMargin;
   anchor: LogoAnchor;
-  /** 받기만 한다 — 외부 리소스 로딩을 피하려고 로고는 사각형으로만 그린다. */
-  logoUrl?: string;
 }
 
 const inRange = (v: number, min: number, max: number) => Number.isInteger(v) && v >= min && v <= max;

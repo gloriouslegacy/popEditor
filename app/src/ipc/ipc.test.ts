@@ -228,6 +228,16 @@ describe("assetUrl", () => {
   it.each([`${"AB12".repeat(16)}.png`, `${"ab12".repeat(16)}.gif`, "a.png", `../${KEY}`, `${KEY}/x`])("키 형식 밖 %s 은 E_FORMAT 으로 던진다", (key) => {
     expect(() => assetUrl("preset", key)).toThrow(expect.objectContaining({ code: "E_FORMAT" }));
   });
+
+  it("builtin-fonts 는 내장 파일 이름을 받는다, 다른 영역은 파일 이름을 받지 않는다", () => {
+    expect(assetUrl("builtin-fonts", "Pretendard-Regular.otf")).toBe("popasset://localhost/builtin-fonts/Pretendard-Regular.otf");
+    expect(assetUrl("builtin-fonts", "NotoSansKR_700.ttf")).toBe("popasset://localhost/builtin-fonts/NotoSansKR_700.ttf");
+    expect(() => assetUrl("fonts", "Pretendard-Regular.otf")).toThrow(expect.objectContaining({ code: "E_FORMAT" }));
+  });
+
+  it.each(["../x.otf", "a/b.otf", "logo.svg", "a..otf", ".x.otf"])("builtin-fonts 이름 밖 %s 은 E_FORMAT 으로 던진다", (key) => {
+    expect(() => assetUrl("builtin-fonts", key)).toThrow(expect.objectContaining({ code: "E_FORMAT" }));
+  });
 });
 
 describe("app.version", () => {

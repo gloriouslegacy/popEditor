@@ -3,6 +3,8 @@ import { limits as L, type Brand, type RequiredTextPlacement } from "../../domai
 import { AppError, assetUrl, presets } from "../../ipc";
 import { format } from "../../ui/messages";
 import { FontFields } from "./FontField";
+import { FontList } from "./FontList";
+import { useFonts } from "./useFonts";
 import { TEXT_PLACEMENTS, errorText, fieldLabel, hexError, type Errors } from "./presetDraft";
 import form from "./PresetForm.module.css";
 import styles from "./BrandKit.module.css";
@@ -173,17 +175,21 @@ function TextsField({ brand, errors, update }: Props) {
   );
 }
 
-/** #brand: 로고·색·제목/본문 폰트·필수 문구(F3 브랜드 킷, 폰트 목록은 F11). */
+/** #brand: 로고·색·폰트 목록/업로드(F11)·제목/본문 폰트·필수 문구(F3 브랜드 킷). 폰트 목록은 여기서 한 번 읽어 나눠 준다. */
 export function BrandKit(props: Props) {
-  const { brand, update } = props;
+  const { brand, update, onError } = props;
+  const { families, error, reload } = useFonts();
   return (
     <section className={form.section} data-testid="brand">
       <h2 className={form.heading}>{format("L_SECTION_BRAND")}</h2>
       <LogoField {...props} />
       <ColorField {...props} />
+      <FontList families={families} reload={reload} onError={onError} />
       <FontFields
         title={brand.titleFont}
         body={brand.bodyFont}
+        families={families}
+        error={error}
         onChange={(role, f) => update(() => (role === "title" ? { titleFont: f } : { bodyFont: f }))}
       />
       <TextsField {...props} />

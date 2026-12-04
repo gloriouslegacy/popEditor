@@ -1,0 +1,22 @@
+/* 모양은 prototype/presets.html #fontList 를 손으로 옮김(D2), 값은 tokens.css 변수. 업로드 칸·삭제 버튼은 BrandKit.module.css. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.sample {
+  min-width: 96px;
+  font-size: var(--font-size);
+}
