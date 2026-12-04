@@ -58,13 +58,13 @@ jobs:
       # 3. 백엔드 검사(cfg(windows) 코드 포함)
       - name: cargo fmt
         working-directory: app/src-tauri
-        run: cargo fmt --check
+        run: cargo fmt --all --check
       - name: cargo clippy
         working-directory: app/src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo test
         working-directory: app/src-tauri
-        run: cargo test
+        run: cargo test --workspace
 
       # 4. 설치 파일 빌드
       # secret 이 등록되지 않으면 Actions 는 빈 문자열을 넣는다. createUpdaterArtifacts 를 켜기 전(D6)에는
