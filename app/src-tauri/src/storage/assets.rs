@@ -49,7 +49,7 @@ pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey,
         .collect();
     let Some(key) = AssetKey::parse(&format!("{hash}.{ext}")) else {
         log::error!(target: "storage", "asset ext rejected ext={ext} dir={}", dir.display());
-        return Err(save_error(dir));
+        return Err(save_error(dir, None));
     };
     let path = asset_path(dir, &key);
     let result = fs::create_dir_all(dir).and_then(|()| {
@@ -75,13 +75,16 @@ pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey,
         }
         Err(e) => {
             log::error!(target: "storage", "asset write failed path={} kind={:?} err={e}", path.display(), e.kind());
-            Err(save_error(&path))
+            Err(save_error(dir, Some(key.as_str())))
         }
     }
 }
 
-fn save_error(path: &Path) -> AppError {
-    AppError::new(ErrorCode::Save, &[("path", &path.display().to_string())])
+/// params `path` 는 컨테이너 폴더 이름 기준 상대 경로(`fonts/<키>` 등) — 절대 경로는 로그에만.
+fn save_error(dir: &Path, file: Option<&str>) -> AppError {
+    let folder = dir.file_name().unwrap_or_default().to_string_lossy();
+    let rel = file.map_or_else(|| folder.to_string(), |f| format!("{folder}/{f}"));
+    AppError::new(ErrorCode::Save, &[("path", &rel)])
 }
 
 /// 요청 URI → (영역, 나머지). `popasset://localhost/<영역>/<나머지>`(Windows `http://popasset.localhost/...` 도
@@ -244,12 +247,17 @@ mod tests {
     fn put_asset_rejects_other_ext_and_write_failure_as_e_save() {
         let tmp = TempDir::new("asset-fail");
         let err = put_asset(&tmp.0, b"abc", "gif").expect_err("ext rejected");
-        assert_eq!(err, save_error(&tmp.0));
+        let tmp_name = tmp.0.file_name().unwrap().to_str().unwrap();
+        let abs = tmp.0.display().to_string();
+        assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", tmp_name)]));
+        assert!(!format!("{err:?}").contains(&abs), "absolute path");
         assert_eq!(fs::read_dir(&tmp.0).unwrap().count(), 0);
         let blocked = tmp.0.join("assets");
         fs::write(&blocked, b"not a dir").unwrap();
         let err = put_asset(&blocked, b"abc", "png").expect_err("dir blocked");
-        assert_eq!(err, save_error(&blocked.join(format!("{ABC}.png"))));
+        let rel = format!("assets/{ABC}.png");
+        assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
+        assert!(!format!("{err:?}").contains(&abs), "absolute path");
     }
 
     #[test]
