@@ -4,20 +4,22 @@
 설계: docs/design/baseline.md D1·D6
 
 공개 진입점
-- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list) · `AppError` · `call` — 이후 F 마다 같은 이름의 파일 추가
-- `invoke.ts`: `call`·`AppError` 본체(로컬 파일을 import 하지 않음 — 순환 방지). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
+- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `AppError` · `call` — 이후 F 마다 같은 이름의 파일 추가
+- `invoke.ts`: `call(cmd, args?, options?)`·`AppError` 본체(로컬 파일을 import 하지 않음 — 순환 방지). options 는 Tauri `InvokeOptions`(headers). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
 - 실패는 `AppError { code, message, params }` 로 throw. 백엔드 형태가 아닌 reject 는 `E_IPC`(params `{cmd}`, 원래 값은 cause)
 - `AppError.message` 는 진단용(`<명령> <코드>`). 화면 문구는 `ui/messages.formatError` 가 카탈로그로 만든다
+- ipc 전용 DTO 타입(PresetSummary·Warning·SaveResult 등)은 각 묶음 파일에 정의. 저장 형식 타입은 `domain`
 
 규칙
-- 명령 이름 = 백엔드 `<모듈>_<동사>` 그대로. 파일 1개 = 백엔드 모듈 1개. 함수는 묶음 안 동사(`fonts.list()`)
+- 명령 이름 = 백엔드 `<모듈>_<동사>` 그대로. 파일 1개 = 백엔드 모듈 1개. 함수는 묶음 안 동사(`fonts.list()`, 삭제는 `remove`)
 - 실패 시 명령 이름·코드를 JS 로그(`@tauri-apps/plugin-log`)로 남긴 뒤 throw — 로그는 이 폴더에서만, 로그 실패는 삼킴(`.catch`)
+- 파일 업로드는 `File` → `Uint8Array` raw 본문 + 헤더 `x-file-name`(encodeURIComponent). 경로를 받지 않는다. 크기 한도 초과는 invoke 전에 E_FILE_SIZE
+- 자산 표시는 `popasset://<영역>/<키>` 상대 키만(design-format F4)
 - API 키 원문을 받는 함수는 만들지 않는다(키는 끝 4자리만 내려옴, F2)
-- 파일 경로를 받지 않는다 — 자산은 `popasset://<영역>/<키>` 상대 키만(design-format F4)
 - 진행 스트림(F5~)은 Channel 로, 구독 해제 함수를 함께 돌려준다
 
 의존
 - 허용: `@tauri-apps/api`, `@tauri-apps/plugin-log`, `domain`
 - 금지: `react`, `features`, `shell`, `ui`, `shared/messages.ko.json`
 
-테스트: `npm test -- ipc` — `@tauri-apps/api/core` 모의로 성공·실패·로그 호출 확인
+테스트: `npm test -- ipc` — `@tauri-apps/api/core` 모의로 명령·인자·헤더·실패·로그 확인

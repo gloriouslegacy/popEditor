@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { error as logError } from "@tauri-apps/plugin-log";
-import { AppError, app, fonts, smoke, update } from "./index";
+import type { Preset } from "../domain";
+import { AppError, app, fonts, presets, smoke, update } from "./index";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
@@ -22,7 +23,7 @@ describe("update.check", () => {
   ])("백엔드 결과 %o 를 그대로 돌려준다", async (result) => {
     invokeMock.mockResolvedValueOnce(result);
     await expect(update.check()).resolves.toEqual(result);
-    expect(invokeMock).toHaveBeenCalledWith("update_check", undefined);
+    expect(invokeMock).toHaveBeenCalledWith("update_check", undefined, undefined);
     expect(logMock).not.toHaveBeenCalled();
   });
 });
@@ -31,7 +32,7 @@ describe("update.install", () => {
   it("성공하면 resolve 하고 로그를 남기지 않는다", async () => {
     invokeMock.mockResolvedValueOnce(undefined);
     await expect(update.install()).resolves.toBeUndefined();
-    expect(invokeMock).toHaveBeenCalledWith("update_install", undefined);
+    expect(invokeMock).toHaveBeenCalledWith("update_install", undefined, undefined);
     expect(logMock).not.toHaveBeenCalled();
   });
 
@@ -75,7 +76,7 @@ describe("smoke.ready", () => {
   it("screen·update 인자를 그대로 넘긴다", async () => {
     invokeMock.mockResolvedValueOnce(undefined);
     await smoke.ready({ screen: "home", update: "available:1.2.3" });
-    expect(invokeMock).toHaveBeenCalledWith("smoke_ready", { screen: "home", update: "available:1.2.3" });
+    expect(invokeMock).toHaveBeenCalledWith("smoke_ready", { screen: "home", update: "available:1.2.3" }, undefined);
   });
 });
 
@@ -92,7 +93,7 @@ describe("fonts.list", () => {
     ];
     invokeMock.mockResolvedValueOnce(families);
     await expect(fonts.list()).resolves.toEqual(families);
-    expect(invokeMock).toHaveBeenCalledWith("fonts_list", undefined);
+    expect(invokeMock).toHaveBeenCalledWith("fonts_list", undefined, undefined);
     expect(logMock).not.toHaveBeenCalled();
   });
 
@@ -103,10 +104,118 @@ describe("fonts.list", () => {
   });
 });
 
+const MB = 1024 * 1024;
+/** 내용 없이 size 만 큰 File — 크기 사전 거름 검사용. */
+const sizedFile = (name: string, size: number): File => {
+  const file = new File([], name);
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+};
+
+describe("fonts.upload", () => {
+  it("T11.2 바이트 본문과 인코딩된 파일 이름(한글·공백) 헤더를 넘기고 overwrite 헤더는 없다", async () => {
+    const result = { status: "saved", family: "BrandSans", weight: 700 };
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(fonts.upload(new File([new Uint8Array([1, 2, 3])], "브랜드 폰트.otf"))).resolves.toEqual(result);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("fonts_upload", new Uint8Array([1, 2, 3]), {
+      headers: { "x-file-name": "%EB%B8%8C%EB%9E%9C%EB%93%9C%20%ED%8F%B0%ED%8A%B8.otf" },
+    });
+  });
+
+  it("overwrite 면 x-overwrite: 1 헤더를 더한다", async () => {
+    invokeMock.mockResolvedValueOnce({ status: "saved", family: "A", weight: 400 });
+    await fonts.upload(new File([new Uint8Array([9])], "a.ttf"), true);
+    expect(invokeMock).toHaveBeenCalledWith("fonts_upload", new Uint8Array([9]), {
+      headers: { "x-file-name": "a.ttf", "x-overwrite": "1" },
+    });
+  });
+
+  it("30MB 는 보내고, 초과면 백엔드를 부르지 않고 E_FILE_SIZE(limit \"30\") 로 거부한다", async () => {
+    invokeMock.mockResolvedValueOnce({ status: "saved", family: "A", weight: 400 });
+    await fonts.upload(sizedFile("ok.ttf", 30 * MB));
+    expect(invokeMock).toHaveBeenCalledOnce();
+    invokeMock.mockClear();
+    const err = await fonts.upload(sizedFile("큰 폰트.ttf", 30 * MB + 1)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect(err).toMatchObject({ code: "E_FILE_SIZE", params: { file: "큰 폰트.ttf", limit: "30" } });
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("T11.3 백엔드 E_FILE_TYPE reject 를 AppError 로 전달하고 로그를 남긴다", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "E_FILE_TYPE", message: "문구", params: { file: "a.woff" } });
+    await expect(fonts.upload(new File([], "a.woff"))).rejects.toMatchObject({ code: "E_FILE_TYPE", params: { file: "a.woff" } });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("fonts_upload E_FILE_TYPE");
+  });
+});
+
+describe("fonts.remove", () => {
+  it("fonts_delete 에 family·weight 를 넘긴다", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    await expect(fonts.remove("BrandSans", 700)).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenCalledWith("fonts_delete", { family: "BrandSans", weight: 700 }, undefined);
+  });
+
+  it("E_READONLY reject 를 전달한다", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "E_READONLY", message: "문구" });
+    await expect(fonts.remove("Pretendard", 400)).rejects.toMatchObject({ code: "E_READONLY" });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("fonts_delete E_READONLY");
+  });
+});
+
+describe("presets", () => {
+  const preset = { v: 1, id: "", name: "본관 1F 세로", w: 1080, h: 1920 } as unknown as Preset;
+
+  it.each([
+    ["list", () => presets.list(), "presets_list", undefined],
+    ["get", () => presets.get("0123456789abcdef"), "presets_get", { id: "0123456789abcdef" }],
+    ["save", () => presets.save(preset), "presets_save", { preset }],
+    ["duplicate", () => presets.duplicate("0123456789abcdef"), "presets_duplicate", { id: "0123456789abcdef" }],
+    ["remove", () => presets.remove("0123456789abcdef"), "presets_delete", { id: "0123456789abcdef" }],
+    ["validate", () => presets.validate(preset), "presets_validate", { preset }],
+  ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
+    const result = { marker: cmd };
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(fn()).resolves.toBe(result);
+    expect(invokeMock).toHaveBeenCalledWith(cmd, args, undefined);
+  });
+
+  it("T3.3 E_DUP_NAME reject 를 AppError 로 전달하고 로그를 남긴다", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "E_DUP_NAME", message: "문구", params: { name: "본관 1F 세로" } });
+    await expect(presets.save(preset)).rejects.toMatchObject({ code: "E_DUP_NAME", params: { name: "본관 1F 세로" } });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("presets_save E_DUP_NAME");
+  });
+
+  it("addLogo 는 바이트 본문과 인코딩된 파일 이름(한글·공백) 헤더를 넘긴다", async () => {
+    invokeMock.mockResolvedValueOnce({ key: "logos/abc.png" });
+    await expect(presets.addLogo(new File([new Uint8Array([4, 5])], "본관 로고.png"))).resolves.toEqual({ key: "logos/abc.png" });
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("presets_add_logo", new Uint8Array([4, 5]), {
+      headers: { "x-file-name": "%EB%B3%B8%EA%B4%80%20%EB%A1%9C%EA%B3%A0.png" },
+    });
+  });
+
+  it("addLogo 10MB 는 보내고, 초과면 백엔드를 부르지 않고 E_FILE_SIZE(limit \"10\") 로 거부한다", async () => {
+    invokeMock.mockResolvedValueOnce({ key: "logos/a.png" });
+    await presets.addLogo(sizedFile("ok.png", 10 * MB));
+    expect(invokeMock).toHaveBeenCalledOnce();
+    invokeMock.mockClear();
+    await expect(presets.addLogo(sizedFile("logo.svg", 10 * MB + 1))).rejects.toMatchObject({
+      code: "E_FILE_SIZE",
+      params: { file: "logo.svg", limit: "10" },
+    });
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("addLogo 명령이 없으면 AppError(E_IPC) 로 던진다", async () => {
+    invokeMock.mockRejectedValueOnce("command presets_add_logo not found");
+    await expect(presets.addLogo(new File([], "a.png"))).rejects.toMatchObject({ code: "E_IPC", params: { cmd: "presets_add_logo" } });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith("presets_add_logo E_IPC");
+  });
+});
+
 describe("app.version", () => {
   it("app_version 결과를 돌려준다", async () => {
     invokeMock.mockResolvedValueOnce("0.0.1");
     await expect(app.version()).resolves.toBe("0.0.1");
-    expect(invokeMock).toHaveBeenCalledWith("app_version", undefined);
+    expect(invokeMock).toHaveBeenCalledWith("app_version", undefined, undefined);
   });
 });
