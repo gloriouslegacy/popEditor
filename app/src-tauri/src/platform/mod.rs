@@ -49,15 +49,40 @@ pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
 }
 
 // 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), 그 밖은 프로세스 메모리 대역.
-// `target` 이름 규칙은 호출자 몫이다. 예: `popeditor:<제공자 id>` → `popeditor:claude`.
+// `target` 은 `popeditor` 로 시작해야 한다(다른 앱 항목을 덮거나 지우지 못하게). 예: `popeditor:claude`.
 // 오류에는 OS 코드만 담고 비밀은 넣지 않는다.
 
-/// `target` 에 `secret` 을 쓴다(있으면 덮어쓴다). Windows 는 UTF-16 바이트가 2560 바이트를 넘으면 InvalidInput.
+/// 자격 증명 target 최대 길이(문자 수).
+const CRED_TARGET_MAX_CHARS: usize = 256;
+
+/// target 검사(OS 호출 전, 모든 OS 공통): 비어 있지 않음·NUL 없음·`popeditor` 접두·256자 이하.
+fn check_cred_target(target: &str) -> std::io::Result<()> {
+    if target.starts_with("popeditor")
+        && !target.contains('\0')
+        && target.chars().count() <= CRED_TARGET_MAX_CHARS
+    {
+        return Ok(());
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        format!("invalid credential target: must start with \"popeditor\", no NUL, max {CRED_TARGET_MAX_CHARS} chars"),
+    ))
+}
+
+/// `target` 에 `secret` 을 쓴다(있으면 덮어쓴다). 빈 비밀·잘못된 target 은 InvalidInput.
+/// Windows 는 UTF-16 바이트가 2560 바이트를 넘으면 InvalidInput.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "ai 키 저장(F2 ai/keys.rs)이 호출할 crate 진입점")
 )]
 pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
+    check_cred_target(target)?;
+    if secret.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "credential secret is empty",
+        ));
+    }
     #[cfg(test)]
     {
         let mut fail = CRED_FAIL_NEXT
@@ -79,6 +104,7 @@ pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
     expect(dead_code, reason = "ai 키 읽기(F2 ai/keys.rs)가 호출할 crate 진입점")
 )]
 pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
+    check_cred_target(target)?;
     cred_imp::cred_read(target)
 }
 
@@ -88,6 +114,7 @@ pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
     expect(dead_code, reason = "ai 키 삭제(F2 ai/keys.rs)가 호출할 crate 진입점")
 )]
 pub(crate) fn cred_delete(target: &str) -> std::io::Result<()> {
+    check_cred_target(target)?;
     cred_imp::cred_delete(target)
 }
 
@@ -129,5 +156,52 @@ pub(crate) fn spawn_fake_cli(cmd: &mut Command) -> std::io::Result<Child> {
             }
             result => return result,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cred_delete, cred_read, cred_write};
+    use std::io::ErrorKind::InvalidInput;
+
+    fn assert_rejected(target: &str) {
+        let kinds = [
+            cred_write(target, "sk-x").map(drop),
+            cred_read(target).map(drop),
+            cred_delete(target),
+        ]
+        .map(|r| r.expect_err("rejected").kind());
+        assert_eq!(kinds, [InvalidInput; 3], "{target:?}");
+    }
+
+    #[test]
+    fn cred_target_empty_is_rejected() {
+        assert_rejected("");
+    }
+
+    #[test]
+    fn cred_target_with_nul_is_rejected() {
+        assert_rejected("popeditor-test:\0nul");
+    }
+
+    #[test]
+    fn cred_target_of_other_app_is_rejected() {
+        assert_rejected("git:https://github.com");
+    }
+
+    #[test]
+    fn cred_target_over_256_chars_is_rejected() {
+        let ok = format!("popeditor-test:{}", "가".repeat(256 - 15));
+        cred_write(&ok, "sk-x").expect("256 chars allowed");
+        cred_delete(&ok).expect("delete");
+        assert_rejected(&format!("{ok}가"));
+    }
+
+    #[test]
+    fn cred_empty_secret_is_rejected() {
+        let t = "popeditor-test:empty-secret";
+        let err = cred_write(t, "").expect_err("empty secret");
+        assert_eq!(err.kind(), InvalidInput);
+        assert_eq!(cred_read(t).expect("read"), None);
     }
 }
