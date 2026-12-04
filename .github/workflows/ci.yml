@@ -134,9 +134,11 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'diag'
           New-Item -ItemType Directory -Force -Path (Join-Path $out 'markers') | Out-Null
-          Get-ChildItem -Path $env:RUNNER_TEMP -Recurse -Filter '*.json' -File -ErrorAction SilentlyContinue |
-            Where-Object { -not $_.FullName.StartsWith($out) } |
-            Copy-Item -Destination (Join-Path $out 'markers') -Force
+          $smoke = Join-Path $env:RUNNER_TEMP 'popeditor-smoke'
+          if (Test-Path -LiteralPath $smoke) {
+            Get-ChildItem -LiteralPath $smoke -Filter '*.json' -File |
+              Copy-Item -Destination (Join-Path $out 'markers') -Force
+          }
           $logs = Join-Path $env:LOCALAPPDATA 'io.github.gloriouslegacy.popeditor\logs'
           if (Test-Path -LiteralPath $logs) { Copy-Item -LiteralPath $logs -Destination (Join-Path $out 'logs') -Recurse -Force }
           Get-ChildItem -Path $out -Recurse -File | ForEach-Object { Write-Host "diag file=$($_.FullName)" }
