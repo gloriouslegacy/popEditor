@@ -61,11 +61,9 @@ fn format_line(
     target: &str,
     message: &str,
 ) -> String {
-    // shortcut: 비밀값 등록부가 아직 없어 패턴 가림만 한다, F2 키 저장 구현 때 등록된 키를 넘긴다.
-    redact::redact(
-        &format!("{time} {level} [s={session}] [j={job}] {target}: {message}"),
-        &[],
-    )
+    redact::redact_registered(&format!(
+        "{time} {level} [s={session}] [j={job}] {target}: {message}"
+    ))
     .replace('\n', "\\n")
     .replace('\r', "\\r")
 }
@@ -121,6 +119,43 @@ mod tests {
             redact::mask(key)
         );
         assert!(line.ends_with(&want), "{line}");
+    }
+
+    /// 등록부는 전역이라 테스트마다 다른 표식 키를 쓴다.
+    fn line(message: &str) -> String {
+        format_line(TIME, log::Level::Info, "0a1b2c3d", "-", "ai", message)
+    }
+
+    #[test]
+    fn registered_key_keeps_only_last_four() {
+        let key = "sk-test-SENTINEL-0000-9f3a";
+        redact::register_secret(key);
+        let out = line(&format!("key={key}"));
+        assert!(!out.contains("SENTINEL"), "{out}");
+        assert!(out.ends_with("ai: key=**********************9f3a"), "{out}");
+    }
+
+    #[test]
+    fn registered_key_masked_every_time_until_unregistered() {
+        // 접두 패턴(`sk-`·`AIza`)에 안 걸리는 키라 등록부만이 가린다.
+        let key = "plainTWICE-key-0001-b7c2";
+        let msg = format!("a {key} b {key}");
+        redact::register_secret(key);
+        let m = redact::mask(key);
+        assert!(line(&msg).ends_with(&format!("ai: a {m} b {m}")));
+        redact::unregister_secret(key);
+        assert!(line(&msg).ends_with(&format!("ai: {msg}")));
+    }
+
+    #[test]
+    fn registered_keys_sharing_prefix_leave_no_fragment() {
+        let (short, long) = ("plainOVERLAP-0002", "plainOVERLAP-0002-extra-d4e1");
+        redact::register_secret(short);
+        redact::register_secret(long);
+        let out = line(&format!("x {long} y {short}"));
+        let want = format!("ai: x {} y {}", redact::mask(long), redact::mask(short));
+        assert!(out.ends_with(&want), "{out}");
+        assert!(!out.contains("OVERLAP") && !out.contains("extra"), "{out}");
     }
 
     #[test]
