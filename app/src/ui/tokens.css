@@ -1,0 +1,33 @@
+/* 디자인 토큰 — prototype shell 블록의 값을 손으로 옮김(D2). 컴포넌트 CSS 는 이 변수만 쓴다. */
+:root {
+  /* 색 */
+  --bg: #14161b;
+  --panel: #1d2027;
+  --line: #2c303a;
+  --text: #e6e8ee;
+  --dim: #9aa1b1;
+  --acc: #4f8cff;
+  --ok: #38c172;
+  --warn: #f0b429;
+  --bad: #ef5350;
+  --hover: #272b34;
+
+  /* 글꼴 */
+  --font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-size: 14px;
+  --font-size-sm: 12px;
+  --line-height: 1.5;
+
+  /* 간격·모서리 */
+  --space-1: 2px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 12px;
+  --radius: 6px;
+  --radius-sm: 4px;
+
+  /* 앱 창 껍데기 크기 */
+  --sidebar-width: 184px;
+  --statusbar-height: 28px;
+  --icon-width: 18px;
+}
