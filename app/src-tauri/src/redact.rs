@@ -1,4 +1,4 @@
-// redact: 로그·화면 문장 속 API 키 가림 순수 함수(baseline D6, 명세 Q4). 아무것도 import 하지 않는다.
+// redact: 로그·화면 문장 속 API 키 가림 함수와 키 등록부(baseline D6, 명세 Q4·F2). 아무것도 import 하지 않는다.
 
 /// 가린 뒤에도 보여 주는 끝 글자 수.
 const KEEP: usize = 4;
@@ -15,6 +15,48 @@ pub(crate) fn mask(secret: &str) -> String {
     }
     let tail: String = secret.chars().skip(n - KEEP).collect();
     format!("{}{tail}", "*".repeat(n - KEEP))
+}
+
+/// 등록된 키 원문(프로세스 전역). 로그 포맷터가 줄마다 읽는다.
+static REGISTRY: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+/// 키 원문을 등록부에 올린다. 빈 값은 무시하고, 길이 하한은 두지 않는다(알려진 키는 짧아도 가린다, 4자 이하는 전부).
+/// 락이 오염돼도 계속 쓴다: 가림이 멈추는 것보다 낫다.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai 키 저장(F2 ai/keys.rs)이 호출할 crate 진입점")
+)]
+pub(crate) fn register_secret(secret: &str) {
+    if secret.is_empty() {
+        return;
+    }
+    let mut reg = REGISTRY
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !reg.iter().any(|s| s == secret) {
+        reg.push(secret.to_owned());
+    }
+}
+
+/// 키 원문을 등록부에서 뺀다(키 삭제·교체 때).
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai 키 삭제(F2 ai/keys.rs)가 호출할 crate 진입점")
+)]
+pub(crate) fn unregister_secret(secret: &str) {
+    REGISTRY
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .retain(|s| s != secret);
+}
+
+/// 등록된 키 원문과 흔한 키 접두 패턴을 모두 가린다.
+pub(crate) fn redact_registered(text: &str) -> String {
+    let reg = REGISTRY
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let secrets: Vec<&str> = reg.iter().map(String::as_str).collect();
+    redact(text, &secrets)
 }
 
 /// 알려진 키 원문(`secrets`)과 흔한 키 접두 패턴을 모두 가린다.
