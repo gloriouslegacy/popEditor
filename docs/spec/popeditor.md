@@ -47,7 +47,14 @@
 예시: 정상 — Claude 로그인 만료·Codex 미설치·Gemini 로그인됨(무료), 우선순위 Claude→Codex→Gemini → 기본 "Gemini/Antigravity", 점 빨강·회색·노랑. 예외 — 셋 다 미설치 → `AI: 없음`, 설정 창 각 행에 설치 안내
 예외: CLI 상태 확인 10초 무응답 → 그 행만 로그인 "확인 실패" / 키 형식 오류 → 저장 안 함 E_FORMAT / 자격 증명 저장소 쓰기 실패 → `E_KEYSTORE: 키를 저장하지 못했습니다`, 인증 방식은 계정 로그인으로 유지 / 인증 방식 API 키에서 키 삭제 → 인증 방식을 계정 로그인으로 되돌림 / 설정 파일 쓰기 실패 → E_SAVE, 화면 값 원복
 상태 변화: 우선순위·인증 방식은 데이터 폴더 설정 파일에, API 키는 Windows 자격 증명 관리자에 저장. 키는 저장 후 화면으로 다시 보내지 않는다(끝 4자리만). 인증 방식이 API 키인 제공자는 CLI 실행 때 키를 환경변수로만 전달(명령줄 인자 금지). 상태 확인은 CLI 를 읽기 전용으로 실행
-가정: 로그인·만료·계정 종류·이미지 입력 지원의 판별 방법, 각 CLI 의 API 키 환경변수 이름(claude `ANTHROPIC_API_KEY` 로 추정, codex·agy 미확인), `agy` 의 로그인 명령은 C10 실측으로 확정한다. 계정 종류를 알 수 없으면 "알 수 없음"
+가정: C10 실측(docs/design/ai-cli.md)과 2026-12-05 사용자 확정을 따른다. 연결은 CLI 실행만이고 앱에 HTTP 직접 호출은 없다. 상태 확인은 아래처럼 한다.
+- 설치: PATH 다음 알려진 설치 폴더, `--version`
+- 로그인 판별
+  - claude: `auth status --json` 의 `loggedIn`·`loginExpiresAt`·`subscriptionType`
+  - codex: `login status` 의 종료 코드와 문구
+  - agy: `-p /model --output-format json` 의 종료 코드. 명령 이름 `agy` 유지, Antigravity 공식 설치. 실측과 한도 사용 여부 확인은 단계 7 Windows
+- API 키 환경변수: claude `ANTHROPIC_API_KEY`, codex `OPENAI_API_KEY`(실측). agy 는 모름 → 키 방식 선택 불가로 둔다
+- 계정 종류를 알 수 없으면 "알 수 없음"
 화면: prototype/index.html #settings #provRows #recheck #close #auth_<id> #key_<id> #keyDel_<id>, 공통 #connBadge
 완료 기준: 가짜 CLI 조합에서 3행 상태·기본 제공자·점 색이 위 규칙대로 나오고, 우선순위·인증 방식이 재시작 후 유지되며, 저장한 키 원문이 설정 파일·앱 로그·백엔드가 화면으로 보내는 데이터·CLI 명령줄 어디에도 나타나지 않는다
 상태: 확정

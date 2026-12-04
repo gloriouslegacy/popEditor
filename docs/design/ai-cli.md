@@ -1,0 +1,57 @@
+# AI CLI 실측 기록 (C10)
+
+> 측정 2026-12-05 · Linux 개발 머신 · 임시 HOME 으로 실제 자격 증명과 분리 · 원본 출력은 레포 밖(스크래치패드)
+> 대상 OS 는 Windows — 명령 이름·종료 코드·문구는 단계 7 Windows 확인 때 다시 본다
+> [실측] = 이번에 명령으로 확인 · [모름] = 확인 못 함
+
+## claude (Claude Code 2.1.337) — 로그인 상태에서 전 항목 실측
+
+| 항목 | 결과 |
+|---|---|
+| 설치 | `claude --version` 종료 0 [실측] |
+| 상태 조회 | `claude auth status`(JSON): `loggedIn`·`authMethod`(claude.ai)·`subscriptionType`(max)·`planTier`·`loginExpiresAt`. 네트워크 요청·한도 소모 없음 [실측] |
+| 로그인 안 됨 | `-p ping --output-format json` → 종료 1, 2.6s, stdout JSON `is_error:true`·`result:"Not logged in · Please run /login"` [실측] |
+| 비대화 실행 | `-p <프롬프트> --output-format json` → 봉투 JSON, 본문 `result`, `total_cost_usd`·`usage`·`duration_ms` [실측] |
+| 형식 강제 | `--json-schema '<스키마>'` → 봉투에 `structured_output` 추가, 스키마 준수 [실측] |
+| 이미지 | 프롬프트에 파일 경로 + `--add-dir <폴더>` → 권한 질문 없이 읽음, PNG 속 제목 정확히 읽음, 4.2s [실측] |
+| 시안 3안 | 11.3s(전체 약 16s), 3안 × 요소 5개. 형식 강제 없이는 `result` 가 코드펜스로 감싸져 옴 [실측] |
+| API 키 | `ANTHROPIC_API_KEY`(`--bare` 설명) [실측]. 키 방식일 때 `auth status` 출력 [모름] |
+| 타임아웃 옵션 | 없음 → 앱이 프로세스를 끊는다 [실측] |
+
+## codex (@openai/codex 0.174.0, Apache-2.0) — 로그인 안 된 상태만
+
+| 항목 | 결과 |
+|---|---|
+| 설치 | `codex --version` → `codex-cli 0.174.0`. npm 설치 391MB(플랫폼 바이너리 포함) [실측] |
+| 상태 조회 | `codex login status` → 미로그인 종료 1·stdout `Not logged in`, 2.3s [실측]. 로그인 상태 출력·계정 종류 [모름] |
+| 비대화 실행 | `codex exec <프롬프트> --json` · 형식 강제 `--output-schema <파일>` · 이미지 `-i <파일>` · `-m` [실측] |
+| 로그인 안 됨 실행 | `exec ping` → 재연결 5회 뒤 종료 1, 약 18s, `401 Unauthorized` [실측] — 상태 조회는 `login status` 로 해야 10초 안에 끝남 |
+| API 키 | `OPENAI_API_KEY`(`login --with-api-key` 예시) [실측] |
+
+## agy — 공식 배포 경로 못 찾음
+
+- npm 에 google 게시 `agy`·antigravity 패키지 없음(`antigravity` 는 개인 placeholder, 나머지 제3자) [실측]. Antigravity IDE 설치가 `agy` 명령을 넣는지 [모름]
+- 대신 측정한 `gemini`(@google/gemini-cli 0.72.0, Apache-2.0, node ≥20, 96MB):
+  - 비대화 `-p`, JSON `-o json`, `-m` [실측] · 형식 강제 옵션 없음 [실측] · 이미지 옵션 없음(프롬프트 경로 처리 [모름])
+  - 상태 조회 하위 명령 없음 [실측]
+  - 인증 없음 → 종료 41, 4.9s, stderr `Please set an Auth method ... GEMINI_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_GENAI_USE_GCA` [실측]
+  - API 키 `GEMINI_API_KEY`·`GOOGLE_API_KEY`(README) [실측]
+
+## 공통 결론
+- 판별은 종료 코드만으로 하지 않는다 — 종료 코드 + 문구(codex exec 1 은 다른 오류와 겹침)
+- 형식 강제가 있는 CLI(claude·codex)는 스키마 옵션, 없는 CLI 는 프롬프트 규칙 + 코드펜스 제거 + 형식 오류 1회 재시도(baseline V3)
+- 3안 1분(Q1)은 claude 로 충분 [실측], codex·gemini [모름]
+
+## 참고: windforsea/adesk-app 0.7.4 (MIT, Windows 앱, 코드 읽기만·복사 안 함, 2026-12-05)
+- 3종을 모두 CLI 로만 부르고 HTTP 직접 호출은 없다. 설치 판별은 PATH(`which`) 다음 고정 폴더(`.exe/.cmd/.bat`) 순서, 버전은 `--version` 출력에서 x.y.z
+- agy 는 Antigravity 전용 CLI 다. 공식 설치는 `https://antigravity.google/cli/install`(ps1·sh), Windows 경로는 `%LOCALAPPDATA%\agy\bin`, 상태 폴더는 `~/.gemini/antigravity-cli`. npm 배포가 아니라서 npm 에서 못 찾은 것 [추정]
+- 로그인 판별
+  - claude: `auth status --json` 의 `loggedIn`. `loginExpiresAt` 이 10일 안이면 안내한다
+  - codex: `login status` 종료 0
+  - agy: `agy -p /model --output-format json` 종료 0. 한도를 쓰는지는 [모름]
+- 실행
+  - 프롬프트는 stdin 으로 넘긴다(Windows 명령줄 길이 회피). 이미지는 base64 블록(claude·agy) 또는 경로(codex)
+  - 타임아웃 600s, 취소하면 자식 프로세스까지 종료. 스키마 강제는 쓰지 않는다
+  - 권한 우회 플래그로 돌리는데, 우리는 따르지 않는다(시안 텍스트만 받음)
+- 한도 소진 문구: codex `you’ve hit your usage limit`(U+2019), agy `you have exhausted your quota on this model`, claude 는 `rate_limit_event`, API 크레딧은 `credit balance is too low`
+- API 키: 앱 전용 환경변수에서 읽어 실행 env 에만 `ANTHROPIC_API_KEY` 로 넣는다. 명령줄 인자로는 넘기지 않는다
