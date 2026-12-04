@@ -18,7 +18,7 @@ beforeEach(() => {
 describe("UpdateBar", () => {
   it("새 버전 문구와 지금 재시작·나중에 버튼을 표시한다", () => {
     render(<UpdateBar version="0.2.0" />);
-    expect(screen.getByText("새 버전 0.2.0")).toBeInTheDocument();
+    expect(screen.getByText("새 버전 0.2.0 —")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "지금 재시작" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "나중에" })).toBeEnabled();
   });
@@ -26,7 +26,7 @@ describe("UpdateBar", () => {
   it("나중에 → 알림줄을 숨긴다", async () => {
     render(<UpdateBar version="0.2.0" />);
     await userEvent.click(screen.getByRole("button", { name: "나중에" }));
-    expect(screen.queryByText("새 버전 0.2.0")).not.toBeInTheDocument();
+    expect(screen.queryByText("새 버전 0.2.0 —")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -47,7 +47,16 @@ describe("UpdateBar", () => {
     render(<UpdateBar version="0.2.0" />);
     await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryByText("새 버전 0.2.0")).not.toBeInTheDocument();
+    expect(screen.queryByText("새 버전 0.2.0 —")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "지금 재시작" })).toBeEnabled();
+  });
+
+  it("install 이 AppError 가 아닌 오류로 실패해도 E_IPC 문구를 보이고 버튼을 다시 켠다", async () => {
+    installMock.mockRejectedValueOnce(new TypeError("boom"));
+    render(<UpdateBar version="0.2.0" />);
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(await screen.findByText("E_IPC: 내부 오류가 발생했습니다 (update_install)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "지금 재시작" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "나중에" })).toBeEnabled();
   });
 });

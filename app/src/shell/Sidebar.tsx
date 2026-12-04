@@ -1,3 +1,4 @@
+import { format } from "../ui/messages";
 import { SCREENS, type ScreenId } from "./screens";
 import styles from "./Sidebar.module.css";
 
@@ -9,7 +10,7 @@ interface SidebarProps {
 /** 왼쪽 사이드바: 등록표 순서대로 화면 버튼. bottom 그룹(settings)은 아래로 민다(등록표 끝에 둔다). */
 export function Sidebar({ current, onSelect }: SidebarProps) {
   return (
-    <nav className={styles.sidebar}>
+    <nav className={styles.sidebar} aria-label={format("L_NAV")}>
       {SCREENS.map((s) => (
         <button
           key={s.id}
@@ -21,7 +22,7 @@ export function Sidebar({ current, onSelect }: SidebarProps) {
           <span className={styles.icon} aria-hidden="true">
             {s.icon}
           </span>
-          <span>{s.label}</span>
+          <span>{format(s.labelKey)}</span>
         </button>
       ))}
     </nav>

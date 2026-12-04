@@ -20,7 +20,7 @@ describe("format", () => {
   });
 
   it("params 에 없는 이름은 자리표시를 그대로 둔다", () => {
-    expect(format("I_UPDATE_AVAILABLE")).toBe("새 버전 {version}");
+    expect(format("I_UPDATE_AVAILABLE")).toBe("새 버전 {version} —");
   });
 
   it("없는 키면 코드 그대로 돌려주고 개발 콘솔에 경고한다", () => {

@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -37,7 +38,7 @@ describe("AppFrame 업데이트 확인", () => {
   it("available → 알림줄 표시, smoke.ready update=available:<ver>", async () => {
     checkMock.mockResolvedValueOnce({ status: "available", version: "0.2.0" });
     render(<AppFrame />);
-    expect(await screen.findByText("새 버전 0.2.0")).toBeInTheDocument();
+    expect(await screen.findByText("새 버전 0.2.0 —")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "지금 재시작" })).toBeInTheDocument();
     await waitFor(() => expect(readyMock).toHaveBeenCalledWith({ screen: "home", update: "available:0.2.0" }));
     expect(screen.queryByText(CHECK_FAILED)).not.toBeInTheDocument();
@@ -67,6 +68,18 @@ describe("AppFrame 업데이트 확인", () => {
     resolveCheck({ status: "none" });
     await waitFor(() => expect(readyMock).toHaveBeenCalledOnce());
     expect(readyMock).toHaveBeenCalledWith({ screen: "presets", update: "none" });
+  });
+
+  it("StrictMode 에서도 update.check·smoke.ready 는 각 1회", async () => {
+    checkMock.mockResolvedValue({ status: "none" });
+    render(
+      <StrictMode>
+        <AppFrame />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(readyMock).toHaveBeenCalled());
+    expect(checkMock).toHaveBeenCalledOnce();
+    expect(readyMock).toHaveBeenCalledOnce();
   });
 
   it("smoke.ready 실패는 삼키고 화면은 계속", async () => {

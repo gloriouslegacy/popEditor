@@ -12,6 +12,11 @@ describe("Sidebar", () => {
     expect(names).toHaveLength(7);
   });
 
+  it("nav 에 카탈로그 L_NAV 이름을 붙인다", () => {
+    render(<Sidebar current="home" onSelect={() => {}} />);
+    expect(screen.getByRole("navigation", { name: "화면 이동" })).toBeInTheDocument();
+  });
+
   it("클릭하면 onSelect(id) 를 부른다", async () => {
     const onSelect = vi.fn();
     render(<Sidebar current="home" onSelect={onSelect} />);

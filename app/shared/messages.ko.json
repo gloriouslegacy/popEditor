@@ -26,8 +26,18 @@
   "E_CANCELLED": "취소했습니다",
   "E_PATH_TOO_LONG": "저장 경로가 너무 깁니다. 더 짧은 폴더를 고르세요",
   "E_IPC": "내부 오류가 발생했습니다 ({cmd})",
-  "I_UPDATE_AVAILABLE": "새 버전 {version}",
+  "I_UPDATE_AVAILABLE": "새 버전 {version} —",
   "I_UPDATE_CHECK_FAILED": "업데이트를 확인하지 못했습니다",
   "I_PLACEHOLDER": "준비 중",
-  "I_CONN_PENDING": "AI: 확인 전"
+  "I_CONN_PENDING": "AI: 확인 전",
+  "L_SCREEN_HOME": "홈",
+  "L_SCREEN_PROJECTS": "프로젝트",
+  "L_SCREEN_PRESETS": "프리셋",
+  "L_SCREEN_GENERATE": "시안 생성",
+  "L_SCREEN_EDITOR": "편집",
+  "L_SCREEN_EXPORT": "출력",
+  "L_SCREEN_SETTINGS": "설정",
+  "L_UPDATE_NOW": "지금 재시작",
+  "L_UPDATE_LATER": "나중에",
+  "L_NAV": "화면 이동"
 }

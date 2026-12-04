@@ -13,7 +13,9 @@ interface StatusBarProps {
 export function StatusBar({ left, version, connBadge }: StatusBarProps) {
   return (
     <footer className={styles.statusBar}>
-      <span className={styles.left}>{left}</span>
+      <span className={styles.left} role="status" aria-live="polite">
+        {left}
+      </span>
       <span id="connBadge" data-testid="connBadge" className={styles.badge}>
         {connBadge}
       </span>

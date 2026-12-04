@@ -10,4 +10,11 @@ describe("StatusBar", () => {
     expect(screen.getByTestId("connBadge")).toHaveAttribute("id", "connBadge");
     expect(screen.getByText("v0.0.1")).toBeInTheDocument();
   });
+
+  it("왼쪽 상태 문구는 polite live region 이다", () => {
+    render(<StatusBar left="업데이트를 확인하지 못했습니다" version="v0.0.1" connBadge="AI: 확인 전" />);
+    const left = screen.getByRole("status");
+    expect(left).toHaveTextContent("업데이트를 확인하지 못했습니다");
+    expect(left).toHaveAttribute("aria-live", "polite");
+  });
 });
