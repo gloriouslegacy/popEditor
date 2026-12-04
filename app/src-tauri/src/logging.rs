@@ -50,7 +50,9 @@ fn new_session_id() -> String {
     format!("{:08x}", hasher.finish() as u32)
 }
 
-/// 한 줄 형식 `<RFC3339> <LEVEL> [s=<세션>] [j=<작업>] <target>: <메시지>`. 줄 전체를 redact 에 통과시킨다.
+/// 한 줄 형식 `<RFC3339> <LEVEL> [s=<세션>] [j=<작업>] <target>: <메시지>`. 줄 전체를 redact 에 통과시킨 뒤
+/// 줄바꿈(`\n`·`\r`)을 `\\n`·`\\r` 로 바꿔 한 기록 = 한 줄을 지킨다(로그 줄 위조 방지).
+/// 가림을 먼저 한다: 먼저 바꾸면 `\nsk-…` 가 `\\nsk-…` 가 되어 키 앞 경계(영숫자 `n`)가 깨져 키가 샌다.
 fn format_line(
     time: &str,
     level: log::Level,
@@ -64,6 +66,8 @@ fn format_line(
         &format!("{time} {level} [s={session}] [j={job}] {target}: {message}"),
         &[],
     )
+    .replace('\n', "\\n")
+    .replace('\r', "\\r")
 }
 
 #[cfg(test)]
@@ -104,6 +108,19 @@ mod tests {
             line.ends_with(&format!("ai: key={}", redact::mask(key))),
             "{line}"
         );
+    }
+
+    #[test]
+    fn line_escapes_newlines_and_still_masks() {
+        let key = "sk-ant-api03-AbCdEfGhIjKlMnOp";
+        let msg = format!("ok\r\n{TIME} ERROR [s=x] [j=-] fake: forged\n{key}");
+        let line = format_line(TIME, log::Level::Info, "0a1b2c3d", "-", "ai", &msg);
+        assert!(!line.contains('\n') && !line.contains('\r'), "{line}");
+        let want = format!(
+            "ai: ok\\r\\n{TIME} ERROR [s=x] [j=-] fake: forged\\n{}",
+            redact::mask(key)
+        );
+        assert!(line.ends_with(&want), "{line}");
     }
 
     #[test]

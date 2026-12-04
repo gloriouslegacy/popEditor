@@ -21,7 +21,7 @@ pub fn run() {
         .plugin(logging::plugin())
         .setup(|app| {
             log::info!("boot start version={}", app.package_info().version);
-            // 스모크 모드(D9): 데이터 폴더 덮어쓰기 값을 storage 에 넘기고 실패 시 표식 후 종료 코드 2.
+            // D9 에서 추가 예정: 스모크 모드면 데이터 폴더 덮어쓰기 값을 storage 에 넘기고 실패 시 표식 후 종료 코드 2.
             if let Err(err) = storage::init(app.handle()) {
                 log::error!("boot abort exit={EXIT_DATA_DIR} err={err}");
                 log::logger().flush();

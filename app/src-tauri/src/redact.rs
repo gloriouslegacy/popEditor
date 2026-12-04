@@ -22,26 +22,56 @@ pub(crate) fn redact(text: &str, secrets: &[&str]) -> String {
     redact_patterns(&redact_known(text, secrets))
 }
 
-/// 알려진 키 원문이 나오는 곳을 모두 가린다. 빈 값은 건너뛰고, 긴 키부터 바꿔 부분 일치로 앞부분이 새지 않게 한다.
+/// 알려진 키 원문이 나오는 곳을 모두 가린다. 빈 값은 건너뛴다.
+/// 원문에서 모든 일치 구간(서로·자기 자신과 겹치는 것 포함)을 먼저 모아 겹치는 구간을 합친 뒤 한 번에 가린다.
+/// 합친 구간은 하나의 값으로 보고 그 끝 4자리만 남긴다(각 키의 끝 4자리를 따로 남기면 겹친 키의 앞부분이 샌다).
+/// 맞닿기만 한 구간은 합치지 않는다(각 키에 끝 4자리 규칙을 그대로 적용).
 fn redact_known(text: &str, secrets: &[&str]) -> String {
-    let mut sorted: Vec<&str> = secrets.iter().copied().filter(|s| !s.is_empty()).collect();
-    sorted.sort_by_key(|s| std::cmp::Reverse(s.len()));
-    sorted
-        .into_iter()
-        .fold(text.to_owned(), |acc, s| acc.replace(s, &mask(s)))
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for s in secrets.iter().filter(|s| !s.is_empty()) {
+        let mut from = 0;
+        while let Some(i) = text[from..].find(s) {
+            let start = from + i;
+            spans.push((start, start + s.len()));
+            from = start + s.chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    spans.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in spans {
+        match merged.last_mut() {
+            Some(last) if start < last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut done = 0;
+    for (start, end) in merged {
+        out.push_str(&text[done..start]);
+        out.push_str(&mask(&text[start..end]));
+        done = end;
+    }
+    out.push_str(&text[done..]);
+    out
 }
 
 fn is_key_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-' || c == '_'
 }
 
-/// 낱말 경계에서 시작하는 `sk-…`·`AIza…` 토큰(영숫자·`-`·`_`)을 가린다.
+/// 접두 앞 글자 경계: 처음이거나 영숫자·`-` 가 아니면 키의 시작으로 본다.
+/// `_`·`=`·`:`·공백 뒤(`API_KEY_sk-…`, `k=sk-…`)는 가리고, `task-sk-…`·`desk-…`·`xAIza…` 같은 낱말 안쪽은 둔다.
+fn starts_key(prev: Option<char>) -> bool {
+    !prev.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// 경계(`starts_key`)에서 시작하는 `sk-…`·`AIza…` 토큰(영숫자·`-`·`_`)을 가린다.
 fn redact_patterns(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     let mut prev: Option<char> = None;
     while let Some(c) = rest.chars().next() {
-        if !prev.is_some_and(is_key_char) && KEY_PREFIXES.iter().any(|p| rest.starts_with(p)) {
+        if starts_key(prev) && KEY_PREFIXES.iter().any(|p| rest.starts_with(p)) {
             let end = rest.find(|ch| !is_key_char(ch)).unwrap_or(rest.len());
             if end >= MIN_PATTERN_LEN {
                 out.push_str(&mask(&rest[..end]));
@@ -109,6 +139,16 @@ mod tests {
     }
 
     #[test]
+    fn known_overlapping_secrets_masked_as_one_span() {
+        let (a, b) = ("abcdef123456", "123456xyz");
+        let out = redact_known("x abcdef123456xyz y", &[a, b]);
+        assert_eq!(out, format!("x {} y", mask("abcdef123456xyz")));
+        let (c, d) = ("abcd1234", "1234wxyz5678");
+        let out = redact_known("abcd1234wxyz5678", &[c, d]);
+        assert_eq!(out, mask("abcd1234wxyz5678"));
+    }
+
+    #[test]
     fn non_ascii_sentence_and_key() {
         let out = redact_known(&format!("키 {KEY} 로 호출 실패, 다시 시도"), &[KEY]);
         assert_eq!(out, format!("키 {MASKED} 로 호출 실패, 다시 시도"));
@@ -134,6 +174,17 @@ mod tests {
         let inner = "task-sk-aaaaaaaaaaaaaaaaaaaaaaaa";
         assert_eq!(redact_patterns(inner), inner);
         assert_eq!(redact_patterns("한글만 있는 문장"), "한글만 있는 문장");
+        let glued = "desk-aaaaaaaaaaaaaaaaaaaaaaaa xAIzaSyAbCdEfGhIjKlMnOpQrSt";
+        assert_eq!(redact_patterns(glued), glued);
+    }
+
+    #[test]
+    fn patterns_mask_keys_after_underscore_equals_colon() {
+        let key = "sk-ant-api03-AbCdEfGhIjKlMnOp";
+        let google = "AIzaSyAbCdEfGhIjKlMnOpQrSt";
+        let out = redact_patterns(&format!("API_KEY_{key} k={key} t:{google} G_{google}"));
+        let (m, g) = (mask(key), mask(google));
+        assert_eq!(out, format!("API_KEY_{m} k={m} t:{g} G_{g}"));
     }
 
     #[test]
