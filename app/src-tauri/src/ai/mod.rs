@@ -2,6 +2,10 @@
 mod agy;
 mod claude;
 mod codex;
+#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
+mod discover;
+#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
+mod exec;
 mod provider;
 
 use provider::{Provider, ProviderSpec};

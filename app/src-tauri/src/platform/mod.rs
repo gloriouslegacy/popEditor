@@ -22,38 +22,22 @@ pub(crate) fn fatal_dialog(message: &str) {
 }
 
 /// 명령 이름 `cmd` 로 찾을 실행 파일 이름 후보(Windows `.exe/.cmd/.bat` 순, 그 밖은 이름 그대로).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai discover(F2 단계 5)가 호출할 crate 진입점")
-)]
 pub(crate) fn exe_names(cmd: &str) -> Vec<OsString> {
     imp::exe_names(cmd)
 }
 
 /// PATH 다음에 볼 알려진 설치 폴더(환경변수가 없는 항목은 뺀다).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai discover(F2 단계 5)가 호출할 crate 진입점")
-)]
 pub(crate) fn known_bin_dirs() -> Vec<PathBuf> {
     imp::known_bin_dirs()
 }
 
 /// 자식 프로세스 생성 전 준비: Windows 콘솔 창 없음, Unix 새 프로세스 그룹. `kill_tree` 전에 반드시 거친다.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai exec(F2 단계 5)가 호출할 crate 진입점")
-)]
 pub(crate) fn prepare_child(cmd: &mut Command) {
     imp::prepare_child(cmd)
 }
 
 /// `prepare_child` 로 띄운 자식과 그 자손을 강제로 끝내고 자식을 거둔다(Windows `taskkill /T /F`,
 /// Unix 그룹 SIGKILL). 트리 종료가 실패하면 자식만 죽인다(WARN).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai exec(F2 단계 5)가 호출할 crate 진입점")
-)]
 pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     imp::kill_tree(child)
 }
