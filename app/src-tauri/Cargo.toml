@@ -7,7 +7,7 @@ publish = false
 
 # 워크스페이스: 상위 폴더 탐색을 막고 target 을 app/src-tauri/target 에 고정한다(baseline D3).
 [workspace]
-members = ["crates/core"]
+members = ["crates/core", "crates/render"]
 
 [lib]
 name = "popeditor_lib"
