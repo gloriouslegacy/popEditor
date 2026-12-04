@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>popEditor 목업 — S2 시안 생성</title>
 <!--
-  버리는 GUI 목업. S2 시안 생성 + S6 템플릿 갤러리 + S13 호출 실패 예시.
+  버리는 GUI 목업. S2 시안 생성 + S6 템플릿 갤러리 + S13 호출 실패 예시 + S12 이번 요청 제공자 선택.
   생성은 타이머로 진행 단계를 흉내 낸다. 고른 시안 번호는 localStorage 'pe_pick' 으로 편집기에 넘긴다.
 -->
 <style>
@@ -16,8 +16,8 @@
   .top a { color:var(--dim); text-decoration:none; padding:6px 10px; border-radius:6px; }
   .top a:hover, .top a.on { color:var(--text); background:#272b34; }
   .top .sp { flex:1; }
-  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); }
-  .badge.ok { color:var(--ok) !important; } .badge.key { color:var(--warn) !important; } .badge.off { color:var(--bad) !important; }
+  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); color:var(--text) !important; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:4px; }
   main { max-width:1280px; margin:0 auto; padding:24px 20px; }
   .btn { background:#2a2f3a; color:var(--text); border:1px solid var(--line); padding:7px 14px; border-radius:6px; cursor:pointer; font:inherit; }
   .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
@@ -72,7 +72,7 @@
   <a href="editor.html">S3·S4 편집</a>
   <a href="export.html">S5 출력</a>
   <span class="sp"></span>
-  <a id="connBadge" class="badge ok" href="index.html#settings">● 구독 로그인됨</a>
+  <a id="connBadge" class="badge" href="index.html#settings">AI</a>
 </nav>
 
 <main>
@@ -85,7 +85,7 @@
       <textarea id="prompt" rows="4">가을 정기 세일 세로형. 여성 의류 최대 50%, 10월 3일~12일. 고급스럽고 따뜻한 느낌으로.</textarea>
 
       <div class="lbl">파일 첨부</div>
-      <div class="drop">이미지 PNG·JPG·SVG — 상품 사진·로고 (Claude 는 사진을 만들지 않음)<br>참고 PDF·.ai — <b style="color:var(--warn)">참고·배경용</b>, 편집 객체로 분해하지 않음
+      <div class="drop">이미지 PNG·JPG·SVG — 상품 사진·로고 (AI 는 사진을 만들지 않음)<br>참고 PDF·.ai — <b style="color:var(--warn)">참고·배경용</b>, 편집 객체로 분해하지 않음
         <div class="files">
           <span class="file">coat_model.jpg</span>
           <span class="file">sale_badge.svg</span>
@@ -96,11 +96,14 @@
       <div class="lbl">시안 수</div>
       <div class="count" id="count"><button class="btn">1</button> <button class="btn">2</button> <button class="btn on">3</button> <button class="btn">4</button></div>
 
+      <div class="lbl">이번 요청 제공자 <a href="index.html#settings" style="color:var(--acc)">AI 설정</a></div>
+      <select id="prov" style="width:100%"></select>
+
       <div class="lbl">실패 예시 (S13 목업용)</div>
       <label class="switch"><input type="checkbox" id="failOn"> 다음 생성을 실패시키기</label>
       <select id="failWhy" style="width:100%;margin-top:6px">
-        <option value="login">로그인 만료</option><option value="cli">Claude CLI 미설치</option>
-        <option value="limit">사용 한도 소진</option><option value="broken">응답 형식 깨짐</option>
+        <option value="login">로그인 만료</option><option value="cli">CLI 미설치</option>
+        <option value="limit">사용 한도 소진</option><option value="free">무료 계정 한도 소진</option><option value="broken">응답 형식 깨짐</option>
       </select>
     </div>
 
@@ -118,7 +121,7 @@
   </div>
 
   <div class="card" id="progress">
-    <b>생성 중…</b> <span id="ptime" style="color:var(--dim)"></span>
+    <b>생성 중… · <span id="pprov"></span></b> <span id="ptime" style="color:var(--dim)"></span>
     <div class="steps" id="steps"><div>① 템플릿 선택</div><div>② 레이아웃</div><div>③ 문구</div><div>④ 렌더</div></div>
     <div class="bar"><i id="pbar"></i></div>
     <div style="text-align:right;margin-top:12px"><button class="btn" id="cancel">취소</button></div>
@@ -127,19 +130,29 @@
   <div class="card" id="fail">
     <h3 id="failTitle"></h3>
     <p id="failMsg" style="margin:0 0 10px"></p>
-    <p style="color:var(--dim);font-size:13px;margin:0 0 12px">입력한 프롬프트·첨부 파일·설정은 그대로 남아 있어요. 다른 연결 방식으로 자동 전환하지 않아요.</p>
-    <button class="btn pri" id="retry">재시도</button> <a class="btn" href="index.html#settings" style="text-decoration:none">연결 설정 열기</a>
+    <p style="color:var(--dim);font-size:13px;margin:0 0 12px">입력한 프롬프트·첨부 파일·설정은 그대로 남아 있어요. 다른 제공자·API 키로 자동 전환하지 않아요(직접 누를 때만).</p>
+    <button class="btn pri" id="retry">다시 시도</button> <button class="btn" id="retryOther"></button> <a class="btn" href="index.html#settings" style="text-decoration:none">AI 설정 열기</a>
   </div>
 
   <div class="card" id="result">
-    <div style="display:flex;justify-content:space-between;margin-bottom:14px"><b>시안 비교 — 하나를 고르면 편집기로 이동</b><span style="color:var(--dim)">총 38초 (가짜)</span></div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:14px"><b>시안 비교 — 하나를 고르면 편집기로 이동</b><span style="color:var(--dim)" id="rinfo"></span></div>
     <div class="variants" id="variants"></div>
   </div>
 </main>
 
 <script>
-  { const L = {sub:['ok','● 구독 로그인됨'], key:['key','● API 키'], off:['off','● 연결 안 됨']}[localStorage.getItem('pe_conn') || 'sub'];
-    const b = document.getElementById('connBadge'); b.className = 'badge ' + L[0]; b.textContent = L[1]; }
+  // 공통 AI 배지(5장 같은 코드). localStorage 'pe_ai' = { order:[제공자 id], st:{id:상태}, plan:{id:계정 종류} }
+  const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
+  const AI_ST = { ok:['#38c172', '로그인됨'], free:['#f0b429', '한도 임박/무료'], none:['#6b7280', '미설치'], exp:['#ef5350', '로그인 만료'] };
+  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
+  const aiReady = (s, id) => s.st[id] === 'ok' || s.st[id] === 'free';
+  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 로그인된 첫 제공자
+  function paintBadge() {
+    const s = aiLoad(), d = aiDefault(s);
+    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '사용 가능 없음'}` +
+      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${AI_ST[s.st[id]][0]}" title="${AI_NAME[id]}: ${AI_ST[s.st[id]][1]}"></i>`).join('');
+  }
+  paintBadge();
 
   const $ = id => document.getElementById(id);
   // 템플릿 썸네일: 종류별 색 + 도형 배치(CSS 블록). [left,top,width,height,color] 는 % 단위.
@@ -184,15 +197,28 @@
   });
   $('autoT').onchange = renderTpls; $('prompt').oninput = () => $('autoT').checked && renderTpls();
 
+  // S13 실패 안내: p = 이번 요청 제공자 이름
   const FAIL = {
-    login:['로그인이 만료됐어요', 'Claude CLI 구독 로그인이 만료됐어요. 터미널에서 다시 로그인한 뒤 재시도하세요.'],
-    cli:['Claude CLI 를 찾을 수 없어요', '서버에서 Claude Code CLI 실행 파일을 찾지 못했어요. 설치 후 재시도하세요.'],
-    limit:['사용 한도를 다 썼어요', '현재 연결 방식의 사용 한도가 소진됐어요. 한도가 풀린 뒤 재시도하거나 설정에서 연결 방식을 바꾸세요.'],
-    broken:['응답을 읽지 못했어요', 'Claude 응답 형식이 깨져 시안을 만들 수 없었어요. 같은 입력으로 재시도하세요.'],
+    login:p => ['로그인이 만료됐어요', `${p} CLI 계정 로그인이 만료됐어요. 터미널에서 다시 로그인한 뒤 다시 시도하세요.`],
+    cli:p => [`${p} CLI 를 찾을 수 없어요`, `서버에서 ${p} CLI 실행 파일을 찾지 못했어요. 설치 후 다시 시도하세요.`],
+    limit:p => ['사용 한도를 다 썼어요', `${p} 의 사용 한도가 소진됐어요. 한도가 풀린 뒤 다시 시도하거나 다른 제공자로 재시도하세요.`],
+    free:p => ['무료 계정 한도를 다 썼어요', `${p} 무료 계정의 사용 한도가 소진됐어요(한도는 제공자 정책). 한도가 풀린 뒤 다시 시도하거나 다른 제공자로 재시도하세요.`],
+    broken:p => ['응답을 읽지 못했어요', `${p} 응답 형식이 깨져 시안을 만들 수 없었어요. 같은 입력으로 다시 시도하세요.`],
+    none:() => ['사용할 수 있는 AI 제공자가 없어요', '설치·로그인된 제공자가 없어요. AI 설정에서 상태를 확인하세요.'],
   };
   const show = id => ['progress', 'result', 'fail'].forEach(x => $(x).style.display = x === id ? 'block' : 'none');
 
-  function start() {
+  // 이번 요청 제공자: 자동(우선순위) 또는 직접 선택. 미설치·로그인 만료는 비활성.
+  const ai = aiLoad();
+  const NOTE = { free:' (무료·한도 임박)', none:' — 미설치', exp:' — 로그인 만료' };
+  $('prov').innerHTML = `<option value="">자동 (우선순위 ${ai.order.map(id => AI_NAME[id]).join(' → ')})</option>` +
+    ai.order.map(id => `<option value="${id}" ${aiReady(ai, id) ? '' : 'disabled'}>${AI_NAME[id]}${NOTE[ai.st[id]] || ''}</option>`).join('');
+  let cur = null; // 이번 요청에 실제로 쓰는 제공자 id
+
+  function start(p) {
+    cur = p || $('prov').value || aiDefault(ai);
+    if (!cur) return stop('fail', 'none');
+    $('pprov').textContent = AI_NAME[cur];
     show('progress'); $('go').disabled = true; t0 = Date.now();
     let step = 0; const steps = [...$('steps').children];
     const willFail = $('failOn').checked;
@@ -206,13 +232,16 @@
     };
     tick();
   }
-  function stop(next) {
+  function stop(next, why) {
     clearTimeout(timer); $('go').disabled = false;
     if (next === 'fail') {
-      const [t, m] = FAIL[$('failWhy').value];
+      const [t, m] = FAIL[why || $('failWhy').value](AI_NAME[cur]);
       $('failTitle').textContent = t; $('failMsg').textContent = m;
+      const other = ai.order.find(id => id !== cur && aiReady(ai, id)); // 우선순위에서 다음으로 로그인된 제공자
+      $('retry').disabled = !cur; $('retryOther').disabled = !other; $('retryOther').dataset.p = other || '';
+      $('retryOther').textContent = `다른 제공자로 재시도 (${other ? AI_NAME[other] : '로그인된 제공자 없음'})`;
     }
-    if (next === 'result') renderVariants();
+    if (next === 'result') { $('rinfo').textContent = `제공자: ${AI_NAME[cur]} · 총 38초 (가짜)`; renderVariants(); }
     show(next);
   }
   function renderVariants() {
@@ -235,7 +264,9 @@
       localStorage.setItem('pe_pick', el.dataset.i); location.href = 'editor.html';
     });
   }
-  $('go').onclick = start; $('retry').onclick = () => { $('failOn').checked = false; start(); };
+  $('go').onclick = () => start();
+  $('retry').onclick = () => { $('failOn').checked = false; start(cur); };
+  $('retryOther').onclick = () => { $('failOn').checked = false; start($('retryOther').dataset.p); };
   $('cancel').onclick = () => { clearTimeout(timer); $('go').disabled = false; show(''); };
   renderTpls();
 </script>

@@ -16,8 +16,8 @@
   .top a { color:var(--dim); text-decoration:none; padding:6px 10px; border-radius:6px; }
   .top a:hover, .top a.on { color:var(--text); background:#272b34; }
   .top .sp { flex:1; }
-  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); }
-  .badge.ok { color:var(--ok) !important; } .badge.key { color:var(--warn) !important; } .badge.off { color:var(--bad) !important; }
+  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); color:var(--text) !important; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:4px; }
   .btn { background:#2a2f3a; color:var(--text); border:1px solid var(--line); padding:7px 14px; border-radius:6px; cursor:pointer; font:inherit; text-decoration:none; }
   .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
   .btn:disabled { opacity:.45; cursor:not-allowed; }
@@ -67,7 +67,7 @@
   <a href="editor.html" class="on">S3·S4 편집</a>
   <a href="export.html">S5 출력</a>
   <span class="sp"></span>
-  <a id="connBadge" class="badge ok" href="index.html#settings">● 구독 로그인됨</a>
+  <a id="connBadge" class="badge" href="index.html#settings">AI</a>
 </nav>
 
 <div class="bar2">
@@ -80,8 +80,10 @@
 <div class="ws">
   <div class="panel">
     <h4>AI 대화 수정 <span class="tag">S3</span></h4>
+    <select id="prov" style="width:100%;margin-bottom:4px" title="이 대화에 쓸 AI 제공자"></select>
+    <p class="empty" id="imgNote" style="font-size:11px;margin:0 0 6px;display:none">이 제공자는 이미지 입력 미지원 — 이미지는 설명 텍스트로 전달됨</p>
     <div class="msgs" id="msgs">
-      <div class="msg ai">시안을 열었어요. "제목 더 크게"처럼 말하면 바로 고칠게요.</div>
+      <div class="msg ai" id="hello"></div>
     </div>
     <div class="sugg"><span>제목 더 크게</span><span>가격 강조</span><span>배경 더 어둡게</span></div>
     <div class="chatin"><input id="chat" placeholder="수정 요청 입력…"><button class="btn pri" id="send">보내기</button></div>
@@ -102,10 +104,29 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  { const L = {sub:['ok','● 구독 로그인됨'], key:['key','● API 키'], off:['off','● 연결 안 됨']}[localStorage.getItem('pe_conn') || 'sub'];
-    const b = document.getElementById('connBadge'); b.className = 'badge ' + L[0]; b.textContent = L[1]; }
+  // 공통 AI 배지(5장 같은 코드). localStorage 'pe_ai' = { order:[제공자 id], st:{id:상태}, plan:{id:계정 종류} }
+  const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
+  const AI_ST = { ok:['#38c172', '로그인됨'], free:['#f0b429', '한도 임박/무료'], none:['#6b7280', '미설치'], exp:['#ef5350', '로그인 만료'] };
+  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
+  const aiReady = (s, id) => s.st[id] === 'ok' || s.st[id] === 'free';
+  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 로그인된 첫 제공자
+  function paintBadge() {
+    const s = aiLoad(), d = aiDefault(s);
+    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '사용 가능 없음'}` +
+      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${AI_ST[s.st[id]][0]}" title="${AI_NAME[id]}: ${AI_ST[s.st[id]][1]}"></i>`).join('');
+  }
+  paintBadge();
 
   const $ = id => document.getElementById(id);
+  // 대화 제공자 선택: 기본은 우선순위 첫 로그인 제공자, 미설치·만료는 비활성. 이미지 미지원이면 안내.
+  const AI_IMG = { claude:true, codex:true, agy:false }; // 가짜 기능 표(C2) — 실제 지원 여부는 C10 실측 전
+  const ai = aiLoad();
+  $('prov').innerHTML = ai.order.map(id => `<option value="${id}" ${aiReady(ai, id) ? '' : 'disabled'}>${AI_NAME[id]}${aiReady(ai, id) ? '' : ' — ' + AI_ST[ai.st[id]][1]}</option>`).join('');
+  $('prov').value = aiDefault(ai) || '';
+  const provName = () => AI_NAME[$('prov').value] || '제공자 없음';
+  $('prov').onchange = () => $('imgNote').style.display = AI_IMG[$('prov').value] === false ? 'block' : 'none';
+  $('prov').onchange();
+  $('hello').innerHTML = `<b>${provName()}</b> · 시안을 열었어요. "제목 더 크게"처럼 말하면 바로 고칠게요.`;
   const S = 1 / 3; // 1080×1920 → 360×640
   const BGS = ['#5a0c18', '#f5efe6', '#1b1b1b', '#7a1020'];
   const pick = +(localStorage.getItem('pe_pick') || 0);
@@ -184,7 +205,7 @@
     setTimeout(() => {
       const t = find('title'), old = t.size;
       t.size = Math.round(old * 1.2); t.h = Math.round(t.h * 1.2);
-      wait.classList.remove('wait'); wait.textContent = `제목을 20% 키웠어요 (${old} → ${t.size}px). 다른 곳도 고칠까요?`;
+      wait.classList.remove('wait'); wait.innerHTML = `<b>${provName()}</b> · 제목을 20% 키웠어요 (${old} → ${t.size}px). 다른 곳도 고칠까요?`;
       select('title');
     }, 1200);
   }
