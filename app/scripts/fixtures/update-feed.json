@@ -1,0 +1,11 @@
+{
+  "version": "99.0.0",
+  "notes": "popEditor smoke fixture (release R8 step 5, T1.4). Signed with a throwaway key: the app must reject it with E_UPDATE_VERIFY.",
+  "pub_date": "2026-12-04T12:37:18Z",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://raw.githubusercontent.com/gloriouslegacy/popEditor/main/app/scripts/fixtures/dummy-update.bin",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZHRNOGIydnVaZndxU2xmTXV3N1FYRzBKZ3JzcXRpZE0rZDNMaXR2dzh2cG5HSnB2RHEwRkhnbUYzNG01TXk4aktaaEgvR1hqcEhvY0Z3RklHUkQ0U3NqdHZ0SFltZUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mzg3ODM4CWZpbGU6ZHVtbXktdXBkYXRlLmJpbgpoL2dac0hsMCsvVEdDTGo4cUpyak5zMlhHOFJNRVBkYjgyakwyN2ZVZDNxM0dRaHlZVXlGWlN1SGVJTllTaUdmVTkwWlBGYlkvM1o1R1pOQ2dSMURBUT09Cg=="
+    }
+  }
+}
