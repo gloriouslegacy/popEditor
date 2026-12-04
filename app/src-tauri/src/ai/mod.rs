@@ -1,0 +1,74 @@
+// ai: AI CLI 제공자(인프라층). 기능 표와 제공자별 상태 판별(spec F2, design/ai-cli.md).
+mod agy;
+mod claude;
+mod codex;
+mod provider;
+
+use provider::{Provider, ProviderSpec};
+
+static CLAUDE: ProviderSpec = ProviderSpec {
+    id: "claude",
+    display_name: "Claude",
+    command: "claude",
+    key_env: Some("ANTHROPIC_API_KEY"),
+    image_input: true,
+};
+
+static CODEX: ProviderSpec = ProviderSpec {
+    id: "codex",
+    display_name: "ChatGPT/Codex",
+    command: "codex",
+    key_env: Some("OPENAI_API_KEY"),
+    image_input: true,
+};
+
+// 키 env·이미지 입력 [모름](C10) → 키 방식 선택 불가·텍스트로 대체.
+static AGY: ProviderSpec = ProviderSpec {
+    id: "agy",
+    display_name: "Gemini/Antigravity",
+    command: "agy",
+    key_env: None,
+    image_input: false,
+};
+
+/// 기능 표. 순서 = 기본 우선순위.
+#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
+pub(crate) static PROVIDERS: [&dyn Provider; 3] = [&claude::Claude, &codex::Codex, &agy::Agy];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn table_order_and_capabilities() {
+        let rows: Vec<_> = PROVIDERS
+            .iter()
+            .map(|p| {
+                let s = p.spec();
+                (s.id, s.display_name, s.command, s.key_env, s.image_input)
+            })
+            .collect();
+        let (ak, ok) = (Some("ANTHROPIC_API_KEY"), Some("OPENAI_API_KEY"));
+        assert_eq!(
+            rows,
+            [
+                ("claude", "Claude", "claude", ak, true),
+                ("codex", "ChatGPT/Codex", "codex", ok, true),
+                ("agy", "Gemini/Antigravity", "agy", None, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn status_args_per_provider() {
+        let args: Vec<_> = PROVIDERS.iter().map(|p| p.status_args()).collect();
+        assert_eq!(
+            args,
+            [
+                &["auth", "status", "--json"][..],
+                &["login", "status"][..],
+                &["-p", "/model", "--output-format", "json"][..],
+            ]
+        );
+    }
+}

@@ -1,4 +1,5 @@
 // boot: 플러그인·setup·명령 등록 조립(baseline D3). 플러그인 순서: single-instance → log → updater(D6).
+mod ai;
 mod error;
 mod fonts;
 mod logging;
