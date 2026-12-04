@@ -5,33 +5,61 @@ mod error;
 mod logging;
 mod platform;
 mod redact;
+mod smoke;
 mod storage;
 
 use tauri::{AppHandle, Manager};
 
-/// 데이터 폴더를 쓸 수 없을 때의 종료 코드(release R8).
+use error::AppError;
+use smoke::Smoke;
+
+/// 데이터 폴더를 쓸 수 없을 때의 종료 코드(release R8). 스모크 모드는 대화상자 없이 2.
 const EXIT_DATA_DIR: i32 = 1;
+const EXIT_SMOKE_DATA_DIR: i32 = 2;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            focus_main_window(app)
+            focus_main_window(app);
+            smoke::on_second_instance(app);
         }))
         .plugin(logging::plugin())
+        .invoke_handler(tauri::generate_handler![app_version, smoke::smoke_ready])
         .setup(|app| {
             log::info!("boot start version={}", app.package_info().version);
-            // D9 에서 추가 예정: 스모크 모드면 데이터 폴더 덮어쓰기 값을 storage 에 넘기고 실패 시 표식 후 종료 코드 2.
-            if let Err(err) = storage::init(app.handle()) {
-                log::error!("boot abort exit={EXIT_DATA_DIR} err={err}");
-                log::logger().flush();
-                platform::fatal_dialog(&err.to_string());
-                std::process::exit(EXIT_DATA_DIR);
+            app.manage(Smoke::from_env());
+            let smoke = app.state::<Option<Smoke>>();
+            let smoke = smoke.as_ref();
+            let dir = storage::init(app.handle(), smoke.and_then(Smoke::data_dir_override))
+                .unwrap_or_else(|err| abort_data_dir(&err, smoke));
+            if let Some(s) = smoke {
+                s.data_dir_ready(&dir);
             }
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// 데이터 폴더 실패 종료. 일반 모드는 대화상자 + 1, 스모크 모드는 표식(E_DATA_DIR) + 2(R8).
+fn abort_data_dir(err: &AppError, smoke: Option<&Smoke>) -> ! {
+    let code = smoke.map_or(EXIT_DATA_DIR, |_| EXIT_SMOKE_DATA_DIR);
+    log::error!("boot abort exit={code} err={err}");
+    if let Some(s) = smoke {
+        s.data_dir_failed();
+    }
+    log::logger().flush();
+    if smoke.is_none() {
+        platform::fatal_dialog(&err.to_string());
+    }
+    std::process::exit(code);
+}
+
+/// 앱 버전 = Cargo 패키지 버전(R6 버전 원천).
+#[tauri::command]
+fn app_version() -> Result<String, AppError> {
+    Ok(env!("CARGO_PKG_VERSION").to_owned())
 }
 
 /// 두 번째 실행이 들어오면 기존 main 창을 앞으로 가져온다(R5). 두 번째 프로세스는 플러그인이 종료시킨다.

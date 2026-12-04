@@ -12,13 +12,19 @@ const META_FILE: &str = "meta.json";
 /// 데이터 폴더 형식 표지. **되돌리기 어려움(저장 데이터 형식)** — 바꾸는 순서는 baseline D5.
 const META_JSON: &[u8] = br#"{"formatVersion":1}"#;
 
-/// 앱 데이터 폴더(`%APPDATA%\<식별자>`)를 정하고 보장한 뒤 경로를 돌려준다.
-pub(crate) fn init<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, AppError> {
-    let dir = app.path().app_data_dir().map_err(|e| {
-        let id = &app.config().identifier;
-        log::error!(target: "storage", "data dir resolve failed identifier={id} err={e}");
-        data_dir_error(Path::new(id))
-    })?;
+/// 앱 데이터 폴더(`%APPDATA%\<식별자>`, `dir_override` 가 있으면 그 경로)를 정하고 보장한 뒤 경로를 돌려준다.
+pub(crate) fn init<R: Runtime>(
+    app: &AppHandle<R>,
+    dir_override: Option<PathBuf>,
+) -> Result<PathBuf, AppError> {
+    let dir = match dir_override {
+        Some(dir) => dir,
+        None => app.path().app_data_dir().map_err(|e| {
+            let id = &app.config().identifier;
+            log::error!(target: "storage", "data dir resolve failed identifier={id} err={e}");
+            data_dir_error(Path::new(id))
+        })?,
+    };
     ensure_data_dir(&dir)?;
     Ok(dir)
 }

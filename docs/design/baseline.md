@@ -43,7 +43,7 @@
 | ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더) | error | OS 추가(V5)·OS API 변경 |
 | ★`storage` | 데이터 폴더 배치·생성·원자적 쓰기·JSON 읽기/쓰기·`meta.json` | error, platform | 폴더 배치·저장 방식 변경 |
 | ★`update` | 업데이트 확인·설치 명령, 오류 → 코드 매핑 | error | 업데이트 정책 변경 |
-| ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error | 스모크 계약 변경 |
+| ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error, storage(write_atomic — 2026-12-04 D9a 반영) | 스모크 계약 변경 |
 | `domain` | 시안·프리셋·템플릿 타입과 순수 검증·파일명 규칙 | (serde 만) | 도메인 규칙 변경 |
 | `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) | storage, domain | 설정 항목 추가 |
 | `ai` | 제공자 trait + claude·codex·agy 어댑터·기능 표·CLI 실행·오류 분류 | platform, redact, domain | 제공자 추가(V3)·CLI 출력 변화 |
