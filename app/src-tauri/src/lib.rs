@@ -6,6 +6,7 @@ mod logging;
 mod platform;
 mod presets;
 mod redact;
+mod settings;
 mod smoke;
 mod storage;
 mod update;
