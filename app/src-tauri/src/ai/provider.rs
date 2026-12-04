@@ -12,15 +12,24 @@ pub(crate) struct ProviderSpec {
     pub image_input: bool,
 }
 
+/// 파서가 받아들이는 stdout+stderr 합의 상한. 넘으면 `Login::CheckFailed`.
+pub(crate) const MAX_STATUS_OUTPUT: usize = 64 * 1024;
+
 /// CLI 한 번 실행한 결과. `code` 가 None 이면 시그널·타임아웃으로 끝났다.
+// Debug 를 derive 하지 않는다: stdout 에 이메일 등 개인정보가 들어 있어 로그로 새면 안 된다.
 pub(crate) struct CliOutput {
     pub code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
 }
 
-#[cfg(test)]
 impl CliOutput {
+    /// 파서 방어: 합이 `MAX_STATUS_OUTPUT` 을 넘으면 해석하지 않는다.
+    pub fn too_large(&self) -> bool {
+        self.stdout.len() + self.stderr.len() > MAX_STATUS_OUTPUT
+    }
+
+    #[cfg(test)]
     pub fn new(code: Option<i32>, stdout: &str, stderr: &str) -> Self {
         Self {
             code,
@@ -55,4 +64,21 @@ pub(crate) trait Provider: Send + Sync {
     // F6 자리(단계 4에서 추가):
     // fn run_args(&self, req: &RunRequest) -> Vec<OsString>;
     // fn classify(&self, out: &CliOutput) -> Result<String, RunErrorKind>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{agy::Agy, claude::Claude, codex::Codex};
+    use super::*;
+
+    #[test]
+    fn oversized_output_is_check_failed_for_all_parsers() {
+        let stdout = format!(r#"{{"loggedIn":true}}{}"#, " ".repeat(MAX_STATUS_OUTPUT));
+        let out = CliOutput::new(Some(0), &stdout, "");
+        let providers: [&dyn Provider; 3] = [&Claude, &Codex, &Agy];
+        for p in providers {
+            let got = p.parse_status(&out, Utc::now());
+            assert_eq!(got, (Login::CheckFailed, Plan::Unknown), "{}", p.spec().id);
+        }
+    }
 }

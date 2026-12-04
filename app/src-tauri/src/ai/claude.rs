@@ -16,7 +16,7 @@ impl Provider for Claude {
     }
 
     fn parse_status(&self, out: &CliOutput, now: DateTime<Utc>) -> (Login, Plan) {
-        if out.code.is_none() {
+        if out.code.is_none() || out.too_large() {
             return (Login::CheckFailed, Plan::Unknown);
         }
         let Ok(json) = serde_json::from_str::<Value>(&out.stdout) else {
@@ -25,21 +25,32 @@ impl Provider for Claude {
         let Some(logged_in) = json.get("loggedIn").and_then(Value::as_bool) else {
             return (Login::CheckFailed, Plan::Unknown);
         };
-        (login(&json, logged_in, now), plan(&json))
+        // loggedIn:true 인데 실패 종료면 판단을 믿지 않는다.
+        if logged_in && out.code != Some(0) {
+            return (Login::CheckFailed, Plan::Unknown);
+        }
+        match login(&json, logged_in, now) {
+            Login::CheckFailed => (Login::CheckFailed, Plan::Unknown),
+            l => (l, plan(&json)),
+        }
     }
 }
 
+// loginExpiresAt 이 없거나 null 이면(API 키 방식) 만료 없음, 있는데 RFC3339 문자열이 아니면 CheckFailed.
 fn login(json: &Value, logged_in: bool, now: DateTime<Utc>) -> Login {
     if !logged_in {
         return Login::LoggedOut;
     }
-    let expires = json
-        .get("loginExpiresAt")
-        .and_then(Value::as_str)
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok());
+    let expires = match json.get("loginExpiresAt") {
+        None | Some(Value::Null) => return Login::LoggedIn,
+        Some(v) => v
+            .as_str()
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok()),
+    };
     match expires {
+        None => Login::CheckFailed,
         Some(at) if at < now => Login::Expired,
-        _ => Login::LoggedIn,
+        Some(_) => Login::LoggedIn,
     }
 }
 
@@ -91,6 +102,27 @@ mod tests {
         assert_eq!(parse(Some(0), r#"{"loggedIn":tr"#), failed);
         assert_eq!(parse(Some(0), r#"{"authMethod":"claude.ai"}"#), failed);
         assert_eq!(parse(None, LOGGED_IN), failed);
+    }
+
+    #[test]
+    fn logged_in_with_failed_exit_is_check_failed() {
+        let failed = (Login::CheckFailed, Plan::Unknown);
+        assert_eq!(parse(Some(1), LOGGED_IN), failed);
+    }
+
+    #[test]
+    fn null_expiry_is_logged_in() {
+        let json = r#"{"loggedIn":true,"loginExpiresAt":null}"#;
+        assert_eq!(parse(Some(0), json), (Login::LoggedIn, Plan::Unknown));
+    }
+
+    #[test]
+    fn non_string_or_bad_expiry_is_check_failed() {
+        let failed = (Login::CheckFailed, Plan::Unknown);
+        let number = r#"{"loggedIn":true,"subscriptionType":"max","loginExpiresAt":123}"#;
+        let bad = r#"{"loggedIn":true,"subscriptionType":"max","loginExpiresAt":"tomorrow"}"#;
+        assert_eq!(parse(Some(0), number), failed);
+        assert_eq!(parse(Some(0), bad), failed);
     }
 
     #[test]

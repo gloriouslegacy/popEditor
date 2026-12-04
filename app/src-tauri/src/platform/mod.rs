@@ -63,3 +63,19 @@ pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
 pub(crate) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &str) -> PathBuf {
     imp::write_fake_cli(dir, name, script_body)
 }
+
+/// 테스트용 가짜 CLI spawn. 방금 쓴 파일의 쓰기 fd 가 다른 테스트 스레드의 fork 에 잠깐 상속되면
+/// `ExecutableFileBusy`(ETXTBSY)가 나므로 그때만 20ms 간격 최대 10회 다시 시도한다.
+#[cfg(test)]
+pub(crate) fn spawn_fake_cli(cmd: &mut Command) -> std::io::Result<Child> {
+    let mut retries = 0;
+    loop {
+        match cmd.spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && retries < 10 => {
+                retries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            result => return result,
+        }
+    }
+}

@@ -3,6 +3,8 @@ name = "popeditor"
 version = "0.0.1"
 description = "popEditor"
 edition = "2021"
+# 잠금된 tauri 2.13·wry 0.58 의 MSRV(1.92). CVE-2024-24576(1.77.2 수정) 이후 판만 허용.
+rust-version = "1.92"
 publish = false
 
 # 워크스페이스: 상위 폴더 탐색을 막고 target 을 app/src-tauri/target 에 고정한다(baseline D3).
