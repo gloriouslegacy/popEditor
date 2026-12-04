@@ -48,6 +48,12 @@ pub(crate) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &st
     imp::write_fake_cli(dir, name, script_body)
 }
 
+/// 테스트용: sh 본문 가짜 CLI·`/proc` 검사가 통하는 OS 인지(Windows `.cmd` 판은 단계 7).
+#[cfg(test)]
+pub(crate) fn fake_cli_supported() -> bool {
+    cfg!(unix)
+}
+
 /// 테스트용 가짜 CLI spawn. 방금 쓴 파일의 쓰기 fd 가 다른 테스트 스레드의 fork 에 잠깐 상속되면
 /// `ExecutableFileBusy`(ETXTBSY)가 나므로 그때만 20ms 간격 최대 10회 다시 시도한다.
 #[cfg(test)]

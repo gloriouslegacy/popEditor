@@ -11,9 +11,13 @@ pub(crate) fn locate(cmd: &str) -> Option<PathBuf> {
 
 /// PATH 항목 순서 → `extra_dirs` 순서로, 각 폴더에서 `platform::exe_names(cmd)` 순으로 첫 파일을 찾는다.
 /// 상대 경로·빈 항목은 건너뛴다(작업 폴더의 같은 이름 파일을 실행하지 않게).
+/// `cmd` 에 경로 구분자(`/`·`\`)나 `..` 가 있으면 None(폴더 밖 파일을 가리키지 않게).
 // shortcut: 파일 여부만 보고 Unix 실행 권한은 보지 않는다(OS 분기는 platform 만),
 // 권한 없는 같은 이름 파일이 앞 폴더에 있어 실행 실패가 보고되면 platform 에 실행 가능 검사를 더한다.
 pub(crate) fn find(cmd: &str, path_var: Option<&OsStr>, extra_dirs: &[PathBuf]) -> Option<PathBuf> {
+    if cmd.contains(['/', '\\']) || cmd.contains("..") {
+        return None;
+    }
     let names = platform::exe_names(cmd);
     path_var
         .map(std::env::split_paths)
@@ -65,10 +69,33 @@ mod tests {
 
     #[test]
     fn relative_and_empty_path_entries_are_skipped() {
+        // Windows 미수행(단계 7 .cmd 판): exe_names 가 확장자를 붙여 Cargo.toml 이 후보가 못 돼 검사가 공허하다.
+        if !platform::fake_cli_supported() {
+            return;
+        }
         // cargo test 의 작업 폴더는 크레이트 루트라 상대 경로로는 Cargo.toml 이 보인다.
         assert!(Path::new("Cargo.toml").is_file());
         let rel = join_paths(["", ".", "src/.."]).expect("join");
         assert_eq!(find("Cargo.toml", Some(&rel), &[PathBuf::from(".")]), None);
+    }
+
+    #[test]
+    fn cmd_with_path_separator_or_dotdot_is_none() {
+        let root =
+            std::env::temp_dir().join(format!("popeditor-discover-sep-{}", std::process::id()));
+        let sub = root.join("sub");
+        let hit = bin(&sub, "claude");
+        let path = join_paths([&root]).expect("join");
+        // 검사가 없으면 "sub/claude" 는 root 에서 sub 안 파일을 찾는다.
+        let reachable = root.join(&platform::exe_names("sub/claude")[0]).is_file();
+        let got =
+            ["sub/claude", "sub\\claude", "../claude", ".."].map(|cmd| find(cmd, Some(&path), &[]));
+        let plain = find("claude", join_paths([&sub]).ok().as_deref(), &[]);
+        std::fs::remove_dir_all(&root).expect("cleanup");
+
+        assert!(reachable);
+        assert_eq!(got, [None, None, None, None]);
+        assert_eq!(plain, Some(hit));
     }
 
     #[test]
