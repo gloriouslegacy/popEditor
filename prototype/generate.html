@@ -67,6 +67,7 @@
 <nav class="top">
   <span class="logo">popEditor</span>
   <a href="index.html">홈</a>
+  <a href="projects.html">프로젝트</a>
   <a href="presets.html">S1 프리셋</a>
   <a href="generate.html" class="on">S2 시안 생성</a>
   <a href="editor.html">S3·S4 편집</a>
@@ -85,7 +86,7 @@
       <textarea id="prompt" rows="4">가을 정기 세일 세로형. 여성 의류 최대 50%, 10월 3일~12일. 고급스럽고 따뜻한 느낌으로.</textarea>
 
       <div class="lbl">파일 첨부</div>
-      <div class="drop">이미지 PNG·JPG·SVG — 상품 사진·로고 (AI 는 사진을 만들지 않음)<br>참고 PDF·.ai — <b style="color:var(--warn)">참고·배경용</b>, 편집 객체로 분해하지 않음
+      <div class="drop">이미지 PNG·JPG·SVG — 상품 사진·로고 (AI 는 사진을 만들지 않음)<br>참고 PDF·.ai — <b style="color:var(--warn)">참고·배경용</b>, 편집 객체로 분해하지 않음<br>SVG 는 스크립트·외부 참조를 제거하고 사용합니다
         <div class="files">
           <span class="file">coat_model.jpg</span>
           <span class="file">sale_badge.svg</span>
@@ -105,6 +106,7 @@
         <option value="login">로그인 만료</option><option value="cli">CLI 미설치</option>
         <option value="limit">사용 한도 소진</option><option value="free">무료 계정 한도 소진</option><option value="broken">응답 형식 깨짐</option>
       </select>
+      <label class="switch" style="margin-top:6px"><input type="checkbox" id="keyOn"> 이번 제공자에 API 키 저장됨 (가짜 조건)</label>
     </div>
 
     <div class="card">
@@ -131,7 +133,7 @@
     <h3 id="failTitle"></h3>
     <p id="failMsg" style="margin:0 0 10px"></p>
     <p style="color:var(--dim);font-size:13px;margin:0 0 12px">입력한 프롬프트·첨부 파일·설정은 그대로 남아 있어요. 다른 제공자·API 키로 자동 전환하지 않아요(직접 누를 때만).</p>
-    <button class="btn pri" id="retry">다시 시도</button> <button class="btn" id="retryOther"></button> <a class="btn" href="index.html#settings" style="text-decoration:none">AI 설정 열기</a>
+    <button class="btn pri" id="retry">다시 시도</button> <button class="btn" id="retryOther"></button> <button class="btn" id="retryKey">API 키로 재시도</button> < class="btn" href="index.html#settings" style="text-decoration:none">AI 설정 열기</a>
   </div>
 
   <div class="card" id="result">
@@ -141,16 +143,20 @@
 </main>
 
 <script>
-  // 공통 AI 배지(5장 같은 코드). localStorage 'pe_ai' = { order:[제공자 id], st:{id:상태}, plan:{id:계정 종류} }
+  // 공통 AI 배지(모든 화면 같은 코드). localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
   const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
-  const AI_ST = { ok:['#38c172', '로그인됨'], free:['#f0b429', '한도 임박/무료'], none:['#6b7280', '미설치'], exp:['#ef5350', '로그인 만료'] };
-  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
-  const aiReady = (s, id) => s.st[id] === 'ok' || s.st[id] === 'free';
-  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 로그인된 첫 제공자
+  const AI_LOGIN = { ok:'됨', exp:'만료', no:'안 됨', err:'확인 실패' };
+  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
+    plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
+  const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
+  const aiDot = (s, id) => !s.inst[id] ? ['#6b7280', '미설치'] : s.auth[id] === 'key' ? (s.key[id] ? ['#38c172', 'API 키'] : ['#ef5350', 'API 키 없음'])
+    : s.login[id] === 'ok' ? [s.plan[id] === '무료' ? '#f0b429' : '#38c172', `로그인됨 · ${s.plan[id]} 계정`]
+    : [s.login[id] === 'no' ? '#6b7280' : '#ef5350', `로그인 ${AI_LOGIN[s.login[id]]}`];
+  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
   function paintBadge() {
     const s = aiLoad(), d = aiDefault(s);
-    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '사용 가능 없음'}` +
-      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${AI_ST[s.st[id]][0]}" title="${AI_NAME[id]}: ${AI_ST[s.st[id]][1]}"></i>`).join('');
+    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '없음'}` +
+      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${aiDot(s, id)[0]}" title="${AI_NAME[id]}: ${aiDot(s, id)[1]}"></i>`).join('');
   }
   paintBadge();
 
@@ -200,7 +206,7 @@
   // S13 실패 안내: p = 이번 요청 제공자 이름
   const FAIL = {
     login:p => ['로그인이 만료됐어요', `${p} CLI 계정 로그인이 만료됐어요. 터미널에서 다시 로그인한 뒤 다시 시도하세요.`],
-    cli:p => [`${p} CLI 를 찾을 수 없어요`, `서버에서 ${p} CLI 실행 파일을 찾지 못했어요. 설치 후 다시 시도하세요.`],
+    cli:p => [`${p} CLI 를 찾을 수 없어요`, `${p} CLI 가 설치돼 있지 않습니다. 설정에서 설치 안내를 확인하세요`],
     limit:p => ['사용 한도를 다 썼어요', `${p} 의 사용 한도가 소진됐어요. 한도가 풀린 뒤 다시 시도하거나 다른 제공자로 재시도하세요.`],
     free:p => ['무료 계정 한도를 다 썼어요', `${p} 무료 계정의 사용 한도가 소진됐어요(한도는 제공자 정책). 한도가 풀린 뒤 다시 시도하거나 다른 제공자로 재시도하세요.`],
     broken:p => ['응답을 읽지 못했어요', `${p} 응답 형식이 깨져 시안을 만들 수 없었어요. 같은 입력으로 다시 시도하세요.`],
@@ -208,11 +214,10 @@
   };
   const show = id => ['progress', 'result', 'fail'].forEach(x => $(x).style.display = x === id ? 'block' : 'none');
 
-  // 이번 요청 제공자: 자동(우선순위) 또는 직접 선택. 미설치·로그인 만료는 비활성.
+  // 이번 요청 제공자: 자동(우선순위) 또는 직접 선택. 사용 불가(미설치·로그인 안 됨·키 없음)는 비활성.
   const ai = aiLoad();
-  const NOTE = { free:' (무료·한도 임박)', none:' — 미설치', exp:' — 로그인 만료' };
   $('prov').innerHTML = `<option value="">자동 (우선순위 ${ai.order.map(id => AI_NAME[id]).join(' → ')})</option>` +
-    ai.order.map(id => `<option value="${id}" ${aiReady(ai, id) ? '' : 'disabled'}>${AI_NAME[id]}${NOTE[ai.st[id]] || ''}</option>`).join('');
+    ai.order.map(id => `<option value="${id}" ${aiReady(ai, id) ? '' : 'disabled'}>${AI_NAME[id]} — ${aiDot(ai, id)[1]}</option>`).join('');
   let cur = null; // 이번 요청에 실제로 쓰는 제공자 id
 
   function start(p) {
@@ -235,11 +240,13 @@
   function stop(next, why) {
     clearTimeout(timer); $('go').disabled = false;
     if (next === 'fail') {
-      const [t, m] = FAIL[why || $('failWhy').value](AI_NAME[cur]);
+      const w = why || $('failWhy').value, [t, m] = FAIL[w](AI_NAME[cur]);
+      // API 키 재시도: 이번 제공자에 키가 저장돼 있고 원인이 로그인 만료·한도 소진일 때만(Q4·S13, 자동 전환 없음)
+      $('retryKey').style.display = $('keyOn').checked && ['login', 'limit', 'free'].includes(w) ? '' : 'none';
       $('failTitle').textContent = t; $('failMsg').textContent = m;
-      const other = ai.order.find(id => id !== cur && aiReady(ai, id)); // 우선순위에서 다음으로 로그인된 제공자
+      const other = ai.order.find(id => id !== cur && aiReady(ai, id)); // 우선순위에서 다음으로 사용 가능한 제공자
       $('retry').disabled = !cur; $('retryOther').disabled = !other; $('retryOther').dataset.p = other || '';
-      $('retryOther').textContent = `다른 제공자로 재시도 (${other ? AI_NAME[other] : '로그인된 제공자 없음'})`;
+      $('retryOther').textContent = `다른 제공자로 재시도 (${other ? AI_NAME[other] : '사용 가능한 제공자 없음'})`;
     }
     if (next === 'result') { $('rinfo').textContent = `제공자: ${AI_NAME[cur]} · 총 38초 (가짜)`; renderVariants(); }
     show(next);
@@ -267,6 +274,7 @@
   $('go').onclick = () => start();
   $('retry').onclick = () => { $('failOn').checked = false; start(cur); };
   $('retryOther').onclick = () => { $('failOn').checked = false; start($('retryOther').dataset.p); };
+  $('retryKey').onclick = () => { $('failOn').checked = false; start(cur); $('pprov').textContent += ' · API 키'; };
   $('cancel').onclick = () => { clearTimeout(timer); $('go').disabled = false; show(''); };
   renderTpls();
 </script>

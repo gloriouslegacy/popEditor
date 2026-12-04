@@ -5,8 +5,9 @@
 <title>popEditor 목업 — 홈</title>
 <!--
   버리는 GUI 목업(요구사항 1단계 승인용). 제품 코드 아님.
-  화면: 홈 + S12 AI 제공자 설정 모달(3종). 상태·우선순위는 localStorage 'pe_ai' = { order, st, plan } 에 저장해 다른 화면 배지와 공유한다.
-  st 값: ok 로그인됨(초록) · free 한도 임박/무료(노랑) · none 미설치(회색) · exp 로그인 만료(빨강). 모두 가짜 데이터(C10 실측 전).
+  화면: 홈 + S12 AI 제공자 설정 모달(3종). 상태·우선순위는 localStorage 'pe_ai' = { order, inst, login, plan, auth, key } 에 저장해 다른 화면 배지와 공유한다.
+  login 값: ok 됨 · exp 만료 · no 안 됨 · err 확인 실패. plan 값: 무료 · 유료 · 알 수 없음. auth: acct 계정 로그인 · key API 키. key: 끝 4자리만(전체 키는 두지 않음).
+  배지 점: 초록 사용 가능 · 노랑 로그인됨+무료 계정 · 빨강 만료/확인 실패/키 없음 · 회색 미설치/로그인 안 됨. 모두 가짜 데이터(C10 실측 전).
 -->
 <style>
   :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#e6e8ee; --dim:#9aa1b1; --acc:#4f8cff; --ok:#38c172; --warn:#f0b429; --bad:#ef5350; }
@@ -46,8 +47,6 @@
   .modal td { vertical-align:top; font-size:13px; }
   .modal td small { color:var(--dim); display:block; }
   .modal .btn.sm { padding:2px 8px; font-size:12px; }
-  .modal details { margin-top:6px; } .modal summary { cursor:pointer; color:var(--dim); font-size:12px; }
-  .modal details input { width:100%; margin-top:4px; }
   .guide { display:none; margin-top:6px; background:#111318; border-radius:6px; padding:6px 8px; font:12px/1.5 ui-monospace,monospace; color:var(--dim); }
   .row { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
   .hint { color:var(--dim); font-size:12px; margin-top:6px; }
@@ -57,6 +56,7 @@
 <nav class="top">
   <span class="logo">popEditor</span>
   <a href="index.html" class="on">홈</a>
+  <a href="projects.html">프로젝트</a>
   <a href="presets.html">S1 프리셋</a>
   <a href="generate.html">S2 시안 생성</a>
   <a href="editor.html">S3·S4 편집</a>
@@ -84,7 +84,8 @@
   <div class="card">
     <table>
       <tr><th>화면</th><th>시나리오</th><th>내용</th></tr>
-      <tr><td><a href="index.html">홈</a></td><td>S12</td><td>흐름 안내 · 상단 AI 배지 클릭 → AI 제공자 3종 설치·로그인 상태, 우선순위, 선택적 API 키</td></tr>
+      <tr><td><a href="index.html">홈</a></td><td>S12</td><td>흐름 안내 · 상단 AI 배지 클릭 → AI 제공자 3종 설치·로그인·계정 상태, 우선순위, 인증 방식(계정 로그인/API 키)</td></tr>
+      <tr><td><a href="projects.html">프로젝트</a></td><td>S2</td><td>시안 프로젝트 목록 · 열기·이름 변경·삭제 · 새 시안 만들기 · 열 수 없는 프로젝트 예시</td></tr>
       <tr><td><a href="presets.html">프리셋</a></td><td>S1</td><td>해상도·방향 / 출력 / 브랜드 킷 / 안전 여백·배치 규칙 저장·복제·삭제</td></tr>
       <tr><td><a href="generate.html">시안 생성</a></td><td>S2 · S6 · S13</td><td>프롬프트·첨부·템플릿 갤러리·시안 수 → 진행 단계 → 3안 비교 · 실패 안내 예시</td></tr>
       <tr><td><a href="editor.html">편집기</a></td><td>S3 · S4(기본) · S6</td><td>캔버스 선택·드래그, 속성 패널, AI 대화 수정, 내 템플릿으로 저장</td></tr>
@@ -98,7 +99,7 @@
 <div class="modal-bg" id="settings">
   <div class="card modal">
     <h2>AI 제공자 설정</h2>
-    <p class="hint">서버가 이 PC 에 설치된 AI CLI 를 실행한다. 인증은 제공자별 CLI 계정 로그인이 기본이고 무료·유료 계정 모두 쓸 수 있다 — 앱은 요금제를 막지 않음(무료 계정 한도는 제공자 정책).</p>
+    <p class="hint">앱이 이 PC 에 설치된 AI CLI 를 실행한다. 인증은 제공자별 CLI 계정 로그인이 기본이고 무료·유료 계정 모두 쓸 수 있다 — 앱은 요금제를 막지 않음(무료 계정 한도는 제공자 정책).</p>
     <table>
       <thead><tr><th>우선순위</th><th>제공자</th><th>설치</th><th>로그인</th><th>계정</th><th>이미지 입력</th><th>인증</th></tr></thead>
       <tbody id="provRows"></tbody>
@@ -113,27 +114,31 @@
 </div>
 
 <script>
-  // 공통 AI 배지(5장 같은 코드). localStorage 'pe_ai' = { order:[제공자 id], st:{id:상태}, plan:{id:계정 종류} }
+  // 공통 AI 배지(모든 화면 같은 코드). localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
   const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
-  const AI_ST = { ok:['#38c172', '로그인됨'], free:['#f0b429', '한도 임박/무료'], none:['#6b7280', '미설치'], exp:['#ef5350', '로그인 만료'] };
-  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
-  const aiReady = (s, id) => s.st[id] === 'ok' || s.st[id] === 'free';
-  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 로그인된 첫 제공자
+  const AI_LOGIN = { ok:'됨', exp:'만료', no:'안 됨', err:'확인 실패' };
+  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
+    plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
+  const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
+  const aiDot = (s, id) => !s.inst[id] ? ['#6b7280', '미설치'] : s.auth[id] === 'key' ? (s.key[id] ? ['#38c172', 'API 키'] : ['#ef5350', 'API 키 없음'])
+    : s.login[id] === 'ok' ? [s.plan[id] === '무료' ? '#f0b429' : '#38c172', `로그인됨 · ${s.plan[id]} 계정`]
+    : [s.login[id] === 'no' ? '#6b7280' : '#ef5350', `로그인 ${AI_LOGIN[s.login[id]]}`];
+  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
   function paintBadge() {
     const s = aiLoad(), d = aiDefault(s);
-    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '사용 가능 없음'}` +
-      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${AI_ST[s.st[id]][0]}" title="${AI_NAME[id]}: ${AI_ST[s.st[id]][1]}"></i>`).join('');
+    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '없음'}` +
+      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${aiDot(s, id)[0]}" title="${AI_NAME[id]}: ${aiDot(s, id)[1]}"></i>`).join('');
   }
   paintBadge();
 
   const AI_CMD = { claude:'claude', codex:'codex', agy:'agy' };
   const AI_IMG = { claude:true, codex:true, agy:false }; // 가짜 기능 표(C2) — 실제 지원 여부는 C10 실측 전
-  const AI_LOGIN = { claude:'claude    # 실행 후 /login 으로 계정 로그인', codex:'codex login', agy:'agy    # 실행 후 안내대로 Google 계정 로그인 (명령 실측 전)' };
-  // "다시 확인" 때 돌아가며 보여줄 가짜 상태 예시
+  const AI_GUIDE = { claude:'claude    # 실행 후 /login 으로 계정 로그인', codex:'codex login', agy:'agy    # 실행 후 안내대로 Google 계정 로그인 (명령 실측 전)' };
+  // "다시 확인" 때 돌아가며 보여줄 가짜 상태 예시. 세 번째는 사용 가능한 제공자가 없어 배지가 "AI: 없음"(API 키 인증을 고르지 않았을 때)
   const SCENES = [
-    { st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } },
-    { st:{ claude:'exp', codex:'ok', agy:'none' }, plan:{ claude:'유료', codex:'유료', agy:'—' } },
-    { st:{ claude:'free', codex:'none', agy:'exp' }, plan:{ claude:'무료', codex:'—', agy:'무료' } },
+    { inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' }, plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' } },
+    { inst:{ claude:true, codex:true, agy:false }, login:{ claude:'exp', codex:'ok', agy:'no' }, plan:{ claude:'알 수 없음', codex:'유료', agy:'알 수 없음' } },
+    { inst:{ claude:true, codex:true, agy:true }, login:{ claude:'err', codex:'no', agy:'exp' }, plan:{ claude:'알 수 없음', codex:'알 수 없음', agy:'알 수 없음' } },
   ];
   let scene = 0;
   const bg = document.getElementById('settings'), rows = document.getElementById('provRows');
@@ -141,21 +146,31 @@
   function renderRows() {
     const s = aiLoad(), last = s.order.length - 1;
     rows.innerHTML = s.order.map((id, i) => {
-      const st = s.st[id];
+      const k = s.key[id];
       return `<tr><td>${i + 1} <button class="btn sm" data-mv="${i},-1" ${i ? '' : 'disabled'}>▲</button> <button class="btn sm" data-mv="${i},1" ${i < last ? '' : 'disabled'}>▼</button></td>` +
         `<td><b>${AI_NAME[id]}</b><small>CLI: <code>${AI_CMD[id]}</code></small></td>` +
-        `<td>${st === 'none' ? '<span style="color:var(--dim)">미설치</span>' : '설치됨'}</td>` +
-        `<td><i class="dot" style="background:${AI_ST[st][0]};margin:0 4px 0 0"></i>${AI_ST[st][1]}</td>` +
+        `<td>${s.inst[id] ? '설치됨' : '<span style="color:var(--dim)">미설치</span>'}</td>` +
+        `<td><i class="dot" style="background:${aiDot(s, id)[0]};margin:0 4px 0 0"></i>${AI_LOGIN[s.login[id]]}</td>` +
         `<td>${s.plan[id]}</td><td>${AI_IMG[id] ? '지원' : '텍스트로 대체'}</td>` +
-        `<td><button class="btn sm" data-guide="${id}">로그인 안내</button><div class="guide" id="g_${id}">$ ${AI_LOGIN[id]}</div>` +
-        `<details><summary>API 키 (선택)</summary><input type="password" placeholder="${AI_NAME[id]} API 키"><small>목업이라 저장·전송하지 않음</small></details></td></tr>`;
+        `<td><select id="auth_${id}" data-auth="${id}"><option value="acct">계정 로그인</option><option value="key" ${k ? '' : 'disabled'} ${s.auth[id] === 'key' ? 'selected' : ''}>API 키</option></select>` +
+        ` <button class="btn sm" data-guide="${id}">로그인 안내</button><div class="guide" id="g_${id}">$ ${AI_GUIDE[id]}</div>` +
+        (k ? `<div style="margin-top:6px">API 키 <code>••••••••${k}</code> <button class="btn sm" id="keyDel_${id}" data-del="${id}">키 삭제</button></div>`
+          : `<div style="margin-top:6px;display:flex;gap:4px"><input type="password" id="key_${id}" placeholder="${AI_NAME[id]} API 키" style="flex:1"><button class="btn sm" data-save="${id}">저장</button></div>`) +
+        `<small>키는 Windows 자격 증명 관리자에 저장됩니다</small></td></tr>`;
     }).join('');
   }
+  rows.onchange = e => { const id = e.target.dataset.auth, s = aiLoad(); if (id) { s.auth[id] = e.target.value; save(s); } };
   rows.onclick = e => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button'), s = aiLoad();
     if (!b) return;
     if (b.dataset.guide) { const g = document.getElementById('g_' + b.dataset.guide); g.style.display = g.style.display === 'block' ? 'none' : 'block'; return; }
-    const [i, d] = b.dataset.mv.split(',').map(Number), s = aiLoad();
+    if (b.dataset.del) { s.key[b.dataset.del] = ''; s.auth[b.dataset.del] = 'acct'; save(s); return; } // 키가 없으면 API 키 인증을 쓸 수 없음
+    if (b.dataset.save) {
+      const v = document.getElementById('key_' + b.dataset.save).value.trim();
+      if (v) { s.key[b.dataset.save] = v.slice(-4); save(s); } // 목업: 끝 4자리만 남기고 전체 키는 어디에도 두지 않음
+      return;
+    }
+    const [i, d] = b.dataset.mv.split(',').map(Number);
     [s.order[i], s.order[i + d]] = [s.order[i + d], s.order[i]];
     save(s);
   };

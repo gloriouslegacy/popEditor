@@ -50,6 +50,7 @@
 <nav class="top">
   <span class="logo">popEditor</span>
   <a href="index.html">홈</a>
+  <a href="projects.html">프로젝트</a>
   <a href="presets.html">S1 프리셋</a>
   <a href="generate.html">S2 시안 생성</a>
   <a href="editor.html">S3·S4 편집</a>
@@ -70,14 +71,14 @@
         <div style="top:4%;right:7%;width:20%;height:4%;border:1px dashed #999;color:#ccc;font-size:10px;text-align:center">LOGO</div>
         <p style="bottom:6%;left:8%;color:#1b1b1b;font-size:12px">10.3(금) – 10.12(일) · 본관 2F 여성관</p>
       </div>
-      <small>미리보기 · 가을정기세일 A안 (가짜)</small>
+      <small>미리보기 · 봄세일 A안 (가짜)</small>
       <a class="btn" href="editor.html" style="margin-top:10px">← 편집기로 돌아가기</a>
     </div>
 
     <div class="card">
       <h3>형식 <span class="tag">S5</span></h3>
       <label class="fmt"><input type="checkbox" value="png" checked><span><b>PNG</b><small>무손실 · 투명 배경 지원</small></span></label>
-      <label class="fmt"><input type="checkbox" value="jpg"><span><b>JPG</b><small>품질 90 · 용량 작음</small></span></label>
+      <label class="fmt"><input type="checkbox" value="jpg"><span><b>JPG</b><small>용량 작음 · 품질은 아래에서 조절</small></span></label>
       <label class="fmt"><input type="checkbox" value="pdf" checked><span><b>PDF</b><small>벡터 · 텍스트 유지</small></span></label>
       <label class="fmt"><input type="checkbox" value="ai"><span><b>.ai</b><small>PDF 호환 .ai, 일러스트레이터에서 편집 가능 (벡터·텍스트 편집, 레이어 보존 네이티브 .ai 아님)</small></span></label>
       <label class="fmt off"><input type="checkbox" disabled><span><b>MP4 · GIF</b> <span class="tag">3단계</span><small>모션 출력은 3단계에서 제공</small></span></label>
@@ -85,15 +86,17 @@
 
       <h3 style="margin-top:18px">프리셋에서 온 설정 <a href="presets.html" style="color:var(--acc);font-size:12px;font-weight:400">프리셋 수정</a></h3>
       <table>
-        <tr><td>프리셋</td><td>본관 1F 세로 DID</td></tr>
+        <tr><td>프리셋</td><td>본관 1F 세로</td></tr>
         <tr><td>해상도</td><td>1080 × 1920 px (세로)</td></tr>
-        <tr><td>DPI</td><td>150</td></tr>
+        <tr><td>DPI</td><td><input type="number" id="dpi" min="72" max="600" value="150" style="width:90px"> <small style="color:var(--dim)">이번 내보내기만 변경 · 프리셋 값 150</small></td></tr>
+        <tr><td>JPG 품질</td><td><input type="number" id="jpgq" min="50" max="100" value="90" style="width:90px" disabled> <small style="color:var(--dim)">50~100 · JPG 선택 시만</small></td></tr>
         <tr><td>색공간</td><td>sRGB</td></tr>
-        <tr><td>파일명 규칙</td><td><code>{프리셋}_{프로젝트}_{날짜}_{번호}</code></td></tr>
-        <tr><td>저장 위치</td><td>~/popEditor/exports/가을정기세일/</td></tr>
+        <tr><td>파일명 규칙</td><td><code>{project}_{preset}_{n}</code><br><small style="color:var(--dim)">예: 봄세일_본관 1F 세로_1.png (번호는 1부터)</small></td></tr>
+        <tr><td>저장 폴더</td><td><span id="dirPath"></span> <button class="btn" id="folder" style="font-size:12px;padding:3px 10px">폴더 선택</button><br><small style="color:var(--dim)">마지막 위치를 기억합니다</small></td></tr>
       </table>
 
       <div class="actions">
+        <button class="btn" id="openDir" style="display:none">폴더 열기</button>
         <button class="btn pri" id="go">내보내기</button>
       </div>
     </div>
@@ -102,29 +105,43 @@
 <div class="toast" id="toast"><b>내보내기 완료 (목업)</b><ul id="files"></ul></div>
 
 <script>
-  // 공통 AI 배지(5장 같은 코드). localStorage 'pe_ai' = { order:[제공자 id], st:{id:상태}, plan:{id:계정 종류} }
+  // 공통 AI 배지(모든 화면 같은 코드). localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
   const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
-  const AI_ST = { ok:['#38c172', '로그인됨'], free:['#f0b429', '한도 임박/무료'], none:['#6b7280', '미설치'], exp:['#ef5350', '로그인 만료'] };
-  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], st:{ claude:'ok', codex:'free', agy:'ok' }, plan:{ claude:'유료', codex:'무료', agy:'무료' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
-  const aiReady = (s, id) => s.st[id] === 'ok' || s.st[id] === 'free';
-  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 로그인된 첫 제공자
+  const AI_LOGIN = { ok:'됨', exp:'만료', no:'안 됨', err:'확인 실패' };
+  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
+    plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
+  const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
+  const aiDot = (s, id) => !s.inst[id] ? ['#6b7280', '미설치'] : s.auth[id] === 'key' ? (s.key[id] ? ['#38c172', 'API 키'] : ['#ef5350', 'API 키 없음'])
+    : s.login[id] === 'ok' ? [s.plan[id] === '무료' ? '#f0b429' : '#38c172', `로그인됨 · ${s.plan[id]} 계정`]
+    : [s.login[id] === 'no' ? '#6b7280' : '#ef5350', `로그인 ${AI_LOGIN[s.login[id]]}`];
+  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
   function paintBadge() {
     const s = aiLoad(), d = aiDefault(s);
-    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '사용 가능 없음'}` +
-      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${AI_ST[s.st[id]][0]}" title="${AI_NAME[id]}: ${AI_ST[s.st[id]][1]}"></i>`).join('');
+    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '없음'}` +
+      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${aiDot(s, id)[0]}" title="${AI_NAME[id]}: ${aiDot(s, id)[1]}"></i>`).join('');
   }
   paintBadge();
 
-  const go = document.getElementById('go');
+  const $ = id => document.getElementById(id);
+  const go = $('go');
   const boxes = [...document.querySelectorAll('.fmt input:not(:disabled)')];
-  const sync = () => { go.disabled = !boxes.some(b => b.checked); };
+  const sync = () => { go.disabled = !boxes.some(b => b.checked); $('jpgq').disabled = !boxes.find(b => b.value === 'jpg').checked; };
   boxes.forEach(b => b.onchange = sync);
-  go.onclick = () => {
-    const base = '본관1F세로DID_가을정기세일_20261204_01';
-    document.getElementById('files').innerHTML = boxes.filter(b => b.checked).map(b => `<li>${base}.${b.value}</li>`).join('');
-    const t = document.getElementById('toast');
-    t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 4000);
+  // 저장 폴더(C13): 처음 기본값 문서\popEditor, 고른 위치는 localStorage 'pe_dir' 로 기억. 실제 앱은 OS 폴더 선택 창.
+  let dir = localStorage.getItem('pe_dir') || 'C:\\Users\\me\\Documents\\popEditor';
+  $('dirPath').textContent = dir;
+  $('folder').onclick = () => {
+    const d = prompt('저장 폴더 (목업: 실제 앱은 폴더 선택 창)', dir);
+    if (d) { dir = d; localStorage.setItem('pe_dir', d); $('dirPath').textContent = d; }
   };
+  go.onclick = () => {
+    const base = '봄세일_본관 1F 세로_1'; // {project}_{preset}_{n}, n 은 1부터·0 채움 없음
+    $('files').innerHTML = boxes.filter(b => b.checked).map(b => `<li>${base}.${b.value}</li>`).join('');
+    const t = $('toast');
+    t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 4000);
+    $('openDir').style.display = '';
+  };
+  $('openDir').onclick = () => alert(`(목업) 탐색기에서 ${dir} 를 엽니다`);
 </script>
 </body>
 </html>
