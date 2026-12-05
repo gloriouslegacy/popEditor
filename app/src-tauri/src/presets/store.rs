@@ -13,9 +13,9 @@ use popeditor_core::{
     Preset,
 };
 
-use super::{id, id6, load, to_app_error, warnings, PresetSummary, Saved};
+use super::{id6, load, to_app_error, warnings, PresetSummary, Saved};
 use crate::error::{AppError, ErrorCode};
-use crate::storage;
+use crate::storage::{self, id};
 
 pub(super) const DIR: &str = "presets";
 const ID_HEX_LEN: usize = 16;
@@ -200,7 +200,7 @@ fn save_locked(
 ) -> Result<Saved, AppError> {
     p.id = match id {
         Some(id) => id,
-        None => id::fresh(|k| store.exists(k), id::new_id)?,
+        None => id::fresh(DIR, |k| store.exists(k), || id::new_id(DIR))?,
     };
     normalize_preset(&mut p);
     if let Some(invalid) = validate_preset(&p).first() {

@@ -1,5 +1,14 @@
 // storage: 데이터 폴더 배치·생성·원자적 쓰기·meta.json(baseline D5). 파일 쓰기는 모두 write_atomic 을 거친다.
 mod assets;
+pub(crate) mod id;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "tmp 비우기(boot·assets)·자산 복사(projects)가 호출할 crate 진입점"
+    )
+)]
+pub(crate) mod tmp;
 
 pub(crate) use assets::{allowed_ext, asset_response, put_asset, read_asset, resolve, split_uri};
 
