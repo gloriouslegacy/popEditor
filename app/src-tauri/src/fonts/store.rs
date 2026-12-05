@@ -223,7 +223,7 @@ impl FontStore {
                 fs::create_dir_all(&dir).and_then(|()| storage::write_atomic(&path, bytes));
             result.map_err(|e| {
                 AppError::new(ErrorCode::Save, &[("path", &format!("fonts/{file}"))])
-                    .with_cause(format_args!("index write kind={:?} err={e}", e.kind()))
+                    .with_cause(format_args!("{file} write kind={:?} err={e}", e.kind()))
             })
         };
         let mut corrupt = self.corrupt.lock().unwrap_or_else(PoisonError::into_inner);
@@ -460,7 +460,7 @@ pub(super) mod tests {
         let path = format!("fonts/{INDEX_FILE}");
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &path)]));
         assert_eq!(err.level(), log::Level::Error);
-        assert!(err.cause().is_some_and(|c| c.starts_with("index write")));
+        assert!(err.cause().unwrap().starts_with("index.json write"));
         let abs = tmp.0.display().to_string();
         assert!(!format!("{err:?}").contains(&abs), "absolute path");
         assert!(store.entries().is_empty());

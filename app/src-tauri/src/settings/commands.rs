@@ -136,8 +136,9 @@ where
     .await
     .unwrap_or_else(|e| {
         let cmd = format!("settings_{op}");
+        let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
         Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)])
-            .with_cause(format!("task join err={e}")))
+            .with_cause(format!("task join failed panic={panic}")))
     });
     finish(op, level, ctx, started, result)
 }
