@@ -26,8 +26,8 @@ pub(crate) fn clear_tmp(data_dir: &Path) -> Result<(), AppError> {
         Ok(_) => fs::remove_dir_all(&dir),
     };
     result.map_err(|e| {
-        log::error!(target: "storage", "tmp clear failed path={} kind={:?} err={e}", dir.display(), e.kind());
         AppError::new(ErrorCode::Save, &[("path", TMP_DIR)])
+            .with_cause(format_args!("tmp clear kind={:?} err={e}", e.kind()))
     })?;
     log::debug!(target: "storage", "tmp cleared path={}", dir.display());
     Ok(())
@@ -52,9 +52,10 @@ pub(crate) fn copy_asset(from_dir: &Path, to_dir: &Path, key: &AssetKey) -> Resu
         write_atomic(&to, &fs::read(&from)?).map(|()| true)
     });
     let written = result.map_err(|e| {
-        log::error!(target: "storage", "asset copy failed from={} to={} kind={:?} err={e}", from.display(), to.display(), e.kind());
         let folder = to_dir.file_name().unwrap_or_default().to_string_lossy();
-        AppError::new(ErrorCode::Save, &[("path", &format!("{folder}/{}", key.as_str()))])
+        let rel = format!("{folder}/{}", key.as_str());
+        AppError::new(ErrorCode::Save, &[("path", &rel)])
+            .with_cause(format_args!("asset copy kind={:?} err={e}", e.kind()))
     })?;
     log::debug!(target: "storage", "asset copied key={} written={written}", &key.as_str()[..12]);
     Ok(())
@@ -112,6 +113,18 @@ mod tests {
         assert_eq!(fs::read(outside.join("x")).unwrap(), b"x");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn clear_tmp_failure_is_e_save_error_with_cause() {
+        let tmp = TempDir::new("tmp-clear-fail");
+        let not_dir = tmp.0.join("file");
+        fs::write(&not_dir, b"x").unwrap();
+        let err = clear_tmp(&not_dir).expect_err("data dir is a file");
+        assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", TMP_DIR)]));
+        assert_eq!(err.level(), log::Level::Error);
+        assert!(err.cause().unwrap().starts_with("tmp clear kind="));
+    }
+
     #[test]
     fn copy_asset_copies_atomically_and_keeps_existing() {
         let tmp = TempDir::new("tmp-copy");
@@ -136,6 +149,8 @@ mod tests {
         let rel = format!("assets/{}", k.as_str());
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
         assert!(!format!("{err:?}").contains(&tmp.0.display().to_string()));
+        assert_eq!(err.level(), log::Level::Error);
+        assert!(err.cause().unwrap().starts_with("asset copy kind=NotFound"));
         fs::create_dir_all(from.join(k.as_str())).unwrap();
         copy_asset(&from, &to, &k).expect_err("dir source");
         assert!(!to.join(k.as_str()).exists());

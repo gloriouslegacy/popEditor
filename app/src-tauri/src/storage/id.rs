@@ -8,8 +8,8 @@ const RETRIES: usize = 3;
 /// OS 난수 64bit → 소문자 16 hex. 난수 실패 = E_SAVE(ERROR, path = `dir`).
 pub(crate) fn new_id(dir: &str) -> Result<String, AppError> {
     let n = getrandom::u64().map_err(|e| {
-        log::error!(target: "storage", "id random failed dir={dir} err={e}");
         AppError::new(ErrorCode::Save, &[("path", dir)])
+            .with_cause(format_args!("id random err={e}"))
     })?;
     Ok(format!("{n:016x}"))
 }
@@ -26,8 +26,8 @@ pub(crate) fn fresh(
             return Ok(id);
         }
     }
-    log::error!(target: "storage", "new id collided with existing files dir={dir} tries={}", RETRIES + 1);
-    Err(AppError::new(ErrorCode::Save, &[("path", dir)]))
+    Err(AppError::new(ErrorCode::Save, &[("path", dir)])
+        .with_cause(format_args!("id collided tries={}", RETRIES + 1)))
 }
 
 #[cfg(test)]
@@ -59,6 +59,8 @@ mod tests {
         };
         let err = fresh(DIR, taken, always).unwrap_err();
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", DIR)]));
+        assert_eq!(err.level(), log::Level::Error);
+        assert_eq!(err.cause(), Some("id collided tries=4"));
         assert_eq!(calls, RETRIES + 1);
     }
 }

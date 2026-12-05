@@ -48,8 +48,9 @@ pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey,
         .map(|b| format!("{b:02x}"))
         .collect();
     let Some(key) = AssetKey::parse(&format!("{hash}.{ext}")) else {
-        log::error!(target: "storage", "asset ext rejected ext={ext} dir={}", dir.display());
-        return Err(save_error(dir, None));
+        return Err(save_error(dir, None)
+            .with_cause(format_args!("asset ext rejected ext={ext:?}"))
+            .fault());
     };
     let path = asset_path(dir, &key);
     let result = fs::create_dir_all(dir).and_then(|()| {
@@ -73,10 +74,8 @@ pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey,
             log::debug!(target: "storage", "asset put key={} written={written} bytes={size}", &hash[..12]);
             Ok(key)
         }
-        Err(e) => {
-            log::error!(target: "storage", "asset write failed path={} kind={:?} err={e}", path.display(), e.kind());
-            Err(save_error(dir, Some(key.as_str())))
-        }
+        Err(e) => Err(save_error(dir, Some(key.as_str()))
+            .with_cause(format_args!("asset write kind={:?} err={e}", e.kind()))),
     }
 }
 
@@ -251,6 +250,8 @@ mod tests {
         let abs = tmp.0.display().to_string();
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", tmp_name)]));
         assert!(!format!("{err:?}").contains(&abs), "absolute path");
+        assert_eq!(err.level(), log::Level::Error);
+        assert!(err.cause().unwrap().starts_with("asset ext rejected"));
         assert_eq!(fs::read_dir(&tmp.0).unwrap().count(), 0);
         let blocked = tmp.0.join("assets");
         fs::write(&blocked, b"not a dir").unwrap();
@@ -258,6 +259,8 @@ mod tests {
         let rel = format!("assets/{ABC}.png");
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
         assert!(!format!("{err:?}").contains(&abs), "absolute path");
+        assert_eq!(err.level(), log::Level::Error);
+        assert!(err.cause().unwrap().starts_with("asset write"));
     }
 
     #[test]
