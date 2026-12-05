@@ -135,9 +135,9 @@ where
     })
     .await
     .unwrap_or_else(|e| {
-        log::error!(target: "settings", "{op} task failed err={e}");
         let cmd = format!("settings_{op}");
-        Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)]))
+        Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)])
+            .with_cause(format!("task join err={e}")))
     });
     finish(op, level, ctx, started, result)
 }
@@ -150,6 +150,7 @@ fn os_ctx<'a>(store: &'a SettingsStore, cache: &'a StatusCache) -> Ctx<'a> {
     }
 }
 
+/// 종단: 성공은 명령 레벨, 실패는 오류의 의미 레벨(입력 거부 INFO · 사람 조치 ERROR)로 원인과 함께 한 줄(D6-1).
 fn finish(op: &str, level: Level, ctx: String, started: Instant, result: Overview) -> Overview {
     let ms = started.elapsed().as_millis();
     match &result {
@@ -157,7 +158,8 @@ fn finish(op: &str, level: Level, ctx: String, started: Instant, result: Overvie
             log::log!(target: "settings", level, "{op} result=ok {ctx} badge={} ms={ms}", o.badge)
         }
         Err(e) => {
-            log::log!(target: "settings", level, "{op} result=rejected {ctx} err={e} ms={ms}")
+            let lv = e.level();
+            log::log!(target: "settings", lv, "{op} result=rejected {ctx} {} ms={ms}", e.for_log())
         }
     }
     result
@@ -225,10 +227,10 @@ fn current(c: &Ctx) -> Overview {
     build(c, c.cache.snapshot().as_deref())
 }
 
-/// 키 읽기 실패는 그 행만 키 없음으로 보인다(원인 WARN 은 keys::load 가 남김).
+/// 키 읽기 실패는 그 행만 키 없음으로 보인다(오류를 반환하지 않는 복구 경로라 여기서 WARN + 원인).
 fn shown_last4(c: &Ctx, id: &str) -> Option<String> {
-    c.keys.last4(id).unwrap_or_else(|_| {
-        log::warn!(target: "settings", "overview key unreadable, row shown without key provider={id}");
+    c.keys.last4(id).unwrap_or_else(|e| {
+        log::warn!(target: "settings", "overview key unreadable, row shown without key provider={id} {}", e.for_log());
         None
     })
 }

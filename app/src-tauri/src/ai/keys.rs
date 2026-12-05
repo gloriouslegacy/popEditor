@@ -1,5 +1,5 @@
 // keys: API 키 정책(spec F2) — 검증(1~512자·공백 불가)·끝 4자리·자격 증명 저장소 경유 저장/읽기/삭제·redact 등록.
-// 키 원문은 오류 params·로그 인자에 넣지 않는다. 키를 담는 타입을 따로 두지 않는다(Debug 로 샐 곳을 없앤다).
+// 키 원문은 오류 params·원인·로그 인자에 넣지 않는다. 키를 담는 타입을 따로 두지 않는다(Debug 로 샐 곳을 없앤다).
 
 use super::PROVIDERS;
 use crate::error::{AppError, ErrorCode};
@@ -96,23 +96,34 @@ pub(crate) fn delete(id: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 시작 때 저장된 키를 읽어 redact 등록부에 올린다. 읽기 실패는 `load` 가 WARN 으로 남기고 시작은 계속한다
-/// (그 키는 접두 패턴 가림만 받는다).
+/// 시작 때 저장된 키를 읽어 redact 등록부에 올린다. 오류를 반환하지 않는 경로라 읽기 실패는 여기서 원인과 함께
+/// WARN 한 줄로 남기고 시작은 계속한다(그 키는 접두 패턴 가림만 받는다).
 pub(crate) fn register_all() {
     let mut registered = 0;
+    let mut failed = Vec::new();
     for p in PROVIDERS.iter().filter(|p| p.spec().key_env.is_some()) {
-        if let Ok(Some(key)) = load(p.spec().id) {
-            redact::register_secret(&key);
-            registered += 1;
+        match load(p.spec().id) {
+            Ok(Some(key)) => {
+                redact::register_secret(&key);
+                registered += 1;
+            }
+            Ok(None) => {}
+            Err(e) => failed.push(e.for_log().to_string()),
         }
+    }
+    if !failed.is_empty() {
+        log::warn!(target: "ai", "stored api key unreadable, prefix masking only {}", failed.join(" "));
     }
     log::debug!(target: "ai", "stored api keys registered count={registered}");
 }
 
-/// 저장소 실패 → E_KEYSTORE. 로그에는 OS 코드·종류만 남긴다(비밀·OS 문구 없음).
+/// 저장소 실패 → E_KEYSTORE. 원인에는 OS 코드·종류만 싣는다(비밀·OS 문구 없음, 로그는 종단이 남김).
 fn keystore_error(op: &str, id: &str, e: &std::io::Error) -> AppError {
-    log::warn!(target: "ai", "credential {op} failed provider={id:?} os_code={:?} error_kind={:?}", e.raw_os_error(), e.kind());
-    AppError::new(ErrorCode::Keystore, &[])
+    AppError::new(ErrorCode::Keystore, &[]).with_cause(format!(
+        "credential {op} failed provider={id:?} os_code={:?} error_kind={:?}",
+        e.raw_os_error(),
+        e.kind()
+    ))
 }
 
 #[cfg(test)]
@@ -228,7 +239,13 @@ mod tests {
         let key = "popeditor-keys-test-FAIL-c0de";
         platform::cred_fail_next_write(&target("codex"));
         let keystore = Err(AppError::new(ErrorCode::Keystore, &[]));
-        assert_eq!(save("codex", key), keystore);
+        let err = save("codex", key);
+        assert_eq!(err, keystore);
+        let err = err.expect_err("failed");
+        assert_eq!(err.level(), log::Level::Error);
+        let cause = err.cause().expect("cause");
+        assert!(!cause.contains(key), "{cause}");
+        assert!(cause.contains("credential write failed"), "{cause}");
         assert_eq!(load("codex"), Ok(None));
         assert_eq!(redact::redact_registered(key), key);
     }

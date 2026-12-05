@@ -175,6 +175,7 @@ fn delete_key_write_failure_is_e_save_and_keeps_key_and_auth() {
     f.break_dir();
     let err = delete_key(&f.ctx(), "codex").expect_err("write fails");
     assert_eq!(err, save_failed());
+    assert!(err.cause().is_some(), "{err:?}");
     assert_eq!(f.keys.last4("codex").unwrap().as_deref(), Some("0b7c"));
     assert_eq!(f.store.get().auth["codex"], AuthMode::ApiKey);
 }
@@ -198,6 +199,16 @@ fn set_auth_write_failure_is_e_save_and_keeps_auth() {
     let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("write fails");
     assert_eq!(err, save_failed());
     assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
+    assert_eq!(err.level(), Level::Error, "종단이 ERROR 로 남김");
+    assert!(err.cause().is_some_and(|c| c.contains("kind=")), "{err:?}");
+}
+
+/// 입력 거부는 INFO, 원인 없음(D6-1).
+#[test]
+fn format_rejection_is_info() {
+    let f = Fixture::new("format-info");
+    let err = set_auth(&f.ctx(), "claude", "token").expect_err("bad mode");
+    assert_eq!(err.level(), Level::Info);
 }
 
 /// 다른 행의 키 읽기 실패는 명령을 막지 않고 그 행만 키 없음으로 보인다.

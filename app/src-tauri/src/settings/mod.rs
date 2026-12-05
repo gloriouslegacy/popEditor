@@ -90,8 +90,7 @@ impl SettingsStore {
             return Ok(());
         }
         if !self.writable {
-            log::warn!(target: "settings", "settings save refused, unreadable file kept path={}", store::FILE);
-            return Err(store::save_error());
+            return Err(store::save_error().with_cause("save refused, unreadable file kept"));
         }
         store::write(&self.dir, &next)?;
         log::info!(target: "settings", "settings saved order={:?} auth={:?}", next.order, next.auth);
