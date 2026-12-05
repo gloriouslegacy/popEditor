@@ -54,6 +54,15 @@ error_codes! {
     Filename => "E_FILENAME" [],
     Keystore => "E_KEYSTORE" [],
     Ipc => "E_IPC" ["cmd"],
+    NoProvider => "E_NO_PROVIDER" [],
+    CliMissing => "E_CLI_MISSING" ["provider"],
+    Login => "E_LOGIN" ["provider"],
+    Limit => "E_LIMIT" ["provider"],
+    BadResponse => "E_BAD_RESPONSE" ["provider"],
+    Timeout => "E_TIMEOUT" ["provider"],
+    Key => "E_KEY" ["provider"],
+    Cli => "E_CLI" ["provider", "detail"],
+    Cancelled => "E_CANCELLED" [],
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).

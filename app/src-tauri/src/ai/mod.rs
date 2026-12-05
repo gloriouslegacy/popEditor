@@ -5,14 +5,18 @@ mod codex;
 mod discover;
 #[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed·취소 플래그는 F6 jobs 에서 사용
 mod exec;
+#[cfg(test)]
+mod fake_cli;
 pub(crate) mod keys;
 mod overview;
 mod provider;
+#[cfg_attr(not(test), allow(dead_code))] // F6 jobs 에서 사용
+pub(crate) mod run;
 mod status;
 mod workdir;
 
-pub(crate) use overview::{compute as overview, AuthKind, Badge, Dot};
-pub(crate) use provider::{Login, Plan};
+pub(crate) use overview::{compute as overview, usable, AuthKind, Badge, Dot};
+pub(crate) use provider::{Login, Plan, RunErrorKind, RunRequest, SCHEMA_FILE};
 use provider::{Provider, ProviderSpec};
 pub(crate) use status::{StatusCache, StatusRow};
 

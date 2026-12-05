@@ -1,0 +1,191 @@
+// ai run 테스트(run.rs 의 `mod tests`): 가짜 CLI 로 spec F6 원인 표의 CLI 쪽 원인과 정상 payload 를 재현한다.
+use super::super::fake_cli::{fail, ok, record, slow, tree, write};
+use super::super::{discover, AuthKind};
+use super::*;
+use std::path::Path;
+use std::sync::atomic::Ordering;
+
+const KEY: &str = "sk-test-RUNKEY-SENTINEL-00000000c0de";
+const PROMPT: &str = "PROMPT-MARKER-run-4b2d";
+const SCHEMA: &str = r#"{"type":"object"}"#;
+const DESIGNS: &str = r#"{"designs":[]}"#;
+
+fn input(provider: &str, auth: AuthKind) -> RunInput {
+    RunInput {
+        provider: provider.to_owned(),
+        stdin: PROMPT.to_owned(),
+        schema: SCHEMA.to_owned(),
+        attachments: Vec::new(),
+        auth,
+        deadline: DEADLINE,
+        cancel: Arc::new(AtomicBool::new(false)),
+    }
+}
+
+/// 가짜 CLI 폴더만 보는 탐색 + 저장된 키(`stored`)를 주는 키 읽기.
+fn go(dir: &Path, input: &RunInput, stored: Option<&str>) -> Result<String, RunError> {
+    let dirs = [dir.to_path_buf()];
+    let locate = |cmd: &str| discover::find(cmd, None, &dirs);
+    let load = |_: &str| Ok(stored.map(str::to_owned));
+    run_with(input, &locate, &load)
+}
+
+fn err(code: ErrorCode, params: &[(&str, &str)]) -> Result<String, AppError> {
+    Err(AppError::new(code, params))
+}
+
+fn named(code: ErrorCode, provider: &str) -> Result<String, AppError> {
+    err(code, &[("provider", provider)])
+}
+
+fn app(r: Result<String, RunError>) -> Result<String, AppError> {
+    r.map_err(|e| e.app_error())
+}
+
+/// 실측 문구 고정본(design/ai-cli.md). claude 미로그인은 종료 1 + `is_error` 봉투.
+const CLAUDE_LOGIN: &str = r#"{"is_error":true,"result":"Not logged in · Please run /login"}"#;
+const CODEX_LIMIT: &str = "■ You\u{2019}ve hit your usage limit. Try again later.";
+const CLAUDE_BAD_KEY: &str = "Invalid API key · Fix external API key";
+const AGY: &str = "Gemini/Antigravity";
+
+#[test]
+fn each_cli_cause_maps_to_code_and_params() {
+    use AuthKind::{Account, ApiKey};
+    use ErrorCode as E;
+    let agy_detail = &[("provider", AGY), ("detail", "Error: boom")];
+    let unknown = &[("provider", "Claude"), ("detail", "알 수 없는 오류")];
+    let login = format!("{}\nexit 1", ok(CLAUDE_LOGIN));
+    let rows = [
+        ("login", "claude", Account, login),
+        ("limit", "codex", Account, fail(1, CODEX_LIMIT)),
+        ("key", "claude", ApiKey, fail(1, CLAUDE_BAD_KEY)),
+        ("cli", "agy", Account, fail(2, "Error: boom\nmore")),
+        ("cli-empty", "claude", Account, fail(3, "")),
+        ("bad", "claude", Account, ok("not json")),
+    ];
+    let want = [
+        named(E::Login, "Claude"),
+        named(E::Limit, "ChatGPT/Codex"),
+        named(E::Key, "Claude"),
+        err(E::Cli, agy_detail),
+        err(E::Cli, unknown),
+        named(E::BadResponse, "Claude"),
+    ];
+    for ((tag, id, auth, action), want) in rows.into_iter().zip(want) {
+        let Some(dir) = write(tag, id, &action) else {
+            return;
+        };
+        let got = app(go(&dir, &input(id, auth), Some(KEY)));
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+        assert_eq!(got, want, "{tag}");
+    }
+}
+
+#[test]
+fn missing_cli_unknown_provider_and_api_key_without_stored_key() {
+    let Some(dir) = write("missing", "codex", &ok("{}")) else {
+        return;
+    };
+    let missing = app(go(&dir, &input("claude", AuthKind::Account), None));
+    let unknown = app(run(&input("nope", AuthKind::Account)));
+    let no_key = app(go(&dir, &input("codex", AuthKind::ApiKey), None));
+    let ran = record(&dir, "argv.log");
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    assert_eq!(missing, named(ErrorCode::CliMissing, "Claude"));
+    assert_eq!(unknown, err(ErrorCode::NoProvider, &[]));
+    assert_eq!(no_key, named(ErrorCode::Key, "ChatGPT/Codex"));
+    assert_eq!(ran, "", "CLI must not run without a stored key");
+}
+
+#[test]
+fn deadline_exceeded_is_timeout() {
+    let Some(dir) = write("timeout", "claude", &slow(5)) else {
+        return;
+    };
+    let mut req = input("claude", AuthKind::Account);
+    req.deadline = Duration::from_millis(300);
+    let start = Instant::now();
+    let got = app(go(&dir, &req, None));
+    let elapsed = start.elapsed();
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    assert_eq!(got, err(ErrorCode::Timeout, &[("provider", "Claude")]));
+    assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
+}
+
+#[test]
+fn cancel_flag_kills_tree_and_is_cancelled() {
+    let pid_dir = std::env::temp_dir().join(format!("popeditor-run-{}-pid", std::process::id()));
+    std::fs::create_dir_all(&pid_dir).expect("create dir");
+    let pid_file = pid_dir.join("grandchild.pid");
+    let Some(dir) = write("cancel", "claude", &tree(&pid_file)) else {
+        return;
+    };
+    let req = input("claude", AuthKind::Account);
+    let cancel = Arc::clone(&req.cancel);
+    let setter = std::thread::spawn(move || {
+        let start = Instant::now();
+        while !pid_file.is_file() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        cancel.store(true, Ordering::Relaxed);
+        Instant::now()
+    });
+    let got = app(go(&dir, &req, None));
+    let after_cancel = setter.join().expect("setter").elapsed();
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    std::fs::remove_dir_all(&pid_dir).expect("cleanup");
+    assert_eq!(got, err(ErrorCode::Cancelled, &[]));
+    assert!(after_cancel < Duration::from_secs(1), "{after_cancel:?}");
+}
+
+#[test]
+fn account_payload_has_prompt_on_stdin_only_and_no_key_env() {
+    let envelope = format!(r#"{{"structured_output":{DESIGNS}}}"#);
+    let Some(dir) = write("ok-account", "claude", &ok(&envelope)) else {
+        return;
+    };
+    let got = go(&dir, &input("claude", AuthKind::Account), Some(KEY));
+    let [argv, env, stdin] = ["argv.log", "env.log", "stdin.log"].map(|f| record(&dir, f));
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    assert_eq!(got, Ok(DESIGNS.to_owned()));
+    let want = ["-p", "--output-format", "json", "--json-schema", SCHEMA];
+    assert_eq!(argv.lines().collect::<Vec<_>>(), want);
+    assert_eq!(env, "", "account auth runs without key env");
+    assert_eq!(stdin, PROMPT);
+}
+
+#[test]
+fn api_key_payload_sets_key_env_only_and_copies_attachments() {
+    let src = std::env::temp_dir().join(format!("popeditor-run-{}-src", std::process::id()));
+    std::fs::create_dir_all(&src).expect("create dir");
+    std::fs::write(src.join("photo.PNG"), b"png").expect("write");
+    let text = serde_json::to_string(DESIGNS).expect("json");
+    let line =
+        format!(r#"{{"type":"item.completed","item":{{"type":"agent_message","text":{text}}}}}"#);
+    let Some(dir) = write("ok-key", "codex", &ok(&line)) else {
+        return;
+    };
+    let mut req = input("codex", AuthKind::ApiKey);
+    req.attachments = vec![Attachment {
+        source: src.join("photo.PNG"),
+        ext: ImageExt::parse("PNG").expect("png"),
+    }];
+    let got = go(&dir, &req, Some(KEY));
+    let [argv, env, cwd] = ["argv.log", "env.log", "cwd.log"].map(|f| record(&dir, f));
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    std::fs::remove_dir_all(&src).expect("cleanup");
+    assert_eq!(got, Ok(DESIGNS.to_owned()));
+    assert_eq!(env, "OPENAI_API_KEY\n");
+    assert_eq!(cwd, format!("a1.png\n{SCHEMA_FILE}\n"));
+    assert!(!argv.contains(KEY) && !argv.contains(PROMPT), "{argv}");
+    assert!(argv.lines().any(|a| a.ends_with("a1.png")), "{argv}");
+}
+
+#[test]
+fn image_ext_allow_list_normalizes_and_rejects_others() {
+    let good = ["png", "JPEG", "Jpg", "svg"].map(ImageExt::parse);
+    let bad = ["gif", "-png", "", "png "].map(ImageExt::parse);
+    use ImageExt::{Jpg, Png, Svg};
+    assert_eq!(good, [Some(Png), Some(Jpg), Some(Jpg), Some(Svg)]);
+    assert_eq!(bad, [None; 4]);
+}

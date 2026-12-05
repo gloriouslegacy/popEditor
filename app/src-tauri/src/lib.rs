@@ -2,9 +2,11 @@
 mod ai;
 mod error;
 mod fonts;
+mod jobs;
 mod logging;
 mod platform;
 mod presets;
+mod projects;
 mod redact;
 mod settings;
 mod smoke;

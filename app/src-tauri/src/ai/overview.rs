@@ -50,23 +50,22 @@ pub(crate) fn compute(
     let api_key = |id: &str| {
         auth.get(id) == Some(&AuthKind::ApiKey) && has_key.get(id).copied().unwrap_or(false)
     };
-    // 사용 가능 = 설치됨 그리고 확인 실패 아님 그리고 [로그인 됨 또는 인증 방식 API 키].
-    // 확인 실패(고장·무응답 CLI)는 API 키가 있어도 사용 불가(빨강).
-    let usable = |r: &StatusRow| {
-        r.installed
-            && r.login != Login::CheckFailed
-            && (r.login == Login::LoggedIn || api_key(r.id))
-    };
     let default = order
         .iter()
-        .find_map(|id| rows.iter().find(|r| r.id == id && usable(r)));
+        .find_map(|id| rows.iter().find(|r| r.id == id && usable(r, api_key(r.id))));
     Overview {
         dots: rows
             .iter()
-            .map(|r| (r.id, dot(r, usable(r), api_key(r.id))))
+            .map(|r| (r.id, dot(r, usable(r, api_key(r.id)), api_key(r.id))))
             .collect(),
         badge: default.map_or(Badge::None, |r| Badge::Provider(r.id)),
     }
+}
+
+/// 사용 가능 = 설치됨 그리고 확인 실패 아님 그리고 [로그인 됨 또는 인증 방식 API 키(`api_key` = API 키 방식이고 키 있음)].
+/// 확인 실패(고장·무응답 CLI)는 API 키가 있어도 사용 불가(빨강).
+pub(crate) fn usable(r: &StatusRow, api_key: bool) -> bool {
+    r.installed && r.login != Login::CheckFailed && (r.login == Login::LoggedIn || api_key)
 }
 
 /// 사용 가능 여부를 먼저 본다(spec F2 점 색 규칙).
