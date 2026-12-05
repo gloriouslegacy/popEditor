@@ -10,7 +10,9 @@ pub(crate) mod id;
 )]
 pub(crate) mod tmp;
 
-pub(crate) use assets::{allowed_ext, asset_response, put_asset, read_asset, resolve, split_uri};
+pub(crate) use assets::{
+    allowed_ext, asset_response, put_asset, read_asset, resolve, split_uri, AssetKey,
+};
 
 use std::fs;
 use std::io::{self, Write};
