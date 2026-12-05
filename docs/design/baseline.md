@@ -80,10 +80,21 @@
 - **줄 수 상한**(경계 재검토 신호): TS/TSX·Rust 파일 350줄, 테스트 파일 500줄, 함수 50줄(React 컴포넌트 본문 80줄), CSS 300줄. 데이터 JSON 은 제외. Rust 단위 테스트가 길면 `<모듈>/tests.rs` 로 뺀다.
 - **오류·문구 카탈로그**: `app/shared/messages.ko.json` 이 단일 원천(키 = 오류 코드·안내 ID, 값 = 명세 문구, 자리표시 `{name}`). Rust 는 `include_str!`, TS 는 JSON import. 양쪽 테스트가 "모든 코드에 문구가 있다"를 검사.
 - **로그**: `tauri-plugin-log`(Rust `log` + JS 플러그인이 같은 파일). 위치 = OS 로그 폴더(Windows `%LOCALAPPDATA%\<식별자>\logs`, 데이터 폴더 실패와 무관하게 남도록 데이터 폴더 밖). 파일 2MB 회전·5개 보관. 릴리스 Info, 개발 Debug.
-- **로그 한 줄 형식**: `<RFC3339 로컬시각> <LEVEL> [s=<세션ID 8hex>] [j=<작업ID>] <target>: <메시지>` — 세션 ID 는 실행마다, 작업 ID 는 AI·출력 작업에만(F5~). 화면 오류는 `ipc` 래퍼가 명령 이름과 함께 JS 로그로 보낸다.
+- **로그 한 줄 형식**: `<RFC3339 로컬시각> <LEVEL> [s=<세션ID 8hex>] [j=<작업ID>] <target>: <메시지>` — 세션 ID 는 실행마다, 작업 ID 는 AI·출력 작업에만(F5~). 화면 쪽 실패 로그는 `ipc` 한 곳에서만 남기며, 백엔드가 이미 남긴 오류는 다시 남기지 않는다(D6-1).
 - **키 가림**: 로그 포맷터가 모든 줄을 `redact` 에 통과(등록된 비밀값 + 패턴 `sk-…`·`AIza…` 등) → 끝 4자리 외 `*`. 화면으로 가는 오류 메시지의 바깥 원문(E_CLI 원문 등)은 그 값을 만드는 모듈(ai 등)이 `redact` 로 가린 뒤 params 로 넘긴다 — `error` 는 의존 없음 유지 (2026-12-04 메인 결정, D4 구현 반영). 4자 이하 비밀값은 전부 `*`. 화면·대화상자 표시는 F1 명세 문구대로 `코드: 문구` 형태(카탈로그 문구에는 코드 접두 없음).
 - **CSP**: F1 뼈대 단계는 번들 자산만 읽으므로 `null`. 도입 조건 F5 착수(외부 SVG·AI 응답이 화면에 들어오기 전) — `default-src 'self'` 기반으로 켜고 스모크로 빈 화면 회귀 확인.
 - **캐시**: 응답 시간(Q1)은 AI 호출이 지배해 캐시로 줄지 않음 → 도입 안 함. 예외 2개를 지금 정함: ① F2 CLI 상태는 시작 때·"다시 확인" 때만 조회해 메모리 보관(무효화 = 다시 확인·인증 방식 변경, 소유 = `ai`). ② 폰트 메트릭 캐시는 렌더 방식 결정 때 위치 결정.
+
+### D6-1 실패 로그 레벨·중복 — 지금 도입 (2026-12-05 사용자 확정)
+근거: `docs/archive/review-2026-12-05-logging.md`(점검 결함 9건). 상세(예외 자리 줄 번호·대안·분할)는 `docs/nav-drafts/log-policy.md`.
+- **한 번, 의미 레벨**: 실패 하나는 로그 한 줄. 사람 조치 ERROR · 자동 복구 WARN · 사용자 입력 거부 INFO. 어떤 실패도 DEBUG 로만 남기지 않는다. 예외: 검증 전용 명령(`presets_validate` 등)이 돌려주는 거부 목록은 정상 결과라 DEBUG.
+- **원인 칸**: `AppError` 에 `cause: Option<String>`(512자 자름, `.with_cause()`·`cause()`). 화면 응답 `{code,message,params}`·`Display` 에는 넣지 않는다(IPC 계약 불변). 가림은 로그 포맷터의 줄 전체 `redact`. `PartialEq` 는 code+params 만 비교.
+- **레벨 고르기**: `error_codes!` 표에 코드마다 기본값(입력 거부류 INFO · 사람 조치류 ERROR, AI 환경 상태 E_LOGIN·E_KEY·E_CLI_MISSING·E_LIMIT 포함 ERROR). 같은 코드가 사람 조치 뜻일 때만 번역 지점이 `.fault()`(예: 자기 저장 파일 손상 E_FILE_BROKEN → ERROR, 업로드 손상은 INFO). AppError 에는 WARN 이 없다.
+- **자리와 종단**: 번역 지점은 로그 없이 원인을 실어 올리고, 종단(명령 `finish`·ai `run finished`)이 `e.level()`·`e.for_log()` 로 한 줄. 오류를 반환하지 않는 경로만 자리에서 남긴다 — 기본값 복구·부수 정리 실패·백그라운드 확인 실패 WARN, 반환할 곳이 없는 최상위(boot abort·스모크 표식) ERROR.
+- **AI**: 지금은 `run finished` 가 종단(Cancelled INFO, 그 밖 ERROR), `RunError` 에 원인 `why`. 도입 조건 F5(jobs 가 `ai::run` 호출): 종단을 jobs 로 옮기고 `run finished` 는 DEBUG 추적, 자동 재시도 첫 실패 WARN·최종 실패 ERROR 한 번.
+- **스레드·락**: 락 포이즌은 `PoisonError::into_inner` 로 복구, 스레드 join 패닉은 오류로 번역(`expect` 금지).
+- **화면**: `ipc` 가 `toAppError`(AppError 아니면 E_IPC)와 로그 헬퍼를 한 곳에서 낸다. 백엔드 오류는 다시 남기지 않고 E_IPC 만 ERROR, invoke 전 사전 입력 거부는 INFO 한 줄. `console.*` 금지 — eslint `no-console`(테스트 제외, `ui/messages.ts` DEV 줄만 예외 주석)·`no-empty`.
+- **error 모듈 의존**: "의존 없음" = 크레이트 안 모듈을 import 하지 않음. 바깥 크레이트는 serde·serde_json·log(`log::Level` 반환).
 
 ### D7 해당 단계 착수 전 별도 결정(도입 조건)
 - 시안 데이터 형식(요소 스키마·버전 필드) — F3 착수 전(F4·F5·F8·F9·F10 공통).

@@ -7,9 +7,19 @@ use std::sync::OnceLock;
 /// 오류·안내 문구 단일 원천(키 = 코드, 자리표시 `{name}`).
 const CATALOG_JSON: &str = include_str!("../../shared/messages.ko.json");
 
-/// 코드·카탈로그 키·필요한 자리표시를 한곳에 적는다(목록과 enum 이 어긋나지 않게).
+/// 원인 칸 상한(문자 수, baseline D6-1).
+const CAUSE_MAX_CHARS: usize = 512;
+
+/// 종단 로그 레벨의 뜻(baseline D6-1): 입력 거부 → INFO, 사람 조치 → ERROR. WARN 은 없다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Severity {
+    Rejected,
+    Fault,
+}
+
+/// 코드·카탈로그 키·필요한 자리표시·기본 레벨을 한곳에 적는다(목록과 enum 이 어긋나지 않게).
 macro_rules! error_codes {
-    ($($variant:ident => $code:literal [$($param:literal),*],)+) => {
+    ($($variant:ident => $code:literal [$($param:literal),*] $sev:ident,)+) => {
         /// Rust 백엔드가 만드는 오류 코드. 새 코드는 카탈로그에 문구를 먼저 넣고 여기에 더한다.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub(crate) enum ErrorCode {
@@ -32,44 +42,99 @@ macro_rules! error_codes {
                     $(ErrorCode::$variant => &[$($param),*],)+
                 }
             }
+
+            fn severity(self) -> Severity {
+                match self {
+                    $(ErrorCode::$variant => Severity::$sev,)+
+                }
+            }
         }
     };
 }
 
 error_codes! {
-    DataDir => "E_DATA_DIR" ["path"],
-    Save => "E_SAVE" ["path"],
-    UpdateVerify => "E_UPDATE_VERIFY" [],
-    UpdateDownload => "E_UPDATE_DOWNLOAD" [],
-    FileType => "E_FILE_TYPE" ["file", "allowed"],
-    FileSize => "E_FILE_SIZE" ["file", "limit"],
-    FileBroken => "E_FILE_BROKEN" ["file"],
-    ReadOnly => "E_READONLY" [],
-    Required => "E_REQUIRED" ["field"],
-    Range => "E_RANGE" ["field", "min", "max"],
-    TooMany => "E_TOO_MANY" ["field", "n"],
-    Format => "E_FORMAT" ["field", "example"],
-    DupName => "E_DUP_NAME" [],
-    Token => "E_TOKEN" ["token"],
-    Filename => "E_FILENAME" [],
-    Keystore => "E_KEYSTORE" [],
-    Ipc => "E_IPC" ["cmd"],
-    NoProvider => "E_NO_PROVIDER" [],
-    CliMissing => "E_CLI_MISSING" ["provider"],
-    Login => "E_LOGIN" ["provider"],
-    Limit => "E_LIMIT" ["provider"],
-    BadResponse => "E_BAD_RESPONSE" ["provider"],
-    Timeout => "E_TIMEOUT" ["provider"],
-    Key => "E_KEY" ["provider"],
-    Cli => "E_CLI" ["provider", "detail"],
-    Cancelled => "E_CANCELLED" [],
+    DataDir => "E_DATA_DIR" ["path"] Fault,
+    Save => "E_SAVE" ["path"] Fault,
+    UpdateVerify => "E_UPDATE_VERIFY" [] Fault,
+    UpdateDownload => "E_UPDATE_DOWNLOAD" [] Fault,
+    FileType => "E_FILE_TYPE" ["file", "allowed"] Rejected,
+    FileSize => "E_FILE_SIZE" ["file", "limit"] Rejected,
+    FileBroken => "E_FILE_BROKEN" ["file"] Rejected,
+    ReadOnly => "E_READONLY" [] Rejected,
+    Required => "E_REQUIRED" ["field"] Rejected,
+    Range => "E_RANGE" ["field", "min", "max"] Rejected,
+    TooMany => "E_TOO_MANY" ["field", "n"] Rejected,
+    Format => "E_FORMAT" ["field", "example"] Rejected,
+    DupName => "E_DUP_NAME" [] Rejected,
+    Token => "E_TOKEN" ["token"] Rejected,
+    Filename => "E_FILENAME" [] Rejected,
+    Keystore => "E_KEYSTORE" [] Fault,
+    Ipc => "E_IPC" ["cmd"] Fault,
+    NoProvider => "E_NO_PROVIDER" [] Fault,
+    CliMissing => "E_CLI_MISSING" ["provider"] Fault,
+    Login => "E_LOGIN" ["provider"] Fault,
+    Limit => "E_LIMIT" ["provider"] Fault,
+    BadResponse => "E_BAD_RESPONSE" ["provider"] Fault,
+    Timeout => "E_TIMEOUT" ["provider"] Fault,
+    Key => "E_KEY" ["provider"] Fault,
+    Cli => "E_CLI" ["provider", "detail"] Fault,
+    Cancelled => "E_CANCELLED" [] Rejected,
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// severity·cause 는 로그 전용이라 직렬화·Display·비교에 넣지 않는다(baseline D6-1).
+#[derive(Debug, Clone, Eq)]
 pub(crate) struct AppError {
     code: ErrorCode,
     params: BTreeMap<String, String>,
+    severity: Severity,
+    cause: Option<String>,
+}
+
+/// 원인은 진단값이라 정체성이 아니다: code+params 만 비교한다.
+impl PartialEq for AppError {
+    fn eq(&self, other: &Self) -> bool {
+        self.code == other.code && self.params == other.params
+    }
+}
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "종단·번역 지점(D6-1 구현 2~11)이 호출할 진입점")
+)]
+impl AppError {
+    /// 로그용 원인을 싣는다(512자에서 문자 경계로 자름, 이미 있으면 덮어씀).
+    pub(crate) fn with_cause(mut self, cause: impl std::fmt::Display) -> Self {
+        let mut text = cause.to_string();
+        if let Some((cut, _)) = text.char_indices().nth(CAUSE_MAX_CHARS) {
+            text.truncate(cut);
+        }
+        self.cause = Some(text);
+        self
+    }
+
+    pub(crate) fn cause(&self) -> Option<&str> {
+        self.cause.as_deref()
+    }
+
+    /// 같은 코드가 사람 조치 뜻일 때 번역 지점이 붙인다(예: 자기 저장 파일 손상 E_FILE_BROKEN).
+    pub(crate) fn fault(mut self) -> Self {
+        self.severity = Severity::Fault;
+        self
+    }
+
+    pub(crate) fn level(&self) -> log::Level {
+        match self.severity {
+            Severity::Rejected => log::Level::Info,
+            Severity::Fault => log::Level::Error,
+        }
+    }
+
+    /// 종단 로그 조각 `err="<CODE: 문구>" cause="<원인|->"`(값은 `{:?}` 로 따옴표·제어 문자 이스케이프).
+    pub(crate) fn for_log(&self) -> impl std::fmt::Display {
+        let cause = self.cause().unwrap_or("-");
+        format!("err={:?} cause={cause:?}", self.to_string())
+    }
 }
 
 impl AppError {
@@ -78,7 +143,12 @@ impl AppError {
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect();
-        Self { code, params }
+        Self {
+            code,
+            params,
+            severity: code.severity(),
+            cause: None,
+        }
     }
 
     /// 카탈로그 문구에 params 를 채운 화면 메시지. 문구가 없으면 코드 문자열(테스트가 누락을 막는다).
@@ -219,5 +289,61 @@ mod tests {
             ("b".to_owned(), "x".to_owned()),
         ]);
         assert_eq!(render("{a}-{b}-{c}-{", &params), "{b}-x-{c}-{");
+    }
+
+    #[test]
+    fn cause_is_not_serialized_or_displayed() {
+        let plain = AppError::new(ErrorCode::DataDir, &[("path", r"C:\data")]);
+        let caused = plain.clone().with_cause("kind=PermissionDenied os=5");
+        assert_eq!(caused.cause(), Some("kind=PermissionDenied os=5"));
+        let wire = serde_json::to_value(&caused).expect("AppError serializes");
+        assert_eq!(wire, serde_json::to_value(&plain).expect("serializes"));
+        assert_eq!(wire.as_object().map(|o| o.len()), Some(3));
+        assert_eq!(caused.to_string(), plain.to_string());
+    }
+
+    #[test]
+    fn default_level_follows_code_table() {
+        use ErrorCode::*;
+        let rejected = [
+            FileType, FileSize, FileBroken, ReadOnly, Required, Range, TooMany, Format, DupName,
+            Token, Filename, Cancelled,
+        ];
+        for code in ErrorCode::ALL {
+            let want = if rejected.contains(code) {
+                log::Level::Info
+            } else {
+                log::Level::Error
+            };
+            assert_eq!(AppError::new(*code, &[]).level(), want, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn fault_raises_rejected_code_to_error() {
+        let err = AppError::new(ErrorCode::FileBroken, &[("file", "a.json")]);
+        assert_eq!(err.level(), log::Level::Info);
+        assert_eq!(err.fault().level(), log::Level::Error);
+    }
+
+    #[test]
+    fn with_cause_cuts_at_512_chars_and_overwrites() {
+        let long = "가".repeat(CAUSE_MAX_CHARS + 88);
+        let err = AppError::new(ErrorCode::Save, &[("path", "p")]).with_cause(&long);
+        let cause = err.cause().expect("cause set");
+        assert_eq!(cause.chars().count(), CAUSE_MAX_CHARS);
+        assert!(long.starts_with(cause));
+        assert_eq!(err.with_cause("short").cause(), Some("short"));
+    }
+
+    #[test]
+    fn eq_ignores_cause_and_for_log_shows_it() {
+        let a = AppError::new(ErrorCode::Ipc, &[("cmd", "x")]);
+        let b = a.clone().with_cause("io");
+        assert_eq!(a, b);
+        assert_ne!(a, AppError::new(ErrorCode::Ipc, &[("cmd", "y")]));
+        let shown = format!("err={:?} cause=\"io\"", a.to_string());
+        assert_eq!(b.for_log().to_string(), shown);
+        assert!(a.for_log().to_string().ends_with(r#"cause="-""#));
     }
 }
