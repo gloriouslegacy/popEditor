@@ -5,7 +5,7 @@ interface StatusBarProps {
   /** 왼쪽: 저장·업데이트 상태 문구. */
   left: ReactNode;
   version: string;
-  /** 오른쪽 AI 연결 배지 자리. shortcut: 지금은 호출부가 자리 문구를 넘긴다, F2 에서 settings 의 ConnBadge 로 교체. */
+  /** 오른쪽 AI 연결 배지 자리(AppFrame 이 settings 의 ConnBadge 를 넘긴다). */
   connBadge: ReactNode;
 }
 

@@ -5,14 +5,15 @@
 
 의존
 - 들어오는 것: boot(lib.rs 명령 등록·시작 때 백그라운드 키 등록·첫 확인)
-- 나가는 것: storage(`write_atomic`·데이터 폴더 경로), ai(StatusCache·overview·keys), error
+- 나가는 것: storage(`write_atomic`·데이터 폴더 경로), ai(StatusCache·overview·keys·PROVIDERS), error
 - 금지: CLI 직접 실행·자격 증명 API 직접 호출(ai·platform 경유), 다른 기능 모듈
 
 | 파일 | 역할 |
 |---|---|
 | mod.rs | `SettingsStore`(load·get·set_order·set_auth)·AuthMode·재수출 |
 | store.rs | 읽기·원자적 쓰기·정규화(모르는 id 버림, 빠진 id 뒤에 붙임)·손상 시 `.corrupt` 백업·기본값 |
-| commands.rs | 명령 6개·DTO `AiOverview`/`ProviderRowDto`(키는 `keyLast4` 만)·`KeyStore`·`Status` 트레이트(테스트 대역 자리) — 349/350줄, 더 넣으려면 DTO 문자열 변환을 떼어낸다 |
+| commands.rs | 명령 6개·`KeyStore`·`Status` 트레이트(테스트 대역 자리)·`KEY_AUTH` 직렬화 락 |
+| dto.rs | `AiOverview`/`ProviderRowDto`(키는 `keyLast4` 만, `keySupported` = key_env 유무)·enum 문자열 변환. commands 의 하위 모듈(`#[path]`) |
 | commands_tests.rs | 명령 테스트(FakeKeys·FakeStatus) |
 
 규칙

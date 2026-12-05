@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ConnBadge, SettingsDialog, loadAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
 import { SCREENS, type ScreenId } from "./screens";
@@ -19,6 +20,7 @@ export function AppFrame() {
   const [screen, setScreen] = useState<ScreenId>("home");
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
   const [version, setVersion] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // smoke.ready 가 확인이 끝난 시점의 화면을 보내도록 state 와 함께 갱신한다.
   const screenRef = useRef<ScreenId>("home");
   // StrictMode 개발 실행의 effect 두 번 실행에도 확인·smoke_ready 는 1회만.
@@ -27,6 +29,8 @@ export function AppFrame() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    // AI 제공자 상태(F2). 실패는 aiStore 가 error 로 들고 배지는 확인 중으로 남는다.
+    void loadAiOverview();
     // 실패는 ipc call 이 이미 로그로 남겼다. 버전 칸만 비우고 화면은 계속.
     app.version().then(
       (v) => setVersion(`v${v}`),
@@ -45,6 +49,11 @@ export function AppFrame() {
   }, []);
 
   const select = (id: ScreenId) => {
+    // 설정은 화면 전환이 아니라 모달(명세 F2·목업 #navSettings). 등록표 항목은 사이드바 버튼 자리로만 쓴다.
+    if (id === "settings") {
+      setSettingsOpen(true);
+      return;
+    }
     screenRef.current = id;
     setScreen(id);
   };
@@ -66,9 +75,10 @@ export function AppFrame() {
         <StatusBar
           left={updateCheck?.status === "failed" ? format("I_UPDATE_CHECK_FAILED") : null}
           version={version}
-          connBadge={format("I_CONN_PENDING")}
+          connBadge={<ConnBadge onClick={() => setSettingsOpen(true)} />}
         />
       </div>
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

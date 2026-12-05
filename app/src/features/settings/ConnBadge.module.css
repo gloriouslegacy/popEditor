@@ -1,0 +1,11 @@
+/* 상태줄 #connBadge(StatusBar 의 테두리 칸) 안 버튼: 기본 버튼 모양을 지우고 칸 모양을 그대로 쓴다. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
