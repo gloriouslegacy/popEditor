@@ -232,32 +232,35 @@ fn reap(child: &mut Child) {
 // 잘림으로 표시한다, 마감 초과 출력이 필요해지면(F6 부분 응답) 공유 버퍼로 바꾼다.
 fn finish(handle: JoinHandle<Drained>) -> Drained {
     if handle.is_finished() {
-        handle.join().expect("output reader thread panicked")
+        handle
+            .join()
+            .unwrap_or_else(|_| Err(io::Error::other("output reader thread panicked")))
     } else {
         Ok((Vec::new(), true))
     }
 }
 
 /// args·env·출력은 남기지 않는다(키·개인정보). program 은 파일 이름만.
+/// 모두 DEBUG 추적이다: 실패 기록은 호출자 종단(`run finished`·status 행 WARN)이 한 번 남긴다(baseline D6-1).
 fn log_result(spec: &ExecSpec, result: &ExecResult, elapsed: Duration) {
     let program = spec.program.file_name().unwrap_or_default();
     let ms = elapsed.as_millis();
     match result {
         ExecResult::Ran(o) if o.timed_out => {
-            log::warn!(target: "ai", "cli deadline exceeded, process tree killed program={program:?} exit=None elapsed_ms={ms} timed_out=true");
+            log::debug!(target: "ai", "cli deadline exceeded, process tree killed program={program:?} exit=None elapsed_ms={ms} timed_out=true");
         }
         ExecResult::Ran(o) => {
             let exit = o.out.code;
             log::debug!(target: "ai", "cli finished program={program:?} exit={exit:?} elapsed_ms={ms} timed_out=false");
         }
         ExecResult::Cancelled => {
-            log::info!(target: "ai", "cli cancelled, process tree killed program={program:?} elapsed_ms={ms}");
+            log::debug!(target: "ai", "cli cancelled, process tree killed program={program:?} elapsed_ms={ms}");
         }
         ExecResult::NotFound => {
             log::debug!(target: "ai", "cli not found program={program:?} elapsed_ms={ms}");
         }
         ExecResult::Failed(e) => {
-            log::warn!(target: "ai", "cli spawn or wait failed program={program:?} elapsed_ms={ms} error={e}");
+            log::debug!(target: "ai", "cli spawn or wait failed program={program:?} elapsed_ms={ms} error={e}");
         }
     }
 }
