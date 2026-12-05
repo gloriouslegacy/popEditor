@@ -1,7 +1,7 @@
 // update: 업데이트 확인·설치 명령과 updater 오류 → 코드 매핑(release R4).
 // smoke 를 모른다 — 피드 덮어쓰기 값과 스모크 자동 설치 연결은 boot 가 한다.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -38,7 +38,7 @@ impl UpdateState {
     }
 
     fn pending(&self) -> MutexGuard<'_, Option<Update>> {
-        self.pending.lock().expect("update pending lock poisoned")
+        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -92,7 +92,7 @@ pub(crate) async fn install<R: Runtime>(
     let fail = |e: UpdaterError| {
         let code = error_code(&e);
         let ms = start.elapsed().as_millis();
-        log::warn!(target: "update", "install result={} elapsed_ms={ms} err={e}", code.as_str());
+        log::error!(target: "update", "install result={} elapsed_ms={ms} err={e}", code.as_str());
         code
     };
     let (update, bytes) = download(app, state).await.map_err(fail)?;
@@ -208,6 +208,18 @@ mod tests {
         for e in &errors {
             assert_eq!(error_code(e), ErrorCode::UpdateDownload, "{e}");
         }
+    }
+
+    /// D6-1: 락 포이즌 뒤에도 확인 결과 칸을 쓴다(`expect` 대신 `into_inner`).
+    #[test]
+    fn pending_recovers_after_lock_poison() {
+        let state = UpdateState::new(None);
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = state.pending();
+            panic!("poison update pending lock");
+        }));
+        assert!(poisoned.is_err());
+        assert!(state.pending().is_none());
     }
 
     #[test]

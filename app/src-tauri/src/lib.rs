@@ -94,7 +94,7 @@ pub fn run() {
 /// 데이터 폴더 실패 종료. 일반 모드는 대화상자 + 1, 스모크 모드는 표식(E_DATA_DIR) + 2(R8).
 fn abort_data_dir(err: &AppError, smoke: Option<&Smoke>) -> ! {
     let code = smoke.map_or(EXIT_DATA_DIR, |_| EXIT_SMOKE_DATA_DIR);
-    log::error!("boot abort exit={code} err={err}");
+    log::error!("boot abort exit={code} {}", err.for_log());
     if let Some(s) = smoke {
         s.data_dir_failed();
     }
@@ -145,8 +145,17 @@ fn popasset(app: &AppHandle, req: &Request<Vec<u8>>) -> Response<Cow<'static, [u
     let name = rest.rsplit_once('/').map_or(rest, |(_, name)| name);
     let key: String = name.chars().take(12).collect();
     let area: String = area.chars().take(12).collect();
+    // 503(데이터 폴더 상태 없음)은 이 줄이 유일한 기록이라 WARN. 500 은 storage 가 원인과 함께 WARN 을 남겼다(D6-1).
+    let level = if response.status() == StatusCode::SERVICE_UNAVAILABLE {
+        log::Level::Warn
+    } else {
+        log::Level::Debug
+    };
     let status = response.status().as_u16();
-    log::debug!("popasset request area={area} key={key} status={status}");
+    log::log!(
+        level,
+        "popasset request area={area} key={key} status={status}"
+    );
     response
 }
 
