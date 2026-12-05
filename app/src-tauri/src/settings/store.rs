@@ -118,10 +118,8 @@ pub(super) fn write(dir: &Path, prefs: &Prefs) -> Result<(), AppError> {
         ai: prefs,
     };
     let json = serde_json::to_vec(&file).expect("Prefs serializes to JSON (string keys only)");
-    storage::write_atomic(&dir.join(FILE), &json).map_err(|e| {
-        log::error!(target: "settings", "settings write failed path={FILE} kind={:?} err={e}", e.kind());
-        save_error()
-    })
+    storage::write_atomic(&dir.join(FILE), &json)
+        .map_err(|e| save_error().with_cause(format!("write kind={:?} err={e}", e.kind())))
 }
 
 /// 오류 params 의 path 는 데이터 폴더 기준 상대 이름만(절대 경로는 로그에만).
@@ -285,7 +283,7 @@ mod tests {
         let store = SettingsStore::load(&tmp.0);
         assert_eq!(store.get(), defaults());
         let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
-        assert_eq!(err, save_error());
+        assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
         assert_eq!(store.get(), defaults());
         assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
         assert!(!tmp.0.join(CORRUPT_FILE).exists());

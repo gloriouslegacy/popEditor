@@ -98,10 +98,6 @@ impl PartialEq for AppError {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "종단·번역 지점(D6-1 구현 2~11)이 호출할 진입점")
-)]
 impl AppError {
     /// 로그용 원인을 싣는다(512자에서 문자 경계로 자름, 이미 있으면 덮어씀).
     pub(crate) fn with_cause(mut self, cause: impl std::fmt::Display) -> Self {
