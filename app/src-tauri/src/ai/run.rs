@@ -101,9 +101,23 @@ pub(crate) struct RunError {
     /// 표시 이름(문구의 `{provider}`). `NoProvider` 면 빈 문자열.
     pub provider: &'static str,
     pub cause: Cause,
+    /// 로그 전용 원인(봉투 사유·io 단계·OS 코드·키 저장소 원인). 키·CLI 출력 원문·프롬프트는 넣지 않는다.
+    pub why: Option<String>,
 }
 
+/// 실패 원인과 로그 전용 원인(`RunError::why`). 제공자 표시 이름은 `run_with` 가 붙인다.
+type Fail = (Cause, Option<String>);
+
 impl RunError {
+    /// `run finished` 레벨(D6-1): 사용자 취소만 INFO, 그 밖은 사람 조치 ERROR.
+    pub(crate) fn level(&self) -> log::Level {
+        if self.cause == Cause::Cancelled {
+            log::Level::Info
+        } else {
+            log::Level::Error
+        }
+    }
+
     /// 화면 오류. params 는 messages.ko.json 자리표시와 같다(`provider`, E_CLI 는 `detail` 도).
     pub(crate) fn app_error(&self) -> AppError {
         let code = self.cause.code();
@@ -127,23 +141,30 @@ pub(crate) fn run(input: &RunInput) -> Result<String, RunError> {
     run_with(input, &discover::locate, &keys::load)
 }
 
+/// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다(종단, D6-1). 레벨은 `RunError::level()`.
 fn run_with(input: &RunInput, locate: Locate, load_key: LoadKey) -> Result<String, RunError> {
     let start = Instant::now();
-    let Some(p) = PROVIDERS.iter().find(|p| p.spec().id == input.provider) else {
-        log::warn!(target: "ai", "run unknown provider provider={:?}", input.provider);
-        return Err(RunError {
+    let p = PROVIDERS.iter().find(|p| p.spec().id == input.provider);
+    let result = match p {
+        Some(p) => attempt(*p, input, locate, load_key).map_err(|(cause, why)| RunError {
+            provider: p.spec().display_name,
+            cause,
+            why,
+        }),
+        None => Err(RunError {
             provider: "",
             cause: Cause::NoProvider,
-        });
+            why: None,
+        }),
     };
-    let result = attempt(*p, input, locate, load_key);
-    let class = result.as_ref().map_or_else(|c| c.code().as_str(), |_| "ok");
+    let (level, class, why) = match &result {
+        Ok(_) => (log::Level::Info, "ok", None),
+        Err(e) => (e.level(), e.cause.code().as_str(), e.why.as_deref()),
+    };
+    let id = p.map_or(input.provider.as_str(), |p| p.spec().id);
     let ms = start.elapsed().as_millis();
-    log::info!(target: "ai", "run finished provider={} auth={:?} class={class} elapsed_ms={ms}", p.spec().id, input.auth);
-    result.map_err(|cause| RunError {
-        provider: p.spec().display_name,
-        cause,
-    })
+    log::log!(target: "ai", level, "run finished provider={id:?} auth={:?} class={class} why={:?} elapsed_ms={ms}", input.auth, why.unwrap_or("-"));
+    result
 }
 
 fn attempt(
@@ -151,12 +172,12 @@ fn attempt(
     input: &RunInput,
     locate: Locate,
     load_key: LoadKey,
-) -> Result<String, Cause> {
+) -> Result<String, Fail> {
     let spec = p.spec();
-    let program = locate(spec.command).ok_or(Cause::Missing)?;
+    let program = locate(spec.command).ok_or((Cause::Missing, None))?;
     let env_set = key_env(p, input.auth, load_key)?;
-    let work = WorkDir::create().map_err(|e| io_failure("work dir create", spec.id, &e))?;
-    let req = prepare(&work, input).map_err(|e| io_failure("work dir prepare", spec.id, &e))?;
+    let work = WorkDir::create().map_err(|e| io_failure("work dir create", &e))?;
+    let req = prepare(&work, input).map_err(|e| io_failure("work dir prepare", &e))?;
     let exec_spec = ExecSpec {
         program,
         args: p.run_args(&req),
@@ -169,10 +190,10 @@ fn attempt(
         cancel: Some(Arc::clone(&input.cancel)),
     };
     match exec::run(&exec_spec) {
-        ExecResult::Cancelled => Err(Cause::Cancelled),
-        ExecResult::NotFound => Err(Cause::Missing),
-        ExecResult::Failed(e) => Err(io_failure("exec", spec.id, &e)),
-        ExecResult::Ran(o) if o.timed_out => Err(Cause::Timeout),
+        ExecResult::Cancelled => Err((Cause::Cancelled, None)),
+        ExecResult::NotFound => Err((Cause::Missing, None)),
+        ExecResult::Failed(e) => Err(io_failure("exec", &e)),
+        ExecResult::Ran(o) if o.timed_out => Err((Cause::Timeout, None)),
         ExecResult::Ran(o) => payload(p, &o.out, input.auth),
     }
 }
@@ -182,19 +203,22 @@ fn key_env(
     p: &dyn Provider,
     auth: AuthKind,
     load_key: LoadKey,
-) -> Result<Vec<(String, String)>, Cause> {
+) -> Result<Vec<(String, String)>, Fail> {
     let spec = p.spec();
     if auth == AuthKind::Account {
         return Ok(Vec::new());
     }
-    // 저장소 실패는 keys::load 가 WARN 으로 남겼다.
-    let stored = load_key(spec.id).map_err(|_| Cause::Keystore)?;
+    // 저장소 실패는 로그 없이 why 로 올려 `run finished` 가 남긴다(D6-1). 키 원문은 AppError 에 없다.
+    let stored = load_key(spec.id).map_err(|e| {
+        let why = e.cause().map_or_else(|| e.to_string(), str::to_owned);
+        (Cause::Keystore, Some(format!("keystore {why}")))
+    })?;
     match (spec.key_env, stored) {
         (Some(env), Some(key)) => Ok(vec![(env.to_owned(), key)]),
-        _ => {
-            log::warn!(target: "ai", "run api key auth without stored key provider={}", spec.id);
-            Err(Cause::Cli(RunErrorKind::Key))
-        }
+        _ => Err((
+            Cause::Cli(RunErrorKind::Key),
+            Some("no stored key".to_owned()),
+        )),
     }
 }
 
@@ -219,22 +243,26 @@ fn prepare(work: &WorkDir, input: &RunInput) -> io::Result<RunRequest> {
 }
 
 /// 종료 0 이고 봉투가 정상이면 payload, 아니면 제공자 문구 분류(s4-structure §3 판정 4~8).
-fn payload(p: &dyn Provider, out: &CliOutput, auth: AuthKind) -> Result<String, Cause> {
+/// 봉투 해제 실패 사유(고정 문구, CLI 출력 원문 아님)는 why 로.
+fn payload(p: &dyn Provider, out: &CliOutput, auth: AuthKind) -> Result<String, Fail> {
+    let mut why = None;
     if out.code == Some(0) {
         match p.extract_payload(&out.stdout) {
             Ok(payload) => return Ok(payload),
-            Err(why) => {
-                log::debug!(target: "ai", "run payload extract failed provider={} reason={why}", p.spec().id);
-            }
+            Err(reason) => why = Some(reason.to_owned()),
         }
     }
-    Err(Cause::Cli(p.classify(out, auth)))
+    Err((Cause::Cli(p.classify(out, auth)), why))
 }
 
-/// 작업 폴더·실행 실패는 원문 없는 E_CLI(`알 수 없는 오류`)로, 종류는 로그에만.
-fn io_failure(step: &str, id: &str, e: &io::Error) -> Cause {
-    log::warn!(target: "ai", "run {step} failed provider={id} os_code={:?} error_kind={:?}", e.raw_os_error(), e.kind());
-    Cause::Cli(RunErrorKind::Cli { detail: None })
+/// 작업 폴더·실행 실패는 원문 없는 E_CLI(`알 수 없는 오류`)로, 단계·OS 코드·종류는 why 로(로그에만).
+fn io_failure(step: &str, e: &io::Error) -> Fail {
+    let why = format!(
+        "{step} os_code={:?} error_kind={:?}",
+        e.raw_os_error(),
+        e.kind()
+    );
+    (Cause::Cli(RunErrorKind::Cli { detail: None }), Some(why))
 }
 
 #[cfg(test)]
