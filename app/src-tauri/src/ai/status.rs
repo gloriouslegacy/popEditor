@@ -9,7 +9,10 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// 행당 마감(`--version` + 상태 명령 합계, spec F2).
+/// 행당 최악 시간은 10초 + exec 의 KILL_GRACE(마감 초과 kill 뒤 출력 파이프 대기)다.
 const ROW_DEADLINE: Duration = Duration::from_secs(10);
+/// 마지막 확인이 끝난 뒤 이 간격 안의 `refresh` 는 CLI 를 띄우지 않고 캐시를 돌려준다(연타로 CLI 폭주 방지).
+const MIN_RECHECK: Duration = Duration::from_secs(3);
 const VERSION_ARGS: &[&str] = &["--version"];
 
 /// 명령 이름 → 실행 파일. 실제는 `discover::locate`, 테스트는 폴더를 주입한 `discover::find`.
@@ -35,6 +38,7 @@ pub(crate) struct StatusCache {
     state: Mutex<Flight>,
     done: Condvar,
     check: Box<dyn Fn() -> Vec<StatusRow> + Send + Sync>,
+    min_recheck: Duration,
 }
 
 #[derive(Default)]
@@ -44,18 +48,24 @@ struct Flight {
     running: bool,
     /// 끝난 확인 수. 기다리는 쪽이 자기가 본 확인이 끝났는지 가린다.
     finished: u64,
+    /// 마지막 확인이 끝난 시각(패닉 포함).
+    last_done: Option<Instant>,
 }
 
 impl StatusCache {
     pub(crate) fn new() -> Self {
-        Self::with_check(|| check_all(&discover::locate, ROW_DEADLINE))
+        Self::with_check(MIN_RECHECK, || check_all(&discover::locate, ROW_DEADLINE))
     }
 
-    fn with_check(check: impl Fn() -> Vec<StatusRow> + Send + Sync + 'static) -> Self {
+    fn with_check(
+        min_recheck: Duration,
+        check: impl Fn() -> Vec<StatusRow> + Send + Sync + 'static,
+    ) -> Self {
         Self {
             state: Mutex::default(),
             done: Condvar::new(),
             check: Box::new(check),
+            min_recheck,
         }
     }
 
@@ -65,6 +75,7 @@ impl StatusCache {
     }
 
     /// 다시 확인한다. 이미 도는 확인이 있으면 CLI 를 또 띄우지 않고 그 결과를 기다려 돌려준다.
+    /// 마지막 확인 완료 후 `min_recheck` 안이면 캐시를 돌려준다(첫 확인은 항상 실행).
     pub(crate) fn refresh(&self) -> Vec<StatusRow> {
         let mut state = self.lock();
         if state.running {
@@ -73,9 +84,14 @@ impl StatusCache {
                 .done
                 .wait_while(state, |s| s.finished == seen)
                 .unwrap_or_else(PoisonError::into_inner);
-            let rows = state.rows.clone();
-            drop(state);
-            return rows.expect("status check panicked before first result");
+            // 첫 확인 중 리더가 패닉하면 결과가 없다 → 전부 확인 실패.
+            return state.rows.clone().unwrap_or_else(all_check_failed);
+        }
+        let recent = state
+            .last_done
+            .is_some_and(|t| t.elapsed() < self.min_recheck);
+        if let (true, Some(rows)) = (recent, &state.rows) {
+            return rows.clone();
         }
         state.running = true;
         drop(state);
@@ -98,6 +114,7 @@ impl Drop for Landing<'_> {
         let mut state = self.0.lock();
         state.running = false;
         state.finished += 1;
+        state.last_done = Some(Instant::now());
         self.0.done.notify_all();
     }
 }
@@ -114,11 +131,34 @@ fn check_all(locate: &Locate, deadline: Duration) -> Vec<StatusRow> {
             .iter()
             .map(|&p| s.spawn(move || check_row(p, locate, cwd, deadline)))
             .collect();
+        // 행 스레드 패닉은 그 행만 확인 실패로 바꾼다(다른 행·check 전체는 계속).
         handles
             .into_iter()
-            .map(|h| h.join().expect("status row thread panicked"))
+            .zip(PROVIDERS.iter())
+            .map(|(h, &p)| {
+                h.join().unwrap_or_else(|_| {
+                    log::warn!(target: "ai", "status row thread panicked provider={} class=panic", p.spec().id);
+                    row(p, CHECK_FAILED)
+                })
+            })
             .collect()
     })
+}
+
+/// 전 행 확인 실패. 설치 여부는 알 수 없지만 CHECK_FAILED 처럼 설치됨으로 둔다(빨강, 미설치 회색으로 숨기지 않게).
+fn all_check_failed() -> Vec<StatusRow> {
+    PROVIDERS.iter().map(|&p| row(p, CHECK_FAILED)).collect()
+}
+
+fn row(p: &dyn Provider, (installed, login, plan): Probe) -> StatusRow {
+    let spec = p.spec();
+    StatusRow {
+        id: spec.id,
+        installed,
+        login,
+        plan,
+        image_input: spec.image_input,
+    }
 }
 
 fn check_row(
@@ -128,20 +168,14 @@ fn check_row(
     deadline: Duration,
 ) -> StatusRow {
     let start = Instant::now();
-    let spec = p.spec();
-    let (installed, login, plan) = match locate(spec.command) {
+    let probed = match locate(p.spec().command) {
         None => NOT_INSTALLED,
         Some(program) => probe(p, program, cwd, start + deadline),
     };
+    let r = row(p, probed);
     let ms = start.elapsed().as_millis();
-    log::info!(target: "ai", "status row provider={} installed={installed} login={login:?} elapsed_ms={ms}", spec.id);
-    StatusRow {
-        id: spec.id,
-        installed,
-        login,
-        plan,
-        image_input: spec.image_input,
-    }
+    log::info!(target: "ai", "status row provider={} installed={} login={:?} elapsed_ms={ms}", r.id, r.installed, r.login);
+    r
 }
 
 /// `--version` 이 0 으로 끝나야 상태 명령을 실행한다. 둘 다 `end` 까지 남은 시간만 쓴다.
@@ -326,7 +360,7 @@ mod tests {
             return;
         };
         let locate = locator(&dir);
-        let cache = Arc::new(StatusCache::with_check(move || {
+        let cache = Arc::new(StatusCache::with_check(Duration::ZERO, move || {
             check_all(&locate, ROW_DEADLINE)
         }));
         let before = cache.snapshot();
@@ -352,5 +386,67 @@ mod tests {
         assert_eq!(summary(&results[0]), LOGGED_IN);
         assert_eq!(results[0], results[1]);
         assert_eq!(cache.snapshot().as_ref(), Some(&results[0]));
+    }
+
+    #[test]
+    fn refresh_within_min_recheck_returns_cache_without_cli() {
+        let Some(dir) = fake_dir("recheck", &OK) else {
+            return;
+        };
+        let cache_of = |gap| {
+            let locate = locator(&dir);
+            StatusCache::with_check(gap, move || check_all(&locate, ROW_DEADLINE))
+        };
+        let slow = cache_of(Duration::from_secs(3600));
+        let first = slow.refresh();
+        let again = slow.refresh();
+        let after_gap = calls(&dir).len();
+        let fast = cache_of(Duration::ZERO);
+        fast.refresh();
+        fast.refresh();
+        let log = calls(&dir);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+
+        assert_eq!(summary(&first), LOGGED_IN);
+        assert_eq!(first, again);
+        assert_eq!(after_gap, 6, "first check always runs, second is cached");
+        assert_eq!(log.len(), 18, "zero gap reruns every time: {log:?}");
+    }
+
+    #[test]
+    fn panicking_row_fails_only_that_row() {
+        let locate = |cmd: &str| -> Option<PathBuf> {
+            assert_ne!(cmd, "codex", "injected row panic");
+            None
+        };
+        let rows = check_all(&locate, ROW_DEADLINE);
+        let want = [
+            ("claude", false, Login::LoggedOut, Plan::Unknown),
+            ("codex", true, Login::CheckFailed, Plan::Unknown),
+            ("agy", false, Login::LoggedOut, Plan::Unknown),
+        ];
+        assert_eq!(summary(&rows), want);
+    }
+
+    #[test]
+    fn waiter_gets_check_failed_rows_when_first_check_panics() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tx = Mutex::new(tx);
+        let cache = Arc::new(StatusCache::with_check(Duration::ZERO, move || {
+            tx.lock().expect("tx").send(()).expect("signal start");
+            std::thread::sleep(Duration::from_millis(300));
+            panic!("injected leader panic");
+        }));
+        let leader = {
+            let cache = Arc::clone(&cache);
+            std::thread::spawn(move || cache.refresh())
+        };
+        rx.recv().expect("leader started");
+        let rows = cache.refresh();
+        assert!(leader.join().is_err(), "leader propagates its panic");
+
+        let want = PROVIDERS.map(|p| (p.spec().id, true, Login::CheckFailed, Plan::Unknown));
+        assert_eq!(summary(&rows), want);
+        assert_eq!(cache.snapshot(), None);
     }
 }

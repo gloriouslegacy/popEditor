@@ -50,8 +50,13 @@ pub(crate) fn compute(
     let api_key = |id: &str| {
         auth.get(id) == Some(&AuthKind::ApiKey) && has_key.get(id).copied().unwrap_or(false)
     };
-    // 사용 가능 = 설치됨 그리고 [로그인 됨 또는 인증 방식 API 키].
-    let usable = |r: &StatusRow| r.installed && (r.login == Login::LoggedIn || api_key(r.id));
+    // 사용 가능 = 설치됨 그리고 확인 실패 아님 그리고 [로그인 됨 또는 인증 방식 API 키].
+    // 확인 실패(고장·무응답 CLI)는 API 키가 있어도 사용 불가(빨강).
+    let usable = |r: &StatusRow| {
+        r.installed
+            && r.login != Login::CheckFailed
+            && (r.login == Login::LoggedIn || api_key(r.id))
+    };
     let default = order
         .iter()
         .find_map(|id| rows.iter().find(|r| r.id == id && usable(r)));
@@ -156,6 +161,19 @@ mod tests {
     }
 
     #[test]
+    fn api_key_with_key_but_check_failed_is_not_default() {
+        let rows = [
+            row("claude", true, CheckFailed, Paid),
+            row("codex", true, LoggedIn, Paid),
+        ];
+        let got = run(Some(&rows), &ORDER, &["claude"], &[]);
+        assert_eq!(got.badge, Badge::Provider("codex"));
+        assert_eq!(got.dots[0], ("claude", Dot::Red));
+        let alone = run(Some(&rows[..1]), &ORDER, &["claude"], &[]);
+        assert_eq!(alone.badge, Badge::None);
+    }
+
+    #[test]
     fn order_decides_default_among_usable() {
         let rows = ORDER.map(|id| row(id, true, LoggedIn, Paid));
         let got = run(Some(&rows), &["agy", "claude", "codex"], &[], &[]);
@@ -178,7 +196,8 @@ mod tests {
             (true, CheckFailed, Unknown, false, Dot::Red),
             (true, LoggedOut, Free, false, Dot::Gray),
             (true, Expired, Free, true, Dot::Green),
-            (true, CheckFailed, Free, true, Dot::Green),
+            (true, CheckFailed, Free, true, Dot::Red),
+            (true, CheckFailed, Paid, true, Dot::Red),
             (true, LoggedOut, Free, true, Dot::Green),
         ];
         for (installed, login, plan, api, want) in table {
