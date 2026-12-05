@@ -53,6 +53,7 @@ error_codes! {
     Token => "E_TOKEN" ["token"],
     Filename => "E_FILENAME" [],
     Keystore => "E_KEYSTORE" [],
+    Ipc => "E_IPC" ["cmd"],
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).
