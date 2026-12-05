@@ -1,0 +1,163 @@
+/* 모양은 prototype/index.html #settings(.modal-bg·.modal·.guide·.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.bg {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal {
+  width: 920px;
+  max-width: 96vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size);
+}
+
+.hint {
+  margin: var(--space-2) 0;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--dim);
+  font-weight: 500;
+  font-size: var(--font-size-sm);
+}
+
+.sub {
+  display: block;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+}
+
+.green {
+  background: var(--ok);
+}
+
+.yellow {
+  background: var(--warn);
+}
+
+.red {
+  background: var(--bad);
+}
+
+.gray {
+  background: var(--dim);
+}
+
+.guide {
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--dim);
+  font-family: ui-monospace, monospace;
+  font-size: var(--font-size-sm);
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.input {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.key .input {
+  flex: 1;
+}
+
+.btn,
+.sm {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn {
+  padding: var(--space-2) var(--space-4);
+}
+
+.sm {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.pri {
+  border-color: var(--acc);
+  background: var(--acc);
+}
+
+.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.btn:disabled,
+.sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.err {
+  display: block;
+  margin: var(--space-2) 0;
+  color: var(--warn);
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
