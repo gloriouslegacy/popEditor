@@ -50,11 +50,11 @@ impl PresetStore {
         self.path(id).is_file()
     }
 
-    /// 없으면 None. 읽기·형식 실패 = E_FILE_BROKEN(WARN).
+    /// 없으면 None. 읽기·형식 실패 = E_FILE_BROKEN(자기 파일 손상 → fault, 사유는 원인으로).
     pub(super) fn read(&self, id: &str) -> Result<Option<Preset>, AppError> {
         read_file(&self.path(id), id).map_err(|err| {
-            log::warn!(target: "presets", "preset unreadable file={DIR}/{id}.json err={err}");
-            AppError::new(ErrorCode::FileBroken, &[("file", &rel(id))])
+            let e = AppError::new(ErrorCode::FileBroken, &[("file", &rel(id))]);
+            e.with_cause(err).fault()
         })
     }
 
@@ -64,8 +64,9 @@ impl PresetStore {
             Ok(entries) => entries,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(e) => {
-                log::error!(target: "presets", "preset dir unreadable path={DIR} kind={:?} err={e}", e.kind());
-                return Err(AppError::new(ErrorCode::FileBroken, &[("file", DIR)]));
+                let err = AppError::new(ErrorCode::FileBroken, &[("file", DIR)]);
+                let cause = format!("dir kind={:?} {e}", e.kind());
+                return Err(err.with_cause(cause).fault());
             }
         };
         let (mut out, mut skipped) = (Vec::new(), Vec::new());
@@ -100,8 +101,8 @@ impl PresetStore {
         fs::create_dir_all(&self.dir)
             .and_then(|()| storage::write_atomic(&self.path(&p.id), &bytes))
             .map_err(|e| {
-                log::error!(target: "presets", "preset write failed file={DIR}/{}.json kind={:?} err={e}", p.id, e.kind());
-                AppError::new(ErrorCode::Save, &[("path", &rel(&p.id))])
+                let err = AppError::new(ErrorCode::Save, &[("path", &rel(&p.id))]);
+                err.with_cause(format!("write kind={:?} {e}", e.kind()))
             })
     }
 
@@ -111,8 +112,8 @@ impl PresetStore {
             Ok(()) => Ok(true),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(e) => {
-                log::error!(target: "presets", "preset remove failed file={DIR}/{id}.json kind={:?} err={e}", e.kind());
-                Err(AppError::new(ErrorCode::Save, &[("path", &rel(id))]))
+                let err = AppError::new(ErrorCode::Save, &[("path", &rel(id))]);
+                Err(err.with_cause(format!("remove kind={:?} {e}", e.kind())))
             }
         }
     }
@@ -477,7 +478,10 @@ pub(super) mod tests {
         for id in ["aaaaaaaaaaaaaaaa", "eeeeeeeeeeeeeeee", "ffffffffffffffff"] {
             let file = format!("presets/{id}.json");
             let broken = AppError::new(ErrorCode::FileBroken, &[("file", &file)]);
-            assert_eq!(load(&store, id).unwrap_err(), broken, "{id}");
+            let err = load(&store, id).unwrap_err();
+            assert_eq!(err, broken, "{id}");
+            assert_eq!(err.level(), log::Level::Error, "{id}");
+            assert!(err.cause().is_some(), "{id}");
         }
         assert!(store.read("cccccccccccccccc").unwrap().is_none());
     }

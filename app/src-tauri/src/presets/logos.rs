@@ -104,9 +104,10 @@ fn upload_args<'a>(
 /// 검사 뒤 `dir` 에 sha256 키로 저장(svg 는 정리본). 쓰기 실패 = E_SAVE(params 는 상대 경로).
 fn add(dir: &Path, name: &str, bytes: &[u8]) -> Result<LogoKey, AppError> {
     let (ext, data) = check(name, bytes)?;
-    // put_asset 이 원인·절대 경로를 이미 ERROR 로 남김 — 여기서는 화면용 상대 경로로만 바꾼다.
-    let key = storage::put_asset(dir, &data, ext)
-        .map_err(|_| AppError::new(ErrorCode::Save, &[("path", ASSETS_REL)]))?;
+    // 화면용 상대 경로로 바꾸고 storage 오류는 원인으로 싣는다.
+    let key = storage::put_asset(dir, &data, ext).map_err(|e| {
+        AppError::new(ErrorCode::Save, &[("path", ASSETS_REL)]).with_cause(e.for_log())
+    })?;
     let key = key.as_str().to_owned();
     Ok(LogoKey { key })
 }
@@ -134,24 +135,21 @@ fn check<'a>(name: &str, bytes: &'a [u8]) -> Result<(&'static str, Cow<'a, [u8]>
     // shortcut: 헤더의 가로·세로만 확인하고 픽셀 수 상한은 보지 않음, 단계 5 렌더(디코드) 때 상한을 둔다.
     match imagesize::blob_size(bytes) {
         Ok(size) if size.width > 0 && size.height > 0 => Ok((ext, Cow::Borrowed(bytes))),
-        other => {
-            log::debug!(target: "presets", "logo header unreadable name={name:?} result={other:?}");
-            Err(broken(name))
-        }
+        other => Err(broken(name).with_cause(format!("header {other:?}"))),
     }
 }
 
 /// SvgError → E_FILE_SIZE(TooLarge) · E_FILE_BROKEN + hint(Entity) · E_FILE_BROKEN(나머지).
 fn svg_error(name: &str, e: &SvgError) -> AppError {
-    log::debug!(target: "presets", "logo svg rejected name={name:?} err={e}");
-    match e {
+    let err = match e {
         SvgError::TooLarge { .. } => size_error(name),
         SvgError::Entity => AppError::new(
             ErrorCode::FileBroken,
             &[("file", name), ("hint", SVG_RESAVE_HINT)],
         ),
         _ => broken(name),
-    }
+    };
+    err.with_cause(format!("svg {e}"))
 }
 
 fn size_error(name: &str) -> AppError {
@@ -182,10 +180,9 @@ fn referenced(store: &PresetStore) -> Result<HashSet<String>, String> {
         let Some(id) = id.filter(|id| is_valid_id(id)) else {
             continue;
         };
-        // read 가 손상 사유를 WARN 으로 남긴다.
         let preset = store
             .read(id)
-            .map_err(|_| format!("preset unreadable id={:?}", id6(id)))?;
+            .map_err(|e| format!("preset unreadable id={:?} {}", id6(id), e.for_log()))?;
         keys.extend(preset.into_iter().flat_map(|p| p.brand.logos));
     }
     Ok(keys)

@@ -179,7 +179,7 @@ impl Call {
         Self { op, ctx, started }
     }
 
-    /// 결과 한 줄: 결과·맥락·ms.
+    /// 결과 한 줄(종단): 성공은 `level`, 실패는 `e.level()`·원인 포함(baseline D6-1).
     fn finish<T>(
         self,
         level: Level,
@@ -190,8 +190,7 @@ impl Call {
         match &result {
             Ok(v) => log::log!(target: "presets", level, "{op} result=ok {ctx} {} ms={ms}", ok(v)),
             Err(e) => {
-                let e = e.to_string();
-                log::log!(target: "presets", level, "{op} result=rejected {ctx} err={e:?} ms={ms}")
+                log::log!(target: "presets", e.level(), "{op} result=rejected {ctx} {} ms={ms}", e.for_log())
             }
         }
         result
@@ -257,11 +256,8 @@ fn parse(mut input: Value) -> Result<(Option<String>, Preset), AppError> {
     };
     obj.insert("v".into(), (Preset::STEPS.len() + 1).into());
     obj.insert("id".into(), Value::String(String::new()));
-    let p = serde_json::from_value(input).map_err(|e| {
-        let e = input::clip(&format!("{e:?}"));
-        log::warn!(target: "presets", "preset input not in Preset shape err={e}");
-        format_error("preset", "Preset")
-    })?;
+    let p = serde_json::from_value(input)
+        .map_err(|e| format_error("preset", "Preset").with_cause(input::clip(&format!("{e:?}"))))?;
     Ok((id, p))
 }
 

@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, State, Url};
@@ -199,7 +199,7 @@ impl Smoke {
     }
 
     fn lock(&self) -> MutexGuard<'_, Progress> {
-        self.progress.lock().expect("smoke progress lock poisoned")
+        self.progress.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// 표식 경로에 못 쓰면 로그만 남긴다(R8: 스모크 스크립트가 표식 없음으로 실패를 본다).
@@ -380,6 +380,19 @@ mod tests {
         assert_eq!(m["error"], "E_DATA_DIR");
         assert_eq!(m["dataDirExists"], false);
         assert_eq!(m["screen"], serde_json::Value::Null);
+    }
+
+    /// D6-1: 락 포이즌 뒤에도 표식을 쓴다(`expect` 대신 `into_inner`).
+    #[test]
+    fn marker_still_written_after_lock_poison() {
+        let (s, out) = smoke("poison", false);
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = s.lock();
+            panic!("poison smoke progress lock");
+        }));
+        assert!(poisoned.is_err());
+        s.data_dir_failed();
+        assert_eq!(read(&out)["error"], "E_DATA_DIR");
     }
 
     /// T1.5: HOLD 면 준비 뒤 기다렸다가 두 번째 실행에서 secondInstance=true 후 종료.

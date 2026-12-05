@@ -190,6 +190,7 @@ mod tests {
         let shape = [("field", "preset"), ("example", "Preset")];
         let err = parse(with("x", "/w", json!(-1))).unwrap_err();
         assert_eq!(err, AppError::new(ErrorCode::Format, &shape));
+        assert!(err.level() == log::Level::Info && err.cause().is_some());
     }
 
     #[test]
