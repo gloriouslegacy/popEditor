@@ -71,10 +71,6 @@ fn check_cred_target(target: &str) -> std::io::Result<()> {
 
 /// `target` 에 `secret` 을 쓴다(있으면 덮어쓴다). 빈 비밀·잘못된 target 은 InvalidInput.
 /// Windows 는 UTF-16 바이트가 2560 바이트를 넘으면 InvalidInput.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai 키 저장(F2 ai/keys.rs)이 호출할 crate 진입점")
-)]
 pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
     check_cred_target(target)?;
     if secret.is_empty() {
@@ -99,20 +95,12 @@ pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
 }
 
 /// `target` 의 비밀. 없으면 `Ok(None)`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai 키 읽기(F2 ai/keys.rs)가 호출할 crate 진입점")
-)]
 pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
     check_cred_target(target)?;
     cred_imp::cred_read(target)
 }
 
 /// `target` 을 지운다. 없어도 `Ok`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai 키 삭제(F2 ai/keys.rs)가 호출할 crate 진입점")
-)]
 pub(crate) fn cred_delete(target: &str) -> std::io::Result<()> {
     check_cred_target(target)?;
     cred_imp::cred_delete(target)

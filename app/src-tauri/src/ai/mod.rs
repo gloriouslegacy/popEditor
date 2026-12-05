@@ -5,6 +5,8 @@ mod codex;
 mod discover;
 #[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed 는 F6 jobs 에서 사용
 mod exec;
+#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령·boot 발주에서 사용
+mod keys;
 #[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령 발주에서 사용
 mod overview;
 mod provider;

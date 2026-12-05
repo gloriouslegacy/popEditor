@@ -52,6 +52,7 @@ error_codes! {
     DupName => "E_DUP_NAME" [],
     Token => "E_TOKEN" ["token"],
     Filename => "E_FILENAME" [],
+    Keystore => "E_KEYSTORE" [],
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).
