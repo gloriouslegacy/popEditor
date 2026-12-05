@@ -10,14 +10,42 @@ const LAST: usize = 4;
 /// E_FORMAT 예시는 원문 없이 고정 문구.
 const KEY_EXAMPLE: &str = "1~512자, 공백 없이";
 
+/// 자격 증명 target 조립은 여기 한 곳. 테스트 빌드는 프로세스마다 다른 접두를 써서 Windows 실제 사용자 키
+/// (`popeditor:claude` 등)를 덮거나 지우지 않는다. `cfg(test)` 는 OS 분기가 아니라 허용(CLAUDE.md `#[cfg]` 금지는 OS 분기).
+#[cfg(not(test))]
 fn target(id: &str) -> String {
     format!("popeditor:{id}")
 }
 
-/// 1~512자(char 수), 공백 문자 불가. 아니면 E_FORMAT(field=`apiKey`).
+#[cfg(test)]
+fn target(id: &str) -> String {
+    static PREFIX: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let prefix =
+        PREFIX.get_or_init(|| format!("popeditor-test-{:016x}", getrandom::u64().expect("random")));
+    format!("{prefix}:{id}")
+}
+
+/// id 검사(저장소 호출 전, save·load·delete 공통). 모르는 id 는 E_FORMAT(field=`provider`),
+/// 키 env 가 없는 제공자(agy)는 `Ok(false)`, 키를 저장할 수 있으면 `Ok(true)`.
+fn storable(id: &str) -> Result<bool, AppError> {
+    match PROVIDERS.iter().find(|p| p.spec().id == id) {
+        Some(p) => Ok(p.spec().key_env.is_some()),
+        None => Err(provider_error()),
+    }
+}
+
+fn provider_error() -> AppError {
+    AppError::new(
+        ErrorCode::Format,
+        &[("field", "provider"), ("example", "claude")],
+    )
+}
+
+/// 1~512자(char 수), 공백·제어 문자 불가. 아니면 E_FORMAT(field=`apiKey`).
+/// 제어 문자(NUL·ESC 등)는 실행 때 env 주입에서 실패하느니 저장 때 거부한다.
 pub(crate) fn validate(key: &str) -> Result<(), AppError> {
     let n = key.chars().count();
-    if (1..=MAX_CHARS).contains(&n) && !key.chars().any(char::is_whitespace) {
+    if (1..=MAX_CHARS).contains(&n) && !key.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Ok(());
     }
     Err(AppError::new(
@@ -37,14 +65,8 @@ pub(crate) fn last4(key: &str) -> String {
 
 /// 키를 저장하고 끝 4자리를 돌려준다. 키 env 가 없는 제공자(agy)·모르는 id 는 E_FORMAT(field=`provider`).
 pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
-    let storable = PROVIDERS
-        .iter()
-        .any(|p| p.spec().id == id && p.spec().key_env.is_some());
-    if !storable {
-        return Err(AppError::new(
-            ErrorCode::Format,
-            &[("field", "provider"), ("example", "claude")],
-        ));
+    if !storable(id)? {
+        return Err(provider_error());
     }
     validate(key)?;
     platform::cred_write(&target(id), key).map_err(|e| keystore_error("write", id, &e))?;
@@ -54,13 +76,21 @@ pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
     Ok(last4(key))
 }
 
-/// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없으면 `Ok(None)`.
+/// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없거나 키 env 가 없는 제공자면 `Ok(None)`,
+/// 모르는 id 는 E_FORMAT.
 pub(crate) fn load(id: &str) -> Result<Option<String>, AppError> {
+    if !storable(id)? {
+        return Ok(None);
+    }
     platform::cred_read(&target(id)).map_err(|e| keystore_error("read", id, &e))
 }
 
-/// 키를 지운다. 없어도 `Ok`. 지운 키도 등록부에 남긴다(덮어쓰기와 같은 이유).
+/// 키를 지운다. 없거나 키 env 가 없는 제공자면 `Ok`, 모르는 id 는 E_FORMAT.
+/// 지운 키도 등록부에 남긴다(덮어쓰기와 같은 이유).
 pub(crate) fn delete(id: &str) -> Result<(), AppError> {
+    if !storable(id)? {
+        return Ok(());
+    }
     platform::cred_delete(&target(id)).map_err(|e| keystore_error("delete", id, &e))?;
     log::info!(target: "ai", "api key deleted provider={id:?}");
     Ok(())
@@ -136,6 +166,39 @@ mod tests {
         assert_eq!(save("agy", "valid-key-1234"), Err(err.clone()));
         assert_eq!(save("gemini", "valid-key-1234"), Err(err));
         assert_eq!(load("agy"), Ok(None));
+        assert_eq!(delete("agy"), Ok(()));
+    }
+
+    #[test]
+    fn unknown_id_is_rejected_before_touching_store() {
+        let err = Err(format_err("provider", "claude"));
+        for id in ["x", ""] {
+            let sentinel = format!("popeditor-keys-test-UNKNOWN-{id}-1a2b");
+            platform::cred_write(&target(id), &sentinel).expect("write");
+            assert_eq!(load(id), err.clone().map(|()| None), "{id:?}");
+            assert_eq!(delete(id), err, "{id:?}");
+            let left = platform::cred_read(&target(id)).expect("read");
+            assert_eq!(left, Some(sentinel), "store untouched {id:?}");
+            platform::cred_delete(&target(id)).expect("cleanup");
+        }
+    }
+
+    #[test]
+    fn rejects_control_chars_without_echoing_key() {
+        for key in ["sk-a\0b", "sk-a\u{1b}b", "sk-a\u{7}b"] {
+            let err = validate(key).expect_err("rejected");
+            assert_eq!(err, format_err("apiKey", KEY_EXAMPLE), "{key:?}");
+            let wire = serde_json::to_string(&err).expect("serializes");
+            assert!(!format!("{err:?}{wire}").contains(key), "{key:?}");
+        }
+    }
+
+    #[test]
+    fn test_target_never_uses_real_prefix() {
+        let t = target("claude");
+        assert!(t.starts_with("popeditor-test-"), "{t}");
+        assert!(t.ends_with(":claude"), "{t}");
+        assert_eq!(t, target("claude"), "stable within process");
     }
 
     #[test]
@@ -163,7 +226,7 @@ mod tests {
     fn write_failure_is_keystore_and_not_registered() {
         let _guard = store_lock();
         let key = "popeditor-keys-test-FAIL-c0de";
-        platform::cred_fail_next_write("popeditor:codex");
+        platform::cred_fail_next_write(&target("codex"));
         let keystore = Err(AppError::new(ErrorCode::Keystore, &[]));
         assert_eq!(save("codex", key), keystore);
         assert_eq!(load("codex"), Ok(None));
@@ -174,7 +237,7 @@ mod tests {
     fn register_all_registers_stored_keys() {
         let _guard = store_lock();
         let key = "popeditor-keys-test-BOOT-5e5e";
-        platform::cred_write("popeditor:codex", key).expect("write");
+        platform::cred_write(&target("codex"), key).expect("write");
         assert_eq!(redact::redact_registered(key), key);
         register_all();
         assert_eq!(redact::redact_registered(key), redact::mask(key));
