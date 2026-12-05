@@ -36,7 +36,8 @@
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
 - `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render
-- `jobs` — AI 작업 조율·진행·취소·재시도(F5·F6·F7) · 의존: ai, presets, templates, assets, domain
+- `jobs` — AI 작업 조율·진행·취소·재시도(F5·F6·F7) · 의존: ai, settings(읽기), presets, templates, assets, domain
 - `projects` — 프로젝트 저장·열기·재적용(F10) · 의존: storage, domain
 - `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4
+- (단계 4) `storage` 에 tmp 비우기·자산 복사(`tmp.rs`)·공용 ID(`id.rs`, presets 에서 옮김) — nav-drafts/s4-structure.md

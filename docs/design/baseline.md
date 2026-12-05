@@ -52,7 +52,7 @@
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
 | `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render | 입력 종류 추가 |
-| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, presets, templates, assets, domain | 생성·수정 흐름 |
+| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, domain | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
 | `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |
 
@@ -61,6 +61,7 @@
 - 모듈 안 내부 파일은 `mod.rs` 에서 `pub(crate)` 로 공개한 항목만 쓴다(컴파일러가 내부 직접 참조를 막음).
 - `domain` 은 tauri·파일·프로세스를 import 하지 않는다. 강제 수단: 도입 조건 F3 착수 — `app/src-tauri/crates/core`(워크스페이스 멤버, tauri 의존 없음)로 분리. 지금은 `src-tauri/Cargo.toml` 에 `[workspace]` 만 선언해 target 경로(`app/src-tauri/target`)를 미리 고정한다.
 - 기능 모듈끼리는 `jobs → ai/presets/templates/assets` 외 가로 의존을 두지 않는다. 새 가로 의존은 이 문서에 절을 더한 뒤.
+- (2026-12-05 메인 결정, nav-drafts/s4-structure.md §1) `jobs → settings` 읽기 의존 추가: 우선순위·인증 방식(`SettingsStore::get()`)만 읽어 자동 제공자·재시도 대상을 계산한다. jobs 는 settings 를 쓰지 않는다. projects 는 presets·jobs·assets 를 모른다(화면이 jobs 결과·최신 프리셋을 넘김).
 
 ### D4 인터페이스(trait) 위치 — 변경 축·I/O 경계에만
 - `ai::Provider`(V3): 도입 조건 F2 착수 전 확정(C10 실측 뒤). 방향: `capabilities()`·`status(timeout 10s)`·`run(request, progress, cancel)`. 실행 타임아웃 180s(F6), 자동 재시도는 응답 형식 오류 1회만, 제공자 자동 전환 없음, 인증 = 계정 로그인 또는 환경변수 키(명령줄 금지). 측정: 작업 ID·제공자·경과 ms·종료 코드·분류 코드를 로그 한 줄로.
