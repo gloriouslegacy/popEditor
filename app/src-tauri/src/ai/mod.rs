@@ -2,11 +2,14 @@
 mod agy;
 mod claude;
 mod codex;
-#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
 mod discover;
-#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
+#[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed 는 F6 jobs 에서 사용
 mod exec;
+#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령 발주에서 사용
+mod overview;
 mod provider;
+#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령 발주에서 사용
+mod status;
 
 use provider::{Provider, ProviderSpec};
 
@@ -36,7 +39,6 @@ static AGY: ProviderSpec = ProviderSpec {
 };
 
 /// 기능 표. 순서 = 기본 우선순위.
-#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
 pub(crate) static PROVIDERS: [&dyn Provider; 3] = [&claude::Claude, &codex::Codex, &agy::Agy];
 
 #[cfg(test)]
