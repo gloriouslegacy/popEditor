@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppError, assetUrl, fonts, type AssetArea } from "../../ipc";
+import { AppError, assetUrl, fonts, log, type AssetArea } from "../../ipc";
 import { format } from "../../ui/messages";
 import { errorText } from "./presetDraft";
 import form from "./PresetForm.module.css";
@@ -37,7 +37,8 @@ function registerFaces(families: Family[]) {
       }
     }
   }
-  if (failed.length) console.warn(`font preview skipped count=${failed.length} assets=${failed.join(",")}`);
+  // 목록은 그대로 보이니 자동 복구 WARN. 자산 키(파일 이름)는 로그에 넣지 않는다(D6-1).
+  if (failed.length) log.warn(`font preview skipped count=${failed.length}`);
 }
 
 /** 비동기 버튼 한 벌: 진행 중 잠금·AppError 는 그 구획 문구로, 그 밖은 onError. */

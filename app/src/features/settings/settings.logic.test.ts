@@ -143,13 +143,15 @@ describe("move", () => {
     expect(m.setOrder).not.toHaveBeenCalled();
   });
 
-  it("AppError 가 아닌 실패는 E_IPC 로 원복한다", async () => {
+  it("AppError 가 아닌 실패는 E_IPC 로 원복하고 앱 로그에 ERROR 한 줄 남긴다", async () => {
     const s = await loaded();
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { log } = await import("../../ipc");
+    const errSpy = vi.spyOn(log, "error").mockImplementation(() => {});
     m.setOrder.mockRejectedValueOnce(new TypeError("boom"));
     await s.move("codex", 1);
     expect(s.getAiState().overview).toBe(OVERVIEW);
     expect(s.getAiState().error?.code).toBe("E_IPC");
+    expect(errSpy).toHaveBeenCalledExactlyOnceWith("settings E_IPC");
     errSpy.mockRestore();
   });
 });

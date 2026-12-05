@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppError, presets } from "../../ipc";
+import { log, presets, toAppError } from "../../ipc";
 import { formatError } from "../../ui/messages";
 import { PresetForm } from "./PresetForm";
 import { PresetList } from "./PresetList";
@@ -24,11 +24,11 @@ export function PresetsScreen({ title }: { title: string }) {
       }),
     [],
   );
-  // ipc 실패는 formatError 문구로. AppError 가 아닌 값(버그)도 화면에 E_IPC 로 알리고 원래 값은 콘솔에 남긴다(메인 결정).
+  // ipc 실패는 formatError 문구로(백엔드 오류는 백엔드가 이미 남김). AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1).
   const fail = useCallback((e: unknown) => {
-    if (e instanceof AppError) return setError(formatError(e));
-    console.error(e);
-    setError(formatError({ code: "E_IPC", params: { cmd: "presets" } }));
+    const err = toAppError(e, "presets");
+    if (err !== e) log.error("presets E_IPC");
+    setError(formatError(err));
   }, []);
   const run = (req: () => Promise<unknown>) => {
     setBusy(true);
