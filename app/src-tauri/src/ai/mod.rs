@@ -3,12 +3,13 @@ mod agy;
 mod claude;
 mod codex;
 mod discover;
-#[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed 는 F6 jobs 에서 사용
+#[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed·취소 플래그는 F6 jobs 에서 사용
 mod exec;
 pub(crate) mod keys;
 mod overview;
 mod provider;
 mod status;
+mod workdir;
 
 pub(crate) use overview::{compute as overview, AuthKind, Badge, Dot};
 pub(crate) use provider::{Login, Plan};

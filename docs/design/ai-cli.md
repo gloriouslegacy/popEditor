@@ -55,3 +55,9 @@
   - 권한 우회 플래그로 돌리는데, 우리는 따르지 않는다(시안 텍스트만 받음)
 - 한도 소진 문구: codex `you’ve hit your usage limit`(U+2019), agy `you have exhausted your quota on this model`, claude 는 `rate_limit_event`, API 크레딧은 `credit balance is too low`
 - API 키: 앱 전용 환경변수에서 읽어 실행 env 에만 `ANTHROPIC_API_KEY` 로 넣는다. 명령줄 인자로는 넘기지 않는다
+
+## 단계 4 구현에서 정한 것 (2026-12-05, 메인 결정)
+- 오류 분류 문구(ai/claude·codex·agy.rs `classify`): codex 인증은 넓은 `401` 대신 실측 문구 `401 Unauthorized` 로 좁힌다(다른 숫자 오탐 방지). claude 한도는 `rate_limit`·`usage limit`·`credit balance is too low` 만(`limit reached` 는 `context limit reached` 오분류로 뺌)
+- codex 실행에 `--skip-git-repo-check`(작업 폴더가 git 저장소가 아님) [추정 — 샌드박스 유지 여부 단계 7 확인]
+- E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
+- 단계 7 확인 추가: claude·agy 도구 제한 옵션(쓰기·셸 금지) 여부, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
