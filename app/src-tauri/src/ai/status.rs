@@ -171,20 +171,46 @@ fn check_row(
 ) -> StatusRow {
     let start = Instant::now();
     let probed = match locate(p.spec().command) {
-        None => NOT_INSTALLED,
+        None => Ok(NOT_INSTALLED),
         Some(program) => probe(p, program, cwd, start + deadline),
     };
-    let r = row(p, probed);
     let ms = start.elapsed().as_millis();
-    log::info!(target: "ai", "status row provider={} installed={} login={:?} elapsed_ms={ms}", r.id, r.installed, r.login);
-    r
+    // 확인 실패는 오류를 돌려줄 곳이 없어 여기서 WARN+사유 한 줄(D6-1 1-3(a)), exec 줄은 DEBUG 추적뿐이다. 작업 폴더 없음은 check_all 의 WARN 이 원인을 남겨 DEBUG.
+    match probed {
+        Ok(probed) => {
+            let r = row(p, probed);
+            log::info!(target: "ai", "status row provider={} installed={} login={:?} elapsed_ms={ms}", r.id, r.installed, r.login);
+            r
+        }
+        Err(why) => {
+            log::log!(target: "ai", if cwd.is_none() { log::Level::Debug } else { log::Level::Warn }, "status row check failed provider={} {why} elapsed_ms={ms}", p.spec().id);
+            row(p, CHECK_FAILED)
+        }
+    }
+}
+
+/// 확인 실패 사유(키·출력 원문·경로 없음).
+fn why(step: &str, r: &ExecResult) -> String {
+    match r {
+        ExecResult::Ran(o) => format!(
+            "step={step} timed_out={} truncated={} exit={:?}",
+            o.timed_out, o.truncated, o.out.code
+        ),
+        ExecResult::Failed(e) => format!("step={step} class=failed error_kind={:?}", e.kind()),
+        _ => format!("step={step} class=unexpected"),
+    }
 }
 
 /// `--version` 이 0 으로 끝나야 상태 명령을 실행한다. 둘 다 `end` 까지 남은 시간만 쓴다.
-/// spawn NotFound → 미설치, 마감 초과·잘림·실패 종료·실행 실패 → 확인 실패.
-fn probe(p: &dyn Provider, program: PathBuf, cwd: Option<&Path>, end: Instant) -> Probe {
+/// spawn NotFound → 미설치, 마감 초과·잘림·실패 종료·실행 실패·해석 불가 → 확인 실패(Err 사유).
+fn probe(
+    p: &dyn Provider,
+    program: PathBuf,
+    cwd: Option<&Path>,
+    end: Instant,
+) -> Result<Probe, String> {
     let Some(cwd) = cwd else {
-        return CHECK_FAILED;
+        return Err("class=no_work_dir".into());
     };
     let mut spec = ExecSpec {
         program,
@@ -198,19 +224,24 @@ fn probe(p: &dyn Provider, program: PathBuf, cwd: Option<&Path>, end: Instant) -
         cancel: None,
     };
     match exec::run(&spec) {
-        ExecResult::NotFound => return NOT_INSTALLED,
+        ExecResult::NotFound => return Ok(NOT_INSTALLED),
         ExecResult::Ran(o) if !o.timed_out && o.out.code == Some(0) => {}
-        _ => return CHECK_FAILED,
+        other => return Err(why("version", &other)),
     }
     spec.args = p.status_args().iter().map(OsString::from).collect();
     spec.deadline = end.saturating_duration_since(Instant::now());
     match exec::run(&spec) {
-        ExecResult::NotFound => NOT_INSTALLED,
+        ExecResult::NotFound => Ok(NOT_INSTALLED),
         ExecResult::Ran(o) if !o.timed_out && !o.truncated => {
-            let (login, plan) = p.parse_status(&o.out, Utc::now());
-            (true, login, plan)
+            match p.parse_status(&o.out, Utc::now()) {
+                (Login::CheckFailed, _) => Err(format!(
+                    "step=status class=unrecognized exit={:?}",
+                    o.out.code
+                )),
+                (login, plan) => Ok((true, login, plan)),
+            }
         }
-        _ => CHECK_FAILED,
+        other => Err(why("status", &other)),
     }
 }
 

@@ -1,5 +1,5 @@
 // ai exec 테스트(exec.rs 의 `mod tests`). 가짜 CLI 는 platform `write_fake_cli`(Linux 만, Windows 는 단계 7 .cmd 판).
-use super::{collect, configure, run, ExecOutput, ExecResult, ExecSpec};
+use super::{collect, configure, finish, run, Drained, ExecOutput, ExecResult, ExecSpec};
 use crate::platform;
 use std::ffi::OsString;
 use std::io::ErrorKind;
@@ -271,4 +271,15 @@ fn cwd_must_be_absolute_existing_dir() {
 fn relative_program_is_invalid_input() {
     let r = run(&spec(PathBuf::from("cli"), &std::env::temp_dir()));
     assert!(invalid_input(r));
+}
+
+/// 출력 스레드 패닉은 exec 를 패닉시키지 않고 오류(→ `Failed`)로 번역된다(baseline D6-1 join `expect` 금지).
+#[test]
+fn reader_thread_panic_becomes_error() {
+    let handle = std::thread::spawn(|| -> Drained { panic!("injected reader panic") });
+    while !handle.is_finished() {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let err = finish(handle).expect_err("panic is an error");
+    assert_eq!(err.kind(), ErrorKind::Other);
 }
