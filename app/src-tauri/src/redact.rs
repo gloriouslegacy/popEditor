@@ -22,10 +22,6 @@ static REGISTRY: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::ne
 
 /// 키 원문을 등록부에 올린다. 빈 값은 무시하고, 길이 하한은 두지 않는다(알려진 키는 짧아도 가린다, 4자 이하는 전부).
 /// 락이 오염돼도 계속 쓴다: 가림이 멈추는 것보다 낫다.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai 키 저장(F2 ai/keys.rs)이 호출할 crate 진입점")
-)]
 pub(crate) fn register_secret(secret: &str) {
     if secret.is_empty() {
         return;
