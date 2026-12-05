@@ -1,4 +1,4 @@
-import { AppError, call } from "./invoke";
+import { AppError, call, log } from "./invoke";
 
 // shortcut: 폰트 크기 한계를 여기 둠, limits.json 에 바이트 한계가 생기면 그쪽으로 옮긴다.
 const FONT_MAX_MB = 30;
@@ -18,6 +18,8 @@ export const list = (): Promise<FontFamily[]> => call<FontFamily[]>("fonts_list"
 /** TTF/OTF 업로드. 30MB 초과는 백엔드를 부르지 않고 E_FILE_SIZE 로 거부한다. */
 export async function upload(file: File, overwrite = false): Promise<FontUploadResult> {
   if (file.size > FONT_MAX_MB * 1024 * 1024) {
+    // 사전 입력 거부는 백엔드 로그가 없으므로 여기서 INFO 한 줄(D6-1). 파일 이름은 찍지 않는다.
+    log.info("fonts_upload E_FILE_SIZE");
     throw new AppError("E_FILE_SIZE", "fonts_upload E_FILE_SIZE", { file: file.name, limit: String(FONT_MAX_MB) });
   }
   const body = new Uint8Array(await file.arrayBuffer());

@@ -1,6 +1,6 @@
 import { call } from "./invoke";
 
-export { AppError, call } from "./invoke";
+export { AppError, call, log, toAppError } from "./invoke";
 export { assetUrl, type AssetArea } from "./assets";
 export * as update from "./update";
 export * as smoke from "./smoke";
