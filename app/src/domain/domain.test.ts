@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import basic from "../../shared/fixtures/design/v1/basic.json";
 import { limits, type Design, type Element } from ".";
 
-// Rust validate 가 읽는 키 — app/src-tauri/crates/core/src/validate.rs `struct Limits` 필드(serde camelCase).
+// Rust 가 읽는 키 — app/src-tauri/crates/core/src/validate.rs `struct Limits`·validate_design.rs `struct DesignLimits` 필드(serde camelCase).
 // Rust 쪽 필드를 바꾸면 여기도 함께 바꾼다.
 const RUST_LIMIT_KEYS = [
   "presetNameMinChars",
@@ -24,6 +24,17 @@ const RUST_LIMIT_KEYS = [
   "requiredTextMaxChars",
   "safeMarginMaxPercentOfSide",
   "pdfPageMaxMm",
+  "elementsMax",
+  "elementPosMinPx",
+  "elementPosMaxPx",
+  "elementSizeMinPx",
+  "elementSizeMaxPx",
+  "elementRotationMinDeg",
+  "elementRotationMaxDeg",
+  "textSizeMinPx",
+  "textSizeMaxPx",
+  "textMaxChars",
+  "pathDMaxChars",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

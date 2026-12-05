@@ -1,0 +1,18 @@
+{
+  "canvas": { "w": 1000, "h": 1000 },
+  "safeMargin": { "top": 50, "bottom": 50, "left": 200, "right": 200 },
+  "cases": [
+    { "name": "안쪽 사각형에 꼭 맞음", "x": 200, "y": 50, "w": 600, "h": 900, "rotation": 0, "violates": false },
+    { "name": "왼쪽 1px 침범", "x": 199, "y": 100, "w": 100, "h": 100, "rotation": 0, "violates": true },
+    { "name": "오른쪽 1px 침범", "x": 701, "y": 100, "w": 100, "h": 100, "rotation": 0, "violates": true },
+    { "name": "위 1px 침범", "x": 300, "y": 49, "w": 100, "h": 100, "rotation": 0, "violates": true },
+    { "name": "아래 1px 침범", "x": 300, "y": 851, "w": 100, "h": 100, "rotation": 0, "violates": true },
+    { "name": "180도 회전해도 꼭 맞음", "x": 200, "y": 50, "w": 600, "h": 900, "rotation": 180, "violates": false },
+    { "name": "가로로 넘치는 상자를 90도 세우면 안쪽", "x": 100, "y": 450, "w": 800, "h": 100, "rotation": 90, "violates": false },
+    { "name": "안쪽 세로 상자를 90도 눕히면 침범", "x": 450, "y": 100, "w": 100, "h": 800, "rotation": 90, "violates": true },
+    { "name": "왼쪽 변에 붙은 정사각형 45도 회전", "x": 200, "y": 450, "w": 100, "h": 100, "rotation": 45, "violates": true },
+    { "name": "가운데 정사각형 45도 회전", "x": 450, "y": 450, "w": 100, "h": 100, "rotation": 45, "violates": false },
+    { "name": "캔버스 밖", "x": -500, "y": -500, "w": 100, "h": 100, "rotation": 0, "violates": true },
+    { "name": "배경 요소는 캔버스를 덮어도 제외", "role": "background", "x": 0, "y": 0, "w": 1000, "h": 1000, "rotation": 0, "violates": false }
+  ]
+}

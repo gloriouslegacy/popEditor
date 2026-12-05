@@ -6,8 +6,11 @@ pub mod filename;
 pub mod migrate;
 mod preset;
 mod project;
+mod refit;
 mod template;
 mod validate;
+mod validate_design;
+mod warnings;
 
 pub use design::{
     Align, Canvas, Design, Element, ElementKind, Fit, FontRef, Geom, ImageProps, Role, ShapeProps,
@@ -18,11 +21,14 @@ pub use preset::{
     RequiredTextPlacement, SafeMargin,
 };
 pub use project::{normalize_project, AssetInfo, ProjectMeta};
+pub use refit::refit;
 pub use template::{normalize_template, Template};
 pub use validate::{
     preset_warnings, validate_file_safe_name, validate_preset, validate_preset_name_unique,
     Invalid, InvalidKind, Warning,
 };
+pub use validate_design::validate_design;
+pub use warnings::{design_warnings, DesignWarning};
 
 /// TS 타입 생성(design-format.md F1). 생성물이 커밋본과 다르면 다시 쓰고 실패한다 —
 /// 로컬에서는 갱신본을 커밋하면 되고, CI 에서는 낡은 생성물이 커밋된 것을 잡는다.
@@ -77,6 +83,7 @@ mod ts_gen {
         sync::<Template>(s);
         sync::<ProjectMeta>(s);
         sync::<AssetInfo>(s);
+        sync::<DesignWarning>(s);
         assert!(
             stale.is_empty(),
             "TS 생성물을 갱신했다 — 커밋하라: {stale:?}"
