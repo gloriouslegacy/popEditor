@@ -98,7 +98,7 @@ fn margin_kind(margin: u32, side: u32, percent: u32) -> Option<InvalidKind> {
     (u64::from(margin) * 100 > u64::from(side) * u64::from(percent)).then_some(InvalidKind::Range)
 }
 
-fn is_hex_color(s: &str) -> bool {
+pub(crate) fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s.bytes().skip(1).all(|b| b.is_ascii_hexdigit())
 }
 

@@ -17,5 +17,16 @@
   "requiredTextMinChars": 1,
   "requiredTextMaxChars": 100,
   "safeMarginMaxPercentOfSide": 50,
-  "pdfPageMaxMm": 5080
+  "pdfPageMaxMm": 5080,
+  "elementsMax": 500,
+  "elementPosMinPx": -16384,
+  "elementPosMaxPx": 32768,
+  "elementSizeMinPx": 1,
+  "elementSizeMaxPx": 32768,
+  "elementRotationMinDeg": 0,
+  "elementRotationMaxDeg": 360,
+  "textSizeMinPx": 1,
+  "textSizeMaxPx": 2000,
+  "textMaxChars": 500,
+  "pathDMaxChars": 10000
 }
