@@ -20,6 +20,9 @@ export default defineConfig(
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
   { files: ["**/*.{ts,tsx}"], rules: restrict() },
+  // D6-1: 빈 catch 금지, 화면 로그는 ipc 의 log 헬퍼로만(테스트 판정은 vitest 기본 include 패턴).
+  { rules: { "no-empty": "error" } },
+  { ignores: ["**/*.{test,spec}.?(c|m)[jt]s?(x)"], rules: { "no-console": "error" } },
   { files: ["src/{features,shell}/**/*.{ts,tsx}"], rules: restrict(TAURI) },
   {
     // shortcut: features/<x>/ 바로 아래 파일만 형제 feature 내부 상대 경로(../y/z)를 잡는다, feature 안 하위 폴더가 생기면 다시 본다.
