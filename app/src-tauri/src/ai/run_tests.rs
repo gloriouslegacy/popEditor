@@ -182,6 +182,69 @@ fn api_key_payload_sets_key_env_only_and_copies_attachments() {
 }
 
 #[test]
+fn level_is_info_only_for_cancelled() {
+    use log::Level::{Error, Info};
+    use RunErrorKind as K;
+    let rows = [
+        (Cause::NoProvider, Error),
+        (Cause::Missing, Error),
+        (Cause::Timeout, Error),
+        (Cause::Cancelled, Info),
+        (Cause::Keystore, Error),
+        (Cause::Cli(K::Limit), Error),
+        (Cause::Cli(K::Login), Error),
+        (Cause::Cli(K::Key), Error),
+        (Cause::Cli(K::Cli { detail: None }), Error),
+        (Cause::Cli(K::BadEnvelope), Error),
+    ];
+    for (cause, want) in rows {
+        let e = RunError {
+            provider: "",
+            cause: cause.clone(),
+            why: None,
+        };
+        assert_eq!(e.level(), want, "{cause:?}");
+    }
+}
+
+const STDOUT: &str = "STDOUT-MARKER-run-7c1e";
+
+/// why 는 봉투 사유·io 단계·키 저장소 원인을 싣고, 키·프롬프트·CLI 출력 원문은 싣지 않는다.
+#[test]
+fn why_carries_cause_without_raw_text() {
+    let Some(dir) = write("why", "claude", &ok(STDOUT)) else {
+        return;
+    };
+    let dirs = [dir.to_path_buf()];
+    let locate = |cmd: &str| discover::find(cmd, None, &dirs);
+    let broken = |_: &str| Err(AppError::new(ErrorCode::Keystore, &[]).with_cause("os_code=1312"));
+    let keystore = run_with(&input("claude", AuthKind::ApiKey), &locate, &broken);
+    let bad = go(&dir, &input("claude", AuthKind::Account), Some(KEY));
+    let no_key = go(&dir, &input("claude", AuthKind::ApiKey), None);
+    let mut req = input("claude", AuthKind::Account);
+    req.attachments = vec![Attachment {
+        source: dir.join("absent.png"),
+        ext: ImageExt::Png,
+    }];
+    let io = go(&dir, &req, None);
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let rows = [
+        (keystore, ErrorCode::Keystore, "os_code=1312"),
+        (bad, ErrorCode::BadResponse, "envelope"),
+        (no_key, ErrorCode::Key, "no stored key"),
+        (io, ErrorCode::Cli, "work dir prepare"),
+    ];
+    for (got, code, part) in rows {
+        let e = got.expect_err("must fail");
+        let why = e.why.clone().unwrap_or_default();
+        assert_eq!(e.cause.code(), code, "{why}");
+        assert_eq!(e.level(), log::Level::Error, "{why}");
+        assert!(why.contains(part), "{why}");
+        assert!(!why.contains(KEY) && !why.contains(PROMPT) && !why.contains(STDOUT));
+    }
+}
+
+#[test]
 fn image_ext_allow_list_normalizes_and_rejects_others() {
     let good = ["png", "JPEG", "Jpg", "svg"].map(ImageExt::parse);
     let bad = ["gif", "-png", "", "png "].map(ImageExt::parse);
