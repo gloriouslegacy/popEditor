@@ -2,7 +2,8 @@ import { call } from "./invoke";
 
 export type AuthMode = "account" | "apiKey";
 
-/** 백엔드 `ProviderRowDto`(제공자 한 행). 키는 끝 4자리만 — 키 없음 null, 4자 이하 키는 빈 문자열. */
+/** 백엔드 `ProviderRowDto`(제공자 한 행). 키는 끝 4자리만 — 키 없음 null, 4자 이하 키는 빈 문자열.
+ * keySupported false = 그 제공자는 API 키 방식을 고를 수 없음(키 환경변수 모름). */
 export type ProviderRowDto = {
   id: string;
   displayName: string;
@@ -11,6 +12,7 @@ export type ProviderRowDto = {
   plan: "free" | "paid" | "unknown";
   imageInput: boolean;
   auth: AuthMode;
+  keySupported: boolean;
   keyLast4: string | null;
   dot: "green" | "yellow" | "red" | "gray";
 };

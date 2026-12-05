@@ -26,6 +26,7 @@ const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => 
   plan: "paid",
   imageInput: true,
   auth: "account",
+  keySupported: true,
   keyLast4: null,
   dot: "green",
   ...over,

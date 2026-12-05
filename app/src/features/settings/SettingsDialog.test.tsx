@@ -27,6 +27,7 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   plan: "paid",
   imageInput: true,
   auth: "account",
+  keySupported: true,
   keyLast4: null,
   dot: "green",
   ...over,
@@ -37,7 +38,7 @@ const EXAMPLE: AiOverview = {
   rows: [
     row("claude", "Claude", { login: "expired", plan: "unknown", dot: "red" }),
     row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", dot: "gray" }),
-    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, dot: "yellow" }),
+    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false, dot: "yellow" }),
   ],
   order: ["claude", "codex", "agy"],
   badge: "provider",
@@ -119,6 +120,7 @@ describe("SettingsDialog 표시", () => {
     await open(EXAMPLE);
     expect(screen.queryByTestId("key_agy")).not.toBeInTheDocument();
     expect(within(rowOf("Gemini/Antigravity")).getByText(format("L_AI_KEY_UNSUPPORTED"))).toBeInTheDocument();
+    expect(within(screen.getByTestId("auth_agy")).getByRole("option", { name: "API 키" })).toBeDisabled();
   });
 
   it("상태를 받기 전 → 확인 중, busy 동안 다시 확인 비활성", async () => {
