@@ -1,0 +1,5 @@
+{
+  "env": {
+    "FABLE_REQUIRE_FOLDER_MD": "1"
+  }
+}
