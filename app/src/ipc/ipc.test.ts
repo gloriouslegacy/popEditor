@@ -1,18 +1,79 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
-import { error as logError } from "@tauri-apps/plugin-log";
+import { error as logError, info as logInfo, warn as logWarn } from "@tauri-apps/plugin-log";
 import type { Preset } from "../domain";
-import { AppError, app, assetUrl, fonts, presets, settings, smoke, update } from "./index";
+import { AppError, app, assetUrl, fonts, log, presets, settings, smoke, toAppError, update } from "./index";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
+vi.mock("@tauri-apps/plugin-log", () => ({
+  error: vi.fn(() => Promise.resolve()),
+  warn: vi.fn(() => Promise.resolve()),
+  info: vi.fn(() => Promise.resolve()),
+}));
 
 const invokeMock = vi.mocked(invoke);
 const logMock = vi.mocked(logError);
+const warnMock = vi.mocked(logWarn);
+const infoMock = vi.mocked(logInfo);
 
 beforeEach(() => {
   invokeMock.mockReset();
   logMock.mockClear();
+  warnMock.mockClear();
+  infoMock.mockClear();
+});
+
+describe("log", () => {
+  it.each([
+    ["error", logMock],
+    ["warn", warnMock],
+    ["info", infoMock],
+  ] as const)("log.%s 는 같은 레벨 플러그인 함수로 한 줄만 보낸다", (level, mock) => {
+    log[level]("presets_list E_IPC");
+    expect(mock).toHaveBeenCalledExactlyOnceWith("presets_list E_IPC");
+    expect(logMock.mock.calls.length + warnMock.mock.calls.length + infoMock.mock.calls.length).toBe(1);
+  });
+
+  it.each([
+    ["error", logMock],
+    ["warn", warnMock],
+    ["info", infoMock],
+  ] as const)("log.%s 는 플러그인 실패를 삼키고 던지지 않는다", (level, mock) => {
+    const failure = Promise.reject(new Error("log down"));
+    const handled = vi.spyOn(failure, "catch");
+    mock.mockReturnValueOnce(failure);
+    expect(() => log[level]("x")).not.toThrow();
+    expect(handled).toHaveBeenCalledOnce();
+  });
+});
+
+describe("toAppError", () => {
+  it("AppError 는 그대로 돌려준다", () => {
+    const err = new AppError("E_DUP_NAME", "presets_save E_DUP_NAME", { name: "a" });
+    expect(toAppError(err, "presets")).toBe(err);
+  });
+
+  it("백엔드 형태는 같은 code·message·params 로 감싸고 원래 값은 cause", () => {
+    const raw = { code: "E_FILE_TYPE", message: "문구", params: { file: "a.woff" } };
+    const err = toAppError(raw, "fonts_upload");
+    expect(err).toBeInstanceOf(AppError);
+    expect(err).toMatchObject({ code: "E_FILE_TYPE", message: "문구", params: { file: "a.woff" }, cause: raw });
+  });
+
+  it.each([new TypeError("boom"), "command x not found", { code: 1 }, null, undefined])(
+    "AppError 형태가 아닌 %o 는 E_IPC({cmd}) 이고 원래 값은 cause",
+    (raw) => {
+      const err = toAppError(raw, "settings");
+      expect(err).toBeInstanceOf(AppError);
+      expect(err).toMatchObject({ code: "E_IPC", message: "settings E_IPC", params: { cmd: "settings" } });
+      expect(err.cause).toBe(raw);
+    },
+  );
+
+  it("로그를 남기지 않는다", () => {
+    toAppError("x", "settings");
+    expect(logMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("update.check", () => {
@@ -36,14 +97,16 @@ describe("update.install", () => {
     expect(logMock).not.toHaveBeenCalled();
   });
 
-  it.each(["E_UPDATE_VERIFY", "E_UPDATE_DOWNLOAD"])("%s reject 를 AppError 로 던지고 명령·코드를 로그로 남긴다", async (code) => {
+  it.each(["E_UPDATE_VERIFY", "E_UPDATE_DOWNLOAD"])("%s reject 를 AppError 로 던지고 다시 로그하지 않는다(백엔드가 남김)", async (code) => {
     const rejected = { code, message: "문구", params: { k: "v" } };
     invokeMock.mockRejectedValueOnce(rejected);
     const err = await update.install().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err).toBeInstanceOf(Error);
     expect(err).toMatchObject({ code, message: "문구", params: { k: "v" }, cause: rejected });
-    expect(logMock).toHaveBeenCalledExactlyOnceWith(`update_install ${code}`);
+    expect(logMock).not.toHaveBeenCalled();
+    expect(warnMock).not.toHaveBeenCalled();
+    expect(infoMock).not.toHaveBeenCalled();
   });
 
   it("params 가 없는 reject 는 빈 params 로 감싼다", async () => {
@@ -66,8 +129,8 @@ describe("update.install", () => {
     const logFailure = Promise.reject(new Error("log down"));
     const handled = vi.spyOn(logFailure, "catch");
     logMock.mockReturnValueOnce(logFailure);
-    invokeMock.mockRejectedValueOnce({ code: "E_UPDATE_DOWNLOAD", message: "문구" });
-    await expect(update.install()).rejects.toMatchObject({ code: "E_UPDATE_DOWNLOAD" });
+    invokeMock.mockRejectedValueOnce("command update_install not found");
+    await expect(update.install()).rejects.toMatchObject({ code: "E_IPC" });
     expect(handled).toHaveBeenCalledOnce();
   });
 });
@@ -139,12 +202,16 @@ describe("fonts.upload", () => {
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({ code: "E_FILE_SIZE", params: { file: "큰 폰트.ttf", limit: "30" } });
     expect(invokeMock).not.toHaveBeenCalled();
+    expect(infoMock).toHaveBeenCalledExactlyOnceWith("fonts_upload E_FILE_SIZE");
+    expect(logMock).not.toHaveBeenCalled();
+    expect(JSON.stringify(infoMock.mock.calls)).not.toContain("큰 폰트");
   });
 
-  it("T11.3 백엔드 E_FILE_TYPE reject 를 AppError 로 전달하고 로그를 남긴다", async () => {
+  it("T11.3 백엔드 E_FILE_TYPE reject 를 AppError 로 전달하고 다시 로그하지 않는다", async () => {
     invokeMock.mockRejectedValueOnce({ code: "E_FILE_TYPE", message: "문구", params: { file: "a.woff" } });
     await expect(fonts.upload(new File([], "a.woff"))).rejects.toMatchObject({ code: "E_FILE_TYPE", params: { file: "a.woff" } });
-    expect(logMock).toHaveBeenCalledExactlyOnceWith("fonts_upload E_FILE_TYPE");
+    expect(logMock).not.toHaveBeenCalled();
+    expect(infoMock).not.toHaveBeenCalled();
   });
 });
 
@@ -155,10 +222,10 @@ describe("fonts.remove", () => {
     expect(invokeMock).toHaveBeenCalledWith("fonts_delete", { family: "BrandSans", weight: 700 }, undefined);
   });
 
-  it("E_READONLY reject 를 전달한다", async () => {
+  it("E_READONLY reject 를 전달하고 다시 로그하지 않는다", async () => {
     invokeMock.mockRejectedValueOnce({ code: "E_READONLY", message: "문구" });
     await expect(fonts.remove("Pretendard", 400)).rejects.toMatchObject({ code: "E_READONLY" });
-    expect(logMock).toHaveBeenCalledExactlyOnceWith("fonts_delete E_READONLY");
+    expect(logMock).not.toHaveBeenCalled();
   });
 });
 
@@ -179,10 +246,10 @@ describe("presets", () => {
     expect(invokeMock).toHaveBeenCalledWith(cmd, args, undefined);
   });
 
-  it("T3.3 E_DUP_NAME reject 를 AppError 로 전달하고 로그를 남긴다", async () => {
+  it("T3.3 E_DUP_NAME reject 를 AppError 로 전달하고 다시 로그하지 않는다", async () => {
     invokeMock.mockRejectedValueOnce({ code: "E_DUP_NAME", message: "문구", params: { name: "본관 1F 세로" } });
     await expect(presets.save(preset)).rejects.toMatchObject({ code: "E_DUP_NAME", params: { name: "본관 1F 세로" } });
-    expect(logMock).toHaveBeenCalledExactlyOnceWith("presets_save E_DUP_NAME");
+    expect(logMock).not.toHaveBeenCalled();
   });
 
   it("addLogo 는 바이트 본문과 인코딩된 파일 이름(한글·공백) 헤더를 넘긴다", async () => {
@@ -203,6 +270,8 @@ describe("presets", () => {
       params: { file: "logo.svg", limit: "10" },
     });
     expect(invokeMock).not.toHaveBeenCalled();
+    expect(infoMock).toHaveBeenCalledExactlyOnceWith("presets_add_logo E_FILE_SIZE");
+    expect(logMock).not.toHaveBeenCalled();
   });
 
   it("addLogo 명령이 없으면 AppError(E_IPC) 로 던진다", async () => {
@@ -231,14 +300,14 @@ describe("settings", () => {
   });
 
   it.each([
-    [{ code: "E_KEYSTORE", message: "settings_save_key E_KEYSTORE", params: { provider: "claude" } }, "E_KEYSTORE"],
-    ["command settings_save_key not found", "E_IPC"],
-  ])("saveKey 실패 %o 는 명령·코드만 로그로 남기고 로그·오류에 키가 없다", async (rejected, code) => {
+    [{ code: "E_KEYSTORE", message: "settings_save_key E_KEYSTORE", params: { provider: "claude" } }, "E_KEYSTORE", []],
+    ["command settings_save_key not found", "E_IPC", [["settings_save_key E_IPC"]]],
+  ])("saveKey 실패 %o 는 E_IPC 만 명령·코드로 로그하고 로그·오류에 키가 없다", async (rejected, code, logged) => {
     invokeMock.mockRejectedValueOnce(rejected);
     const err = await settings.saveKey("claude", KEY).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppError);
     expect(err).toMatchObject({ code });
-    expect(logMock).toHaveBeenCalledExactlyOnceWith(`settings_save_key ${code}`);
+    expect(logMock.mock.calls).toEqual(logged);
     expect(JSON.stringify(logMock.mock.calls)).not.toContain(KEY);
     const { message, params } = err as AppError;
     expect(JSON.stringify({ message, params })).not.toContain(KEY);
