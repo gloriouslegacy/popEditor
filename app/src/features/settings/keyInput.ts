@@ -7,7 +7,8 @@ const FORBIDDEN = /[\s\p{Cc}]/u;
 export type KeyError = { code: "E_FORMAT"; params: Record<string, string> };
 
 /**
- * 키 즉시 검증(F2): 코드 포인트 1~512, 공백·제어 문자 불가 — 백엔드 keys::validate 와 같은 규칙(백엔드가 최종).
+ * 키 즉시 검증(F2): 코드 포인트 1~512, 공백·제어 문자 불가 — 백엔드 keys::validate 와 거의 같은 규칙.
+ * U+FEFF 등 일부 문자는 화면이 백엔드보다 약간 더 엄격하다(백엔드가 최종).
  * 오류 params 는 백엔드와 같은 field·example 뿐이고 키 원문은 담지 않는다.
  */
 export function validateKey(s: string): KeyError | null {
