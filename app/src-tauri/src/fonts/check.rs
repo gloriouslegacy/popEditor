@@ -44,14 +44,10 @@ fn check_file(name: &str, bytes: &[u8]) -> Result<String, AppError> {
 pub(super) fn font(name: &str, bytes: &[u8]) -> Result<(String, FontInfo), AppError> {
     let ext = check_file(name, bytes)?;
     let broken = || AppError::new(ErrorCode::FileBroken, &[("file", name)]);
-    let mut info = font_info(bytes).map_err(|e| {
-        log::debug!(target: "fonts", "upload parse failed name={name:?} err={e}");
-        broken()
-    })?;
+    let mut info = font_info(bytes).map_err(|e| broken().with_cause(format!("parse: {e}")))?;
     info.family = info.family.trim().to_owned();
     if !valid_family(&info.family) {
-        log::debug!(target: "fonts", "upload family rejected name={name:?} family={:?}", info.family);
-        return Err(broken());
+        return Err(broken().with_cause(format!("family={:?}", info.family)));
     }
     if is_builtin_family(&info.family) {
         return Err(AppError::new(ErrorCode::ReadOnly, &[]));
@@ -134,7 +130,10 @@ pub(super) mod tests {
         let broken = Err(AppError::new(ErrorCode::FileBroken, &[("file", "x.otf")]));
         assert_eq!(font("x.otf", &a[..64]).map(|_| ()), broken);
         let junk = [b"OTTO".as_slice(), &[0u8; 100]].concat();
-        assert_eq!(font("x.otf", &junk).map(|_| ()), broken);
+        let err = font("x.otf", &junk).map(|_| ()).expect_err("junk");
+        assert_eq!(Err(err.clone()), broken);
+        assert_eq!(err.level(), log::Level::Info, "upload input, not a fault");
+        assert!(err.cause().is_some_and(|c| c.starts_with("parse:")));
     }
 
     #[test]
@@ -150,6 +149,8 @@ pub(super) mod tests {
         assert_eq!(font_info(&bell).expect("parses").family, "BrandSans\u{7}");
         let broken = Err(AppError::new(ErrorCode::FileBroken, &[("file", "b.otf")]));
         assert_eq!(font("b.otf", &bell).map(|_| ()), broken);
+        let err = font("b.otf", &bell).expect_err("bell");
+        assert_eq!(err.cause(), Some(r#"family="BrandSans\u{7}""#));
     }
 
     #[test]

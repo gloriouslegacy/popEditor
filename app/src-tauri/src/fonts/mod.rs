@@ -97,16 +97,20 @@ pub(crate) async fn fonts_upload(
     request: Request<'_>,
 ) -> Result<UploadOutcome, AppError> {
     let started = Instant::now();
-    let (name, overwrite, bytes) = upload_args(request.headers(), request.body())
-        .inspect_err(|e| log::warn!(target: "fonts", "upload bad request err={e}"))?;
-    let result = store.upload(&name, bytes, overwrite);
-    let (size, ms) = (bytes.len(), started.elapsed().as_millis());
+    // 인자 거부면 비어 있음(오류 params 에 정리한 파일 이름이 들어 있다).
+    let mut ctx = String::new();
+    let result =
+        upload_args(request.headers(), request.body()).and_then(|(name, overwrite, bytes)| {
+            ctx = format!(" bytes={} overwrite={overwrite} name={name:?}", bytes.len());
+            store.upload(&name, bytes, overwrite)
+        });
+    let ms = started.elapsed().as_millis();
     match &result {
         Ok(o) => {
-            log::info!(target: "fonts", "upload result={} family={:?} weight={} bytes={size} overwrite={overwrite} name={name:?} ms={ms}", o.status, o.family, o.weight)
+            log::info!(target: "fonts", "upload result={} family={:?} weight={}{ctx} ms={ms}", o.status, o.family, o.weight)
         }
         Err(e) => {
-            log::info!(target: "fonts", "upload rejected err={e} bytes={size} name={name:?} ms={ms}")
+            log::log!(target: "fonts", e.level(), "upload result=rejected{ctx} {} ms={ms}", e.for_log())
         }
     }
     result
@@ -127,7 +131,7 @@ pub(crate) fn fonts_delete(
             log::info!(target: "fonts", "delete result={} family={family:?} weight={weight} ms={ms}", if *found { "deleted" } else { "absent" })
         }
         Err(e) => {
-            log::info!(target: "fonts", "delete rejected err={e} family={family:?} weight={weight} ms={ms}")
+            log::log!(target: "fonts", e.level(), "delete result=rejected family={family:?} weight={weight} {} ms={ms}", e.for_log())
         }
     }
     result.map(|_| ())

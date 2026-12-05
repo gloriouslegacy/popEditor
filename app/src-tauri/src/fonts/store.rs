@@ -222,8 +222,8 @@ impl FontStore {
             let result =
                 fs::create_dir_all(&dir).and_then(|()| storage::write_atomic(&path, bytes));
             result.map_err(|e| {
-                log::error!(target: "fonts", "index write failed path=fonts/{file} kind={:?} err={e}", e.kind());
                 AppError::new(ErrorCode::Save, &[("path", &format!("fonts/{file}"))])
+                    .with_cause(format_args!("index write kind={:?} err={e}", e.kind()))
             })
         };
         let mut corrupt = self.corrupt.lock().unwrap_or_else(PoisonError::into_inner);
@@ -459,6 +459,8 @@ pub(super) mod tests {
         let err = store.upload("a.otf", &a, false).expect_err("index blocked");
         let path = format!("fonts/{INDEX_FILE}");
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &path)]));
+        assert_eq!(err.level(), log::Level::Error);
+        assert!(err.cause().is_some_and(|c| c.starts_with("index write")));
         let abs = tmp.0.display().to_string();
         assert!(!format!("{err:?}").contains(&abs), "absolute path");
         assert!(store.entries().is_empty());
