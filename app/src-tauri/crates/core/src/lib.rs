@@ -5,6 +5,8 @@ mod design;
 pub mod filename;
 pub mod migrate;
 mod preset;
+mod project;
+mod template;
 mod validate;
 
 pub use design::{
@@ -15,6 +17,8 @@ pub use preset::{
     copy_name, normalize_preset, Brand, ColorSpace, Grid, LogoAnchor, OutputFormat, Preset,
     RequiredTextPlacement, SafeMargin,
 };
+pub use project::{normalize_project, AssetInfo, ProjectMeta};
+pub use template::{normalize_template, Template};
 pub use validate::{
     preset_warnings, validate_file_safe_name, validate_preset, validate_preset_name_unique,
     Invalid, InvalidKind, Warning,
@@ -70,6 +74,9 @@ mod ts_gen {
         sync::<RequiredTextPlacement>(s);
         sync::<SafeMargin>(s);
         sync::<LogoAnchor>(s);
+        sync::<Template>(s);
+        sync::<ProjectMeta>(s);
+        sync::<AssetInfo>(s);
         assert!(
             stale.is_empty(),
             "TS 생성물을 갱신했다 — 커밋하라: {stale:?}"

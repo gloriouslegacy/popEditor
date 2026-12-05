@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "id": "1111222233334444",
+  "name": "새 프로젝트",
+  "createdAt": "2026-12-05T11:00:00+09:00",
+  "updatedAt": "2026-12-05T11:00:00+09:00",
+  "presetSourceId": "fedcba9876543210",
+  "preset": {
+    "v": 1, "id": "fedcba9876543210", "name": "본관 1F 세로", "w": 1080, "h": 1920,
+    "grid": { "cols": 1, "rows": 1 }, "outputs": ["png"], "dpi": 72,
+    "colorSpace": "srgb", "fileNamePattern": "{project}_{preset}_{n}",
+    "brand": {
+      "logos": [], "colors": [],
+      "titleFont": { "family": "Pretendard", "weight": 700 },
+      "bodyFont": { "family": "Pretendard", "weight": 400 },
+      "requiredTexts": [], "requiredTextPlacement": "bottomMargin"
+    },
+    "safeMargin": { "top": 0, "bottom": 0, "left": 0, "right": 0 },
+    "logoAnchor": "none"
+  },
+  "assets": {},
+  "attachments": []
+}

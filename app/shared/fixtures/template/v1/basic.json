@@ -1,0 +1,38 @@
+{
+  "v": 1,
+  "id": "a0b1c2d3e4f50617",
+  "name": "봄세일 세로 v2",
+  "design": {
+    "v": 1,
+    "canvas": { "w": 1080, "h": 1920, "background": "#FFFFFF" },
+    "elements": [
+      {
+        "id": "0f1e2d3c", "kind": "image", "role": "product",
+        "x": 0, "y": 0, "w": 1080, "h": 1080, "rotation": 0.0,
+        "src": null, "fit": "cover"
+      },
+      {
+        "id": "4b5a6978", "kind": "image", "role": "logo",
+        "x": 40, "y": 40, "w": 200, "h": 80, "rotation": 0.0,
+        "src": null, "fit": "contain"
+      },
+      {
+        "id": "a1b2c3d4", "kind": "text", "role": "title",
+        "x": 90, "y": 1200, "w": 900, "h": 120, "rotation": 0.0,
+        "text": "제목", "font": { "family": "Pretendard", "weight": 700 },
+        "size": 96, "color": "#111111", "align": "center", "lineHeight": 1.25
+      },
+      {
+        "id": "c0ffee01", "kind": "text", "role": "price",
+        "x": 90, "y": 1400, "w": 900, "h": 100, "rotation": 0.0,
+        "text": "가격", "font": { "family": "Pretendard", "weight": 400 },
+        "size": 64, "color": "#E60012", "align": "center", "lineHeight": 1.25
+      },
+      {
+        "id": "deadbeef", "kind": "shape", "role": "background", "geom": "rect",
+        "x": 0, "y": 1700, "w": 1080, "h": 220, "rotation": 0.0,
+        "fill": "#E60012", "stroke": null, "radius": 0
+      }
+    ]
+  }
+}

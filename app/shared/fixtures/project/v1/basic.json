@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "0123456789abcdef",
+  "name": "봄 시즌 세일 전단",
+  "createdAt": "2026-12-05T10:00:00+09:00",
+  "updatedAt": "2026-12-05T10:05:30+09:00",
+  "presetSourceId": "fedcba9876543210",
+  "preset": {
+    "v": 1, "id": "fedcba9876543210", "name": "본관 1F 세로", "w": 1080, "h": 1920,
+    "grid": { "cols": 1, "rows": 1 }, "outputs": ["png", "pdf"], "dpi": 72,
+    "colorSpace": "srgb", "fileNamePattern": "{project}_{preset}_{n}",
+    "brand": {
+      "logos": ["2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae.svg"],
+      "colors": ["#E60012"],
+      "titleFont": { "family": "Pretendard", "weight": 700 },
+      "bodyFont": { "family": "Pretendard", "weight": 400 },
+      "requiredTexts": ["행사 기간 내 한정"], "requiredTextPlacement": "bottomMargin"
+    },
+    "safeMargin": { "top": 40, "bottom": 40, "left": 40, "right": 40 },
+    "logoAnchor": "tl"
+  },
+  "templateId": "a0b1c2d3e4f50617",
+  "lastProvider": "claude",
+  "assets": {
+    "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae.svg": {
+      "name": "logo.svg", "mime": "image/svg+xml", "w": 200, "h": 80
+    },
+    "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png": {
+      "name": "상품 사진.png", "mime": "image/png", "w": 1200, "h": 1200
+    }
+  },
+  "attachments": ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png"]
+}
