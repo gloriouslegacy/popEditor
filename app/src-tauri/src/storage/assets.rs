@@ -48,9 +48,9 @@ pub(crate) fn put_asset(dir: &Path, bytes: &[u8], ext: &str) -> Result<AssetKey,
         .map(|b| format!("{b:02x}"))
         .collect();
     let Some(key) = AssetKey::parse(&format!("{hash}.{ext}")) else {
-        return Err(save_error(dir, None)
-            .with_cause(format_args!("asset ext rejected ext={ext:?}"))
-            .fault());
+        return Err(
+            save_error(dir, None).with_cause(format_args!("asset ext rejected ext={ext:?}"))
+        );
     };
     let path = asset_path(dir, &key);
     let result = fs::create_dir_all(dir).and_then(|()| {

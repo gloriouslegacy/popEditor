@@ -36,8 +36,8 @@ pub(crate) fn init<R: Runtime>(
         Some(dir) => dir,
         None => app.path().app_data_dir().map_err(|e| {
             let id = &app.config().identifier;
-            log::error!(target: "storage", "data dir resolve failed identifier={id} err={e}");
             data_dir_error(Path::new(id))
+                .with_cause(format_args!("data dir resolve identifier={id} err={e}"))
         })?,
     };
     ensure_data_dir(&dir)?;
@@ -58,10 +58,8 @@ fn ensure_data_dir(dir: &Path) -> Result<(), AppError> {
             log::debug!(target: "storage", "data dir ready path={}", dir.display());
             Ok(())
         }
-        Err(e) => {
-            log::error!(target: "storage", "data dir create failed path={} kind={:?} err={e}", dir.display(), e.kind());
-            Err(data_dir_error(dir))
-        }
+        Err(e) => Err(data_dir_error(dir)
+            .with_cause(format_args!("data dir create kind={:?} err={e}", e.kind()))),
     }
 }
 
@@ -157,6 +155,9 @@ mod tests {
         let err = ensure_data_dir(&dir).expect_err("must fail");
         let path = dir.display().to_string();
         assert_eq!(err, AppError::new(ErrorCode::DataDir, &[("path", &path)]));
+        assert!(err
+            .cause()
+            .is_some_and(|c| c.starts_with("data dir create kind=")));
         assert_eq!(
             err.to_string(),
             format!("E_DATA_DIR: {path}를 만들 수 없습니다")
