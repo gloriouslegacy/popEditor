@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, presets } from "../../ipc";
+import { AppError, log, presets } from "../../ipc";
 import { PresetsScreen } from "./index";
 import { newPreset } from "./presetDraft";
 
@@ -74,13 +74,31 @@ describe("PresetsScreen 목록", () => {
     expect(screen.queryByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).not.toBeInTheDocument();
   });
 
-  it("AppError 가 아닌 예외도 E_IPC 문구로 보이고 원래 값은 콘솔에 남긴다", async () => {
-    const boom = new TypeError("boom");
-    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    listMock.mockRejectedValue(boom);
+  it("AppError 가 아닌 예외도 E_IPC 문구로 보이고 앱 로그에 ERROR 한 줄 남긴다", async () => {
+    const errSpy = vi.spyOn(log, "error").mockImplementation(() => {});
+    listMock.mockRejectedValue(new TypeError("boom"));
     renderScreen();
     expect(await screen.findByRole("alert")).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (presets)");
-    expect(errSpy).toHaveBeenCalledWith(boom);
+    expect(errSpy).toHaveBeenCalledExactlyOnceWith("presets E_IPC");
+    errSpy.mockRestore();
+  });
+
+  it("백엔드 AppError 는 화면에서 다시 로그하지 않는다", async () => {
+    const errSpy = vi.spyOn(log, "error").mockImplementation(() => {});
+    listMock.mockRejectedValue(new AppError("E_SAVE", "presets_list E_SAVE", {}));
+    renderScreen();
+    await screen.findByRole("alert");
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
+  it("presets_get 이 null 이면 E_IPC 문구로 보이고 앱 로그에 ERROR 한 줄만 남긴다", async () => {
+    const errSpy = vi.spyOn(log, "error").mockImplementation(() => {});
+    listMock.mockResolvedValue([PORTRAIT]);
+    getMock.mockResolvedValue(null);
+    renderScreen();
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (presets_get)");
+    expect(errSpy).toHaveBeenCalledExactlyOnceWith("presets_get null");
     errSpy.mockRestore();
   });
 });

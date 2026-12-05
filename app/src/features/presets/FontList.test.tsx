@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, assetUrl, fonts, presets } from "../../ipc";
+import { AppError, assetUrl, fonts, log, presets } from "../../ipc";
 import { PresetForm } from "./PresetForm";
 import { newPreset } from "./presetDraft";
 
@@ -74,14 +74,15 @@ describe("FontList 목록", () => {
   });
 
   it("FontFace 등록이 실패해도 목록은 보이고 경고만 남긴다", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
     vi.stubGlobal("FontFace", function () {
       throw new Error("no FontFace");
     });
     listMock.mockResolvedValue([{ ...BUILTIN[0], files: [{ weight: 500, asset: "builtin-fonts/Pretendard-Medium.otf" }] }]);
     await renderForm();
     expect(await screen.findByTestId("font-Pretendard")).toHaveTextContent("Pretendard (내장)");
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("builtin-fonts/Pretendard-Medium.otf"));
+    // 자산 키(파일 이름)는 로그에 넣지 않는다(D6-1).
+    expect(warn).toHaveBeenCalledExactlyOnceWith("font preview skipped count=1");
     warn.mockRestore();
   });
 });

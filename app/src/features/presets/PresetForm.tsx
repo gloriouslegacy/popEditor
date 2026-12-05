@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppError, presets } from "../../ipc";
+import { AppError, log, presets } from "../../ipc";
 import { format } from "../../ui/messages";
 import { BrandKit } from "./BrandKit";
 import { OutputFields, ResolutionFields, SafeFields, TextInput, type Section } from "./FormFields";
@@ -28,7 +28,11 @@ function useDraft(id: string, onError: (e: unknown) => void) {
     let live = true;
     (id === "" ? Promise.resolve(newPreset()) : presets.get(id))
       .then((p) => {
-        if (!p) throw new AppError("E_IPC", "presets_get null", { cmd: "presets_get" });
+        if (!p) {
+          // 목록에 있던 id 를 백엔드가 못 찾음 — 백엔드는 정상 응답이라 남기지 않으니 화면이 ERROR 한 줄(D6-1, E_IPC)
+          log.error("presets_get null");
+          throw new AppError("E_IPC", "presets_get null", { cmd: "presets_get" });
+        }
         if (live) setDraft(toDraft(p));
       })
       .catch((e) => live && onError(e));

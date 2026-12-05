@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppError, update } from "../ipc";
+import { log, toAppError, update } from "../ipc";
 import { format, formatError } from "../ui/messages";
 import styles from "./UpdateBar.module.css";
 
@@ -11,14 +11,16 @@ export function UpdateBar({ version }: { version: string }) {
 
   if (hidden) return null;
 
-  // 성공하면 앱이 재시작되므로 버튼은 꺼진 채 둔다. 실패는 어떤 오류든 문구로 보이고(AppError 아니면 E_IPC) 버튼을 다시 켠다.
+  // 성공하면 앱이 재시작되므로 버튼은 꺼진 채 둔다. 실패는 어떤 오류든 문구로 보이고(AppError 아니면 E_IPC, 그때만 앱 로그 한 줄) 버튼을 다시 켠다.
   const install = async () => {
     setError(null);
     setInstalling(true);
     try {
       await update.install();
     } catch (e) {
-      setError(formatError(e instanceof AppError ? e : { code: "E_IPC", params: { cmd: "update_install" } }));
+      const err = toAppError(e, "update_install");
+      if (err !== e) log.error("update_install E_IPC");
+      setError(formatError(err));
       setInstalling(false);
     }
   };

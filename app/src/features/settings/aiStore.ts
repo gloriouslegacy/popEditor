@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { AppError, settings } from "../../ipc";
+import { AppError, log, settings, toAppError } from "../../ipc";
 import { validateKey } from "./keyInput";
 
 /** 배지·설정 창이 함께 보는 AI 제공자 상태(F2). overview null = 아직 못 받음. 키 원문은 어디에도 두지 않는다. */
@@ -26,11 +26,11 @@ export function useAiOverview(): AiState {
   return useSyncExternalStore(subscribe, getAiState);
 }
 
-// AppError 가 아닌 값(버그)도 E_IPC 로 알리고 원래 값은 콘솔에 남긴다(presets 화면과 같은 규칙).
-function toAppError(e: unknown): AppError {
-  if (e instanceof AppError) return e;
-  console.error(e);
-  return new AppError("E_IPC", "settings E_IPC", { cmd: "settings" }, { cause: e });
+// 백엔드 오류는 백엔드가 이미 남겼으니 표시만. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, presets 화면과 같은 규칙).
+function asAppError(e: unknown): AppError {
+  const err = toAppError(e, "settings");
+  if (err !== e) log.error("settings E_IPC");
+  return err;
 }
 
 /**
@@ -45,7 +45,7 @@ async function run(req: () => Promise<settings.AiOverview>, optimistic?: setting
     set({ overview: await req(), busy: false });
     return true;
   } catch (e) {
-    set({ overview: before, busy: false, error: toAppError(e) });
+    set({ overview: before, busy: false, error: asAppError(e) });
     return false;
   }
 }
