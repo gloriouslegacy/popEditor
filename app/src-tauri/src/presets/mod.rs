@@ -1,6 +1,5 @@
 // presets: 프리셋 목록·조회·저장·복제·삭제·검사 명령과 crate 안 `load`(명세 F3, design-format F3).
 // core 검증 결과(Invalid·Warning)를 E_ 코드·경고 키로 바꾸는 곳은 여기(명령 경계)뿐이다.
-mod id;
 mod input;
 mod logos;
 mod store;

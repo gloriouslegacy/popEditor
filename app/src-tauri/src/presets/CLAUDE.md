@@ -6,15 +6,14 @@
 
 의존
 - 들어오는 것: boot(명령·상태 등록)·jobs·projects(생성 때 복사)
-- 나가는 것: storage(원자적 쓰기·put_asset·resolve)·popeditor-core(Preset·normalize·validate·filename·copy_name)·popeditor-render(svg_clean)
+- 나가는 것: storage(원자적 쓰기·put_asset·resolve·`id::{new_id, fresh}`)·popeditor-core(Preset·normalize·validate·filename·copy_name)·popeditor-render(svg_clean)
 - 금지: fonts·projects 등 다른 기능 모듈 참조(브랜드 폰트가 목록에 없으면 렌더가 대체)
 
 | 파일 | 역할 |
 |---|---|
-| mod.rs | 명령·DTO·core Invalid → AppError 매핑(`to_app_error`, params 는 카탈로그 자리표시 + `field` JSON 경로)·경고 W_* |
+| mod.rs | 명령·DTO·core Invalid → AppError 매핑(`to_app_error`, params 는 카탈로그 자리표시 + `field` JSON 경로)·경고 W_* (350줄 꽉 참 — 늘리지 말 것) |
 | input.rs | from_value 전 사전 검사(배열 개수·문자열 4096B), params·로그 문자열 정리 |
-| id.rs | 새 id 16 hex(OS 난수, 겹치면 다시 뽑기 3회) |
-| store.rs | `presets/<id>.json` 읽기(1MiB 상한)·쓰기·목록·삭제, 이름 중복, 저장·복제 흐름 |
+| store.rs | `presets/<id>.json` 읽기(1MiB 상한)·쓰기·목록·삭제, 이름 중복, 저장·복제 흐름. 새 id 는 `storage::id::fresh("presets", …)` |
 | logos.rs | 로고 PNG/JPG/SVG(정리본) → `presets/assets/`, 참조 없는 로고 시작 때 정리 (E8b) |
 
 규칙
