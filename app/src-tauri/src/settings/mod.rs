@@ -1,10 +1,9 @@
 // settings: 앱 설정 파일 `settings.json`(spec F2 AI 우선순위·인증 방식)과 상태 `SettingsStore`.
 // 파일 읽기·쓰기·정규화는 store.rs. 키 원문·끝 4자리는 여기 타입에 칸이 없다(파일에 저장하지 않음).
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "F2 settings 명령 발주에서 사용")
-)]
+mod commands;
 mod store;
+
+pub(crate) use commands::*; // settings_* 명령(+ tauri 명령 매크로)
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

@@ -50,6 +50,12 @@ pub fn run() {
             presets::presets_delete,
             presets::presets_validate,
             presets::presets_add_logo,
+            settings::settings_get,
+            settings::settings_recheck,
+            settings::settings_set_order,
+            settings::settings_set_auth,
+            settings::settings_save_key,
+            settings::settings_delete_key,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
@@ -67,7 +73,15 @@ pub fn run() {
             }
             app.manage(fonts::FontStore::new(&dir));
             app.manage(presets::PresetStore::new(&dir));
+            app.manage(settings::SettingsStore::load(&dir));
+            app.manage(ai::StatusCache::new());
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
+            ai::keys::register_all();
+            let handle = app.handle().clone();
+            // 첫 AI 상태 확인은 시작을 막지 않는다(그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
+            tauri::async_runtime::spawn_blocking(move || {
+                handle.state::<ai::StatusCache>().refresh();
+            });
             app.manage(DataDir(dir));
             Ok(())
         })

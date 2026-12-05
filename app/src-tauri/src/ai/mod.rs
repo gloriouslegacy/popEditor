@@ -5,15 +5,15 @@ mod codex;
 mod discover;
 #[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed 는 F6 jobs 에서 사용
 mod exec;
-#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령·boot 발주에서 사용
-mod keys;
-#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령 발주에서 사용
+pub(crate) mod keys;
 mod overview;
 mod provider;
-#[cfg_attr(not(test), allow(dead_code))] // F2 settings 명령 발주에서 사용
 mod status;
 
+pub(crate) use overview::{compute as overview, AuthKind, Badge, Dot};
+pub(crate) use provider::{Login, Plan};
 use provider::{Provider, ProviderSpec};
+pub(crate) use status::{StatusCache, StatusRow};
 
 static CLAUDE: ProviderSpec = ProviderSpec {
     id: "claude",
