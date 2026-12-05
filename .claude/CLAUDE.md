@@ -19,7 +19,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 - 로컬 검사만: `app/` 에서 `npm run typecheck`·`npm run lint`·`npm test`, `app/src-tauri/` 에서 `cargo fmt --all --check`·`cargo clippy --workspace --all-targets -- -D warnings`·`cargo test --workspace`
 - `tauri build`·CI(`ci.yml`, workflow_dispatch 전용)는 단계 7 직전 수동 1~2회만
 - 태그·릴리스는 F1~F11 완료 뒤 v0.1.0 한 번, 사용자 태그 승인 후
-- 푸시는 사용자 승인 후
+- 커밋·푸시 방식 → `docs/guides/run-policy.md` (2026-12-05 사용자 확정)
 
 ## 보안
 - 서명 개인키·암호·API 키를 레포·채팅·로그·CI 출력에 두지 않는다. 공개키만 레포에
