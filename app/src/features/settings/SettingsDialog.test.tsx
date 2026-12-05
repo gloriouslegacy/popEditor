@@ -59,12 +59,13 @@ async function open(overview: AiOverview | null, onClose = vi.fn()) {
   const { AppError } = await import("../../ipc");
   if (overview) m.get.mockResolvedValueOnce(overview);
   else m.get.mockReturnValueOnce(new Promise(() => {}));
-  render(<SettingsDialog open onClose={onClose} />);
+  const { rerender } = render(<SettingsDialog open onClose={onClose} />);
   await act(async () => {
     if (overview) await loadAiOverview();
     else void loadAiOverview();
   });
-  return { AppError, onClose };
+  const reopen = (isOpen: boolean) => rerender(<SettingsDialog open={isOpen} onClose={onClose} />);
+  return { AppError, onClose, reopen };
 }
 
 /** 표의 행 순서대로 첫 칸 뒤 제공자 이름. */
@@ -173,6 +174,19 @@ describe("SettingsDialog 조작", () => {
     await userEvent.click(screen.getByTestId("keyDel_claude"));
     expect(m.removeKey).toHaveBeenCalledWith("claude");
     expect(screen.getByTestId("key_claude")).toHaveValue("");
+  });
+
+  it("오류 뒤 닫았다 다시 열면 지난 오류가 보이지 않는다", async () => {
+    const { AppError, reopen } = await open(EXAMPLE);
+    m.setOrder.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
+    await userEvent.click(within(rowOf("Claude")).getByRole("button", { name: "아래로" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("E_SAVE");
+
+    reopen(false);
+    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
+    reopen(true);
+    expect(screen.getByTestId("settings")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("닫기 버튼·Esc → onClose, open=false 면 그리지 않는다", async () => {

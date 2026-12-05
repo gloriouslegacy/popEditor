@@ -1,6 +1,6 @@
 import { useEffect, useId } from "react";
 import { format, formatError } from "../../ui/messages";
-import { recheck, useAiOverview } from "./aiStore";
+import { clearError, recheck, useAiOverview } from "./aiStore";
 import { ProviderRow } from "./ProviderRow";
 import styles from "./Settings.module.css";
 
@@ -10,6 +10,11 @@ const COLS = ["L_AI_COL_ORDER", "L_AI_COL_PROVIDER", "L_AI_COL_INSTALL", "L_AI_C
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { overview, busy, error } = useAiOverview();
   const titleId = useId();
+
+  // 열릴 때마다 지난 오류를 지운다(닫았다 다시 열면 오류가 보이지 않음).
+  useEffect(() => {
+    if (open) clearError();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

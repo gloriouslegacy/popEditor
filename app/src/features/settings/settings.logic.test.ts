@@ -188,28 +188,37 @@ describe("saveKey · removeKey", () => {
     ["공백", "abc def"],
     ["513자", "a".repeat(513)],
     ["빈 값", ""],
-  ])("%s → ipc 호출 없음·E_FORMAT", async (_, key) => {
+  ])("%s → false·ipc 호출 없음·E_FORMAT", async (_, key) => {
     const s = await loaded();
-    await s.saveKey("claude", key);
+    expect(await s.saveKey("claude", key)).toBe(false);
     expect(m.saveKey).not.toHaveBeenCalled();
     expect(s.getAiState().error?.code).toBe("E_FORMAT");
   });
 
-  it("512자는 통과하고 응답 overview 로 교체한다", async () => {
+  it("busy 중이면 false·ipc 호출 없음", async () => {
+    const s = await loaded();
+    m.recheck.mockReturnValueOnce(new Promise(() => {}));
+    void s.recheck();
+    expect(s.getAiState().busy).toBe(true);
+    expect(await s.saveKey("claude", SECRET)).toBe(false);
+    expect(m.saveKey).not.toHaveBeenCalled();
+  });
+
+  it("512자는 통과하고 응답 overview 로 교체한다(true)", async () => {
     const s = await loaded();
     const key = "a".repeat(512);
     const reply = { ...OVERVIEW, rows: [row("claude", { keyLast4: "aaaa" }), ...OVERVIEW.rows.slice(1)] };
     m.saveKey.mockResolvedValueOnce(reply);
-    await s.saveKey("claude", key);
+    expect(await s.saveKey("claude", key)).toBe(true);
     expect(m.saveKey).toHaveBeenCalledWith("claude", key);
     expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
     expect(JSON.stringify(s.getAiState())).not.toContain(key);
   });
 
-  it("E_KEYSTORE 실패면 error 에 키 원문이 없고 overview 는 그대로다", async () => {
+  it("E_KEYSTORE 실패면 false, error 에 키 원문이 없고 overview 는 그대로다", async () => {
     const s = await loaded();
     m.saveKey.mockRejectedValueOnce(new s.AppError("E_KEYSTORE", "settings_save_key E_KEYSTORE"));
-    await s.saveKey("claude", SECRET);
+    expect(await s.saveKey("claude", SECRET)).toBe(false);
     const { error, overview } = s.getAiState();
     expect(error?.code).toBe("E_KEYSTORE");
     expect(overview).toBe(OVERVIEW);

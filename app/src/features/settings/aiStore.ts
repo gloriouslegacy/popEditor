@@ -35,18 +35,23 @@ function toAppError(e: unknown): AppError {
 
 /**
  * 요청 하나. busy 중이면 무시(연속 클릭 가드). optimistic 을 먼저 보이고, 응답 overview 로 항상 교체(백엔드가 최종).
- * 실패하면 요청 전 overview 로 원복하고 error 에 남긴다.
+ * 실패하면 요청 전 overview 로 원복하고 error 에 남긴다. 요청이 실제로 성공했을 때만 true.
  */
-async function run(req: () => Promise<settings.AiOverview>, optimistic?: settings.AiOverview): Promise<void> {
-  if (state.busy) return;
+async function run(req: () => Promise<settings.AiOverview>, optimistic?: settings.AiOverview): Promise<boolean> {
+  if (state.busy) return false;
   const before = state.overview;
   set({ busy: true, error: null, overview: optimistic ?? before });
   try {
     set({ overview: await req(), busy: false });
+    return true;
   } catch (e) {
     set({ overview: before, busy: false, error: toAppError(e) });
+    return false;
   }
 }
+
+/** 설정 창을 다시 열 때 지난 오류를 지운다. */
+export const clearError = (): void => set({ error: null });
 
 /** 앱 시작 때 1회(StrictMode 이중 호출도 1회). 다시 읽기는 recheck. */
 export async function load(): Promise<void> {
@@ -55,7 +60,9 @@ export async function load(): Promise<void> {
   await run(settings.get);
 }
 
-export const recheck = (): Promise<void> => run(settings.recheck);
+export async function recheck(): Promise<void> {
+  await run(settings.recheck);
+}
 
 /** 우선순위를 한 칸 위(-1)·아래(1)로. 끝이면 아무것도 안 한다. */
 export async function move(id: string, dir: -1 | 1): Promise<void> {
@@ -82,14 +89,19 @@ export async function setAuth(id: string, mode: settings.AuthMode): Promise<void
   await run(() => settings.setAuth(id, mode), { ...ov, rows });
 }
 
-/** 형식이 틀리면 ipc 를 부르지 않는다. 키는 이 호출 안에서만 쓰고 상태·error 에 남기지 않는다. */
-export async function saveKey(id: string, key: string): Promise<void> {
+/**
+ * 형식이 틀리면 ipc 를 부르지 않는다. 키는 이 호출 안에서만 쓰고 상태·error 에 남기지 않는다.
+ * 저장 요청이 성공했을 때만 true(busy 로 무시·검증 실패·ipc 실패는 false).
+ */
+export async function saveKey(id: string, key: string): Promise<boolean> {
   const bad = validateKey(key);
   if (bad) {
     set({ error: new AppError(bad.code, `settings_save_key ${bad.code}`, bad.params) });
-    return;
+    return false;
   }
-  await run(() => settings.saveKey(id, key));
+  return run(() => settings.saveKey(id, key));
 }
 
-export const removeKey = (id: string): Promise<void> => run(() => settings.removeKey(id));
+export async function removeKey(id: string): Promise<void> {
+  await run(() => settings.removeKey(id));
+}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { AuthMode, ProviderRowDto } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { getAiState, move, removeKey, saveKey, setAuth } from "./aiStore";
+import { move, removeKey, saveKey, setAuth } from "./aiStore";
 import { validateKey } from "./keyInput";
 import styles from "./Settings.module.css";
 
@@ -89,9 +89,8 @@ function KeyField({ row, busy }: { row: Row; busy: boolean }) {
   const bad = key === "" ? null : validateKey(key);
   const placeholder = format("L_AI_KEY_PLACEHOLDER", { provider: row.displayName });
   const save = async () => {
-    await saveKey(row.id, key);
-    // 실패면 고쳐 다시 저장할 수 있게 남긴다(오류는 aiStore error 로 표시).
-    if (getAiState().error === null) setKey("");
+    // 실패·무시면 고쳐 다시 저장할 수 있게 남긴다(오류는 aiStore error 로 표시).
+    if (await saveKey(row.id, key)) setKey("");
   };
   return (
     <>
@@ -118,6 +117,9 @@ function KeyField({ row, busy }: { row: Row; busy: boolean }) {
             placeholder={placeholder}
             aria-label={placeholder}
             autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
             onChange={(e) => setKey(e.target.value)}
           />
           <button type="button" className={styles.sm} disabled={busy || key === "" || bad !== null} onClick={() => void save()}>
