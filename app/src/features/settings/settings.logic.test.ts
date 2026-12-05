@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import type { AiOverview, ProviderRowDto } from "../../ipc";
+import { validateKey } from "./keyInput";
+
+// 같은 모의 함수를 resetModules 뒤에도 쓰도록 hoisted 로 만든다.
+const m = vi.hoisted(() => ({
+  get: vi.fn(),
+  recheck: vi.fn(),
+  setOrder: vi.fn(),
+  setAuth: vi.fn(),
+  saveKey: vi.fn(),
+  removeKey: vi.fn(),
+}));
+
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  settings: m,
+}));
+
+const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
+  id,
+  displayName: id,
+  installed: true,
+  login: "loggedIn",
+  plan: "paid",
+  imageInput: true,
+  auth: "account",
+  keyLast4: null,
+  dot: "green",
+  ...over,
+});
+
+const OVERVIEW: AiOverview = {
+  rows: [row("claude"), row("codex", { keyLast4: "7f3a" }), row("agy")],
+  order: ["claude", "codex", "agy"],
+  badge: "provider",
+  defaultProvider: "claude",
+};
+
+const SECRET = "sk-secret-key-1234567890";
+
+/** 저장소는 모듈 단위 상태라 테스트마다 새로 불러온다. AppError 도 같은 모듈 그래프에서 꺼내야 instanceof 가 맞는다. */
+async function fresh() {
+  vi.resetModules();
+  const store = await import("./aiStore");
+  const { AppError } = await import("../../ipc");
+  return { ...store, AppError };
+}
+
+/** overview 를 받아 둔 상태의 저장소. */
+async function loaded() {
+  const s = await fresh();
+  m.get.mockResolvedValueOnce(OVERVIEW);
+  await s.load();
+  return s;
+}
+
+beforeEach(() => {
+  Object.values(m).forEach((f) => f.mockReset());
+});
+
+describe("validateKey", () => {
+  it.each([
+    ["빈 값", ""],
+    ["513자", "a".repeat(513)],
+    ["가운데 공백", "ab cd"],
+    ["탭", "ab\tcd"],
+    ["줄바꿈", "abcd\n"],
+    ["전각 공백", "ab　cd"],
+    ["줄 없는 공백(NBSP)", "ab cd"],
+    ["제어 문자 NUL", "ab\u0000cd"],
+    ["제어 문자 ESC", "ab\u001bcd"],
+  ])("%s → E_FORMAT, params 에 키 원문 없음", (_, key) => {
+    const err = validateKey(key);
+    expect(err?.code).toBe("E_FORMAT");
+    if (key) expect(Object.values(err!.params)).not.toContain(key);
+  });
+
+  it.each([
+    ["1자", "a"],
+    ["512자", "a".repeat(512)],
+    ["코드 포인트 512개(UTF-16 1024)", "😀".repeat(512)],
+  ])("%s → 통과", (_, key) => {
+    expect(validateKey(key)).toBeNull();
+  });
+
+  it("코드 포인트 513개는 거부", () => {
+    expect(validateKey("😀".repeat(513))?.code).toBe("E_FORMAT");
+  });
+});
+
+describe("load", () => {
+  it("두 번 불러도(StrictMode) settings.get 은 1회, 응답이 상태가 된다", async () => {
+    const s = await fresh();
+    m.get.mockResolvedValue(OVERVIEW);
+    await Promise.all([s.load(), s.load()]);
+    await s.load();
+    expect(m.get).toHaveBeenCalledTimes(1);
+    expect(s.getAiState()).toEqual({ overview: OVERVIEW, busy: false, error: null });
+  });
+
+  it("배지·설정 창(훅 둘)이 같은 값을 본다", async () => {
+    const s = await fresh();
+    const badge = renderHook(() => s.useAiOverview());
+    const dialog = renderHook(() => s.useAiOverview());
+    m.get.mockResolvedValueOnce(OVERVIEW);
+    await act(() => s.load());
+    expect(badge.result.current.overview).toBe(OVERVIEW);
+    expect(dialog.result.current).toBe(badge.result.current);
+  });
+});
+
+describe("move", () => {
+  it("낙관 갱신으로 order 를 먼저 바꾸고 setOrder 응답으로 교체한다", async () => {
+    const s = await loaded();
+    const reply = { ...OVERVIEW, order: ["codex", "claude", "agy"], defaultProvider: "codex" };
+    let resolve!: (v: AiOverview) => void;
+    m.setOrder.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const p = s.move("codex", -1);
+    expect(m.setOrder).toHaveBeenCalledWith(["codex", "claude", "agy"]);
+    expect(s.getAiState().overview?.order).toEqual(["codex", "claude", "agy"]);
+    expect(s.getAiState().busy).toBe(true);
+    resolve(reply);
+    await p;
+    expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
+  });
+
+  it("E_SAVE 실패면 이전 order 로 원복하고 error 코드를 남긴다", async () => {
+    const s = await loaded();
+    m.setOrder.mockRejectedValueOnce(new s.AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
+    await s.move("agy", -1);
+    expect(s.getAiState().overview).toBe(OVERVIEW);
+    expect(s.getAiState().error?.code).toBe("E_SAVE");
+    expect(s.getAiState().busy).toBe(false);
+  });
+
+  it("끝에서 더 못 가면 호출하지 않는다", async () => {
+    const s = await loaded();
+    await s.move("claude", -1);
+    await s.move("agy", 1);
+    expect(m.setOrder).not.toHaveBeenCalled();
+  });
+
+  it("AppError 가 아닌 실패는 E_IPC 로 원복한다", async () => {
+    const s = await loaded();
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.setOrder.mockRejectedValueOnce(new TypeError("boom"));
+    await s.move("codex", 1);
+    expect(s.getAiState().overview).toBe(OVERVIEW);
+    expect(s.getAiState().error?.code).toBe("E_IPC");
+    errSpy.mockRestore();
+  });
+});
+
+describe("setAuth", () => {
+  it("T2.6 키 없는 행의 API 키 방식은 ipc 호출 없이 거부(E_FORMAT)", async () => {
+    const s = await loaded();
+    await s.setAuth("claude", "apiKey");
+    expect(m.setAuth).not.toHaveBeenCalled();
+    expect(s.getAiState().overview).toBe(OVERVIEW);
+    expect(s.getAiState().error?.code).toBe("E_FORMAT");
+  });
+
+  it("키 있는 행은 낙관 갱신 뒤 응답으로 교체한다", async () => {
+    const s = await loaded();
+    const reply = { ...OVERVIEW, rows: [OVERVIEW.rows[0], row("codex", { keyLast4: "7f3a", auth: "apiKey" }), OVERVIEW.rows[2]] };
+    m.setAuth.mockResolvedValueOnce(reply);
+    const p = s.setAuth("codex", "apiKey");
+    expect(s.getAiState().overview?.rows[1].auth).toBe("apiKey");
+    await p;
+    expect(m.setAuth).toHaveBeenCalledWith("codex", "apiKey");
+    expect(s.getAiState().overview).toBe(reply);
+  });
+
+  it("E_SAVE 실패면 인증 방식을 원복하고 error 를 남긴다", async () => {
+    const s = await loaded();
+    m.setAuth.mockRejectedValueOnce(new s.AppError("E_SAVE", "settings_set_auth E_SAVE", { path: "settings.json" }));
+    await s.setAuth("codex", "apiKey");
+    expect(s.getAiState().overview?.rows[1].auth).toBe("account");
+    expect(s.getAiState().error?.code).toBe("E_SAVE");
+  });
+});
+
+describe("saveKey · removeKey", () => {
+  it.each([
+    ["공백", "abc def"],
+    ["513자", "a".repeat(513)],
+    ["빈 값", ""],
+  ])("%s → ipc 호출 없음·E_FORMAT", async (_, key) => {
+    const s = await loaded();
+    await s.saveKey("claude", key);
+    expect(m.saveKey).not.toHaveBeenCalled();
+    expect(s.getAiState().error?.code).toBe("E_FORMAT");
+  });
+
+  it("512자는 통과하고 응답 overview 로 교체한다", async () => {
+    const s = await loaded();
+    const key = "a".repeat(512);
+    const reply = { ...OVERVIEW, rows: [row("claude", { keyLast4: "aaaa" }), ...OVERVIEW.rows.slice(1)] };
+    m.saveKey.mockResolvedValueOnce(reply);
+    await s.saveKey("claude", key);
+    expect(m.saveKey).toHaveBeenCalledWith("claude", key);
+    expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
+    expect(JSON.stringify(s.getAiState())).not.toContain(key);
+  });
+
+  it("E_KEYSTORE 실패면 error 에 키 원문이 없고 overview 는 그대로다", async () => {
+    const s = await loaded();
+    m.saveKey.mockRejectedValueOnce(new s.AppError("E_KEYSTORE", "settings_save_key E_KEYSTORE"));
+    await s.saveKey("claude", SECRET);
+    const { error, overview } = s.getAiState();
+    expect(error?.code).toBe("E_KEYSTORE");
+    expect(overview).toBe(OVERVIEW);
+    expect(`${error?.message} ${JSON.stringify(error?.params)}`).not.toContain(SECRET);
+    expect(JSON.stringify(s.getAiState())).not.toContain(SECRET);
+  });
+
+  it("removeKey·recheck 은 응답 overview 로 교체한다", async () => {
+    const s = await loaded();
+    const afterRemove = { ...OVERVIEW, rows: [OVERVIEW.rows[0], row("codex"), OVERVIEW.rows[2]] };
+    const afterRecheck = { ...afterRemove, badge: "none" as const, defaultProvider: null };
+    m.removeKey.mockResolvedValueOnce(afterRemove);
+    await s.removeKey("codex");
+    expect(m.removeKey).toHaveBeenCalledWith("codex");
+    expect(s.getAiState().overview).toBe(afterRemove);
+    m.recheck.mockResolvedValueOnce(afterRecheck);
+    await s.recheck();
+    expect(s.getAiState().overview).toBe(afterRecheck);
+  });
+});
