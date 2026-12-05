@@ -2,14 +2,20 @@ import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, app, smoke, update } from "../ipc";
+import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
 import { AppFrame } from "./AppFrame";
 
-vi.mock("../ipc", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ipc")>()),
+// aiStore 는 모듈 단위 상태라 배지 테스트는 resetModules 로 새로 불러온다. 그때도 같은 모의 함수를 쓰도록 hoisted.
+const m = vi.hoisted(() => ({
   app: { version: vi.fn() },
   update: { check: vi.fn(), install: vi.fn() },
   smoke: { ready: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), setAuth: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn() },
+}));
+
+vi.mock("../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ipc")>()),
+  ...m,
 }));
 
 const checkMock = vi.mocked(update.check);
@@ -22,6 +28,8 @@ beforeEach(() => {
   checkMock.mockReset();
   readyMock.mockReset().mockResolvedValue(undefined);
   versionMock.mockReset().mockResolvedValue("0.0.1");
+  // 기본은 첫 확인이 끝나지 않은 상태(배지 "확인 중").
+  m.settings.get.mockReset().mockReturnValue(new Promise(() => {}));
 });
 
 describe("AppFrame 업데이트 확인", () => {
@@ -104,9 +112,108 @@ describe("AppFrame 화면·상태줄", () => {
     expect(screen.queryByRole("heading", { name: "홈" })).not.toBeInTheDocument();
   });
 
-  it("상태줄에 v 접두 버전과 connBadge 자리 문구", async () => {
+  it("상태줄에 v 접두 버전과 connBadge", async () => {
     render(<AppFrame />);
     expect(await screen.findByText("v0.0.1")).toBeInTheDocument();
-    expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 전");
+    expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 중");
+  });
+});
+
+const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
+  id,
+  displayName,
+  installed: true,
+  login: "loggedIn",
+  plan: "paid",
+  imageInput: true,
+  auth: "account",
+  keySupported: true,
+  keyLast4: null,
+  dot: "green",
+  ...over,
+});
+
+// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 기본 agy, 점 노랑.
+const EXAMPLE: AiOverview = {
+  rows: [
+    row("claude", "Claude", { login: "expired", plan: "unknown", dot: "red" }),
+    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", dot: "gray" }),
+    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false, dot: "yellow" }),
+  ],
+  order: ["claude", "codex", "agy"],
+  badge: "provider",
+  defaultProvider: "agy",
+};
+
+const NONE_INSTALLED: AiOverview = {
+  ...EXAMPLE,
+  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", dot: "gray" })),
+  badge: "none",
+  defaultProvider: null,
+};
+
+/** aiStore(load 1회 표식·overview)를 비운 AppFrame. */
+async function freshFrame() {
+  vi.resetModules();
+  return (await import("./AppFrame")).AppFrame;
+}
+
+describe("AppFrame AI 배지·설정 모달(F2)", () => {
+  beforeEach(() => {
+    checkMock.mockResolvedValue({ status: "none" });
+  });
+
+  it("첫 확인 전 → AI: 확인 중, 점 회색", async () => {
+    const Frame = await freshFrame();
+    render(<Frame />);
+    expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 중");
+    expect(screen.getByTestId("connBadgeDot").className).toMatch(/gray/);
+  });
+
+  it("명세 예시(기본 agy 무료) → AI: Gemini/Antigravity, 점 노랑 (T2.1)", async () => {
+    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+    const Frame = await freshFrame();
+    render(<Frame />);
+    expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
+    expect(screen.getByTestId("connBadgeDot").className).toMatch(/yellow/);
+  });
+
+  it("셋 다 미설치 → AI: 없음, 점 회색 (T2.5)", async () => {
+    m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
+    const Frame = await freshFrame();
+    render(<Frame />);
+    expect(await screen.findByText("AI: 없음")).toBeInTheDocument();
+    expect(screen.getByTestId("connBadgeDot").className).toMatch(/gray/);
+  });
+
+  it("배지 클릭 → 설정 모달 열림, 닫기 → 닫힘", async () => {
+    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+    const Frame = await freshFrame();
+    render(<Frame />);
+    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "AI: Gemini/Antigravity" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("close"));
+    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
+  });
+
+  it("사이드바 설정 → 화면 전환 없이 설정 모달", async () => {
+    const Frame = await freshFrame();
+    render(<Frame />);
+    await userEvent.click(screen.getByRole("button", { name: "설정" }));
+    expect(screen.getByTestId("settings")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "홈" })).toBeInTheDocument();
+  });
+
+  it("StrictMode 에서도 settings_get 은 1회", async () => {
+    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+    const Frame = await freshFrame();
+    render(
+      <StrictMode>
+        <Frame />
+      </StrictMode>,
+    );
+    expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
+    expect(m.settings.get).toHaveBeenCalledOnce();
   });
 });
