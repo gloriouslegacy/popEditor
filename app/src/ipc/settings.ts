@@ -1,0 +1,39 @@
+import { call } from "./invoke";
+
+export type AuthMode = "account" | "apiKey";
+
+/** 백엔드 `ProviderRowDto`(제공자 한 행). 키는 끝 4자리만 — 키 없음 null, 4자 이하 키는 빈 문자열. */
+export type ProviderRowDto = {
+  id: string;
+  displayName: string;
+  installed: boolean;
+  login: "loggedIn" | "expired" | "loggedOut" | "checkFailed" | "checking";
+  plan: "free" | "paid" | "unknown";
+  imageInput: boolean;
+  auth: AuthMode;
+  keyLast4: string | null;
+  dot: "green" | "yellow" | "red" | "gray";
+};
+
+/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. */
+export type AiOverview = {
+  rows: ProviderRowDto[];
+  order: string[];
+  badge: "checking" | "none" | "provider";
+  defaultProvider: string | null;
+};
+
+/** 첫 확인이 진행 중이면 끝날 때까지 기다린다. */
+export const get = (): Promise<AiOverview> => call<AiOverview>("settings_get");
+
+export const recheck = (): Promise<AiOverview> => call<AiOverview>("settings_recheck");
+
+export const setOrder = (order: string[]): Promise<AiOverview> => call<AiOverview>("settings_set_order", { order });
+
+/** 키가 없으면 apiKey 는 백엔드가 E_FORMAT 으로 거부. */
+export const setAuth = (id: string, mode: AuthMode): Promise<AiOverview> => call<AiOverview>("settings_set_auth", { id, mode });
+
+/** 키 원문은 백엔드로만 보낸다. 실패 로그는 `call` 이 명령·코드만 남겨 키가 들어가지 않는다. */
+export const saveKey = (id: string, key: string): Promise<AiOverview> => call<AiOverview>("settings_save_key", { id, key });
+
+export const removeKey = (id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });

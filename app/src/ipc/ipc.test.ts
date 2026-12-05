@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { error as logError } from "@tauri-apps/plugin-log";
 import type { Preset } from "../domain";
-import { AppError, app, assetUrl, fonts, presets, smoke, update } from "./index";
+import { AppError, app, assetUrl, fonts, presets, settings, smoke, update } from "./index";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-log", () => ({ error: vi.fn(() => Promise.resolve()) }));
@@ -209,6 +209,39 @@ describe("presets", () => {
     invokeMock.mockRejectedValueOnce("command presets_add_logo not found");
     await expect(presets.addLogo(new File([], "a.png"))).rejects.toMatchObject({ code: "E_IPC", params: { cmd: "presets_add_logo" } });
     expect(logMock).toHaveBeenCalledExactlyOnceWith("presets_add_logo E_IPC");
+  });
+});
+
+describe("settings", () => {
+  const KEY = "sk-MARKER-7f3c9e1d-9f3a";
+
+  it.each([
+    ["get", () => settings.get(), "settings_get", undefined],
+    ["recheck", () => settings.recheck(), "settings_recheck", undefined],
+    ["setOrder", () => settings.setOrder(["codex", "claude", "agy"]), "settings_set_order", { order: ["codex", "claude", "agy"] }],
+    ["setAuth", () => settings.setAuth("claude", "apiKey"), "settings_set_auth", { id: "claude", mode: "apiKey" }],
+    ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
+    ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
+  ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
+    const result = { marker: cmd };
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(fn()).resolves.toBe(result);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith(cmd, args, undefined);
+    expect(logMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ code: "E_KEYSTORE", message: "settings_save_key E_KEYSTORE", params: { provider: "claude" } }, "E_KEYSTORE"],
+    ["command settings_save_key not found", "E_IPC"],
+  ])("saveKey 실패 %o 는 명령·코드만 로그로 남기고 로그·오류에 키가 없다", async (rejected, code) => {
+    invokeMock.mockRejectedValueOnce(rejected);
+    const err = await settings.saveKey("claude", KEY).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect(err).toMatchObject({ code });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith(`settings_save_key ${code}`);
+    expect(JSON.stringify(logMock.mock.calls)).not.toContain(KEY);
+    const { message, params } = err as AppError;
+    expect(JSON.stringify({ message, params })).not.toContain(KEY);
   });
 });
 
