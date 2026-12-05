@@ -12,6 +12,7 @@ export function format(code: string, params: MessageParams = {}): string {
   // 프로토타입 키(toString 등)는 카탈로그 키가 아니다.
   const template = Object.hasOwn(messages, code) ? messages[code] : undefined;
   if (template === undefined) {
+    // eslint-disable-next-line no-console -- DEV 전용, ui 는 ipc 를 import 할 수 없음(ui/CLAUDE.md)
     if (import.meta.env.DEV) console.warn(`messages.ko.json 에 없는 키: ${code}`);
     return code;
   }

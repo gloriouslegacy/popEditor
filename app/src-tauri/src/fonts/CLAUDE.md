@@ -1,6 +1,6 @@
 # app/src-tauri/src/fonts — 폰트 목록·업로드 (F11)
 역할: 내장·업로드 폰트 목록 규칙, 업로드 검증, 폰트 바이트 캐시가 바뀔 때 수정된다
-설계: docs/design/render.md R3·R5 · docs/design/design-format.md F3·F4 · 명세 F11
+설계: docs/design/render.md R3·R5 · docs/design/design-format.md F3·F4 · docs/design/baseline.md D6-1 · 명세 F11
 
 공개 진입점: 명령 `fonts_list` · `fonts_upload`(raw 본문 + 헤더 `x-file-name`(퍼센트 인코딩)·`x-overwrite: 1`, 응답 `{status: saved|conflict, family, weight}`) · `fonts_delete({family, weight})` · `fonts_layout`(단계 4) · crate 안 `pub(crate) FontStore`(boot 가 setup 에서 manage)·`FontStore::bytes(family, weight)`·`builtin_file(name)`(popasset)
 
@@ -11,10 +11,10 @@
 
 | 파일 | 역할 |
 |---|---|
-| mod.rs | 명령·DTO·업로드 인자(헤더 정리·content-length 사전 거부) |
+| mod.rs | 명령·DTO·업로드 인자(헤더 정리·content-length 사전 거부)·종단 한 줄 |
 | builtin.rs | 내장 폰트 `include_bytes!`(resources/fonts) 목록 |
 | check.rs | 업로드 검증(크기 → 형식·매직 → font_info → 패밀리 규칙 → 내장 이름)·파일 이름 정리 |
-| store.rs | `fonts/index.json`(손상 시 `.corrupt` 보존)·업로드(락 밖 put_asset → 락 안 commit)·삭제 |
+| store.rs | `fonts/index.json`(손상 시 `.corrupt` 보존)·업로드(락 밖 put_asset → 락 안 commit)·삭제 (인라인 테스트 포함 496줄 — 늘릴 때 테스트 분리) |
 | cache.rs | 업로드 폰트 바이트 메모리 캐시(업로드·삭제 때 무효화, LRU 상한은 단계 4) |
 
 규칙
@@ -23,5 +23,6 @@
 - 원래 파일 이름은 숨은 문자 `?` 치환·255자 정리본만 index·로그·오류에. 로그 문자열은 `{:?}`
 - 폰트 파일 경로를 화면으로 보내지 않는다 — `popasset://builtin-fonts/<파일>`·`popasset://fonts/<키>` 만
 - 매핑: FontError → E_FILE_BROKEN, 확장자·형식 → E_FILE_TYPE, 크기 → E_FILE_SIZE, 없는 항목 삭제 = 성공
+- 실패 로그(D6-1): 업로드 손상은 입력 거부 INFO+원인, index 쓰기 실패 E_SAVE ERROR+원인, 인자 거부도 종단 한 줄. index 읽기 복구·부수 정리 실패만 자리 WARN
 
-테스트: `cargo test -p popeditor fonts` — T11.1 목록, T11.3 형식·손상·크기·내장 이름·덮어쓰기·삭제·index 손상·저장 실패
+테스트: `cargo test -p popeditor fonts` — T11.1 목록, T11.3 형식·손상·크기·내장 이름·덮어쓰기·삭제·index 손상·저장 실패(레벨·원인)

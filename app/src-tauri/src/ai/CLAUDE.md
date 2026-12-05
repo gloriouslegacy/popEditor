@@ -1,6 +1,6 @@
 # app/src-tauri/src/ai — AI CLI 제공자 (인프라층)
 역할: claude·codex·agy CLI 찾기·실행·상태 판별·실행 인자·응답 분류·키 정책. 제공자 추가(V3)·CLI 출력/옵션 변화 때 수정된다
-설계: docs/nav-drafts/f2-ai-structure.md(구조안 A) · docs/nav-drafts/s4-structure.md §3·§4 · docs/design/ai-cli.md(C10 실측·단계 4 결정) · baseline D3·D4 · spec F2·F6
+설계: docs/nav-drafts/f2-ai-structure.md(구조안 A) · docs/nav-drafts/s4-structure.md §3·§4 · docs/design/ai-cli.md(C10 실측·단계 4 결정) · baseline D3·D4·D6-1 · spec F2·F6
 공개 진입점(`mod.rs` 의 pub(crate)만): `PROVIDERS` · `Provider` 트레이트·Login·Plan·RunRequest·RunErrorKind · `StatusCache`·`StatusRow` · `overview`(AuthKind·Badge·Dot·usable) · `keys`(validate·last4·save·load·delete·register_all) · (H8) `run`
 
 의존
@@ -14,15 +14,17 @@
 | provider.rs | 트레이트(상태: `status_args`·`parse_status(out, now)` / 실행: `run_args`·`extract_payload`·`classify`, 모두 순수)·`classify_failure`(한도 → 인증 → E_CLI, detail 은 등록부 가림 후 200자) |
 | claude.rs · codex.rs · agy.rs | 상태·실행 인자·봉투 해제·문구 분류(추정 문구는 `[추정 — 단계 7]` 주석) |
 | discover.rs · workdir.rs | PATH 다음 알려진 폴더 탐색 / 임시 작업 폴더(난수 이름·Drop 삭제) |
-| exec.rs · exec_tests.rs | 절대 경로 실행·args `Vec<OsString>`(앱이 만든 값만)·키 env 항상 제거 후 주입·출력 64KiB·마감 초과 또는 취소 플래그 → kill_tree(`Cancelled`) |
-| status.rs | 3행 병렬 확인(행당 10초 + KILL_GRACE)·single-flight 캐시·재확인 최소 3초·행 패닉은 그 행만 확인 실패 |
+| exec.rs · exec_tests.rs | 절대 경로 실행·args `Vec<OsString>`(앱이 만든 값만)·키 env 항상 제거 후 주입·출력 64KiB(run 은 1MiB)·마감 초과 또는 취소 플래그 → kill_tree(`Cancelled`)·리더 스레드 패닉 → 실행 실패 |
+| run.rs · run_tests.rs | 실행 계약·원인 7종 분류·`RunError`(`level()`·`why`)·종단 `run finished` 한 줄 |
+| status.rs | 3행 병렬 확인(행당 10초 + KILL_GRACE)·single-flight 캐시·재확인 최소 3초·행 패닉은 그 행만 확인 실패 (인라인 테스트 포함 463줄 — 늘릴 때 테스트 분리) |
 | overview.rs | 사용 가능 = 설치·확인 실패 아님·(로그인 또는 API 키+키) / 기본 제공자·점 색·배지(순수) |
-| keys.rs | id 검사·1~512자·공백/제어 문자 불가·끝 4자리·target `popeditor:<id>`(테스트 `popeditor-test-<난수>:`)·저장 성공 뒤 redact 등록(해제 안 함) |
+| keys.rs | id 검사·1~512자·공백/제어 문자 불가·끝 4자리·target `popeditor:<id>`(테스트 `popeditor-test-<난수>:`)·저장 성공 뒤 redact 등록(해제 안 함)·저장소 실패는 로그 없이 원인 실음 |
 
 규칙
-- 프롬프트·사용자 문자열은 stdin, argv 는 앱이 만든 값만(고정 옵션·작업 폴더·스키마·첨부 복사본 `a<n>.<ext>`). 키 원문은 argv·로그·DTO·파일 어디에도 두지 않는다(env 로만, API 키 방식일 때만)
+- 프롬프트·사용자 문자열은 stdin, argv 는 앱이 만든 값만(고정 옵션·작업 폴더·스키마·첨부 복사본 `a<n>.<ext>`). 키 원문은 argv·로그·DTO·파일·원인 어디에도 두지 않는다(env 로만, API 키 방식일 때만)
 - 계정 로그인 방식이면 키 env 를 빼고 실행(상태 확인 포함, 사용자 확정). 권한 우회 플래그 금지(테스트로 고정). 작업 폴더는 임시 폴더
 - 판별은 종료 코드만으로 하지 않는다. 한도 문구가 인증 문구보다 먼저, 인증은 API 키면 Key·계정이면 Login
+- 실패 로그(D6-1): exec 실패 줄은 DEBUG 추적, 기록은 `run finished`(Cancelled INFO, 그 밖 ERROR+why)·status 행 WARN+사유. F5 에서 종단을 jobs 로 옮긴다
 - 시계는 `now` 인자로(파서는 순수). 상태는 시작 때·다시 확인 때만 조회. 로그 target `ai`, 인자·출력 원문 금지
 
-테스트: `cargo test -p popeditor ai::` — 실측 문구 고정본 분류 표·봉투 해제·권한 우회 없음·가짜 CLI 조합·무응답·취소(자식+손자 1초)·argv 무키·무프롬프트
+테스트: `cargo test -p popeditor ai::` — 실측 문구 고정본 분류 표·봉투 해제·권한 우회 없음·가짜 CLI 조합·무응답·취소(자식+손자 1초)·argv 무키·무프롬프트·run 레벨 표·why 비밀값 없음
