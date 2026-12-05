@@ -2,8 +2,10 @@
 // 상태 확인은 키 없이 실행한다(env_set 비움, exec 가 알려진 키 env 를 모두 지움) — 로그인 칸이 계정 상태를 보이게.
 use super::exec::{self, ExecResult, ExecSpec};
 use super::provider::{Login, Plan, Provider, MAX_STATUS_OUTPUT};
+use super::workdir::WorkDir;
 use super::{discover, PROVIDERS};
 use chrono::Utc;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -125,7 +127,7 @@ fn check_all(locate: &Locate, deadline: Duration) -> Vec<StatusRow> {
     if let Err(e) = &work {
         log::warn!(target: "ai", "status work dir create failed, installed rows become check failed error={e}");
     }
-    let cwd = work.as_ref().ok().map(|w| w.0.as_path());
+    let cwd = work.as_ref().ok().map(WorkDir::path);
     std::thread::scope(|s| {
         let handles: Vec<_> = PROVIDERS
             .iter()
@@ -186,20 +188,21 @@ fn probe(p: &dyn Provider, program: PathBuf, cwd: Option<&Path>, end: Instant) -
     };
     let mut spec = ExecSpec {
         program,
-        args: VERSION_ARGS,
+        args: VERSION_ARGS.iter().map(OsString::from).collect(),
         stdin: None,
         env_set: Vec::new(),
         env_remove: Vec::new(),
         cwd: cwd.to_path_buf(),
         deadline: end.saturating_duration_since(Instant::now()),
         max_output: MAX_STATUS_OUTPUT,
+        cancel: None,
     };
     match exec::run(&spec) {
         ExecResult::NotFound => return NOT_INSTALLED,
         ExecResult::Ran(o) if !o.timed_out && o.out.code == Some(0) => {}
         _ => return CHECK_FAILED,
     }
-    spec.args = p.status_args();
+    spec.args = p.status_args().iter().map(OsString::from).collect();
     spec.deadline = end.saturating_duration_since(Instant::now());
     match exec::run(&spec) {
         ExecResult::NotFound => NOT_INSTALLED,
@@ -208,29 +211,6 @@ fn probe(p: &dyn Provider, program: PathBuf, cwd: Option<&Path>, end: Instant) -
             (true, login, plan)
         }
         _ => CHECK_FAILED,
-    }
-}
-
-/// 확인 한 번의 작업 폴더: `temp_dir()` 아래 난수 이름을 `create_dir` 로 새로 만든다(이미 있는 경로·링크는 쓰지 않음).
-/// drop 때 지운다.
-// shortcut: Unix 권한을 0700 으로 좁히지 않는다(OS 분기는 platform 만), CLI 가 이 폴더에 민감한 파일을 쓰는 게
-// 확인되면 platform 에 비공개 폴더 생성 함수를 더한다.
-struct WorkDir(PathBuf);
-
-impl WorkDir {
-    fn create() -> std::io::Result<Self> {
-        let n = getrandom::u64().map_err(|e| std::io::Error::other(e.to_string()))?;
-        let path = std::env::temp_dir().join(format!("popeditor-ai-{n:016x}"));
-        std::fs::create_dir(&path)?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for WorkDir {
-    fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_dir_all(&self.0) {
-            log::warn!(target: "ai", "status work dir remove failed path={:?} error={e}", self.0);
-        }
     }
 }
 
