@@ -16,9 +16,6 @@ const LOGIN: Record<Row["login"], string> = {
 };
 const PLAN: Record<Row["plan"], string> = { free: "L_AI_PLAN_FREE", paid: "L_AI_PLAN_PAID", unknown: "L_AI_PLAN_UNKNOWN" };
 
-// shortcut: DTO 에 키 지원 여부 칸이 없어 키 env 가 없는 제공자(백엔드 ai/keys.rs 의 agy)를 id 로 적는다, ProviderRowDto 에 칸이 생기면 그 값으로 바꾼다.
-const KEY_UNSUPPORTED = new Set(["agy"]);
-
 /** 안내 문구 키는 제공자 id 대문자(L_AI_GUIDE_INSTALL_CLAUDE 등). */
 const guideKey = (kind: "INSTALL" | "LOGIN", id: string) => `L_AI_GUIDE_${kind}_${id.toUpperCase()}`;
 
@@ -70,7 +67,7 @@ export function ProviderRow({ row, index, count, busy }: Props) {
           onChange={(e) => void setAuth(row.id, e.target.value as AuthMode)}
         >
           <option value="account">{format("L_AI_AUTH_ACCOUNT")}</option>
-          <option value="apiKey" disabled={row.keyLast4 === null}>
+          <option value="apiKey" disabled={!row.keySupported || row.keyLast4 === null}>
             {format("L_AI_AUTH_API_KEY")}
           </option>
         </select>{" "}
@@ -87,7 +84,7 @@ export function ProviderRow({ row, index, count, busy }: Props) {
 /** 키 저장·삭제. 키 원문은 이 컴포넌트 입력 state 에만 두고, 저장 성공 뒤 비운다. 표시는 keyLast4 만. */
 function KeyField({ row, busy }: { row: Row; busy: boolean }) {
   const [key, setKey] = useState("");
-  if (KEY_UNSUPPORTED.has(row.id)) return <small className={styles.sub}>{format("L_AI_KEY_UNSUPPORTED")}</small>;
+  if (!row.keySupported) return <small className={styles.sub}>{format("L_AI_KEY_UNSUPPORTED")}</small>;
 
   const bad = key === "" ? null : validateKey(key);
   const placeholder = format("L_AI_KEY_PLACEHOLDER", { provider: row.displayName });
@@ -100,7 +97,7 @@ function KeyField({ row, busy }: { row: Row; busy: boolean }) {
     <>
       {row.keyLast4 !== null ? (
         <div className={styles.key}>
-          {format("L_AI_KEY_SAVED", { last4: row.keyLast4 })}{" "}
+          {format("L_AI_KEY_SAVED", { tail: row.keyLast4 })}{" "}
           <button
             type="button"
             data-testid={`keyDel_${row.id}`}

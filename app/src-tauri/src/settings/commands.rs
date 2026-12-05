@@ -1,49 +1,21 @@
 // settings 명령: `settings_*` 6개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
-// 키 원문은 DTO 타입에 칸이 없다(끝 4자리만, 확인 때 저장소에서 계산). 로그에는 키를 넣지 않는다.
+// 키 원문은 DTO 타입에 칸이 없다(DTO 는 dto.rs, 끝 4자리만). 로그에는 키를 넣지 않는다.
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use log::Level;
-use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
 use super::{check_id, format_error, AuthMode, SettingsStore};
-use crate::ai::{self, keys, AuthKind, Badge, Dot, Login, Plan, StatusCache, StatusRow};
+use crate::ai::{self, keys, AuthKind, Badge, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
 /// 명령 경계 사전 검사: 키 바이트 상한(글자 수·공백 규칙은 `keys::validate`).
 const MAX_KEY_BYTES: usize = 4096;
 /// keys 의 E_FORMAT 예시와 같은 문구(원문 없이 고정).
 const KEY_EXAMPLE: &str = "1~512자, 공백 없이";
-
-/// 설정 창 전체. 첫 확인 전이면 rows 의 login `checking`·dot `gray`, badge `checking`.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct AiOverview {
-    rows: Vec<ProviderRowDto>,
-    order: Vec<String>,
-    /// `checking` | `none` | `provider`(기본 제공자 id 는 `default_provider`).
-    badge: &'static str,
-    default_provider: Option<&'static str>,
-}
-
-/// 제공자 한 행(기능 표 순서). login `loggedIn`|`expired`|`loggedOut`|`checkFailed`|`checking`,
-/// plan `free`|`paid`|`unknown`, auth `account`|`apiKey`, dot `green`|`yellow`|`red`|`gray`.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ProviderRowDto {
-    id: &'static str,
-    display_name: &'static str,
-    installed: bool,
-    login: &'static str,
-    plan: &'static str,
-    image_input: bool,
-    auth: AuthMode,
-    /// 키 없음 = None. 4자 이하 키는 빈 문자열(전부 가림).
-    key_last4: Option<String>,
-    dot: &'static str,
-}
 
 /// 키 저장소 경계. 실제는 `ai::keys`, 테스트는 메모리 대역(ai::keys 테스트와 같은 저장소 target 을 다투지 않게).
 trait KeyStore {
@@ -293,6 +265,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
                 plan: status.map_or("unknown", |r| plan_str(r.plan)),
                 image_input: s.image_input,
                 auth: prefs.auth.get(s.id).copied().unwrap_or_default(),
+                key_supported: s.key_env.is_some(),
                 key_last4,
                 dot: dot.map_or("gray", |(_, d)| dot_str(*d)),
             }
@@ -311,38 +284,8 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     })
 }
 
-fn auth_kind(m: AuthMode) -> AuthKind {
-    match m {
-        AuthMode::Account => AuthKind::Account,
-        AuthMode::ApiKey => AuthKind::ApiKey,
-    }
-}
-
-fn login_str(l: Login) -> &'static str {
-    match l {
-        Login::LoggedIn => "loggedIn",
-        Login::Expired => "expired",
-        Login::LoggedOut => "loggedOut",
-        Login::CheckFailed => "checkFailed",
-    }
-}
-
-fn plan_str(p: Plan) -> &'static str {
-    match p {
-        Plan::Free => "free",
-        Plan::Paid => "paid",
-        Plan::Unknown => "unknown",
-    }
-}
-
-fn dot_str(d: Dot) -> &'static str {
-    match d {
-        Dot::Green => "green",
-        Dot::Yellow => "yellow",
-        Dot::Red => "red",
-        Dot::Gray => "gray",
-    }
-}
+#[path = "dto.rs"]
+mod dto;
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]

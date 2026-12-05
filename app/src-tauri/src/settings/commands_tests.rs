@@ -285,11 +285,23 @@ fn before_first_check_badge_and_rows_are_checking() {
     assert_eq!(ov["order"], serde_json::json!(["claude", "codex", "agy"]));
     let first = serde_json::json!({
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
-        "plan": "unknown", "imageInput": true, "auth": "account", "keyLast4": null, "dot": "gray",
+        "plan": "unknown", "imageInput": true, "auth": "account", "keySupported": true,
+        "keyLast4": null, "dot": "gray",
     });
     assert_eq!(ov["rows"][0], first);
     let ids: Vec<_> = (0..3).map(|i| ov["rows"][i]["id"].clone()).collect();
     assert_eq!(ids, ["claude", "codex", "agy"]);
+}
+
+/// 키 방식 지원 여부는 spec 의 key_env 에서 온다(화면은 id 를 하드코딩하지 않음).
+#[test]
+fn key_supported_follows_provider_key_env() {
+    let f = Fixture::new("key-supported");
+    let ov = current(&f.ctx()).expect("overview");
+    let flags = ["claude", "codex", "agy"].map(|id| row(&ov, id).key_supported);
+    assert_eq!(flags, [true, true, false]);
+    let wire = serde_json::to_value(&ov).unwrap();
+    assert_eq!(wire["rows"][2]["keySupported"], false);
 }
 
 #[test]
