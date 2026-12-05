@@ -76,10 +76,10 @@ pub fn run() {
             app.manage(settings::SettingsStore::load(&dir));
             app.manage(ai::StatusCache::new());
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
-            ai::keys::register_all();
             let handle = app.handle().clone();
-            // 첫 AI 상태 확인은 시작을 막지 않는다(그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
+            // 키 등록(자격 증명 읽기)·첫 AI 상태 확인은 시작을 막지 않는다(그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
             tauri::async_runtime::spawn_blocking(move || {
+                ai::keys::register_all();
                 handle.state::<ai::StatusCache>().refresh();
             });
             app.manage(DataDir(dir));

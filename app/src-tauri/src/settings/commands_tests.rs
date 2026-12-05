@@ -1,0 +1,310 @@
+// settings 명령 테스트(commands.rs 의 `mod tests`). 키 저장소·상태 확인은 메모리 대역, 데이터 폴더는 임시 폴더.
+use super::*;
+use crate::ai::{Login, Plan};
+use crate::error::ErrorCode;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+/// 메모리 키 저장소. 형식·끝 4자리는 실제 keys 규칙을 쓴다.
+#[derive(Default)]
+struct FakeKeys {
+    map: Mutex<BTreeMap<String, String>>,
+    fail_next_save: AtomicBool,
+    /// 이 id 의 last4 읽기를 실패시킨다(자격 증명 읽기 실패 대역).
+    fail_last4: Mutex<Option<&'static str>>,
+}
+
+impl KeyStore for FakeKeys {
+    fn save(&self, id: &str, key: &str) -> Result<(), AppError> {
+        keys::validate(key)?;
+        if self.fail_next_save.swap(false, Ordering::SeqCst) {
+            return Err(AppError::new(ErrorCode::Keystore, &[]));
+        }
+        self.map
+            .lock()
+            .unwrap()
+            .insert(id.to_owned(), key.to_owned());
+        Ok(())
+    }
+
+    fn last4(&self, id: &str) -> Result<Option<String>, AppError> {
+        if *self.fail_last4.lock().unwrap() == Some(id) {
+            return Err(AppError::new(ErrorCode::Keystore, &[]));
+        }
+        Ok(self.map.lock().unwrap().get(id).map(|k| keys::last4(k)))
+    }
+
+    fn delete(&self, id: &str) -> Result<(), AppError> {
+        self.map.lock().unwrap().remove(id);
+        Ok(())
+    }
+}
+
+/// 상태 확인 대역: 첫 확인 전(snapshot None)에서 시작해 refresh 횟수를 센다.
+#[derive(Default)]
+struct FakeStatus {
+    rows: Mutex<Option<Vec<StatusRow>>>,
+    refreshes: AtomicUsize,
+}
+
+impl Status for FakeStatus {
+    fn snapshot(&self) -> Option<Vec<StatusRow>> {
+        self.rows.lock().unwrap().clone()
+    }
+
+    fn refresh(&self) -> Vec<StatusRow> {
+        self.refreshes.fetch_add(1, Ordering::SeqCst);
+        let rows: Vec<StatusRow> = ai::PROVIDERS
+            .iter()
+            .map(|p| StatusRow {
+                id: p.spec().id,
+                installed: true,
+                login: Login::LoggedIn,
+                plan: Plan::Paid,
+                image_input: p.spec().image_input,
+            })
+            .collect();
+        *self.rows.lock().unwrap() = Some(rows.clone());
+        rows
+    }
+}
+
+/// 테스트마다 다른 데이터 폴더(끝나면 지움). 상태 캐시는 refresh 하지 않는다(실제 CLI 를 띄우지 않음)
+/// → 늘 첫 확인 전.
+struct Fixture {
+    dir: PathBuf,
+    store: SettingsStore,
+    cache: StatusCache,
+    keys: FakeKeys,
+}
+
+impl Fixture {
+    fn new(name: &str) -> Self {
+        let pid = std::process::id();
+        let dir = std::env::temp_dir().join(format!("popeditor-settings-cmd-{pid}-{name}"));
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).expect("clear stale test dir");
+        }
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        Self {
+            store: SettingsStore::load(&dir),
+            cache: StatusCache::new(),
+            keys: FakeKeys::default(),
+            dir,
+        }
+    }
+
+    fn ctx(&self) -> Ctx<'_> {
+        Ctx {
+            store: &self.store,
+            cache: &self.cache,
+            keys: &self.keys,
+        }
+    }
+
+    fn file(&self) -> String {
+        std::fs::read_to_string(self.dir.join("settings.json")).unwrap_or_default()
+    }
+
+    /// 데이터 폴더를 지워 이후 settings 쓰기를 실패시킨다(E_SAVE).
+    fn break_dir(&self) {
+        std::fs::remove_dir_all(&self.dir).expect("remove data dir");
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        if !self.dir.exists() {
+            return;
+        }
+        if let Err(e) = std::fs::remove_dir_all(&self.dir) {
+            eprintln!("test dir cleanup failed {}: {e}", self.dir.display());
+        }
+    }
+}
+
+fn row<'a>(ov: &'a AiOverview, id: &str) -> &'a ProviderRowDto {
+    ov.rows.iter().find(|r| r.id == id).expect("row")
+}
+
+fn save_failed() -> AppError {
+    AppError::new(ErrorCode::Save, &[("path", "settings.json")])
+}
+
+#[test]
+fn t2_6_api_key_mode_without_key_is_rejected() {
+    let f = Fixture::new("nokey");
+    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("rejected");
+    assert_eq!(err, format_error("auth", "account"));
+    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
+    assert_eq!(f.file(), "", "nothing written");
+    let err = set_auth(&f.ctx(), "agy", "apiKey").expect_err("agy has no key");
+    assert_eq!(err, format_error("auth", "account"));
+}
+
+#[test]
+fn t2_6_save_key_keeps_auth_then_api_key_mode_allowed() {
+    let f = Fixture::new("savekey");
+    let ov = save_key(&f.ctx(), "claude", "sk-cmd-test-9f3a").expect("saved");
+    let r = row(&ov, "claude");
+    assert_eq!(r.key_last4.as_deref(), Some("9f3a"));
+    assert_eq!(r.auth, AuthMode::Account, "save does not switch auth");
+    let ov = set_auth(&f.ctx(), "claude", "apiKey").expect("allowed");
+    assert_eq!(row(&ov, "claude").auth, AuthMode::ApiKey);
+}
+
+#[test]
+fn delete_key_in_api_key_mode_reverts_to_account_on_disk() {
+    let f = Fixture::new("delete");
+    save_key(&f.ctx(), "codex", "sk-cmd-test-d31e").expect("saved");
+    set_auth(&f.ctx(), "codex", "apiKey").expect("api key");
+    let ov = delete_key(&f.ctx(), "codex").expect("deleted");
+    let r = row(&ov, "codex");
+    assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
+    let reloaded = SettingsStore::load(&f.dir).get();
+    assert_eq!(reloaded.auth["codex"], AuthMode::Account);
+}
+
+/// 인증 방식 되돌리기를 키 삭제보다 먼저: 쓰기 실패면 키와 API 키 방식이 그대로 남는다.
+#[test]
+fn delete_key_write_failure_is_e_save_and_keeps_key_and_auth() {
+    let f = Fixture::new("delete-savefail");
+    save_key(&f.ctx(), "codex", "sk-cmd-test-0b7c").expect("saved");
+    set_auth(&f.ctx(), "codex", "apiKey").expect("api key");
+    f.break_dir();
+    let err = delete_key(&f.ctx(), "codex").expect_err("write fails");
+    assert_eq!(err, save_failed());
+    assert_eq!(f.keys.last4("codex").unwrap().as_deref(), Some("0b7c"));
+    assert_eq!(f.store.get().auth["codex"], AuthMode::ApiKey);
+}
+
+#[test]
+fn delete_key_in_account_mode_writes_nothing() {
+    let f = Fixture::new("delete-account");
+    save_key(&f.ctx(), "claude", "sk-cmd-test-a9c0").expect("saved");
+    f.break_dir();
+    let ov = delete_key(&f.ctx(), "claude").expect("no write needed");
+    let r = row(&ov, "claude");
+    assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
+    assert!(!f.dir.exists(), "no settings write");
+}
+
+#[test]
+fn set_auth_write_failure_is_e_save_and_keeps_auth() {
+    let f = Fixture::new("auth-savefail");
+    save_key(&f.ctx(), "claude", "sk-cmd-test-5e21").expect("saved");
+    f.break_dir();
+    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("write fails");
+    assert_eq!(err, save_failed());
+    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
+}
+
+/// 다른 행의 키 읽기 실패는 명령을 막지 않고 그 행만 키 없음으로 보인다.
+#[test]
+fn key_read_failure_hides_only_that_row() {
+    let f = Fixture::new("readfail-row");
+    f.keys
+        .map
+        .lock()
+        .unwrap()
+        .insert("codex".to_owned(), "sk-cmd-test-77aa".to_owned());
+    *f.keys.fail_last4.lock().unwrap() = Some("codex");
+    let ov = save_key(&f.ctx(), "claude", "sk-cmd-test-1c2d").expect("saved");
+    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("1c2d"));
+    assert_eq!(row(&ov, "codex").key_last4, None);
+    let order = vec!["codex".to_owned(), "claude".to_owned()];
+    let ov = set_order(&f.ctx(), order).expect("ordered");
+    assert_eq!(row(&ov, "codex").key_last4, None);
+    assert_eq!(ov.order, ["codex", "claude", "agy"]);
+}
+
+/// "키 있음" 검사는 읽기 실패를 키 없음으로 보지 않고 E_KEYSTORE(API 키 방식 허용 안 함).
+#[test]
+fn key_read_failure_rejects_api_key_mode_with_e_keystore() {
+    let f = Fixture::new("readfail-auth");
+    save_key(&f.ctx(), "claude", "sk-cmd-test-3b4e").expect("saved");
+    *f.keys.fail_last4.lock().unwrap() = Some("claude");
+    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("rejected");
+    assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
+    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
+    assert_eq!(f.file(), "", "nothing written");
+}
+
+/// 첫 확인 전 get 은 snapshot 대신 refresh 를 거쳐(기다려) 확인 결과로 만든다. 확인 뒤에는 다시 확인하지 않는다.
+#[test]
+fn get_before_first_check_refreshes_then_uses_snapshot() {
+    let f = Fixture::new("get-refresh");
+    let status = FakeStatus::default();
+    let ctx = Ctx {
+        store: &f.store,
+        cache: &status,
+        keys: &f.keys,
+    };
+    let ov = get(&ctx).expect("overview");
+    assert_eq!(status.refreshes.load(Ordering::SeqCst), 1);
+    assert_eq!(ov.badge, "provider");
+    assert_eq!(ov.default_provider, Some("claude"));
+    assert_eq!(row(&ov, "claude").login, "loggedIn");
+    get(&ctx).expect("overview");
+    assert_eq!(status.refreshes.load(Ordering::SeqCst), 1, "uses snapshot");
+}
+
+#[test]
+fn keystore_failure_is_e_keystore_and_auth_kept() {
+    let f = Fixture::new("keystore");
+    f.keys.fail_next_save.store(true, Ordering::SeqCst);
+    let err = save_key(&f.ctx(), "claude", "sk-cmd-test-fa11").expect_err("failed");
+    assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
+    let ov = current(&f.ctx()).expect("overview");
+    let r = row(&ov, "claude");
+    assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
+}
+
+#[test]
+fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
+    let f = Fixture::new("sentinel");
+    let key = "popeditor-dto-test-SENTINEL-7c1d";
+    save_key(&f.ctx(), "claude", key).expect("saved");
+    let ov = set_auth(&f.ctx(), "claude", "apiKey").expect("api key");
+    let wire = serde_json::to_string(&ov).expect("serializes");
+    assert!(!wire.contains(key) && !wire.contains("SENTINEL"), "{wire}");
+    assert!(wire.contains(r#""keyLast4":"7c1d""#), "{wire}");
+    let file = f.file();
+    assert!(file.contains("apiKey"), "auth saved: {file}");
+    assert!(!file.contains("SENTINEL"), "{file}");
+    assert!(!file.contains("7c1d"), "{file}");
+}
+
+#[test]
+fn before_first_check_badge_and_rows_are_checking() {
+    let f = Fixture::new("checking");
+    let ov = serde_json::to_value(current(&f.ctx()).expect("overview")).unwrap();
+    assert_eq!(ov["badge"], "checking");
+    assert_eq!(ov["defaultProvider"], serde_json::Value::Null);
+    assert_eq!(ov["order"], serde_json::json!(["claude", "codex", "agy"]));
+    let first = serde_json::json!({
+        "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
+        "plan": "unknown", "imageInput": true, "auth": "account", "keyLast4": null, "dot": "gray",
+    });
+    assert_eq!(ov["rows"][0], first);
+    let ids: Vec<_> = (0..3).map(|i| ov["rows"][i]["id"].clone()).collect();
+    assert_eq!(ids, ["claude", "codex", "agy"]);
+}
+
+#[test]
+fn inputs_are_checked_at_command_boundary() {
+    let f = Fixture::new("inputs");
+    let long = "k".repeat(MAX_KEY_BYTES + 1);
+    let err = save_key(&f.ctx(), "claude", &long).expect_err("too long");
+    assert_eq!(err, format_error("apiKey", KEY_EXAMPLE));
+    let err = set_auth(&f.ctx(), "claude", "token").expect_err("bad mode");
+    assert_eq!(err, format_error("mode", "account"));
+    let unknown = format_error("id", "claude");
+    let err = save_key(&f.ctx(), "gemini", "k-1234").expect_err("unknown id");
+    assert_eq!(err, unknown);
+    assert_eq!(delete_key(&f.ctx(), "x").expect_err("unknown id"), unknown);
+    let order = vec!["claude".to_owned(); 17];
+    let err = format_error("order", r#"["claude","codex","agy"]"#);
+    assert_eq!(set_order(&f.ctx(), order).expect_err("long"), err);
+}
