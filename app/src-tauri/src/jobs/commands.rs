@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use popeditor_core::{validate_design, validate_preset, Design, Preset};
+use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde_json::value::RawValue;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
@@ -23,6 +25,9 @@ use crate::logging;
 
 /// 로그에 남기는 사용자 문자열 상한(char).
 const LOG_CHARS: usize = 16;
+/// 수정 요청의 시안·프리셋 JSON 바이트 상한(파싱 전). projects 의 design.json 상한(4MiB)과 같다.
+// shortcut: limits.json 키 없이 상수, limits 에 입력 JSON 바이트 상한 키가 생기면 그것으로.
+const MAX_INPUT_JSON_BYTES: usize = 4 << 20;
 
 /// 생성 요청(화면 → 백엔드). 시안 수 1..=4 는 generate 가 검사한다.
 #[derive(Deserialize)]
@@ -47,10 +52,11 @@ pub(crate) struct GenerateRequest {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EditJobRequest {
-    /// 로그 상관용(`project=<앞 6자>`)으로만 쓴다.
+    /// 로그 상관용(`project=<앞 6자>`)으로만 쓴다. 형식은 프로젝트 id(소문자 16 hex).
     project_id: String,
-    preset: Preset,
-    design: Design,
+    /// 바이트 상한 검사 뒤 accept_edit 가 파싱한다.
+    preset: Box<RawValue>,
+    design: Box<RawValue>,
     message: String,
     /// 선택 요소 id(시안에 있어야 한다).
     selected: Option<String>,
@@ -66,6 +72,8 @@ struct EditAccepted {
     /// 앞뒤 공백을 뺀 문장.
     message: String,
     auth_override: Option<AuthKind>,
+    preset: Preset,
+    design: Design,
 }
 
 /// 생성 시작: 검사하고 자리를 잡은 뒤 작업 ID 를 바로 돌려준다. 진행·결과는 `on_event`
@@ -156,8 +164,8 @@ fn run_edit(
             keys: &p.keys,
         };
         let request = EditRequest {
-            preset: &req.preset,
-            design: &req.design,
+            preset: &job.preset,
+            design: &job.design,
             selected: req.selected.as_deref(),
             message: &job.message,
             provider: &req.provider,
@@ -216,22 +224,28 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
     })
 }
 
-/// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → 제공자 id(알려진 id 만, auto 없음) → authOverride →
-/// 프리셋·시안 검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개). 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
+/// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → projectId 형식 → 제공자 id(알려진 id 만, auto 없음) →
+/// authOverride → 프리셋·시안 바이트 상한·파싱·검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개).
+/// 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
 fn accept_edit(store: &JobStore, req: &EditJobRequest) -> Result<EditAccepted, AppError> {
     let max = popeditor_core::limits::get().edit_message_max_chars;
     let message = text("message", &req.message, max)?;
+    if !is_project_id(&req.project_id) {
+        return Err(format_error("projectId", "0123456789abcdef"));
+    }
     if !ai::PROVIDERS.iter().any(|p| p.spec().id == req.provider) {
         return Err(format_error("provider", "claude"));
     }
     let auth_override = auth_override(req.auth_override.as_deref())?;
-    if let Some(bad) = validate_preset(&req.preset).first() {
+    let preset: Preset = parse("preset", "Preset", &req.preset)?;
+    let design: Design = parse("design", "Design", &req.design)?;
+    if let Some(bad) = validate_preset(&preset).first() {
         return Err(format_error("preset", "Preset").with_cause(format!("input {bad:?}")));
     }
-    if let Some(bad) = validate_design(&req.design, &req.preset).first() {
+    if let Some(bad) = validate_design(&design, &preset).first() {
         return Err(format_error("design", "Design").with_cause(format!("input {bad:?}")));
     }
-    let elements = &req.design.elements;
+    let elements = &design.elements;
     if let Some(sel) = &req.selected {
         if !elements.iter().any(|e| e.id == *sel) {
             let e = format_error("selected", "a1b2c3d4");
@@ -242,7 +256,27 @@ fn accept_edit(store: &JobStore, req: &EditJobRequest) -> Result<EditAccepted, A
         slot: Slot::take(store, "edit")?,
         message: message.to_owned(),
         auth_override,
+        preset,
+        design,
     })
+}
+
+/// 프로젝트 id 형식(소문자 16 hex). projects `is_valid_id` 와 같은 규칙(jobs → projects 의존 금지라 복제).
+fn is_project_id(id: &str) -> bool {
+    id.len() == 16 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// 화면이 넘긴 JSON: 바이트 상한을 넘으면 파싱 전에 E_RANGE, 모양이 틀리면 E_FORMAT(원인에 serde 위치).
+fn parse<T: DeserializeOwned>(field: &str, example: &str, raw: &RawValue) -> Result<T, AppError> {
+    let len = raw.get().len();
+    if len > MAX_INPUT_JSON_BYTES {
+        let max = MAX_INPUT_JSON_BYTES.to_string();
+        let params = [("field", field), ("min", "1"), ("max", &*max)];
+        return Err(AppError::new(ErrorCode::Range, &params).with_cause(format!("bytes={len}")));
+    }
+    let bad =
+        |e: serde_json::Error| format_error(field, example).with_cause(format!("input {e:?}"));
+    serde_json::from_str(raw.get()).map_err(bad)
 }
 
 /// 사용자 문장: 앞뒤 공백을 뺀 뒤 비면 E_REQUIRED, 코드포인트 `max` 초과면 E_RANGE.

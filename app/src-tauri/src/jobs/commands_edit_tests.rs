@@ -1,6 +1,7 @@
 // jobs_edit 명령 테스트(commands_tests.rs 의 `mod edit`): 경계 검사(T7.8·F7 무결성)·가짜 CLI 이벤트 순서·사용 불가·
 // authOverride·취소(T7.6)·생성과 같은 자리(E_TOO_MANY). 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
 use super::*;
+use serde_json::value::to_raw_value;
 
 const NOTE: &str = include_str!("../../../shared/fixtures/design/v1/image-note.json");
 const TITLE: &str = "a1b2c3d4";
@@ -9,8 +10,8 @@ const TITLE: &str = "a1b2c3d4";
 fn edit_request() -> EditJobRequest {
     EditJobRequest {
         project_id: "abcdef0123456789".to_owned(),
-        preset: preset(),
-        design: serde_json::from_str(NOTE).unwrap(),
+        preset: to_raw_value(&preset()).unwrap(),
+        design: RawValue::from_string(NOTE.to_owned()).unwrap(),
         message: "  제목을 더 크게  ".to_owned(),
         selected: Some(TITLE.to_owned()),
         provider: "claude".to_owned(),
@@ -61,6 +62,8 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
         |field, example| AppError::new(E::Format, &[("field", field), ("example", example)]);
     let range = [("field", "message"), ("min", "1"), ("max", "1000")];
     let required = AppError::new(E::Required, &[("field", "message")]);
+    let mut wide: Value = serde_json::from_str(NOTE).unwrap();
+    wide["canvas"]["w"] = json!(1000);
     let rows = [
         (with(&|r| r.message = " \n\t ".into()), required),
         (
@@ -72,7 +75,7 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
             format("selected", "a1b2c3d4"),
         ),
         (
-            with(&|r| r.design.canvas.w = 1000),
+            with(&|r| r.design = to_raw_value(&wide).unwrap()),
             format("design", "Design"),
         ),
         (
@@ -109,6 +112,76 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
         Err(busy)
     );
     store.end(&generating.id);
+}
+
+/// 보안 검토: projectId 는 프로젝트 id 형식(소문자 16 hex)만, 밖이면 E_FORMAT·자리 없음.
+#[test]
+fn edit_rejects_project_id_outside_format() {
+    let store = JobStore::new();
+    let want = AppError::new(
+        ErrorCode::Format,
+        &[("field", "projectId"), ("example", "0123456789abcdef")],
+    );
+    for id in [
+        "",
+        "abc",
+        "ABCDEF0123456789",
+        "abcdef012345678g",
+        "abcdef01234567890",
+    ] {
+        let mut req = edit_request();
+        req.project_id = id.to_owned();
+        let got = accept_edit(&store, &req).map(|j| j.slot.id);
+        assert_eq!(got, Err(want.clone()), "{id:?}");
+    }
+    assert!(
+        accept_edit(&store, &edit_request()).is_ok(),
+        "no slot taken"
+    );
+}
+
+/// 보안 검토: 시안·프리셋 JSON 이 상한+1 바이트면 파싱 전에 E_RANGE·자리 없음, 정확히 상한이면 통과. 모양이 틀리면 E_FORMAT.
+#[test]
+fn edit_rejects_oversized_json_before_parsing() {
+    // 객체 안 공백으로 길이를 맞춘다(끝 공백은 RawValue 가 잘라낸다).
+    let padded = |json: &str, len: usize| {
+        let body = format!("{{{}{}", " ".repeat(len - json.len()), &json[1..]);
+        RawValue::from_string(body).unwrap()
+    };
+    let (note, preset_json) = (NOTE.trim(), serde_json::to_string(&preset()).unwrap());
+    let max = MAX_INPUT_JSON_BYTES;
+    let range = |field| {
+        let max = max.to_string();
+        AppError::new(
+            ErrorCode::Range,
+            &[("field", field), ("min", "1"), ("max", &max)],
+        )
+    };
+    let store = JobStore::new();
+    let mut req = edit_request();
+    req.design = padded(note, max + 1);
+    assert_eq!(req.design.get().len(), max + 1);
+    assert_eq!(
+        accept_edit(&store, &req).map(|j| j.slot.id),
+        Err(range("design"))
+    );
+    let mut req = edit_request();
+    req.preset = padded(&preset_json, max + 1);
+    assert_eq!(
+        accept_edit(&store, &req).map(|j| j.slot.id),
+        Err(range("preset"))
+    );
+    let mut req = edit_request();
+    req.design = RawValue::from_string(r#"{"v":1}"#.to_owned()).unwrap();
+    let format = AppError::new(
+        ErrorCode::Format,
+        &[("field", "design"), ("example", "Design")],
+    );
+    assert_eq!(accept_edit(&store, &req).map(|j| j.slot.id), Err(format));
+    let mut req = edit_request();
+    req.design = padded(note, max);
+    let job = accept_edit(&store, &req).expect("exactly max accepted, no slot taken before");
+    store.end(&job.slot.id);
 }
 
 /// 가짜 CLI(실제 ai::run 경로): 형식 오류 → 재요청 → started → retrying → edited. 문장은 trim 되어 stdin 에만(argv 없음).
