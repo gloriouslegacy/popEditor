@@ -13,8 +13,8 @@
 |---|---|
 | select.rs | 제공자 결정 `resolve(requested, auth_override)`(자동/지정·E_NO_PROVIDER·지정한 제공자가 사용 불가면 E_PROVIDER_UNUSABLE + 상태 글자)·다른 제공자 대상·API 키 재시도 표시 조건(순수) |
 | pick.rs | 자동 템플릿 배정(프리셋 방향, 정사각은 전부, 서로 다른 템플릿, 난수 인자) |
-| prompt.rs | stdin 문서 조립(규칙·브랜드 킷·템플릿 뼈대·첨부 설명·이미지 텍스트 대체·사용자 프롬프트), 256KiB 상한 |
-| generate.rs · generate_tests.rs | 흐름: 선택 → 배정 → 프롬프트 → Run → 정규화 → 형식 오류 1회 재요청 → 일부 성공 M/N. `Run` 트레이트 대역으로 테스트 |
+| prompt.rs · prompt_tests.rs | stdin 문서 조립(규칙·브랜드 킷·템플릿 뼈대·첨부 설명·이미지 텍스트 대체·사용자 프롬프트), 256KiB 상한(`PromptTooLarge`). 믿을 수 없는 글은 한 줄 JSON 안에만(`<` → `<`), 경로·키·자산 키 없음 |
+| generate.rs · generate_tests.rs | 흐름: 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand → conform) → 형식 오류 1회 재요청 → 일부 성공 M/N. `Run` 트레이트 대역으로 테스트 |
 | mod.rs · events.rs | 명령·JobStore / JobEvent(started·retrying·done·failed·cancelled) |
 
 규칙
@@ -23,4 +23,4 @@
 - `authOverride:"apiKey"` 는 그 요청만이고 제공자를 id 로 지정한 요청에만 허용(auto 와 함께 오면 거부). `resolve` 와 `RunInput.auth` 에 같은 값을 넘긴다(테스트로 고정). 설정은 바꾸지 않는다
 - 로그 `[j=<작업ID>] jobs: provider=<id> attempt=<n> exit=<n> class=<코드> ms=<n> designs=<M>/<N>`. 응답 원문은 Debug + redact
 
-테스트: `cargo test -p popeditor jobs` — T5.1·T5.2·T5.5·T5.7·T5.8·T5.11·T6.3~T6.7(Run 대역·가짜 CLI)
+테스트: `cargo test -p popeditor jobs` — T5.1·T5.2·T5.4·T5.5·T5.7·T5.8·T5.11·T6.3~T6.7(Run 대역·가짜 CLI)
