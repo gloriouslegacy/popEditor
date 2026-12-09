@@ -96,15 +96,17 @@ function ColorField({ brand, update }: Props) {
           </li>
         ))}
       </ul>
-      <div className={form.row}>
-        <input
-          className={form.input}
-          data-testid="colorHex"
-          aria-label={format("L_COLOR_HEX")}
-          value={hex}
-          aria-invalid={Boolean(error)}
-          onChange={(e) => setHex(e.target.value)}
-        />
+      <div className={`${form.row} ${styles.addColor}`}>
+        <label className={form.label}>
+          {format("L_COLOR_HEX")}
+          <input
+            className={form.input}
+            data-testid="colorHex"
+            value={hex}
+            aria-invalid={Boolean(error)}
+            onChange={(e) => setHex(e.target.value)}
+          />
+        </label>
         <button type="button" data-testid="colorAdd" disabled={!hex || Boolean(error) || brand.colors.length >= L.brandColorsMax} onClick={add}>
           {format("L_COLOR_ADD")}
         </button>
