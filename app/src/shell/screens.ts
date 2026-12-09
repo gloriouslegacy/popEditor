@@ -1,9 +1,10 @@
 import type { ComponentType } from "react";
 import { PresetsScreen } from "../features/presets";
 import { format } from "../ui/messages";
+import type { ScreenId, ScreenProps } from "../ui/nav";
 import { Placeholder } from "../ui/Placeholder";
 
-export type ScreenId = "home" | "projects" | "presets" | "generate" | "editor" | "export" | "settings";
+export type { ScreenId };
 
 export interface Screen {
   id: ScreenId;
@@ -13,7 +14,9 @@ export interface Screen {
   readonly label: string;
   /** 사이드바 위 그룹(main) 또는 아래 그룹(bottom, 등록표 끝에 둔다). */
   group: "main" | "bottom";
-  component: ComponentType<{ title: string }>;
+  /** true 면 열린 프로젝트가 있어야 component 를 보인다(없으면 NoProject 안내). */
+  needsProject?: boolean;
+  component: ComponentType<ScreenProps>;
 }
 
 /** 화면 등록표(명세 공통 "앱 창"). 새 화면 = feature 폴더 + 여기 1줄. 아직 없는 화면은 Placeholder. */
@@ -23,8 +26,8 @@ export const SCREENS: readonly Screen[] = (
     { id: "projects", labelKey: "L_SCREEN_PROJECTS", group: "main", component: Placeholder },
     { id: "presets", labelKey: "L_SCREEN_PRESETS", group: "main", component: PresetsScreen },
     { id: "generate", labelKey: "L_SCREEN_GENERATE", group: "main", component: Placeholder },
-    { id: "editor", labelKey: "L_SCREEN_EDITOR", group: "main", component: Placeholder },
-    { id: "export", labelKey: "L_SCREEN_EXPORT", group: "main", component: Placeholder },
+    { id: "editor", labelKey: "L_SCREEN_EDITOR", group: "main", needsProject: true, component: Placeholder },
+    { id: "export", labelKey: "L_SCREEN_EXPORT", group: "main", needsProject: true, component: Placeholder },
     { id: "settings", labelKey: "L_SCREEN_SETTINGS", group: "bottom", component: Placeholder },
   ] as const
 ).map((s) => ({

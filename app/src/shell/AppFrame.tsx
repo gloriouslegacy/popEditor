@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ConnBadge, SettingsDialog, loadAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
+import { NoProject } from "../ui/NoProject";
 import { SCREENS, type ScreenId } from "./screens";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
@@ -18,6 +19,7 @@ function toSmokeUpdate(result: UpdateCheck): smoke.SmokeUpdate {
 /** 앱 창 껍데기(명세 공통 "앱 창"): 알림줄·사이드바·현재 화면·상태줄. */
 export function AppFrame() {
   const [screen, setScreen] = useState<ScreenId>("home");
+  const [projectId, setProjectId] = useState<string>();
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
   const [version, setVersion] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -48,17 +50,18 @@ export function AppFrame() {
       .catch(() => undefined);
   }, []);
 
-  const select = (id: ScreenId) => {
+  const navigate = (to: ScreenId, openId?: string) => {
     // 설정은 화면 전환이 아니라 모달(명세 F2·목업 #navSettings). 등록표 항목은 사이드바 버튼 자리로만 쓴다.
-    if (id === "settings") {
+    if (to === "settings") {
       setSettingsOpen(true);
       return;
     }
-    screenRef.current = id;
-    setScreen(id);
+    if (openId) setProjectId(openId);
+    screenRef.current = to;
+    setScreen(to);
   };
   const current = SCREENS.find((s) => s.id === screen)!;
-  const Screen = current.component;
+  const Screen = current.needsProject && !projectId ? NoProject : current.component;
 
   return (
     <div className={styles.frame}>
@@ -66,10 +69,10 @@ export function AppFrame() {
         {updateCheck?.status === "available" && <UpdateBar version={updateCheck.version} />}
       </div>
       <div className={styles.side}>
-        <Sidebar current={screen} onSelect={select} />
+        <Sidebar current={screen} onSelect={navigate} />
       </div>
       <main className={styles.main}>
-        <Screen title={current.label} />
+        <Screen title={current.label} projectId={projectId} navigate={navigate} />
       </main>
       <div className={styles.status}>
         <StatusBar

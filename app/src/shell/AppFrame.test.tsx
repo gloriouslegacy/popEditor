@@ -1,9 +1,10 @@
 import { StrictMode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
 import { AppFrame } from "./AppFrame";
+import { SCREENS, type Screen, type ScreenId } from "./screens";
 
 // aiStore 는 모듈 단위 상태라 배지 테스트는 resetModules 로 새로 불러온다. 그때도 같은 모의 함수를 쓰도록 hoisted.
 const m = vi.hoisted(() => ({
@@ -99,6 +100,16 @@ describe("AppFrame 업데이트 확인", () => {
   });
 });
 
+/** 이 테스트 동안만 등록표의 화면 컴포넌트를 바꾼다. */
+function swapScreen(id: ScreenId, component: Screen["component"]) {
+  const entry = SCREENS.find((s) => s.id === id)!;
+  const original = entry.component;
+  entry.component = component;
+  onTestFinished(() => {
+    entry.component = original;
+  });
+}
+
 describe("AppFrame 화면·상태줄", () => {
   beforeEach(() => {
     checkMock.mockResolvedValue({ status: "none" });
@@ -116,6 +127,27 @@ describe("AppFrame 화면·상태줄", () => {
     render(<AppFrame />);
     expect(await screen.findByText("v0.0.1")).toBeInTheDocument();
     expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 중");
+  });
+
+  it.each(["편집", "출력"])("열린 프로젝트 없이 %s → 안내, 모든 프로젝트 보기 → 프로젝트 화면 (T1.10)", async (name) => {
+    render(<AppFrame />);
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    expect(screen.getByText("프로젝트를 먼저 여세요.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "모든 프로젝트 보기" }));
+    expect(screen.getByRole("heading", { name: "프로젝트" })).toBeInTheDocument();
+    expect(screen.queryByText("프로젝트를 먼저 여세요.")).not.toBeInTheDocument();
+  });
+
+  it("navigate(editor, id) → 편집 화면에 projectId 전달, 사이드바로 옮겨도 유지", async () => {
+    swapScreen("home", ({ navigate }) => <button onClick={() => navigate("editor", "p1")}>열기</button>);
+    swapScreen("editor", ({ projectId }) => <p>편집 중 {projectId}</p>);
+    swapScreen("export", ({ projectId }) => <p>출력할 것 {projectId}</p>);
+    render(<AppFrame />);
+    await userEvent.click(screen.getByRole("button", { name: "열기" }));
+    expect(screen.getByText("편집 중 p1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "출력" }));
+    expect(screen.getByText("출력할 것 p1")).toBeInTheDocument();
   });
 });
 
