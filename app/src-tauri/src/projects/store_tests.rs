@@ -43,7 +43,9 @@ fn create(store: &ProjectStore, name: &str) -> ProjectMeta {
 }
 
 fn save(store: &ProjectStore, id: &str, background: &str) -> Option<ProjectMeta> {
-    store.save_design(id, &design(background), NOW).unwrap()
+    store
+        .save_design(id, &design(background), NOW, |_| Ok(()))
+        .unwrap()
 }
 
 fn open(store: &ProjectStore, id: &str) -> Option<Opened> {

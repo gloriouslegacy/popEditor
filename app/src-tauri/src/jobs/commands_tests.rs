@@ -217,6 +217,22 @@ fn t6_2_cancel_kills_tree_and_second_request_is_refused_while_running() {
     assert!(!store.cancel(&id), "slot freed after cancel");
 }
 
+/// 상태 읽기가 실패해도 그 전에 취소가 들어왔으면 failed 가 아니라 cancelled 하나, 자리는 빈다.
+#[test]
+fn gather_failure_after_cancel_emits_cancelled() {
+    let store = JobStore::new();
+    let req = request();
+    let job = accept(&store, &req, &no_tmp).expect("accepted");
+    assert!(store.cancel(&job.id));
+    let mut events = Vec::new();
+    let mut emit = |e: JobEvent| events.push(serde_json::to_value(e).unwrap());
+    let unread = AppError::new(ErrorCode::Required, &[("field", "preset")]);
+    let run = |_: &RunInput| -> Result<String, crate::ai::run::RunError> { panic!("CLI not run") };
+    run_job(&store, job, &req, Err(unread), &run, &mut emit);
+    assert_eq!(kinds(&events), ["cancelled"], "{events:?}");
+    assert!(accept(&store, &req, &no_tmp).is_ok(), "slot freed");
+}
+
 /// 실패 이벤트: 코드·문구·재시도 대상(다른 제공자·API 키). T6.7 백엔드: 실패 뒤 같은 요청을 그대로 다시 받는다.
 #[test]
 fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {

@@ -39,7 +39,7 @@ pub(crate) struct ListItem {
     pub(crate) meta: Option<ProjectMeta>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub(crate) struct Opened {
     pub(crate) meta: ProjectMeta,
     pub(crate) design: Design,
@@ -167,17 +167,20 @@ impl ProjectStore {
         Ok(Some(Opened { meta, design }))
     }
 
-    /// 자동 저장: design.json 원자적 쓰기 → project.json `updatedAt = now`. 없으면 None, 쓰기 실패 = E_SAVE.
+    /// 자동 저장·재적용: `edit`(검사·메타 수정, Err 면 아무것도 쓰지 않음) → design.json 원자적 쓰기 →
+    /// project.json(`updatedAt = now`). 없으면 None, 쓰기 실패 = E_SAVE.
     pub(crate) fn save_design(
         &self,
         id: &str,
         design: &Design,
         now: &str,
+        edit: impl FnOnce(&mut ProjectMeta) -> Result<(), AppError>,
     ) -> Result<Option<ProjectMeta>, AppError> {
         let _guard = self.lock();
         let Some(mut meta) = self.existing_meta(id)? else {
             return Ok(None);
         };
+        edit(&mut meta)?;
         write_json(&self.path(id), id, DESIGN_FILE, design)?;
         meta.updated_at = now.to_owned();
         write_json(&self.path(id), id, META_FILE, &meta)?;
@@ -243,10 +246,12 @@ impl ProjectStore {
                 log::debug!(target: "projects", "staging cleaned dir={DIR}");
                 Ok(())
             }
-            Ok(failed) => {
-                log::error!(target: "projects", "staging cleanup failed dir={DIR} count={} items={failed:?}", failed.len());
-                Err(AppError::new(ErrorCode::Save, &[("path", DIR)]))
-            }
+            Ok(failed) => Err(AppError::new(ErrorCode::Save, &[("path", DIR)]).with_cause(
+                format_args!(
+                    "staging cleanup failed count={} items={failed:?}",
+                    failed.len()
+                ),
+            )),
         }
     }
 
@@ -279,15 +284,17 @@ fn rel_dir(id: &str) -> String {
     format!("{DIR}/{id}")
 }
 
+/// 자기 저장 파일 손상 = E_FILE_BROKEN(fault, 사유는 원인으로 — 로그는 호출자 종단 한 줄).
 fn broken(id: &str, file: &str, err: &str) -> AppError {
-    log::warn!(target: "projects", "project unreadable file={} err={err}", rel(id, file));
-    AppError::new(ErrorCode::FileBroken, &[("file", &rel(id, file))])
+    let e = AppError::new(ErrorCode::FileBroken, &[("file", &rel(id, file))]);
+    e.with_cause(format_args!("project unreadable err={err}"))
+        .fault()
 }
 
-/// I/O 실패 → ERROR 로그 + E_SAVE(path = 상대 경로).
+/// I/O 실패 → E_SAVE(path = 상대 경로) + 원인(로그는 호출자 종단 한 줄).
 fn io_error(what: &str, rel_path: &str, e: &io::Error) -> AppError {
-    log::error!(target: "projects", "{what} path={rel_path} kind={:?} err={e}", e.kind());
     AppError::new(ErrorCode::Save, &[("path", rel_path)])
+        .with_cause(format_args!("{what} kind={:?} err={e}", e.kind()))
 }
 
 /// `folder/<file>` 를 원자적으로 쓴다. 오류 경로는 최종 위치(`projects/<id>/<file>`) 기준.

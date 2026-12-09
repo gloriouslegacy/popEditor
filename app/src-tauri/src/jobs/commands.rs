@@ -1,7 +1,7 @@
 // jobs 명령: `jobs_generate`(작업 ID 를 바로 돌려주고 진행은 Channel)·`jobs_cancel`(spec F5·F6, s4-structure §3).
 // 경계 검사는 accept 한 곳, 상태 읽기·CLI 실행은 spawn_blocking 에서 JobStore 락 밖으로.
 use std::collections::BTreeMap;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -247,7 +247,12 @@ fn run_job(
         Ok(inputs) => execute(&job, req, inputs, run, emit),
         Err(error) => {
             log::log!(target: "jobs", error.level(), "generate inputs unreadable {}", error.for_log());
-            failed(error)
+            // 읽는 동안 취소가 들어왔으면 화면에는 취소로 끝낸다.
+            if job.cancel.load(Ordering::SeqCst) {
+                JobEvent::Cancelled
+            } else {
+                failed(error)
+            }
         }
     };
     store.end(&job.id);

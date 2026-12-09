@@ -53,6 +53,10 @@ pub fn run() {
             presets::presets_delete,
             presets::presets_validate,
             presets::presets_add_logo,
+            projects::projects_create,
+            projects::projects_save_design,
+            projects::projects_rename,
+            projects::projects_reapply,
             settings::settings_get,
             settings::settings_recheck,
             settings::settings_set_order,
@@ -89,6 +93,12 @@ pub fn run() {
             app.manage(settings::SettingsStore::load(&dir));
             app.manage(ai::StatusCache::new());
             app.manage(jobs::JobStore::new());
+            let projects = projects::ProjectStore::new(&dir);
+            // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).
+            if let Err(e) = projects.clean_staging() {
+                log::warn!("projects staging cleanup failed {}", e.for_log());
+            }
+            app.manage(projects);
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
             let handle = app.handle().clone();
             // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
