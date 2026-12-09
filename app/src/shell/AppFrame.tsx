@@ -22,7 +22,10 @@ function toSmokeUpdate(result: UpdateCheck): smoke.SmokeUpdate {
  */
 function useCancelWindowDrop() {
   useEffect(() => {
-    const cancel = (e: DragEvent) => e.preventDefault();
+    // 파일 끌기만. 텍스트 끌어 옮기기·놓기는 기본 동작 그대로.
+    const cancel = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
     window.addEventListener("dragover", cancel);
     window.addEventListener("drop", cancel);
     return () => {
