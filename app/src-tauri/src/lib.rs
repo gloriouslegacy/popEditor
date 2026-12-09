@@ -18,6 +18,9 @@ mod update;
 use std::borrow::Cow;
 use std::path::PathBuf;
 
+/// 숨은 PDF 그리기 모드(render.md R6). `main` 이 single-instance·Tauri 보다 먼저 부른다.
+pub use assets::pdf_child_main;
+
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 

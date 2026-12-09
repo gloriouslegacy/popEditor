@@ -2,6 +2,9 @@
 // 원래 이름·mime·픽셀 크기는 메모리 맵(TmpAssets)에만 둔다. 바이트는 raw invoke 본문으로만 받는다(경로 금지).
 mod image;
 mod pdf;
+mod pdf_child;
+
+pub use pdf_child::child_main as pdf_child_main;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
