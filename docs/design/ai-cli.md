@@ -75,3 +75,25 @@
 - codex 실행에 `--skip-git-repo-check`(작업 폴더가 git 저장소가 아님) [추정 — 샌드박스 유지 여부 단계 7 확인]
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
 - 단계 7 확인 추가: claude·agy 도구 제한 옵션(쓰기·셸 금지) 여부, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
+
+## 단계 4 60초 측정·속도 진단 (2026-12-09)
+조건 [실측]: 개발 Linux 머신, claude 로그인 계정, 3안, 상품 사진 1장 첨부. 측정 도구 `real_cli_bench`(ignore, `POPEDITOR_REAL_CLI=claude`, 시안 저장 `POPEDITOR_BENCH_OUT`).
+
+| 측정 | 설정 | 회차(초) | 성공 | 중앙값 | 판정 |
+|---|---|---|---|---|---|
+| 첫 측정 | 강도 지정 없음(사용자 CLI 설정 effort high 를 물려받음) | 94.2·123.0·138.1·70.6·126.4 | 5/5 | 123초 | 60초 미달 |
+| 재측정 | 기본 = CLI 기본값·낮음(argv 에 `--effort low` 확인) | 38.1·40.1·42.0·31.7·40.3 | 15/15 | 40.1초 | 통과 |
+
+- 진단 14회 [실측]: 시간은 거의 생각(약 58초)+JSON 출력(약 50초)
+  - `--effort low` 35~38초(장식 감소·2턴·사진 열어 보지 않음), medium 80~95초
+  - 모델 sonnet 40~62초, haiku 58초, 1안 약 60초
+  - 사용자 훅·MCP·문서 크기·사진은 영향 없음
+- 결정 (2026-12-09 사용자 확정):
+  - 제공자별 모델·추론 강도를 사용자가 고른다(설정 기본값 + 생성 폼 이번 요청만). 모델은 고정 목록 + CLI 기본값, 강도 기본 낮음
+  - claude: `--model <전체 ID>`(별칭은 사용자 env `ANTHROPIC_DEFAULT_*_MODEL` 로 바뀔 수 있어 금지), `--effort low|medium|high|xhigh|max`
+  - codex·agy: 미설치라 단계 7 실측 전까지 CLI 기본값만, 강도 지원 안 함(문서상 codex `-m`·`-c model_reasoning_effort=` 는 [추정])
+- 재측정 뒤 관찰:
+  - 시안 품질 사용자 확인 "낮음 유지"(2026-12-09)
+  - 15안 중 사진 들어간 안 5개 → 이미지 첨부 시 모든 시안에 사진 넣기로 F5 변경(2026-12-09 사용자 확정)
+  - 한 안에서 장식 원이 제목을 일부 가림(겹침 경고 없음 — 후보)
+- [모름] Windows CLI `--effort` 지원, haiku 가 xhigh/max 를 받는지 → 단계 7
