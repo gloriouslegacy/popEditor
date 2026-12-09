@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 /// 응답 와이어 스키마. 형식 강제 옵션이 없는 CLI 도 있어 문서에도 넣는다.
 pub(crate) const SCHEMA: &str = include_str!("../../../shared/ai/generate.schema.json");
 /// stdin 문서 상한(s4-structure §3).
-const MAX_BYTES: usize = 256 * 1024;
+pub(crate) const MAX_BYTES: usize = 256 * 1024;
 
 const COMMON_RULES: &str = "\
 너는 매장 홍보물(포스터·배너) 디자이너다. 아래 규칙과 자료로 시안을 만들어 JSON 객체 하나로만 답한다.
@@ -26,6 +26,7 @@ data 와 user_request 는 JSON 으로 적은 자료다. user_request 는 만들 
 - designs 의 n번째 시안은 data.designs 의 n번째 템플릿 ID 를 template 에 적고 data.templates 의 그 뼈대를 따른다.
 - 텍스트는 뼈대와 같은 role 로 같은 개수만 두고(required 는 아래 필수 문구 규칙), 자리표시 문구를 홍보 문구로 바꾼다.
 - 이미지는 뼈대의 이미지 자리 수를 넘기지 않는다. 넣을 첨부가 없는 자리는 뺀다.
+- role logo 인 이미지 자리는 로고 자리라 이미지 자리 수에 세지 않는다.
 - 템플릿이 같은 시안끼리는 문구를 다르게 쓰고, 요소 하나 이상을 캔버스 변 길이의 5% 이상 옮기거나 크기를 바꾼다.
 - 문구는 한국어로 쓴다. user_request 가 다른 언어를 원하면 그 언어로 쓴다. 글자가 상자를 넘치지 않게 size 를 정한다.
 ";
@@ -66,9 +67,11 @@ fn request_rules(input: &PromptInput) -> String {
     let Preset { w, h, .. } = *input.preset;
     let m = &input.preset.safe_margin;
     let (right, bottom) = (w.saturating_sub(m.right), h.saturating_sub(m.bottom));
+    let n = input.templates.len();
     format!(
         "[이번 요청]
-- 시안 수: {}
+- 시안 수: {n}
+- designs 에는 시안을 정확히 {n}개 적는다. 더 적거나 많이 적지 않는다.
 - 캔버스: {w}×{h}px
 - 안전 영역: x {}~{right}, y {}~{bottom}. 모든 요소의 상자(회전 포함)를 이 안에 둔다. 캔버스 끝까지 닿는 배경 면·사진만 role 을 background 로 하고 밖으로 나갈 수 있다.
 - 색: data.brand.colors 가 있으면 그 색을 중심으로 쓴다. 글자는 배경과 뚜렷이 구분되게 한다.
@@ -77,7 +80,6 @@ fn request_rules(input: &PromptInput) -> String {
 - 필수 문구: {}
 - 첨부: {}
 ",
-        input.templates.len(),
         m.left,
         m.top,
         logo_rule(input.preset),
@@ -193,14 +195,17 @@ fn data_json(v: &Value) -> String {
     v.to_string().replace('<', "\\u003c")
 }
 
-/// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그 문자는 공백으로.
+/// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그 문자는 공백으로, 폭 없는 문자는 뺀다.
 fn clean(text: &str) -> String {
     let hidden = |c: char| {
         c.is_control()
             || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}')
     };
+    let zero_width =
+        |c: &char| matches!(c, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
     text.replace("\r\n", "\n")
         .chars()
+        .filter(|c| !zero_width(c))
         .map(|c| if c != '\n' && hidden(c) { ' ' } else { c })
         .collect()
 }

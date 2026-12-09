@@ -138,6 +138,17 @@ fn untrusted_text_cannot_leave_its_block() {
 }
 
 #[test]
+fn zero_width_characters_are_removed_but_required_texts_keep_them() {
+    let text = "봄\u{200B}세\u{200D}일\u{200F}\u{2060}\u{2064}\u{FEFF}";
+    let p = preset(0, "none", &[text], "bottomMargin");
+    let doc = run(&p, 1, &[text], true, text).unwrap();
+    assert_eq!(block(&doc, "user_request"), "봄세일");
+    let data = block(&doc, "data");
+    assert_eq!(data["attachments"][0]["name"], "봄세일");
+    assert_eq!(data["brand"]["requiredTexts"], json!([text]));
+}
+
+#[test]
 fn document_never_exceeds_256_kib() {
     let p = preset(5, "none", &["가"; 5], "bottomMargin");
     let len = |n: usize| run(&p, 4, &["사진.png"; 10], true, &"a".repeat(n)).map(|d| d.len());
