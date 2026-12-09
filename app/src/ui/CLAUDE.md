@@ -5,9 +5,10 @@
 
 공개 진입점
 - `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕)
+- `nav.ts` — `ScreenId` · `ScreenProps {title, projectId?, navigate(to, projectId?)}`(shell 이 모든 화면에 넘기는 전환 계약, features 는 shell 대신 이것만 안다)
 - `Icon` — `<Icon name="home" />`. 메뉴 7개 이름은 `ScreenId` 와 같고 나머지는 menu·up·down·plus·close·warning·right. 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
 - `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회) · `formatError({code, params})` → `코드: 문구`
-- `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
+- `NoProject` — 열린 프로젝트 없이 편집·출력에 들어갔을 때 안내(T1.10) · `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
 - 이후: Button·Dialog·Field 등 두 화면 이상에서 쓰일 때만 여기로 올린다
 
 규칙
