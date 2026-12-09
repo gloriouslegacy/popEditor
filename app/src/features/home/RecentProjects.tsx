@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { log, projects, toAppError, type AppError, type ListItem } from "../../ipc";
+import { asAppError, projects, type ListItem } from "../../ipc";
 import type { ProjectMeta } from "../../domain";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
@@ -9,13 +9,9 @@ const MAX = 3;
 
 type Recent = { id: string; meta: ProjectMeta };
 
-// shortcut: features/projects 의 toError·when 을 복사(다른 feature 내부 import 금지), 세 번째 쓰임이 생기면 ui 로 공용화
-/** ipc 실패를 AppError 로. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, 백엔드 오류는 백엔드가 이미 남김). */
-function toError(e: unknown): AppError {
-  const err = toAppError(e, "projects");
-  if (err !== e) log.error("projects E_IPC");
-  return err;
-}
+const toError = (e: unknown) => asAppError(e, "projects");
+
+// shortcut: features/projects 의 when 을 복사(다른 feature 내부 import 금지), 세 번째 쓰임이 생기면 ui 로 공용화
 
 /** RFC3339(저장한 컴퓨터의 로컬 오프셋)의 날짜·분까지를 그대로 `YYYY-MM-DD HH:MM` 으로. */
 const when = (rfc3339: string) => rfc3339.slice(0, 16).replace("T", " ");

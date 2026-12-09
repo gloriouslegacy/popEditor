@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { DesignView, useLayouts, type LayoutDeps } from "../../canvas";
 import type { Design, ProjectMeta } from "../../domain";
-import { AppError, assetUrl, log, presets, projects, toAppError, type Opened } from "../../ipc";
+import { AppError, asAppError, assetUrl, log, presets, projects, type Opened } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { Modal } from "../../ui/Modal";
@@ -10,12 +10,7 @@ import { useAutosave } from "./useAutosave";
 import { useLayoutDeps } from "./useLayoutDeps";
 import styles from "./Editor.module.css";
 
-/** ipc 실패를 AppError 로. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, 백엔드 오류는 백엔드가 이미 남김). */
-function toError(e: unknown): AppError {
-  const err = toAppError(e, "editor");
-  if (err !== e) log.error("editor E_IPC");
-  return err;
-}
+const toError = (e: unknown) => asAppError(e, "editor");
 
 /** 열 수 없음 문구(F10 T10.7): E_FILE_BROKEN 의 파일 자리에 프로젝트 이름(내부 경로는 보이지 않음, 백엔드 로그에 있음). */
 const brokenText = (name: string) => formatError({ code: "E_FILE_BROKEN", params: { file: name } });

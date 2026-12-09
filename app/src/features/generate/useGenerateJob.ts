@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Preset } from "../../domain";
-import { jobs, log, toAppError, type GenerateRequest, type JobError, type JobEvent, type JobHandle, type ProviderRef, type Variant } from "../../ipc";
+import { asAppError, jobs, type GenerateRequest, type JobError, type JobEvent, type JobHandle, type ProviderRef, type Variant } from "../../ipc";
 import { formatError } from "../../ui/messages";
 
 /** 생성 작업 상태(F6): idle(폼만, cancelled = 방금 취소함) → running → done | failed | idle(취소). */
@@ -21,12 +21,7 @@ type Live = { jobId: string | null; handle: JobHandle | null; ended: boolean };
 
 const RUNNING: RunningState = { phase: "running", jobId: null, provider: null, startedAt: null, retrying: false, cancelling: false, cancelError: null };
 
-/** 백엔드 오류는 백엔드가 이미 남긴다. AppError 가 아닌 값(버그)만 E_IPC 로 한 줄(D6-1). */
-function toError(e: unknown, cmd: string) {
-  const err = toAppError(e, cmd);
-  if (err !== e) log.error(`generate ${cmd} E_IPC`);
-  return err;
-}
+const toError = (e: unknown, cmd: string) => asAppError(e, cmd, "generate");
 
 function next(s: JobState, ev: JobEvent, now: number): JobState {
   if (s.phase !== "running") return s;

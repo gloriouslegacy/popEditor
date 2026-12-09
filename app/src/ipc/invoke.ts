@@ -44,6 +44,16 @@ export function toAppError(e: unknown, cmd: string): AppError {
 }
 
 /**
+ * 화면이 잡은 값을 AppError 로(`toAppError`). 바뀐 값(AppError 가 아니던 버그 등)만 `[scope ]<cmd> E_IPC` ERROR 한 줄 —
+ * `call` 을 거친 AppError 는 이미 남겨졌으므로 다시 남기지 않는다(D6-1).
+ */
+export function asAppError(e: unknown, cmd: string, scope?: string): AppError {
+  const err = toAppError(e, cmd);
+  if (err !== e) log.error(`${scope ? `${scope} ` : ""}${cmd} E_IPC`);
+  return err;
+}
+
+/**
  * 명령 호출의 유일한 통로. 실패는 AppError 로 던진다(`toAppError`).
  * 백엔드 형태 오류는 백엔드 종단이 이미 남겼으므로 다시 로그하지 않고, E_IPC 만 `<명령> E_IPC` ERROR 한 줄(D6-1).
  * 화면 문구는 ui `formatError(code, params)` 가 카탈로그에서 만든다 — message 는 진단용.

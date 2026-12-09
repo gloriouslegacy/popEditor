@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, assets, fonts, jobs, log, presets, templates, type JobEvent, type ProviderRef } from "../../ipc";
+import { AppError, asAppError, assets, fonts, jobs, presets, templates, type JobEvent, type ProviderRef } from "../../ipc";
 import { GenerateScreen } from "./index";
 
-vi.mock("../../ipc", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../ipc")>()),
-  presets: { list: vi.fn() },
-  templates: { list: vi.fn() },
-  fonts: { list: vi.fn(), layout: vi.fn() },
-  assets: { import: vi.fn(), clearTmp: vi.fn() },
-  jobs: { generate: vi.fn(), cancel: vi.fn() },
-  log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
-}));
+vi.mock("../../ipc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../ipc")>();
+  return {
+    ...actual,
+    asAppError: vi.fn(actual.asAppError),
+    presets: { list: vi.fn() },
+    templates: { list: vi.fn() },
+    fonts: { list: vi.fn(), layout: vi.fn() },
+    assets: { import: vi.fn(), clearTmp: vi.fn() },
+    jobs: { generate: vi.fn(), cancel: vi.fn() },
+    log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  };
+});
 
 const PRESETS: presets.PresetSummary[] = [{ id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" }];
 const CLAUDE: ProviderRef = { id: "claude", name: "Claude" };
@@ -112,14 +116,16 @@ describe("T6.1(화면) 원인별 코드·메시지", () => {
   });
 
   it("요청 경계에서 거부(throw)되면 그 오류로 실패, AppError 가 아닌 값만 E_IPC 로그", async () => {
-    generateMock.mockRejectedValueOnce(new AppError("E_TOO_MANY", "jobs_generate E_TOO_MANY", { field: "작업", n: "1" }));
+    // E_IPC 로그 줄 자체는 ipc.test 의 asAppError 가 검사한다 — 여기서는 바꾸지 않고 돌려줬는지(=로그 없음)와 인자만.
+    const tooMany = new AppError("E_TOO_MANY", "jobs_generate E_TOO_MANY", { field: "작업", n: "1" });
+    generateMock.mockRejectedValueOnce(tooMany);
     await renderAndSubmit();
     expect(await screen.findByTestId("fail")).toHaveTextContent("E_TOO_MANY: 작업은(는) 최대 1개입니다");
-    expect(log.error).not.toHaveBeenCalled();
+    expect(asAppError).toHaveLastReturnedWith(tooMany);
     generateMock.mockRejectedValueOnce("boom");
     await user.click(within(failPanel()).getByRole("button", { name: "다시 시도" }));
     await waitFor(() => expect(failPanel()).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (jobs_generate)"));
-    expect(log.error).toHaveBeenCalledWith("generate jobs_generate E_IPC");
+    expect(asAppError).toHaveBeenLastCalledWith("boom", "jobs_generate", "generate");
   });
 });
 

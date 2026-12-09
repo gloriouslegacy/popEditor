@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { log, projects, toAppError, type AppError, type ListItem } from "../../ipc";
+import { asAppError, projects, type ListItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ProjectCard } from "./ProjectCard";
@@ -7,12 +7,7 @@ import { Modal } from "../../ui/Modal";
 import { RenameDialog } from "./RenameDialog";
 import styles from "./Projects.module.css";
 
-/** ipc 실패를 AppError 로. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, 백엔드 오류는 백엔드가 이미 남김). */
-function toError(e: unknown): AppError {
-  const err = toAppError(e, "projects");
-  if (err !== e) log.error("projects E_IPC");
-  return err;
-}
+const toError = (e: unknown) => asAppError(e, "projects");
 
 /** 목록 읽기. items null = 불러오는 중(또는 첫 읽기 실패). 순서는 백엔드 그대로(최신 순, 손상은 맨 뒤). */
 function useProjectList() {

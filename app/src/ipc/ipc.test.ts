@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { infoMock, invokeMock, logMock, warnMock } from "./ipc.testkit";
-import { AppError, app, assetUrl, log, settings, smoke, toAppError, update } from "./index";
+import { AppError, app, asAppError, assetUrl, log, settings, smoke, toAppError, update } from "./index";
 
 describe("log", () => {
   it.each([
@@ -52,6 +52,23 @@ describe("toAppError", () => {
   it("로그를 남기지 않는다", () => {
     toAppError("x", "settings");
     expect(logMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("asAppError", () => {
+  it("AppError 는 그대로 돌려주고 로그하지 않는다", () => {
+    const err = new AppError("E_DUP_NAME", "presets_save E_DUP_NAME", {});
+    expect(asAppError(err, "projects")).toBe(err);
+    expect(logMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, "projects E_IPC"],
+    ["generate", "generate projects E_IPC"],
+  ])("AppError 가 아니면 E_IPC({cmd}) 이고 ERROR 한 줄 (scope %s)", (scope, line) => {
+    const err = asAppError(new TypeError("boom"), "projects", scope);
+    expect(err).toMatchObject({ code: "E_IPC", params: { cmd: "projects" } });
+    expect(logMock).toHaveBeenCalledExactlyOnceWith(line);
   });
 });
 
