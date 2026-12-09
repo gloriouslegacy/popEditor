@@ -6,6 +6,7 @@ pub mod asset_key;
 mod brand;
 mod conform;
 mod design;
+mod diff;
 mod edit_wire;
 pub mod filename;
 mod from_ai;
@@ -28,6 +29,7 @@ pub use design::{
     Align, Canvas, Design, Element, ElementKind, Fit, FontRef, Geom, ImageProps, Role, ShapeProps,
     Stroke, TextProps,
 };
+pub use diff::{summarize_diff, BoxPos, BoxSize, DesignChange, DesignChangeKind};
 pub use edit_wire::{parse_ops, EditWireError, WireOps};
 pub use from_ai::{from_ai, AiFixes};
 pub use history::{
@@ -106,6 +108,10 @@ mod ts_gen {
         sync::<ChatEntry>(s);
         sync::<ChatProvider>(s);
         sync::<ChatResult>(s);
+        sync::<DesignChange>(s);
+        sync::<DesignChangeKind>(s);
+        sync::<BoxPos>(s);
+        sync::<BoxSize>(s);
         assert!(
             stale.is_empty(),
             "TS 생성물을 갱신했다 — 커밋하라: {stale:?}"

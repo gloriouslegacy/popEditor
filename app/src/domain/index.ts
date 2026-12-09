@@ -1,5 +1,7 @@
 export type { Align } from "./gen/Align";
 export type { AssetInfo } from "./gen/AssetInfo";
+export type { BoxPos } from "./gen/BoxPos";
+export type { BoxSize } from "./gen/BoxSize";
 export type { Brand } from "./gen/Brand";
 export type { Canvas } from "./gen/Canvas";
 export type { ChatEntry } from "./gen/ChatEntry";
@@ -8,6 +10,8 @@ export type { ChatProvider } from "./gen/ChatProvider";
 export type { ChatResult } from "./gen/ChatResult";
 export type { ColorSpace } from "./gen/ColorSpace";
 export type { Design } from "./gen/Design";
+export type { DesignChange } from "./gen/DesignChange";
+export type { DesignChangeKind } from "./gen/DesignChangeKind";
 export type { DesignWarning } from "./gen/DesignWarning";
 export type { Element } from "./gen/Element";
 export type { ElementKind } from "./gen/ElementKind";

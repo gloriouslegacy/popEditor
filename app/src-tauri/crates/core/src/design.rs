@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 시안 한 장. `elements` 의 배열 순서가 겹침 순서(0 = 맨 아래).
 /// 모르는 필드는 읽을 때 무시되고 다시 쓸 때 사라진다 — 같은 v 에서 필드 추가는 F6 규칙.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Design {
     /// 형식 버전(F6). 없으면 역직렬화 실패.
@@ -13,7 +13,7 @@ pub struct Design {
     pub elements: Vec<Element>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Canvas {
     pub w: u32,
@@ -23,7 +23,7 @@ pub struct Canvas {
 }
 
 /// 요소 공통 필드 + `kind` 태그로 나뉜 종류별 필드.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Element {
     /// 8 hex, 시안 안에서 유일.
@@ -41,7 +41,7 @@ pub struct Element {
     pub kind: ElementKind,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ElementKind {
@@ -50,7 +50,7 @@ pub enum ElementKind {
     Shape(ShapeProps),
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
@@ -65,7 +65,7 @@ pub enum Role {
     Deco,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct TextProps {
@@ -85,14 +85,14 @@ pub(crate) fn default_line_height() -> f64 {
     1.25
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FontRef {
     pub family: String,
     pub weight: u16,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Align {
@@ -101,7 +101,7 @@ pub enum Align {
     Right,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ImageProps {
     /// 자산 키(F4). `None` = 빈 자리(템플릿), JSON 에는 `null` 로 쓴다.
@@ -114,7 +114,7 @@ pub struct ImageProps {
     pub ai_note: Option<String>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "lowercase")]
 pub enum Fit {
@@ -124,7 +124,7 @@ pub enum Fit {
     Fill,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ShapeProps {
     #[serde(flatten)]
@@ -135,7 +135,7 @@ pub struct ShapeProps {
 }
 
 /// 도형 모양. `geom` 태그.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "geom", rename_all = "lowercase")]
 pub enum Geom {
@@ -151,7 +151,7 @@ pub enum Geom {
     },
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Stroke {
     /// `#RRGGBB`
