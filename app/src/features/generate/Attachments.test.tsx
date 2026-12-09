@@ -132,7 +132,8 @@ describe("목록·제출", () => {
     expect(screen.getByRole("button", { name: "파일 추가" })).toHaveFocus();
     await user.type(screen.getByLabelText("프롬프트"), "가을 세일");
     await user.click(go());
-    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: null }]]);
+    const input = { presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: null };
+    expect(onSubmit.mock.calls).toEqual([[input, [{ key: keyOf("sale_badge.svg"), name: "sale_badge.svg", mime: "image/png", w: 10, h: 10 }]]]);
   });
 
   it("PDF 참고만(key null)은 안내하고 제출 키에 넣지 않는다", async () => {
@@ -145,6 +146,7 @@ describe("목록·제출", () => {
     await user.type(screen.getByLabelText("프롬프트"), "세일");
     await user.click(go());
     expect(onSubmit.mock.calls[0][0].attachments).toEqual([keyOf("a.png")]);
+    expect(onSubmit.mock.calls[0][1]).toEqual([ok(fileOf("a.png"))]);
   });
 
   it("끌어 놓은 파일도 같은 규칙으로 받는다", async () => {

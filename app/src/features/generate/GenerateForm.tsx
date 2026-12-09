@@ -1,5 +1,5 @@
 import { useState, type Ref } from "react";
-import type { presets } from "../../ipc";
+import type { presets, ProjectAttachment } from "../../ipc";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
@@ -15,7 +15,8 @@ interface Props {
   presetError: string | null;
   /** 사용자가 프리셋 칸에서 고른 id(목록에 없을 때 첫 항목으로 돌리는 규칙은 부르는 쪽도 같다). */
   onPresetChange?: (presetId: string) => void;
-  onSubmit: (input: GenerateInput) => void;
+  /** `attached` = 보낸 첨부 키의 원래 파일 정보(같은 순서, 결과 카드 선택 때 projects.create 로 보냄). */
+  onSubmit: (input: GenerateInput, attached: ProjectAttachment[]) => void;
   /** 제공자 칸 오류 옆 설정 열기(F5). */
   onOpenSettings?: () => void;
   /** '시안 만들기' 버튼(진행이 끝나면 부르는 쪽이 포커스를 돌린다). */
@@ -124,7 +125,8 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   const ready = canSubmit(draft) && !attaching && !providerErr;
 
   const submit = () => {
-    if (presetId !== null && ready) onSubmit(toInput({ ...draft, presetId }));
+    const attached = files.flatMap(({ key, name, mime, w, h }) => (key ? [{ key, name, mime, w, h }] : []));
+    if (presetId !== null && ready) onSubmit(toInput({ ...draft, presetId }), attached);
   };
 
   return (

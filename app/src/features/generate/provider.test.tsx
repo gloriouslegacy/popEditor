@@ -89,7 +89,7 @@ describe("제공자 선택(F5 입력)", () => {
     expect(provider()).toHaveValue("");
     expect(option("자동 (Claude)").selected).toBe(true);
     await userEvent.click(go());
-    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], provider: null }]]);
+    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], provider: null }, []]]);
   });
 
   it("사용 가능한 제공자를 고르면 제출 값에 그 id", async () => {

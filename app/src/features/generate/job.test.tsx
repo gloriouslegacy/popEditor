@@ -264,10 +264,11 @@ describe("T6.7(화면) 진행·취소·입력 보존", () => {
 
   it("done 이면 시안을 상태에 담고 상태 줄에 개수", async () => {
     await renderAndSubmit();
-    const variant = { design: {}, templateId: "t", templateName: "세일 세로", warnings: [], imageAsText: false };
-    emit({ type: "done", requested: 3, provider: CLAUDE, preset: {}, designs: [variant, variant] } as unknown as JobEvent);
+    const design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };
+    const variant = { design, templateId: "t", templateName: "세일 세로", warnings: [], imageAsText: false };
+    emit({ type: "done", requested: 3, provider: CLAUDE, preset: { brand: { logos: [] } }, designs: [variant, variant] } as unknown as JobEvent);
     expect(screen.queryByTestId("progress")).toBeNull();
-    expect(screen.getByTestId("state")).toHaveTextContent("시안 2개를 만들었습니다.");
+    expect(screen.getByTestId("state")).toHaveTextContent("3개 중 2개를 만들었습니다");
     expect(unsubscribe).toHaveBeenCalled();
   });
 
