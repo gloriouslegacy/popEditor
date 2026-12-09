@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ops"],
+  "properties": {
+    "ops": { "type": "array", "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "id", "props", "element", "above"],
+      "properties": {
+        "op": { "type": "string", "enum": ["set", "add", "remove"] },
+        "id": { "type": ["string", "null"] },
+        "props": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["x", "y", "w", "h", "rotation", "text", "size", "color", "align", "lineHeight", "fit", "fill", "stroke", "strokeWidth", "radius", "d"],
+          "properties": {
+            "x": { "type": ["integer", "null"] },
+            "y": { "type": ["integer", "null"] },
+            "w": { "type": ["integer", "null"] },
+            "h": { "type": ["integer", "null"] },
+            "rotation": { "type": ["number", "null"] },
+            "text": { "type": ["string", "null"] },
+            "size": { "type": ["integer", "null"] },
+            "color": { "type": ["string", "null"] },
+            "align": { "type": ["string", "null"], "enum": ["left", "center", "right", null] },
+            "lineHeight": { "type": ["number", "null"] },
+            "fit": { "type": ["string", "null"], "enum": ["cover", "contain", "fill", null] },
+            "fill": { "type": ["string", "null"] },
+            "stroke": { "type": ["string", "null"] },
+            "strokeWidth": { "type": ["integer", "null"] },
+            "radius": { "type": ["integer", "null"] },
+            "d": { "type": ["string", "null"] }
+          }
+        },
+        "element": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["kind", "role", "x", "y", "w", "h", "rotation", "text", "size", "color", "align", "attachment", "logo", "fit", "geom", "fill", "stroke", "strokeWidth", "radius", "d"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["text", "image", "shape"] },
+            "role": { "type": ["string", "null"], "enum": ["title", "subtitle", "body", "price", "required", "logo", "product", "background", "deco", null] },
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+            "w": { "type": "integer" },
+            "h": { "type": "integer" },
+            "rotation": { "type": "number" },
+            "text": { "type": ["string", "null"] },
+            "size": { "type": ["integer", "null"] },
+            "color": { "type": ["string", "null"] },
+            "align": { "type": ["string", "null"], "enum": ["left", "center", "right", null] },
+            "attachment": { "type": ["integer", "null"] },
+            "logo": { "type": ["integer", "null"] },
+            "fit": { "type": ["string", "null"], "enum": ["cover", "contain", "fill", null] },
+            "geom": { "type": ["string", "null"], "enum": ["rect", "ellipse", "line", "path", null] },
+            "fill": { "type": ["string", "null"] },
+            "stroke": { "type": ["string", "null"] },
+            "strokeWidth": { "type": ["integer", "null"] },
+            "radius": { "type": ["integer", "null"] },
+            "d": { "type": ["string", "null"] }
+          }
+        },
+        "above": { "type": ["string", "null"] }
+      }
+    } }
+  }
+}

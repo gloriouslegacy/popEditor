@@ -1,0 +1,21 @@
+{
+  "ops": [
+    { "op": "set", "id": "0a1b2c3d",
+      "props": { "x": null, "y": null, "w": null, "h": null, "rotation": null,
+        "text": null, "size": 96, "color": null, "align": null, "lineHeight": null,
+        "fit": null, "fill": null, "stroke": null, "strokeWidth": null, "radius": null, "d": null },
+      "element": null, "above": null },
+    { "op": "set", "id": "0a1b2c3e",
+      "props": { "x": null, "y": null, "w": null, "h": null, "rotation": null,
+        "text": null, "size": null, "color": "#E60012", "align": null, "lineHeight": null,
+        "fit": null, "fill": null, "stroke": null, "strokeWidth": null, "radius": null, "d": null },
+      "element": null, "above": null },
+    { "op": "add", "id": null, "props": null,
+      "element": { "kind": "shape", "role": "deco", "x": 0, "y": 1700, "w": 1080, "h": 220, "rotation": 0,
+        "text": null, "size": null, "color": null, "align": null,
+        "attachment": null, "logo": null, "fit": null,
+        "geom": "rect", "fill": "#FFE600", "stroke": null, "strokeWidth": null, "radius": 12, "d": null },
+      "above": "0a1b2c3d" },
+    { "op": "remove", "id": "0a1b2c3f", "props": null, "element": null, "above": null }
+  ]
+}

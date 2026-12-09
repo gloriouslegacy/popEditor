@@ -1,0 +1,8 @@
+{
+  "ops": [
+    { "op": "set", "id": "0a1b2c3d", "props": { "size": 96, "aiNote": "바꾸면 안 됨", "font": "모르는 칸" } },
+    { "op": "add", "element": { "kind": "text", "role": "price", "x": 90, "y": 1500, "w": 900, "h": 120,
+      "text": "9,900원", "size": 72, "color": "#E60012", "align": "center" } },
+    { "op": "remove", "id": "0a1b2c3f" }
+  ]
+}

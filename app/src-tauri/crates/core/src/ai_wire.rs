@@ -69,7 +69,7 @@ pub struct WireDesign {
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-pub(crate) enum WireElement {
+pub enum WireElement {
     Text(WireText),
     Image(WireImage),
     Shape(WireShape),
@@ -80,7 +80,7 @@ pub(crate) enum WireElement {
 
 /// 요소 공통 필드.
 #[derive(Deserialize)]
-pub(crate) struct WireFrame {
+pub struct WireFrame {
     pub x: f64,
     pub y: f64,
     pub w: f64,
@@ -93,7 +93,7 @@ pub(crate) struct WireFrame {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WireText {
+pub struct WireText {
     #[serde(flatten)]
     pub frame: WireFrame,
     pub text: String,
@@ -108,7 +108,7 @@ pub(crate) struct WireText {
 
 /// `attachment`·`logo` 는 1부터 세는 번호(첨부 복사본 이름 `a1.png` 와 같은 번호).
 #[derive(Deserialize)]
-pub(crate) struct WireImage {
+pub struct WireImage {
     #[serde(flatten)]
     pub frame: WireFrame,
     #[serde(default)]
@@ -121,7 +121,7 @@ pub(crate) struct WireImage {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WireShape {
+pub struct WireShape {
     #[serde(flatten)]
     pub frame: WireFrame,
     pub geom: String,

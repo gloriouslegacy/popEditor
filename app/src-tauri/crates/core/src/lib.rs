@@ -5,6 +5,7 @@ pub mod asset_key;
 mod brand;
 mod conform;
 mod design;
+mod edit_wire;
 pub mod filename;
 mod from_ai;
 mod history;
@@ -25,6 +26,7 @@ pub use design::{
     Align, Canvas, Design, Element, ElementKind, Fit, FontRef, Geom, ImageProps, Role, ShapeProps,
     Stroke, TextProps,
 };
+pub use edit_wire::{parse_ops, EditWireError, WireOps};
 pub use from_ai::{from_ai, AiFixes};
 pub use history::{
     normalize_chat_entry, push_entry, undo_canvas_differs, validate_chat_entry, ChatEntry,
