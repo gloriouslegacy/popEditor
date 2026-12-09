@@ -4,7 +4,7 @@
 설계: docs/design/baseline.md D1·D6·D6-1(실패 로그) · docs/design/design-format.md F4(자산 URL) · docs/nav-drafts/s4-structure.md(H21·H22)
 
 공개 진입점
-- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·setAuth·saveKey·removeKey, 반환 `AiOverview`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}` — 손상은 meta null) · `jobs`(generate → `{jobId, unsubscribe}`·cancel) · `assets`(import·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `log`
+- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·setAuth·saveKey·removeKey, 반환 `AiOverview`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove·open, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}` — 손상은 meta null) · `jobs`(generate → `{jobId, unsubscribe}`·cancel) · `assets`(import·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `log`
 - `invoke.ts`: `call(cmd, args?, options?)`·`AppError`·`toAppError(e, cmd)`·`log.{error,warn,info}` 본체(로컬 파일을 import 하지 않음 — 순환 방지). options 는 Tauri `InvokeOptions`(headers). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
 - `assets.ts`: `assetUrl(area, key)` — 명령이 아닌 URL 헬퍼. Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지 — `/` 가 %2F 로 404). 키는 해시 키 형식, `builtin-fonts` 만 안전한 파일 이름. 밖이면 E_FORMAT throw. `import`(예약어라 내부 이름 importFile)·`clearTmp`
 - `jobs.ts`: Channel 핸들러를 invoke 전에 단다. `unsubscribe` 는 핸들러를 비울 뿐 작업은 계속(멈춤은 `cancel`). JobEvent 타입은 백엔드 serde 모양을 손으로 옮김(경고는 domain `DesignWarning` 별칭)
@@ -23,4 +23,4 @@
 - 허용: `@tauri-apps/api`, `@tauri-apps/plugin-log`, `domain`
 - 금지: `react`, `features`, `shell`, `ui`, `canvas`, `shared/messages.ko.json`
 
-테스트: `npm test -- ipc` — `@tauri-apps/api/core` 모의(Channel 가짜 포함)로 명령·인자·헤더·구독 해제·크기 경계·null 반환·실패·로그 레벨 확인 (ipc.test.ts 488/500줄 — 더 늘면 묶음별로 나눔)
+테스트: `npm test -- ipc` — `@tauri-apps/api/core` 모의(Channel 가짜 포함)로 명령·인자·헤더·구독 해제·크기 경계·null 반환·실패·로그 레벨 확인 (ipc.test.ts 488/500줄 — 더 늘면 묶음별로 나눔, projects.open 테스트 아직 없음)
