@@ -48,8 +48,7 @@ fn history(store: &ProjectStore, id: &str) -> History {
 }
 
 fn append(store: &ProjectStore, id: &str, user: &str) -> Option<Appended> {
-    let _guard = store.lock();
-    store.append_chat(id, entry(user)).unwrap()
+    store.append_chat(&store.lock(), id, entry(user)).unwrap()
 }
 
 fn preset(store: &ProjectStore, id: &str) -> Preset {
@@ -182,7 +181,9 @@ fn undo_write_read_and_remove() {
     let (_tmp, store, id, dir) = setup("undo");
     let mut before = design();
     before.canvas.background = "#000000".into();
-    store.write_undo(&id, AT, before.clone()).unwrap();
+    store
+        .write_undo(&store.lock(), &id, AT, before.clone())
+        .unwrap();
     assert!(history(&store, &id).can_undo);
     let undo = store
         .read_undo(&id, &preset(&store, &id))
@@ -192,14 +193,14 @@ fn undo_write_read_and_remove() {
     assert_eq!(as_json(&undo.design), as_json(&before));
 
     // 1단계: 다시 쓰면 덮어쓴다.
-    store.write_undo(&id, AT, design()).unwrap();
+    store.write_undo(&store.lock(), &id, AT, design()).unwrap();
     let undo = store.read_undo(&id, &preset(&store, &id)).unwrap();
     assert_eq!(as_json(&undo.design), as_json(&design()));
 
-    store.remove_undo(&id).unwrap();
+    store.remove_undo(&store.lock(), &id).unwrap();
     assert!(!dir.join(UNDO_FILE).exists());
     assert!(!history(&store, &id).can_undo);
-    store.remove_undo(&id).unwrap(); // 없으면 성공(멱등)
+    store.remove_undo(&store.lock(), &id).unwrap(); // 없으면 성공(멱등)
 }
 
 #[test]
@@ -234,6 +235,82 @@ fn undo_is_ignored_when_broken_newer_invalid_or_canvas_differs() {
     }
     fs::write(dir.join(UNDO_FILE), padded(&undo(good), MAX_HISTORY_BYTES)).unwrap();
     assert!(history(&store, &id).can_undo, "at byte limit");
+}
+
+/// `read` 의 실패 까닭(Display = 로그 칸). 읽혀 버리면 실패.
+fn unread(path: &Path) -> String {
+    match read::<ChatFile>(path) {
+        Err(why) => why.to_string(),
+        Ok(_) => panic!("read through {}", path.display()),
+    }
+}
+
+#[test]
+fn folder_or_linked_chat_is_broken_without_target_content() {
+    let (tmp, store, id, dir) = setup("chat_link");
+    let file = dir.join(CHAT_FILE);
+    fs::create_dir(&file).unwrap();
+    assert!(history(&store, &id).chat.is_empty());
+    assert!(unread(&file).contains("reason=broken err=not a regular file"));
+    fs::remove_dir(&file).unwrap();
+    // 대상은 정상 기록 — 링크를 따라가면 그 항목이 화면·다음 쓰기로 새어 나간다.
+    let target = tmp.0.join("outside.json");
+    let outside = serde_json::to_vec(&chat_json(&[entry("SECRET-ENTRY")])).unwrap();
+    fs::write(&target, &outside).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        assert!(history(&store, &id).chat.is_empty());
+        let why = unread(&file);
+        assert!(
+            why.contains("not a regular file") && !why.contains("SECRET"),
+            "{why}"
+        );
+        // 다음 쓰기는 링크 자체를 .bad 로 옮기고 대상은 건드리지 않는다.
+        assert_eq!(append(&store, &id, "after").map(|a| a.entries), Some(1));
+        assert!(fs::symlink_metadata(dir.join(CHAT_BAD_FILE))
+            .unwrap()
+            .is_symlink());
+        assert_eq!(fs::read(&target).unwrap(), outside);
+    }
+}
+
+#[test]
+fn chat_format_error_reason_has_no_raw_fragment() {
+    let (_tmp, _store, _id, dir) = setup("chat_raw");
+    let file = dir.join(CHAT_FILE);
+    let mut v = chat_json(&[entry("a")]);
+    v["entries"][0]["result"] = json!("SECRET-KIND");
+    fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+    let why = unread(&file);
+    assert!(why.contains("err=format invalid class=Data"), "{why}");
+    assert!(!why.contains("SECRET"), "{why}");
+    fs::write(&file, br#"{"v":1,"SECRET-KIND" 1}"#).unwrap();
+    let why = unread(&file);
+    assert!(
+        why.contains("err=json class=Syntax line=1 column="),
+        "{why}"
+    );
+    assert!(!why.contains("SECRET"), "{why}");
+}
+
+#[test]
+fn read_chat_entries_are_normalized() {
+    let (_tmp, store, id, dir) = setup("chat_normalize");
+    let max = limits::get().chat_reply_max_chars;
+    let mut long = entry("  가격 더 크게 ");
+    long.result = ChatResult::Ok {
+        summary: "가".repeat(max + 5),
+    };
+    let bytes = serde_json::to_vec(&chat_json(&[long])).unwrap();
+    fs::write(dir.join(CHAT_FILE), bytes).unwrap();
+    let chat = history(&store, &id).chat;
+    let ChatResult::Ok { summary } = &chat[0].result else {
+        panic!("ok kept")
+    };
+    assert_eq!(chat[0].user, "가격 더 크게");
+    assert_eq!(summary.chars().count(), max);
+    assert!(summary.ends_with('…'));
 }
 
 #[test]

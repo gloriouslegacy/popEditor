@@ -232,6 +232,60 @@ fn t3_6_preset_copy_survives_preset_edit_save_and_rename() {
     assert!(store.rename(MISSING, "x", NOW).unwrap().is_none());
 }
 
+#[test]
+fn design_json_folder_or_link_is_broken_without_reading_target() {
+    let tmp = TempDir::new("design_link");
+    let store = ProjectStore::new(&tmp.0);
+    let id = create(&store, "링크").id;
+    let file = store.path(&id).join(DESIGN_FILE);
+    let expected = AppError::new(ErrorCode::FileBroken, &[("file", &rel(&id, DESIGN_FILE))]);
+    let cause = || {
+        let err = store.open(&id).unwrap_err();
+        assert_eq!(err, expected);
+        err.cause().unwrap().to_owned()
+    };
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    assert!(cause().contains("not a regular file"));
+    fs::remove_dir(&file).unwrap();
+    #[cfg(unix)]
+    {
+        // 대상은 열 수 있는 시안(표식 배경색) — 링크를 따라가면 열려 버린다.
+        let target = tmp.0.join("outside.json");
+        fs::write(&target, serde_json::to_vec(&design("#5EC12E")).unwrap()).unwrap();
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        let cause = cause();
+        assert!(cause.contains("not a regular file"), "{cause}");
+        assert!(!cause.contains("5EC12E"), "{cause}");
+    }
+}
+
+#[test]
+fn read_error_cause_has_no_raw_json_fragment() {
+    let tmp = TempDir::new("raw_fragment");
+    let store = ProjectStore::new(&tmp.0);
+    let id = create(&store, "원문").id;
+    let mut wrong_type = json_of(&design("#000000"));
+    wrong_type["canvas"]["w"] = json!("SECRET-FRAGMENT");
+    let cases = [
+        (
+            serde_json::to_vec(&wrong_type).unwrap(),
+            "format invalid class=Data",
+        ),
+        (
+            br#"{"v":1,"SECRET-FRAGMENT" 1}"#.to_vec(),
+            "json class=Syntax line=1 column=",
+        ),
+    ];
+    for (bytes, want) in cases {
+        fs::write(store.path(&id).join(DESIGN_FILE), bytes).unwrap();
+        let err = store.open(&id).unwrap_err();
+        let cause = err.cause().unwrap();
+        assert!(cause.contains(want), "{cause}");
+        assert!(!cause.contains("SECRET"), "{cause}");
+    }
+}
+
 /// 테스트마다 다른 데이터 폴더. 끝나면 지운다.
 struct TempDir(PathBuf);
 

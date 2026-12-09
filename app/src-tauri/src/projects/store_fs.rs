@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
 
-use popeditor_core::migrate::{self, Format};
+use popeditor_core::migrate::{self, Format, MigrateError};
 use serde::Serialize;
 
 use super::store::DIR;
@@ -57,22 +57,41 @@ pub(super) fn read_file<T: Format>(path: &Path, max: u64) -> Result<T, String> {
     // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 .v<n>.bak 보관 추가.
     migrate::read::<T>(json)
         .map(|loaded| loaded.value)
-        .map_err(|e| format!("format {e}"))
+        .map_err(|e| format_reason(&e))
 }
 
-/// 열기 → 일반 파일 확인 → `max + 1` 바이트까지만 읽음(크기 상한) → JSON. 실패 = Err(사유).
+/// `migrate::read` 실패 사유. serde 문구는 값 조각을 담으므로 종류·줄·열만.
+pub(super) fn format_reason(e: &MigrateError) -> String {
+    match e {
+        MigrateError::Invalid(e) => json_reason("format invalid", e),
+        other => format!("format {other}"),
+    }
+}
+
+fn json_reason(what: &str, e: &serde_json::Error) -> String {
+    let (class, line, column) = (e.classify(), e.line(), e.column());
+    format!("{what} class={class:?} line={line} column={column}")
+}
+
+/// 열기 전 링크를 따르지 않고 일반 파일인지 확인(링크·FIFO·폴더 거부) → 열기 → 다시 확인 →
+/// `max + 1` 바이트까지만 읽음(크기 상한) → JSON. 실패 = Err(사유, 파일 내용 없음).
+/// 확인과 열기 사이 교체는 막지 못한다(따라가지 않는·비차단 열기는 platform 몫 — 아직 없음).
 pub(super) fn read_json(path: &Path, max: u64) -> Result<serde_json::Value, String> {
     let io = |e: io::Error| format!("read kind={:?} {e}", e.kind());
+    let not_regular = || "not a regular file".to_owned();
+    if !fs::symlink_metadata(path).map_err(io)?.is_file() {
+        return Err(not_regular());
+    }
     let file = File::open(path).map_err(io)?;
     if !file.metadata().map_err(io)?.is_file() {
-        return Err("not a regular file".to_owned());
+        return Err(not_regular());
     }
     let mut bytes = Vec::new();
     file.take(max + 1).read_to_end(&mut bytes).map_err(io)?;
     if bytes.len() as u64 > max {
         return Err(format!("size over max={max}"));
     }
-    serde_json::from_slice(&bytes).map_err(|e| format!("json {e}"))
+    serde_json::from_slice(&bytes).map_err(|e| json_reason("json", &e))
 }
 
 /// 링크는 따라가지 않고 링크 자체만 지운다(`remove_dir_all` 은 링크 안으로 들어가지 않음).

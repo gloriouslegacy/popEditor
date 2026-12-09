@@ -1,21 +1,22 @@
 // projects::history: 프로젝트별 대화 기록 chat.json·되돌리기 undo.json 저장소(design-format F7-1·F7-2·F7-5).
-// 쓰기 함수는 호출자가 `lock()` 을 잡고 `existing_meta` 로 확인한 id 로 부른다(쓰기 순서·종단 로그는 edit 명령 몫, F7-4).
+// 쓰기 함수는 호출자가 `lock()` 을 잡고(가드를 인자로 받음) `existing_meta` 로 확인한 id 로 부른다(쓰기 순서·종단 로그는 edit 명령 몫, F7-4).
 // 항목 검증·정리(validate_chat_entry·normalize_chat_entry)도 호출자 몫. 쓰기는 storage 원자적 쓰기(write_json)만.
 
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::MutexGuard;
 
 use popeditor_core::migrate::{self, Format, MigrateError};
 use popeditor_core::{
-    limits, push_entry, undo_canvas_differs, validate_design, ChatEntry, ChatFile, Design, Preset,
-    UndoFile,
+    limits, normalize_chat_entry, push_entry, undo_canvas_differs, validate_design, ChatEntry,
+    ChatFile, Design, Preset, UndoFile,
 };
 use serde::Serialize;
 
 use super::store::ProjectStore;
-use super::store_fs::{io_error, read_json, rel, write_json};
+use super::store_fs::{format_reason, io_error, read_json, rel, write_json};
 use crate::error::AppError;
 
 const CHAT_FILE: &str = "chat.json";
@@ -79,9 +80,10 @@ impl ProjectStore {
     }
 
     /// 항목 1개를 붙인다. 줄 상한(`chatLinesMax`)을 넘으면 오래된 항목째 버린다. 새 v = 쓰지 않고 None(새 앱 데이터 보호).
-    /// 손상 = `chat.json.bad` 로 옮긴(있으면 덮음) 뒤 새 파일. 옮기기·쓰기 실패 = E_SAVE.
+    /// 손상 = `chat.json.bad` 로 옮긴(있으면 덮음) 뒤 새 파일. 옮기기·쓰기 실패 = E_SAVE. `_lock` = [`ProjectStore::lock`] 보유 증거.
     pub(super) fn append_chat(
         &self,
+        _lock: &MutexGuard<'_, ()>,
         id: &str,
         entry: ChatEntry,
     ) -> Result<Option<Appended>, AppError> {
@@ -108,7 +110,13 @@ impl ProjectStore {
     }
 
     /// 적용 직전 시안을 undo.json 에 덮어쓴다(1단계). 실패 = E_SAVE.
-    pub(super) fn write_undo(&self, id: &str, at: &str, design: Design) -> Result<(), AppError> {
+    pub(super) fn write_undo(
+        &self,
+        _lock: &MutexGuard<'_, ()>,
+        id: &str,
+        at: &str,
+        design: Design,
+    ) -> Result<(), AppError> {
         let undo = UndoFile {
             v: current_v::<UndoFile>(),
             at: at.to_owned(),
@@ -142,7 +150,7 @@ impl ProjectStore {
     }
 
     /// undo.json 을 지운다. 없으면 성공(멱등). 실패 = E_SAVE.
-    pub(super) fn remove_undo(&self, id: &str) -> Result<(), AppError> {
+    pub(super) fn remove_undo(&self, _lock: &MutexGuard<'_, ()>, id: &str) -> Result<(), AppError> {
         match fs::remove_file(self.path(id).join(UNDO_FILE)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => {
                 Err(io_error("undo remove failed", &rel(id, UNDO_FILE), &e))
@@ -151,10 +159,13 @@ impl ProjectStore {
         }
     }
 
-    /// 없음 = 빈 기록(로그 없음). 손상·새 v = 빈 기록 + WARN.
+    /// 없음 = 빈 기록(로그 없음). 손상·새 v = 빈 기록 + WARN. 읽은 항목은 저장 때와 같이 정리(`normalize_chat_entry`).
     fn read_chat(&self, id: &str) -> (Vec<ChatEntry>, ChatState) {
         match read::<ChatFile>(&self.path(id).join(CHAT_FILE)) {
-            Ok(chat) => (chat.entries, ChatState::Fine),
+            Ok(mut chat) => {
+                chat.entries.iter_mut().for_each(normalize_chat_entry);
+                (chat.entries, ChatState::Fine)
+            }
             Err(Unread::Missing) => (Vec::new(), ChatState::Fine),
             Err(why) => {
                 log::warn!(target: "projects", "chat unreadable project={} {why}", short(id));
@@ -168,9 +179,9 @@ impl ProjectStore {
     }
 }
 
-/// 크기 상한 읽기 → JSON → `migrate::read`. 새 v 는 손상과 따로 돌려준다.
+/// 크기 상한 읽기 → JSON → `migrate::read`. 새 v 는 손상과 따로 돌려준다. 링크(끊긴 링크 포함)는 없음이 아니라 손상.
 fn read<T: Format>(path: &Path) -> Result<T, Unread> {
-    if !path.exists() {
+    if fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
         return Err(Unread::Missing);
     }
     let json = read_json(path, MAX_HISTORY_BYTES).map_err(Unread::Broken)?;
@@ -178,7 +189,7 @@ fn read<T: Format>(path: &Path) -> Result<T, Unread> {
     match migrate::read::<T>(json) {
         Ok(loaded) => Ok(loaded.value),
         Err(MigrateError::Newer { v }) => Err(Unread::Newer(v)),
-        Err(e) => Err(Unread::Broken(format!("format {e}"))),
+        Err(e) => Err(Unread::Broken(format_reason(&e))),
     }
 }
 
