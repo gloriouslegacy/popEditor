@@ -16,17 +16,19 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use crate::error::{AppError, ErrorCode};
 pub(crate) use commands::*; // jobs_generate·jobs_cancel(+ tauri 명령 매크로)
 
-type Slot = Option<(String, Arc<AtomicBool>)>;
+type Current = Option<(String, Arc<AtomicBool>)>;
 
 /// 진행 중 작업 자리(동시 1개, boot 가 manage): 작업 ID 와 취소 플래그. 락 안에서는 자리만 바꾼다.
-pub(crate) struct JobStore(Mutex<Slot>);
+/// 복제본은 같은 자리를 가리킨다(작업 스레드·패닉 감시가 자리를 비우려고 들고 간다).
+#[derive(Clone)]
+pub(crate) struct JobStore(Arc<Mutex<Current>>);
 
 impl JobStore {
     pub(crate) fn new() -> Self {
-        Self(Mutex::new(None))
+        Self(Arc::new(Mutex::new(None)))
     }
 
-    fn lock(&self) -> MutexGuard<'_, Slot> {
+    fn lock(&self) -> MutexGuard<'_, Current> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 

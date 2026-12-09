@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, State};
 
 use super::events::JobEvent;
 use super::generate::{Attached, ChoiceRequest};
-use super::lifecycle::{failed, gather, run_job, send, Accepted};
+use super::lifecycle::{gather, run_job, spawn_job, Accepted, Slot};
 use super::JobStore;
 use crate::ai::run::ImageExt;
 use crate::ai::{self, AuthKind};
@@ -62,28 +62,12 @@ pub(crate) async fn jobs_generate(
         let _scope = logging::job_scope(&id);
         log::info!(target: "jobs", "generate accepted {ctx}");
     }
-    let events = on_event.clone();
-    let handle = app.clone();
-    let worker = tauri::async_runtime::spawn_blocking(move || {
-        let _scope = logging::job_scope(&job.id);
-        let inputs = gather(&handle, &request);
-        let mut emit = |event| send(&on_event, event);
-        let store = handle.state::<JobStore>();
-        run_job(&store, job, &request, inputs, &ai::run::run, &mut emit);
-    });
-    let watched = id.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Err(e) = worker.await {
-            // 작업 스레드 패닉: 자리를 비우고 화면에 실패를 보낸다(join 패닉은 오류로).
-            app.state::<JobStore>().end(&watched);
-            let _scope = logging::job_scope(&watched);
-            let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
-            let error = AppError::new(ErrorCode::Ipc, &[("cmd", "jobs_generate")])
-                .with_cause(format!("task join failed panic={panic}"));
-            log::log!(target: "jobs", error.level(), "generate finished event=failed {}", error.for_log());
-            send(&events, failed(error));
-        }
-    });
+    let store = app.state::<JobStore>().inner().clone();
+    let work = move |store: &JobStore, emit: &mut dyn FnMut(JobEvent)| {
+        let inputs = gather(&app, &request);
+        run_job(store, job, &request, inputs, &ai::run::run, emit);
+    };
+    spawn_job(store, id.clone(), "generate", on_event, work);
     Ok(id)
 }
 
@@ -128,13 +112,7 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
         Some("apiKey") => Some(AuthKind::ApiKey),
         Some(_) => return Err(format_error("authOverride", "apiKey")),
     };
-    // 작업 ID 의 난수를 배정·요소 ID 시드로도 쓴다(비밀값 아님).
-    let seed = getrandom::u64().map_err(|e| {
-        let error = AppError::new(ErrorCode::Ipc, &[("cmd", "jobs_generate")]);
-        error.with_cause(format!("job id random err={e}"))
-    })?;
-    let id = format!("{seed:016x}");
-    let cancel = store.begin(&id)?;
+    let Slot { id, seed, cancel } = Slot::take(store, "generate")?;
     Ok(Accepted {
         id,
         prompt: prompt.to_owned(),

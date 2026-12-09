@@ -1,5 +1,6 @@
-// jobs 작업 수명: 자리를 잡은 작업·제공자 재료 읽기·generate 실행·이벤트 송신·끝 줄(s4-review §4 S2, F5·F7 공용).
-// 경계 검사(accept)와 생성 재료는 commands.
+// jobs 작업 수명(s4-review §4 S2, F5·F7 공용): 자리 Slot·제공자 재료 providers·spawn_job(블로킹 스레드·
+// 이벤트 송신·패닉 감시)·finish(마지막 이벤트 전 자리 비움·준비 중 취소). 생성 전용은 gather·run_job·execute.
+// 경계 검사(accept)는 commands.
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -19,9 +20,31 @@ use crate::ai::model::ModelChoice;
 use crate::ai::{self, AuthKind, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 use crate::settings::{AuthMode, SettingsStore};
-use crate::{presets, templates};
+use crate::{logging, presets, templates};
 
-/// 경계 검사를 통과하고 자리를 잡은 작업.
+/// 잡은 작업 자리(JobStore 동시 1개, 생성·수정 공용): 작업 ID(16hex)·시드·취소 플래그.
+pub(super) struct Slot {
+    pub(super) id: String,
+    pub(super) seed: u64,
+    pub(super) cancel: Arc<AtomicBool>,
+}
+
+impl Slot {
+    /// 작업 ID 의 난수를 배정·요소 ID 시드로도 쓴다(비밀값 아님). 작업이 이미 있으면 E_TOO_MANY.
+    pub(super) fn take(store: &JobStore, kind: &str) -> Result<Self, AppError> {
+        let seed = getrandom::u64()
+            .map_err(|e| ipc_error(kind).with_cause(format!("job id random err={e}")))?;
+        let id = format!("{seed:016x}");
+        let cancel = store.begin(&id)?;
+        Ok(Self { id, seed, cancel })
+    }
+}
+
+fn ipc_error(kind: &str) -> AppError {
+    AppError::new(ErrorCode::Ipc, &[("cmd", &format!("jobs_{kind}"))])
+}
+
+/// 경계 검사를 통과하고 자리를 잡은 생성 작업.
 pub(super) struct Accepted {
     pub(super) id: String,
     /// 앞뒤 공백을 뺀 프롬프트.
@@ -46,7 +69,17 @@ pub(super) struct Inputs {
     pub(super) choices: BTreeMap<String, ModelChoice>,
 }
 
-/// 없는 프리셋·템플릿 = E_REQUIRED. 상태 행은 캐시(자동 재확인 없음), 첫 확인 전이면 끝날 때까지 기다린다.
+/// 제공자 재료(생성·수정 공용).
+pub(super) struct ProviderInputs {
+    pub(super) rows: Vec<StatusRow>,
+    pub(super) order: Vec<String>,
+    pub(super) auth: BTreeMap<String, AuthKind>,
+    pub(super) keys: BTreeMap<String, KeyState>,
+    /// 설정의 제공자별 모델·강도.
+    pub(super) choices: BTreeMap<String, ModelChoice>,
+}
+
+/// 없는 프리셋·템플릿 = E_REQUIRED. 제공자 재료는 `providers`.
 pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, AppError> {
     let required = |field| AppError::new(ErrorCode::Required, &[("field", field)]);
     let preset = presets::load(&app.state::<presets::PresetStore>(), &req.preset_id)?;
@@ -59,6 +92,21 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
         }
         None => (templates::candidates(&store)?, None),
     };
+    let p = providers(app);
+    Ok(Inputs {
+        preset,
+        templates,
+        chosen,
+        rows: p.rows,
+        order: p.order,
+        auth: p.auth,
+        keys: p.keys,
+        choices: p.choices,
+    })
+}
+
+/// 상태 행은 캐시(자동 재확인 없음), 첫 확인 전이면 끝날 때까지 기다린다. 설정은 스냅샷이라 락 밖에서 읽는다.
+pub(super) fn providers(app: &AppHandle) -> ProviderInputs {
     let prefs = app.state::<SettingsStore>().get();
     let cache = app.state::<StatusCache>();
     let rows = cache.snapshot().unwrap_or_else(|| {
@@ -73,10 +121,7 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
         (id.clone(), kind)
     });
     let ids = ai::PROVIDERS.iter().map(|p| p.spec().id);
-    Ok(Inputs {
-        preset,
-        templates,
-        chosen,
+    ProviderInputs {
         rows,
         order: prefs.order.clone(),
         auth: auth.collect(),
@@ -85,7 +130,7 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
             .map(|id| (id.to_owned(), key_state(id)))
             .collect(),
         choices: ids.map(|id| (id.to_owned(), prefs.choice(id))).collect(),
-    })
+    }
 }
 
 /// 키 상태 조회 실패는 그 제공자를 키 없음으로 본다(오류를 반환하지 않는 복구라 여기서 WARN + 원인).
@@ -96,8 +141,64 @@ fn key_state(id: &str) -> KeyState {
     })
 }
 
-/// 작업 한 번(블로킹 스레드). 자리를 비운 뒤 마지막 이벤트를 보낸다(받자마자 다음 요청이 와도 거부되지 않게).
-/// 시도마다의 종단 줄은 generate 몫이라 끝 줄은 결과 종류만(INFO). 상태 읽기 실패만 여기서 원인과 함께 한 줄.
+/// 작업을 블로킹 스레드에서 돌리고(작업 줄은 `[j=<id>]`) 이벤트를 채널로 보낸다(생성·수정 공용, `run` 이 `finish` 를 부른다).
+/// 스레드가 패닉하면 자리를 비우고 E_IPC `failed` 를 보낸다(join 패닉은 오류로).
+pub(super) fn spawn_job(
+    store: JobStore,
+    id: String,
+    kind: &'static str,
+    channel: Channel<JobEvent>,
+    run: impl FnOnce(&JobStore, &mut dyn FnMut(JobEvent)) + Send + 'static,
+) {
+    let (worker_store, worker_id, events) = (store.clone(), id.clone(), channel.clone());
+    let worker = tauri::async_runtime::spawn_blocking(move || {
+        let _scope = logging::job_scope(&worker_id);
+        run(&worker_store, &mut |event| send(&channel, event));
+    });
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = worker.await {
+            store.end(&id);
+            let _scope = logging::job_scope(&id);
+            let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
+            let error = ipc_error(kind).with_cause(format!("task join failed panic={panic}"));
+            log::log!(target: "jobs", error.level(), "{kind} finished event=failed {}", error.for_log());
+            send(&events, failed(error));
+        }
+    });
+}
+
+/// 작업 한 번의 끝(블로킹 스레드, 생성·수정 공용). `ready` 는 준비(재료 읽기) 결과, `work` 는 결과 이벤트를 만든다
+/// (진행 이벤트는 emit 으로 바로). 자리를 비운 뒤 마지막 이벤트를 보낸다(받자마자 다음 요청이 와도 거부되지 않게).
+/// 시도마다의 종단 줄은 흐름 몫이라 끝 줄은 결과 종류만(INFO). 준비 실패만 여기서 원인과 함께 한 줄.
+pub(super) fn finish<T>(
+    store: &JobStore,
+    id: &str,
+    cancel: &AtomicBool,
+    kind: &str,
+    ready: Result<T, AppError>,
+    work: impl FnOnce(T, &mut dyn FnMut(JobEvent)) -> JobEvent,
+    emit: &mut dyn FnMut(JobEvent),
+) {
+    let started = Instant::now();
+    let last = match ready {
+        Ok(ready) => work(ready, emit),
+        Err(error) => {
+            log::log!(target: "jobs", error.level(), "{kind} inputs unreadable {}", error.for_log());
+            // 읽는 동안 취소가 들어왔으면 화면에는 취소로 끝낸다.
+            if cancel.load(Ordering::SeqCst) {
+                JobEvent::Cancelled
+            } else {
+                failed(error)
+            }
+        }
+    };
+    store.end(id);
+    let ms = started.elapsed().as_millis();
+    log::info!(target: "jobs", "{kind} finished event={} ms={ms}", last.kind());
+    emit(last);
+}
+
+/// 생성 작업 한 번(블로킹 스레드): 공용 `finish` 에 generate 실행을 넘긴다.
 pub(super) fn run_job(
     store: &JobStore,
     job: Accepted,
@@ -106,23 +207,8 @@ pub(super) fn run_job(
     run: &dyn Run,
     emit: &mut dyn FnMut(JobEvent),
 ) {
-    let started = Instant::now();
-    let last = match inputs {
-        Ok(inputs) => execute(&job, req, inputs, run, emit),
-        Err(error) => {
-            log::log!(target: "jobs", error.level(), "generate inputs unreadable {}", error.for_log());
-            // 읽는 동안 취소가 들어왔으면 화면에는 취소로 끝낸다.
-            if job.cancel.load(Ordering::SeqCst) {
-                JobEvent::Cancelled
-            } else {
-                failed(error)
-            }
-        }
-    };
-    store.end(&job.id);
-    let ms = started.elapsed().as_millis();
-    log::info!(target: "jobs", "generate finished event={} ms={ms}", last.kind());
-    emit(last);
+    let work = |inputs, emit: &mut dyn FnMut(JobEvent)| execute(&job, req, inputs, run, emit);
+    finish(store, &job.id, &job.cancel, "generate", inputs, work, emit);
 }
 
 /// generate 한 번: 진행 알림은 바로 이벤트로, 결과는 마지막 이벤트로 돌려준다.
@@ -159,7 +245,7 @@ fn execute(
     JobEvent::finished(result, req.count, preset, &providers, job.auth_override)
 }
 
-pub(super) fn failed(error: AppError) -> JobEvent {
+fn failed(error: AppError) -> JobEvent {
     JobEvent::Failed {
         error,
         retry_other: None,
@@ -168,9 +254,13 @@ pub(super) fn failed(error: AppError) -> JobEvent {
 }
 
 /// 화면이 닫혀 채널이 끊기면 보낼 곳이 없다. 반환할 자리가 없는 경로라 WARN 한 줄(작업은 끝까지 간다).
-pub(super) fn send(channel: &Channel<JobEvent>, event: JobEvent) {
+fn send(channel: &Channel<JobEvent>, event: JobEvent) {
     let kind = event.kind();
     if let Err(e) = channel.send(event) {
         log::warn!(target: "jobs", "event send failed event={kind} err={e}");
     }
 }
+
+#[cfg(test)]
+#[path = "lifecycle_tests.rs"]
+mod tests;
