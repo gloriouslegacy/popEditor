@@ -92,7 +92,7 @@ describe("만들기", () => {
     await userEvent.type(prompt(), "  봄 시즌 세일 30%  ");
     await userEvent.click(screen.getByRole("button", { name: "4" }));
     await userEvent.click(go());
-    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p2", prompt: "봄 시즌 세일 30%", count: 4 }]]);
+    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p2", prompt: "봄 시즌 세일 30%", count: 4, attachments: [] }]]);
     expect(prompt()).toHaveValue("  봄 시즌 세일 30%  ");
     expect(screen.getByLabelText("프리셋")).toHaveValue("p2");
   });

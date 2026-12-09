@@ -16,7 +16,8 @@
         "title": "popEditor",
         "width": 1280,
         "height": 800,
-        "decorations": true
+        "decorations": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { presets } from "../../ipc";
 import { format } from "../../ui/messages";
+import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
 import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, toInput, type GenerateInput } from "./generateDraft";
 import styles from "./Generate.module.css";
 
@@ -54,14 +55,18 @@ export function GenerateForm({ title, presetList, presetError, onSubmit }: Props
   const [count, setCount] = useState(DEFAULT_COUNT);
   // 처음 열었을 때 빈 프롬프트에 오류를 띄우지 않는다. 한 번 입력하거나 떠나면 바로 보인다.
   const [touched, setTouched] = useState(false);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
+  const [attaching, setAttaching] = useState(false);
 
   // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
   const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
-  const draft = { presetId, prompt, count };
+  const draft = { presetId, prompt, count, attachments: attachmentKeys(files) };
   const promptErr = touched ? promptError(prompt) : null;
+  const ready = canSubmit(draft) && !attaching;
 
   const submit = () => {
-    if (presetId !== null && canSubmit(draft)) onSubmit(toInput({ ...draft, presetId }));
+    if (presetId !== null && ready) onSubmit(toInput({ ...draft, presetId }));
   };
 
   return (
@@ -98,7 +103,7 @@ export function GenerateForm({ title, presetList, presetError, onSubmit }: Props
             </p>
           )}
         </div>
-        {/* 첨부 파일 자리(Attachments, H27) */}
+        <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />
         <div className={styles.field}>
           <span className={styles.label} id="gen-count-label">
             {format("L_FIELD_COUNT")}
@@ -113,7 +118,7 @@ export function GenerateForm({ title, presetList, presetError, onSubmit }: Props
         </div>
       </div>
       <div className={styles.goBar}>
-        <button type="submit" className={styles.primary} data-testid="go" disabled={!canSubmit(draft)}>
+        <button type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
           {format("L_GEN_SUBMIT")}
         </button>
         <small className={styles.hint}>{format("I_GEN_DURATION")}</small>
