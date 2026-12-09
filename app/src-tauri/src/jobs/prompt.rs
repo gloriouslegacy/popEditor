@@ -192,7 +192,7 @@ fn data(input: &PromptInput) -> Value {
 }
 
 /// 템플릿 요소를 와이어 모양으로: 앱이 정하는 칸(ID·폰트·줄 간격·자산 키)을 빼고 선을 색·굵기로 편다.
-fn skeleton(el: &Element) -> Value {
+pub(super) fn skeleton(el: &Element) -> Value {
     let mut v = json!(el);
     if let Some(fields) = v.as_object_mut() {
         fields.retain(|k, _| !matches!(k.as_str(), "id" | "font" | "lineHeight" | "src"));
@@ -226,13 +226,13 @@ pub(crate) fn is_photo(info: &AssetInfo) -> bool {
 }
 
 /// 한 줄 JSON. `<` 는 문자열 안에만 나오므로 바꿔도 같은 값이다.
-fn data_json(v: &Value) -> String {
+pub(super) fn data_json(v: &Value) -> String {
     v.to_string().replace('<', "\\u003c")
 }
 
 /// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그 문자는 공백으로, 폭 없는 문자는 뺀다.
 /// ZWNJ·ZWJ(U+200C·U+200D)는 이모지 묶음·여러 문자 체계의 글자 모양에 필요해 남긴다.
-fn clean(text: &str) -> String {
+pub(super) fn clean(text: &str) -> String {
     let hidden = |c: char| {
         c.is_control()
             || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}')
