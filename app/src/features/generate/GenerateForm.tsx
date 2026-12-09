@@ -11,6 +11,8 @@ interface Props {
   presetList: presets.PresetSummary[] | null;
   /** 프리셋 목록을 읽지 못했을 때의 문구(formatError 를 거친 값). */
   presetError: string | null;
+  /** 사용자가 프리셋 칸에서 고른 id(목록에 없을 때 첫 항목으로 돌리는 규칙은 부르는 쪽도 같다). */
+  onPresetChange?: (presetId: string) => void;
   onSubmit: (input: GenerateInput) => void;
 }
 
@@ -49,7 +51,7 @@ function PresetField({ presetList, presetError, value, onChange }: PresetProps) 
 }
 
 /** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·시안 수와 늘 보이는 아래 만들기 버튼. */
-export function GenerateForm({ title, presetList, presetError, onSubmit }: Props) {
+export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(DEFAULT_COUNT);
@@ -79,7 +81,15 @@ export function GenerateForm({ title, presetList, presetError, onSubmit }: Props
     >
       <div className={styles.form}>
         <h1>{title}</h1>
-        <PresetField presetList={presetList} presetError={presetError} value={presetId} onChange={setPicked} />
+        <PresetField
+          presetList={presetList}
+          presetError={presetError}
+          value={presetId}
+          onChange={(id) => {
+            setPicked(id);
+            onPresetChange?.(id);
+          }}
+        />
         <div className={`${styles.field} ${styles.grow}`}>
           <label className={styles.label} htmlFor="gen-prompt">
             {format("L_FIELD_PROMPT")}

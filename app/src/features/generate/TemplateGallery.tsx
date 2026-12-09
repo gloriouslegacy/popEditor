@@ -6,20 +6,6 @@ import styles from "./TemplateGallery.module.css";
 
 type Orientation = TemplateItem["orientation"];
 
-// shortcut: 문구를 임시 상수로 둠(messages.ko.json 은 다른 발주가 고치는 중), 키를 카탈로그로 옮기면 format 으로 바꾼다.
-const TEXT = {
-  title: "템플릿",
-  auto: "프롬프트로 자동 선택",
-  autoNote: "프롬프트에 맞춰 프리셋 방향의 템플릿을 고릅니다.",
-  chosenNote: (name: string) => `직접 고른 ${name} 템플릿을 사용합니다.`,
-  builtin: (orient: string) => `기본 템플릿, ${orient}`,
-  mine: "내 템플릿",
-  mineGroup: (orient: string) => `내 템플릿, ${orient}`,
-  diff: " (프리셋과 방향 다름)",
-  mineEmpty: "저장한 템플릿이 없습니다.",
-  mineHint: "편집 화면에서 시안을 내 템플릿으로 저장할 수 있습니다.",
-};
-
 const ORIENTS: Orientation[] = ["portrait", "landscape", "square"];
 const ORIENT_KEY = { landscape: "L_ORIENT_LANDSCAPE", portrait: "L_ORIENT_PORTRAIT", square: "L_ORIENT_SQUARE" } as const;
 
@@ -63,7 +49,7 @@ function Group({ title, diff, items, selectedId, onSelect, layout }: GroupProps)
     <div className={styles.group}>
       <h3 className={styles.sub}>
         {title}
-        {diff && <span className={styles.diff}>{TEXT.diff}</span>}
+        {diff && <span className={styles.diff}> {format("L_TPL_ORIENT_DIFF")}</span>}
       </h3>
       <div className={styles.grid}>
         {items.map((t) => (
@@ -88,13 +74,13 @@ function Group({ title, diff, items, selectedId, onSelect, layout }: GroupProps)
 /** 템플릿 갤러리(F4 #tpls #autoT #tplNote): 기본·내 템플릿을 방향별로 묶고, 프리셋과 방향이 다른 묶음에 표시한다. */
 export function TemplateGallery({ templates, presetOrientation, selectedId, onSelect, layout }: Props) {
   const chosen = templates.find((t) => t.id === selectedId);
-  const groups = (builtin: boolean, title: (orient: string) => string) =>
+  const groups = (builtin: boolean, titleKey: string) =>
     ORIENTS.map((o) => ({ o, items: templates.filter((t) => t.builtin === builtin && t.orientation === o) }))
       .filter((g) => g.items.length > 0)
       .map(({ o, items }) => (
         <Group
           key={o}
-          title={title(format(ORIENT_KEY[o]))}
+          title={format(titleKey, { orient: format(ORIENT_KEY[o]) })}
           diff={differs(o, presetOrientation)}
           items={items}
           selectedId={selectedId}
@@ -102,13 +88,13 @@ export function TemplateGallery({ templates, presetOrientation, selectedId, onSe
           layout={layout}
         />
       ));
-  const mine = groups(false, TEXT.mineGroup);
+  const mine = groups(false, "L_TPL_MINE_GROUP");
   // 자동을 끄면 프리셋 방향의 첫 템플릿을 직접 고른 것으로 한다.
   const firstFit = () => (templates.find((t) => !differs(t.orientation, presetOrientation)) ?? templates[0])?.id;
   return (
     <section className={styles.gallery}>
       <div className={styles.head}>
-        <h2>{TEXT.title}</h2>
+        <h2>{format("L_TPL_TITLE")}</h2>
         <label className={styles.auto}>
           <input
             type="checkbox"
@@ -116,21 +102,21 @@ export function TemplateGallery({ templates, presetOrientation, selectedId, onSe
             checked={selectedId === null}
             onChange={(e) => onSelect(e.target.checked ? null : (firstFit() ?? null))}
           />
-          {TEXT.auto}
+          {format("L_TPL_AUTO")}
         </label>
       </div>
       <p className={styles.note} data-testid="tplNote">
-        {selectedId === null ? TEXT.autoNote : chosen && TEXT.chosenNote(chosen.name)}
+        {selectedId === null ? format("I_TPL_AUTO_NOTE") : chosen && format("I_TPL_CHOSEN_NOTE", { name: chosen.name })}
       </p>
       <div data-testid="tpls">
-        {groups(true, TEXT.builtin)}
+        {groups(true, "L_TPL_BUILTIN_GROUP")}
         {mine.length > 0 ? (
           mine
         ) : (
           <div className={styles.group}>
-            <h3 className={styles.sub}>{TEXT.mine}</h3>
-            <p>{TEXT.mineEmpty}</p>
-            <p>{TEXT.mineHint}</p>
+            <h3 className={styles.sub}>{format("L_TPL_MINE")}</h3>
+            <p>{format("I_TPL_MINE_EMPTY")}</p>
+            <p>{format("I_TPL_MINE_HINT")}</p>
           </div>
         )}
       </div>

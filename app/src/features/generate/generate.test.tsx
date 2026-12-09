@@ -9,6 +9,8 @@ import { countError, promptError } from "./generateDraft";
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   presets: { list: vi.fn() },
+  templates: { list: vi.fn().mockResolvedValue([]) },
+  fonts: { list: vi.fn().mockResolvedValue([]), layout: vi.fn(() => new Promise(() => {})) },
 }));
 
 const listMock = vi.mocked(presets.list);

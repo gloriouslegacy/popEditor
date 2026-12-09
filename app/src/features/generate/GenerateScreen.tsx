@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import { log, presets, templates, toAppError, type TemplateItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
@@ -7,9 +7,6 @@ import type { GenerateInput } from "./generateDraft";
 import { TemplateGallery } from "./TemplateGallery";
 import { useLayoutDeps } from "./useLayoutDeps";
 import styles from "./Generate.module.css";
-
-// shortcut: 문구를 임시 상수로 둠(messages.ko.json 은 다른 발주가 고치는 중), 키를 카탈로그로 옮기면 format 으로 바꾼다.
-const TPL_FAIL = "템플릿 목록을 불러오지 못했습니다.";
 
 /** 만들기 요청. templateId null = 프롬프트로 자동 선택. */
 type Request = GenerateInput & { templateId: string | null };
@@ -49,15 +46,16 @@ export function GenerateScreen({ title }: ScreenProps) {
 
   // 폼과 같은 규칙: 고른 프리셋이 목록에 없으면 첫 항목.
   const preset = presetList?.find((p) => p.id === pickedPreset) ?? presetList?.[0];
-  // shortcut: 폼이 고른 프리셋을 위로 알려 주지 않아 프리셋 칸(#gen-preset)의 change 를 여기서 받는다, 폼에 onPresetChange 가 생기면 그것으로 바꾼다.
-  const watchPreset = (e: ChangeEvent<HTMLDivElement>) => {
-    const t = e.target as unknown as HTMLSelectElement;
-    if (t.id === "gen-preset") setPickedPreset(t.value);
-  };
 
   return (
-    <div className={styles.wrap} onChange={watchPreset}>
-      <GenerateForm title={title} presetList={presetList} presetError={presetError} onSubmit={(input) => startJob({ ...input, templateId })} />
+    <div className={styles.wrap}>
+      <GenerateForm
+        title={title}
+        presetList={presetList}
+        presetError={presetError}
+        onPresetChange={setPickedPreset}
+        onSubmit={(input) => startJob({ ...input, templateId })}
+      />
       <div className={styles.work}>
         <section className={styles.state}>
           <p className={styles.empty} data-testid="state" role="status">
@@ -65,8 +63,8 @@ export function GenerateScreen({ title }: ScreenProps) {
           </p>
         </section>
         {tplError ? (
-          <section className={styles.state} data-testid="tplError">
-            <p className={styles.err}>{TPL_FAIL}</p>
+          <section className={styles.state} data-testid="tplError" role="alert">
+            <p className={styles.err}>{format("I_TPL_LIST_FAILED")}</p>
             <p className={styles.err}>{tplError}</p>
           </section>
         ) : (

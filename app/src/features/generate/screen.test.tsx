@@ -85,6 +85,7 @@ describe("생성 화면 템플릿 갤러리", () => {
     vi.mocked(templates.list).mockRejectedValue(new AppError("E_DATA_DIR", "templates_list E_DATA_DIR", { path: "/data" }));
     render(<GenerateScreen title="시안 생성" navigate={vi.fn()} />);
     const fail = await screen.findByTestId("tplError");
+    expect(fail).toHaveAttribute("role", "alert");
     expect(fail).toHaveTextContent("템플릿 목록을 불러오지 못했습니다.");
     expect(fail).toHaveTextContent("E_DATA_DIR: /data를 만들 수 없습니다");
     expect(screen.queryByTestId("tpls")).toBeNull();
