@@ -15,7 +15,7 @@ export type { Imported } from "./assets";
 export * as templates from "./templates";
 export type { TemplateItem } from "./templates";
 export * as projects from "./projects";
-export type { CreateRequest, Opened, ProjectAttachment } from "./projects";
+export type { CreateRequest, ListItem, Opened, ProjectAttachment } from "./projects";
 
 export const app = {
   version: (): Promise<string> => call<string>("app_version"),

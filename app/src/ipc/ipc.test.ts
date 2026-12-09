@@ -446,6 +446,8 @@ describe("templates·projects·fonts.layout", () => {
     ["projects.saveDesign", () => projects.saveDesign(ID, design), "projects_save_design", { id: ID, design }],
     ["projects.rename", () => projects.rename(ID, PROMPT), "projects_rename", { id: ID, name: PROMPT }],
     ["projects.reapply", () => projects.reapply(ID, preset), "projects_reapply", { id: ID, preset }],
+    ["projects.list", () => projects.list(), "projects_list", undefined],
+    ["projects.remove", () => projects.remove(ID), "projects_delete", { id: ID }],
     ["fonts.layout", () => fonts.layout([text]), "fonts_layout", { texts: [text] }],
   ];
 

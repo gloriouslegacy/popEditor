@@ -1,0 +1,232 @@
+/* 모양은 prototype/projects.html .head·#projList·#renameDlg·#delDlg 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.screen {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-height: 100%;
+  padding: var(--space-5);
+  background: var(--panel);
+  word-break: keep-all;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.head small {
+  flex: 1;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.btn,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.primary {
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.primary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--acc-text);
+}
+
+.btn:disabled,
+.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.danger {
+  color: var(--bad);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.card:has(.open:hover:not(:disabled)) {
+  border-color: var(--field);
+  background: var(--hover);
+}
+
+.open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:disabled {
+  cursor: default;
+}
+
+/* shortcut 자리: 시안 그림 대신 회색 면(ProjectCard 주석). */
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 168px;
+  border-radius: 3px 3px 0 0;
+  background: var(--bg);
+}
+
+.broken .thumb {
+  color: var(--bad);
+}
+
+.info {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.info > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info b {
+  font-weight: var(--font-weight-bold);
+}
+
+.info small {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-2);
+  padding: 96px 0;
+  text-align: center;
+}
+
+.empty p {
+  color: var(--dim);
+}
+
+.fail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.err {
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.err:empty {
+  display: none;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.modal {
+  display: grid;
+  gap: var(--space-4);
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  word-break: keep-all;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field label,
+.field small {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.row {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.delName {
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}

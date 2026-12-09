@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useState } from "react";
+import { log, projects, toAppError, type AppError, type ListItem } from "../../ipc";
+import { format, formatError } from "../../ui/messages";
+import type { ScreenProps } from "../../ui/nav";
+import { ProjectCard } from "./ProjectCard";
+import { Modal, RenameDialog } from "./RenameDialog";
+import styles from "./Projects.module.css";
+
+/** ipc 실패를 AppError 로. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, 백엔드 오류는 백엔드가 이미 남김). */
+function toError(e: unknown): AppError {
+  const err = toAppError(e, "projects");
+  if (err !== e) log.error("projects E_IPC");
+  return err;
+}
+
+/** 목록 읽기. items null = 불러오는 중(또는 첫 읽기 실패). 순서는 백엔드 그대로(최신 순, 손상은 맨 뒤). */
+function useProjectList() {
+  const [items, setItems] = useState<ListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reload = useCallback(() => {
+    projects
+      .list()
+      .then((list) => {
+        setItems(list);
+        setError(null);
+      })
+      .catch((e: unknown) => setError(formatError(toError(e))));
+  }, []);
+  useEffect(reload, [reload]);
+  return { items, error, reload };
+}
+
+type DeleteProps = { item: ListItem; onDone: () => void; onClose: () => void };
+
+/** 삭제 확인(#delDlg). 확인 뒤에만 projects.remove, 실패는 삭제 버튼 근처에 보이고 창은 그대로. */
+function DeleteDialog({ item, onDone, onClose }: DeleteProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirm = () => {
+    setBusy(true);
+    setError(null);
+    projects
+      .remove(item.id)
+      .then(onDone)
+      .catch((e: unknown) => {
+        setError(formatError(toError(e)));
+        setBusy(false);
+      });
+  };
+  return (
+    <Modal title={format("L_PROJECT_DELETE_TITLE")} onClose={busy ? () => {} : onClose} testId="delDlg">
+      <div>
+        <p className={styles.delName}>{item.meta ? item.meta.name : format("L_PROJECT_BROKEN")}</p>
+        <p>{format("I_PROJECT_DELETE")}</p>
+        <p>{format("I_PROJECT_DELETE_KEEP")}</p>
+      </div>
+      {error && (
+        <p className={styles.err} role="alert">
+          {error}
+        </p>
+      )}
+      <div className={styles.row}>
+        <button type="button" className={styles.btn} onClick={onClose} disabled={busy}>
+          {format("L_CANCEL")}
+        </button>
+        <button type="button" className={`${styles.btn} ${styles.danger}`} onClick={confirm} disabled={busy}>
+          {format("L_REMOVE")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+type Dialog = { kind: "rename" | "delete"; item: ListItem } | null;
+
+/** 프로젝트 목록 화면(F10): 새 시안 만들기 → 생성 화면, 카드 → 편집 화면, 이름 변경·삭제 확인창. */
+export function ProjectsScreen({ title, navigate }: ScreenProps) {
+  const { items, error, reload } = useProjectList();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const close = () => setDialog(null);
+  const done = () => {
+    close();
+    reload();
+  };
+  const open = dialog?.item;
+
+  return (
+    <div className={styles.screen}>
+      <div className={styles.head}>
+        <h1>{title}</h1>
+        <small>{format("L_PROJECTS_ORDER")}</small>
+        <button type="button" className={styles.primary} onClick={() => navigate("generate")} data-testid="newProj">
+          {format("L_HOME_NEW")}
+        </button>
+      </div>
+      {error && (
+        <div className={styles.fail} role="alert">
+          <p>{format("I_PROJECTS_LIST_FAILED")}</p>
+          <p className={styles.err}>{error}</p>
+          <button type="button" className={styles.btn} onClick={reload}>
+            {format("L_PROJECTS_RELOAD")}
+          </button>
+        </div>
+      )}
+      {!items && !error && <p role="status">{format("I_PROJECTS_LOADING")}</p>}
+      {items?.length === 0 && (
+        <div className={styles.empty}>
+          <h2>{format("I_PROJECTS_EMPTY")}</h2>
+          <p>{format("I_PROJECTS_EMPTY_HINT")}</p>
+        </div>
+      )}
+      {items && items.length > 0 && (
+        <ul className={styles.list} data-testid="projList">
+          {items.map((item) => (
+            <ProjectCard
+              key={item.id}
+              item={item}
+              onOpen={(id) => navigate("editor", id)}
+              onRename={(it) => setDialog({ kind: "rename", item: it })}
+              onDelete={(it) => setDialog({ kind: "delete", item: it })}
+            />
+          ))}
+        </ul>
+      )}
+      {dialog?.kind === "rename" && open?.meta && (
+        <RenameDialog id={open.id} name={open.meta.name} onDone={done} onClose={close} toError={toError} />
+      )}
+      {dialog?.kind === "delete" && open && <DeleteDialog item={open} onDone={done} onClose={close} />}
+    </div>
+  );
+}

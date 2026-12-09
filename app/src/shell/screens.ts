@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { GenerateScreen } from "../features/generate";
 import { HomeScreen } from "../features/home";
 import { PresetsScreen } from "../features/presets";
+import { ProjectsScreen } from "../features/projects";
 import { format } from "../ui/messages";
 import type { ScreenId, ScreenProps } from "../ui/nav";
 import { Placeholder } from "../ui/Placeholder";
@@ -25,7 +26,7 @@ export interface Screen {
 export const SCREENS: readonly Screen[] = (
   [
     { id: "home", labelKey: "L_SCREEN_HOME", group: "main", component: HomeScreen },
-    { id: "projects", labelKey: "L_SCREEN_PROJECTS", group: "main", component: Placeholder },
+    { id: "projects", labelKey: "L_SCREEN_PROJECTS", group: "main", component: ProjectsScreen },
     { id: "presets", labelKey: "L_SCREEN_PRESETS", group: "main", component: PresetsScreen },
     { id: "generate", labelKey: "L_SCREEN_GENERATE", group: "main", component: GenerateScreen },
     { id: "editor", labelKey: "L_SCREEN_EDITOR", group: "main", needsProject: true, component: Placeholder },

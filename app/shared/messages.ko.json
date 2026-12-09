@@ -243,5 +243,20 @@
   "L_AI_HINT_LIMIT": "무료 계정 사용 여부와 한도는 제공자마다 다릅니다.",
   "L_AI_HINT_PICK": "요청마다 제공자를 고를 수 있습니다.",
   "L_AI_HINT_AUTO": "미지정(자동)이면 위 우선순위에서 사용 가능한 첫 제공자를 씁니다.",
-  "L_AI_HINT_FAIL": "실패해도 다른 제공자로 자동 전환하지 않습니다(\"다른 제공자로 재시도\"는 직접 누릅니다)."
+  "L_AI_HINT_FAIL": "실패해도 다른 제공자로 자동 전환하지 않습니다(\"다른 제공자로 재시도\"는 직접 누릅니다).",
+  "L_PROJECTS_ORDER": "최근 수정 순",
+  "I_PROJECTS_LOADING": "프로젝트 목록을 불러오고 있습니다.",
+  "I_PROJECTS_LIST_FAILED": "프로젝트 목록을 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.",
+  "L_PROJECTS_RELOAD": "다시 불러오기",
+  "I_PROJECTS_EMPTY": "프로젝트가 없습니다.",
+  "I_PROJECTS_EMPTY_HINT": "새 시안을 만들면 여기에 표시됩니다.",
+  "L_PROJECT_BROKEN": "열 수 없음",
+  "I_PROJECT_BROKEN": "파일이 손상되었습니다.",
+  "L_PROJECT_UPDATED": "{at} 수정",
+  "L_RENAME": "이름 변경",
+  "L_PROJECT_NAME": "프로젝트 이름",
+  "L_PROJECT_NAME_HINT": "1~{max}자",
+  "L_PROJECT_DELETE_TITLE": "프로젝트 삭제",
+  "I_PROJECT_DELETE": "프로젝트를 삭제합니다.",
+  "I_PROJECT_DELETE_KEEP": "내보낸 파일은 지우지 않습니다."
 }

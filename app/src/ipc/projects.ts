@@ -20,6 +20,15 @@ export type CreateRequest = {
 /** 재적용 결과(백엔드 `Opened`): 새 메타와 균일 맞춤한 시안. */
 export type Opened = { meta: ProjectMeta; design: Design };
 
+/** 목록 한 줄(백엔드 `ListItem`). meta 가 null 이면 손상(열 수 없음, 삭제만). */
+export type ListItem = { id: string; meta: ProjectMeta | null };
+
+/** 목록: 수정 시각 최신 순, 손상은 맨 뒤. project.json 만 읽는다(시안 없음). */
+export const list = (): Promise<ListItem[]> => call<ListItem[]>("projects_list");
+
+/** 삭제(확인창 뒤). 그 프로젝트 폴더만 지운다. 없는 id 도 성공. */
+export const remove = (id: string): Promise<null> => call<null>("projects_delete", { id });
+
 /** 시안 카드 선택 → 새 프로젝트(F10). 첨부·쓰인 프리셋 로고를 프로젝트 폴더로 복사한다. */
 export const create = (request: CreateRequest): Promise<ProjectMeta> => call<ProjectMeta>("projects_create", { request });
 
