@@ -11,6 +11,10 @@ describe("templates·projects·fonts.layout", () => {
   const attachment = { key: `${"ab".repeat(32)}.png`, name: "사진.png", mime: "image/png", w: 10, h: 20 };
   const request: projects.CreateRequest = { preset, design, attachments: [attachment], templateId: null, provider: "claude", prompt: PROMPT };
   const text: fonts.TextInput = { content: PROMPT, family: "Pretendard", weight: 700, size: 48, lineHeight: 1.2, width: 400, align: "center" };
+  const provider = { id: "claude", name: "Claude" };
+  const okRecord: projects.EditRecord = { result: "ok", user: PROMPT, provider, before: design, after: design, summary: "제목 크기 48→64" };
+  const failedRecord: projects.EditRecord = { result: "failed", user: PROMPT, provider, code: "E_CANCELLED", message: "취소했습니다" };
+  const skipRecord: projects.EditRecord = { result: "notApplied", user: PROMPT, provider };
   const calls: [string, () => Promise<unknown>, string, unknown][] = [
     ["templates.list", () => templates.list(), "templates_list", undefined],
     ["templates.save", () => templates.save(PROMPT, design), "templates_save", { name: PROMPT, design }],
@@ -22,6 +26,11 @@ describe("templates·projects·fonts.layout", () => {
     ["projects.list", () => projects.list(), "projects_list", undefined],
     ["projects.remove", () => projects.remove(ID), "projects_delete", { id: ID }],
     ["projects.open", () => projects.open(ID), "projects_open", { id: ID }],
+    ["projects.history", () => projects.history(ID), "projects_history", { id: ID }],
+    ["projects.recordEdit(ok)", () => projects.recordEdit(ID, okRecord), "projects_record_edit", { id: ID, record: okRecord }],
+    ["projects.recordEdit(failed)", () => projects.recordEdit(ID, failedRecord), "projects_record_edit", { id: ID, record: failedRecord }],
+    ["projects.recordEdit(notApplied)", () => projects.recordEdit(ID, skipRecord), "projects_record_edit", { id: ID, record: skipRecord }],
+    ["projects.undo", () => projects.undo(ID), "projects_undo", { id: ID }],
     ["fonts.layout", () => fonts.layout([text]), "fonts_layout", { texts: [text] }],
   ];
 
@@ -33,7 +42,17 @@ describe("templates·projects·fonts.layout", () => {
     expect(logMock).not.toHaveBeenCalled();
   });
 
-  it.each(calls.filter(([name]) => ["projects.saveDesign", "projects.rename", "projects.reapply", "projects.open"].includes(name)))(
+  it("recordEdit 은 result 태그를 평평하게(중첩 없이) 보낸다", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    await projects.recordEdit(ID, failedRecord);
+    expect(invokeMock.mock.calls[0][1]).toEqual({
+      id: ID,
+      record: { result: "failed", user: PROMPT, provider, code: "E_CANCELLED", message: "취소했습니다" },
+    });
+  });
+
+  const nullable = ["saveDesign", "rename", "reapply", "open", "history", "recordEdit(ok)", "undo"].map((n) => `projects.${n}`);
+  it.each(calls.filter(([name]) => nullable.includes(name)))(
     "%s 는 없는 id 의 null 을 그대로 돌려준다",
     async (_name, fn) => {
       invokeMock.mockResolvedValueOnce(null);
@@ -44,6 +63,8 @@ describe("templates·projects·fonts.layout", () => {
   it.each([
     ["templates.remove", () => templates.remove("builtin-sale-portrait"), "E_READONLY"],
     ["projects.rename", () => projects.rename(ID, " "), "E_REQUIRED"],
+    ["projects.undo", () => projects.undo(ID), "E_FORMAT"],
+    ["projects.recordEdit", () => projects.recordEdit(ID, okRecord), "E_SAVE"],
     ["fonts.layout", () => fonts.layout([text]), "E_TOO_MANY"],
   ])("%s 백엔드 거부 %s 를 AppError 로 전달하고 다시 로그하지 않는다", async (_name, fn, code) => {
     invokeMock.mockRejectedValueOnce({ code, message: "문구", params: { field: "x" } });

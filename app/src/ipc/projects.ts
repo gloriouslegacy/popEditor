@@ -1,4 +1,4 @@
-import type { AssetInfo, Design, Preset, ProjectMeta } from "../domain";
+import type { AssetInfo, ChatEntry, ChatProvider, Design, Preset, ProjectMeta } from "../domain";
 import { call } from "./invoke";
 
 /** 첨부 하나(백엔드 `Attachment`): tmp 자산 키 + 원래 파일 정보를 펼친 것. */
@@ -41,6 +41,26 @@ export const saveDesign = (id: string, design: Design): Promise<ProjectMeta | nu
 
 /** 이름 변경(trim 뒤 1~60자, 파일명 규칙은 백엔드). 없는 id 는 null. */
 export const rename = (id: string, name: string): Promise<ProjectMeta | null> => call<ProjectMeta | null>("projects_rename", { id, name });
+
+/** 대화 기록과 되돌리기 가능 여부(백엔드 `HistoryReply`). */
+export type History = { chat: ChatEntry[]; canUndo: boolean };
+
+/** AI 수정 기록 한 건(백엔드 `EditRecord`, 평평한 태그 `result`). `ok` 만 before·after·summary, `failed` 는 code·message. */
+export type EditRecord = { user: string; provider: ChatProvider } & (
+  | { result: "ok"; before: Design; after: Design; summary: string }
+  | { result: "failed"; code: string; message: string }
+  | { result: "notApplied" }
+);
+
+/** 열 때 대화 기록(F7). 없는 id 는 null. */
+export const history = (id: string): Promise<History | null> => call<History | null>("projects_history", { id });
+
+/** AI 수정 결과 기록(성공·실패·취소·적용 안 함). 성공(변경 ≥1)만 undo·design 을 쓴다. 없는 id 는 null. */
+export const recordEdit = (id: string, record: EditRecord): Promise<ProjectMeta | null> =>
+  call<ProjectMeta | null>("projects_record_edit", { id, record });
+
+/** 마지막 AI 수정 직전 시안으로 되돌림(1단계). 없는 id 는 null, 되돌릴 것 없음은 E_FORMAT. */
+export const undo = (id: string): Promise<Design | null> => call<Design | null>("projects_undo", { id });
 
 /** 최신 프리셋 다시 적용(확인창 뒤, `presets.get` 으로 받은 값). 없는 id 는 null. */
 export const reapply = (id: string, preset: Preset): Promise<Opened | null> => call<Opened | null>("projects_reapply", { id, preset });
