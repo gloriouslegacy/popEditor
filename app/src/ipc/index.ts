@@ -12,6 +12,10 @@ export * as jobs from "./jobs";
 export type { GenerateRequest, JobError, JobEvent, JobHandle, ProviderRef, Variant, VariantWarning } from "./jobs";
 export * as assets from "./assets";
 export type { Imported } from "./assets";
+export * as templates from "./templates";
+export type { TemplateItem } from "./templates";
+export * as projects from "./projects";
+export type { CreateRequest, Opened, ProjectAttachment } from "./projects";
 
 export const app = {
   version: (): Promise<string> => call<string>("app_version"),

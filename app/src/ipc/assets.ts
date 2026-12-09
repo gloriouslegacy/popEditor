@@ -1,8 +1,7 @@
+import { limits } from "../domain";
 import { AppError, call, log } from "./invoke";
 
-// shortcut: 첨부 크기 한계(명세 F5: 이미지 20MB·PDF/.ai 50MB)를 여기 둠, limits.json 에 키가 생기면 그쪽으로 옮긴다.
-const IMAGE_MAX_MB = 20;
-const DOC_MAX_MB = 50;
+const MB = 1024 * 1024;
 
 /** 가져오기 결과(백엔드 `Imported`). `key` 가 null 이면 PDF/.ai 첫 페이지를 못 그려 참고만. */
 export type Imported = { key: string | null; name: string; mime: string; w: number; h: number };
@@ -12,11 +11,11 @@ export type Imported = { key: string | null; name: string; mime: string; w: numb
  * 확장자가 pdf/ai 가 아니면 20MB 로 거른다(형식 판정은 백엔드).
  */
 async function importFile(file: File): Promise<Imported> {
-  const limit = /\.(pdf|ai)$/i.test(file.name) ? DOC_MAX_MB : IMAGE_MAX_MB;
-  if (file.size > limit * 1024 * 1024) {
+  const max = /\.(pdf|ai)$/i.test(file.name) ? limits.attachmentPdfMaxBytes : limits.attachmentImageMaxBytes;
+  if (file.size > max) {
     // 사전 입력 거부는 백엔드 로그가 없으므로 여기서 INFO 한 줄(D6-1). 파일 이름은 찍지 않는다.
     log.info("assets_import E_FILE_SIZE");
-    throw new AppError("E_FILE_SIZE", "assets_import E_FILE_SIZE", { file: file.name, limit: String(limit) });
+    throw new AppError("E_FILE_SIZE", "assets_import E_FILE_SIZE", { file: file.name, limit: String(max / MB) });
   }
   const body = new Uint8Array(await file.arrayBuffer());
   return call<Imported>("assets_import", body, { headers: { "x-file-name": encodeURIComponent(file.name) } });
