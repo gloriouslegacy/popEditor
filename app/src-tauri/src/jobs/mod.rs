@@ -5,6 +5,8 @@ mod events;
 mod generate;
 mod pick;
 mod prompt;
+#[cfg(test)]
+mod real_cli_bench;
 mod select;
 
 use std::sync::atomic::{AtomicBool, Ordering};
