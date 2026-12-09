@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 편집</title>
+<!--
+  버리는 GUI 목업. 편집 화면 비교안 C: 요소 목록·AI 대화·캔버스·속성을 탭이나 접기 없이 한 번에 보인다.
+  색·글꼴·간격은 docs/design/ui.md. 장면은 1080×1920 좌표 그대로 그리고 transform 으로 줄여 보인다.
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 "Segoe UI","Malgun Gothic",system-ui,sans-serif; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.pri:hover { background:var(--acc); box-shadow:inset 0 0 0 1px var(--acc-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:40px; padding:3px; cursor:pointer; }
+
+  #win { container-type:inline-size; width:min(1280px,100vw); min-width:1024px; height:min(800px,100vh); background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4); overflow:hidden; }
+  #grid { height:100%; display:grid; grid-template:"title title title title" 32px "menu bar bar bar" 48px "menu left stage props" minmax(0,1fr) "status status status status" 28px / 160px 256px minmax(0,1fr) 240px; }
+
+  #titlebar { grid-area:title; display:flex; align-items:center; gap:8px; padding-left:12px; background:var(--bg); font-size:12px; user-select:none; }
+  #titlebar span:first-of-type { flex:1; }
+  .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; margin-left:-8px; }
+  .cap:hover { background:var(--raise); }
+  .cap.x:hover { background:#c42b1c; }
+
+  #menu { grid-area:menu; display:flex; flex-direction:column; gap:4px; padding:8px; border-right:1px solid var(--line); }
+  #menu a { display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; }
+  #menu a:hover { background:var(--raise); }
+  #menu a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #menu a:last-child { margin-top:auto; }
+
+  #bar { grid-area:bar; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar h1 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #bar small { flex:1; margin-left:4px; white-space:nowrap; }
+  #moreBtn { display:none; width:32px; padding:0; }
+  @container (max-width:1179px) { #bar .rare { display:none; } #moreBtn { display:inline-flex; } }
+  #more { position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--line); border-radius:4px; background:var(--panel); box-shadow:0 4px 16px rgba(0,0,0,.4); }
+  #more .btn { display:flex; width:100%; justify-content:flex-start; background:none; }
+  #more .btn:hover { background:var(--raise); }
+
+  #left { grid-area:left; display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  #listPane { flex:none; height:272px; min-height:104px; max-height:calc(100% - 288px); display:flex; flex-direction:column; }
+  #listPane h2, #chatPane h2, #propsPane h2 { padding:12px 16px 4px; }
+  #layers { flex:1; min-height:0; overflow-y:auto; }
+  #layers button { display:flex; align-items:center; gap:12px; width:100%; height:32px; padding:0 16px; border:0; background:none; text-align:left; cursor:pointer; }
+  #layers button:focus-visible { outline-offset:-2px; }
+  #layers button:hover { background:var(--raise); }
+  #layers button[aria-pressed=true] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); font-weight:600; }
+  #split { flex:none; height:12px; display:flex; align-items:center; cursor:row-resize; touch-action:none; }
+  #split::before, #split::after { content:''; flex:1; height:1px; background:var(--line); }
+  #split i { width:32px; height:4px; margin:0 8px; border-radius:2px; background:var(--field); }
+  #split:hover i { background:var(--acc-text); }
+  #chatPane { flex:1; min-height:0; display:flex; flex-direction:column; }
+  #chatPane h2 { padding-top:0; }
+  #chatPane .prov { display:flex; align-items:center; gap:8px; padding:0 16px 8px; }
+  .prov label { flex:none; }
+  #msgs { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:4px 16px; overflow-wrap:anywhere; }
+  #msgs b { display:block; font-size:12px; line-height:16px; font-weight:600; color:var(--dim); }
+  #msgs .me { align-self:flex-end; max-width:90%; padding:4px 8px; border-radius:4px; background:var(--raise); white-space:pre-wrap; }
+  #sugg { display:flex; flex-wrap:wrap; gap:8px; }
+  #sugg .btn { height:28px; padding:0 8px; font-size:12px; }
+  #composer { display:grid; gap:4px; padding:8px 16px 12px; }
+  #composer .btn { justify-self:end; margin-top:4px; }
+
+  #stage { grid-area:stage; position:relative; min-width:0; overflow:hidden; background:var(--bg); touch-action:none; user-select:none; }
+  #canvas { position:absolute; width:1080px; height:1920px; overflow:hidden; transform-origin:0 0; background:linear-gradient(#5a0c18,#2a0610); }
+  .el { position:absolute; cursor:move; }
+  .el.text { line-height:1.1; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .el.img { display:flex; align-items:center; justify-content:center; text-align:center; white-space:pre-wrap; background:#e9e1d6 center/cover; color:#4a4038; font-size:40px; line-height:1.4; }
+  #selBox, #hovBox { position:absolute; pointer-events:none; border:2px solid var(--acc-text); box-shadow:0 0 0 1px var(--bg), inset 0 0 0 1px var(--bg); }
+  #hovBox { border-width:1px; box-shadow:none; }
+
+  #propsPane { grid-area:props; min-height:0; overflow-y:auto; border-left:1px solid var(--line); }
+  #props { display:grid; grid-template-columns:1fr 1fr; gap:12px 8px; padding:8px 16px 16px; }
+  #props > * { min-width:0; }
+  #props .wide { grid-column:1 / -1; }
+  #props label { display:block; margin-bottom:4px; }
+  .pick { display:flex; gap:8px; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+
+  #status { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #zoom { flex:1; }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; background:var(--ok); }
+  .dot.bad { background:var(--bad); }
+
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; }
+  dialog p { white-space:pre-line; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 2.5 2.5 5.5l3 3M2.5 5.5h7a4 4 0 0 1 0 8H6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.5"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 5V3h10v2M8 3v10M6 13h4"/></symbol>
+  <symbol id="i-img" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v10.5H1.75zM2 11.5l3.5-4 3 3 2-2 3.5 3"/><circle cx="10.5" cy="5.75" r="1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 16 16"><circle cx="6" cy="6" r="4"/><path d="M11 6.5h3v7.25H6.5V11"/></symbol>
+</svg>
+
+<div id="win"><div id="grid">
+  <header id="titlebar">
+    <svg width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 편집</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </header>
+
+  <nav id="menu" aria-label="화면 이동">
+    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="editor-c.html" aria-current="page"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="index.html#settings"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <div id="bar">
+    <h1>가을정기세일 A안</h1>
+    <small>본관 1F 세로 DID, 1080×1920</small>
+    <button class="btn" id="undo" disabled title="AI 수정 직전으로 되돌립니다"><svg class="ic"><use href="#i-undo"/></svg>되돌리기</button>
+    <button class="btn rare" data-act="preset">최신 프리셋 다시 적용</button>
+    <button class="btn rare" data-act="template">내 템플릿으로 저장</button>
+    <button class="btn" id="moreBtn" popovertarget="more" aria-label="더보기" title="더보기"><svg class="ic"><use href="#i-more"/></svg></button>
+    <a class="btn pri" href="export.html">출력</a>
+  </div>
+
+  <div id="left">
+    <section id="listPane"><h2>요소</h2><div id="layers"></div></section>
+    <div id="split" role="separator" aria-orientation="horizontal" aria-label="요소 목록과 AI 대화 높이 조절" tabindex="0" title="끌어서 높이 조절"><i></i></div>
+    <section id="chatPane">
+      <h2>AI 대화</h2>
+      <div class="prov"><label for="prov">제공자</label>
+        <select id="prov"><option>Claude</option><option>ChatGPT/Codex</option><option disabled>Gemini/Antigravity (로그인 만료)</option></select></div>
+      <div id="msgs" aria-live="polite">
+        <p>어디를 고칠까요?</p>
+        <div id="sugg"><button class="btn">제목 더 크게</button><button class="btn">가격 강조</button><button class="btn">배경 더 어둡게</button></div>
+      </div>
+      <div id="composer"><label for="chat">수정 요청</label><textarea id="chat" maxlength="1000"></textarea><button class="btn" id="send" disabled>보내기</button></div>
+    </section>
+  </div>
+
+  <main id="stage"><div id="canvas"></div><div id="hovBox" hidden></div><div id="selBox" hidden></div></main>
+
+  <aside id="propsPane"><h2 id="propsTitle">속성</h2><div id="props"></div></aside>
+
+  <footer id="status">
+    <span id="saved"></span><span id="zoom"></span>
+    <span><i class="dot"></i>Claude 사용 가능</span><span><i class="dot"></i>ChatGPT/Codex 사용 가능</span><span><i class="dot bad"></i>Gemini/Antigravity 로그인 만료</span>
+    <span>v0.1.0</span>
+  </footer>
+</div></div>
+
+<div id="more" popover><button class="btn" data-act="preset">최신 프리셋 다시 적용</button><button class="btn" data-act="template">내 템플릿으로 저장</button></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog">
+  <h2 id="dlgTitle"></h2><p id="dlgBody"></p>
+  <div id="dlgField"><label for="dlgInput">템플릿 이름</label><input id="dlgInput"></div>
+  <div class="row"><button class="btn" type="button" id="dlgNo">취소</button><button class="btn pri" value="ok" id="dlgOk"></button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const W = 1080, H = 1920;
+  // 장면: 좌표·크기는 1080×1920 기준 px, 배열 뒤쪽이 위에 겹친다
+  let els = [
+    { id:'deco', name:'배경 도형', type:'box', x:-120, y:1180, w:1320, h:900, color:'#b08d57', radius:600 },
+    { id:'sub', name:'부제', type:'text', x:90, y:150, w:900, h:80, text:'AUTUMN SEASON SALE', color:'#f5efe6', size:54 },
+    { id:'title', name:'제목', type:'text', x:90, y:250, w:900, h:280, text:'가을 정기 세일', color:'#ffffff', size:120 },
+    { id:'price', name:'가격', type:'text', x:90, y:560, w:700, h:200, text:'최대 50%', color:'#f0b429', size:150 },
+    { id:'photo', name:'상품 이미지', type:'img', x:240, y:860, w:600, h:780, text:'상품 이미지 자리\n(coat_model.jpg)' },
+    { id:'logo', name:'로고', type:'img', x:780, y:80, w:220, h:70, text:'LOGO' },
+    { id:'date', name:'기간 문구', type:'text', x:90, y:1730, w:900, h:60, text:'10.3(금) – 10.12(일) · 본관 2F 여성관', color:'#1b1b1b', size:40 },
+  ];
+  let sel = 'title', scale = 1, undoSnap = null, busy = false;
+  const find = id => els.find(e => e.id === id);
+  const saved = () => $('saved').textContent = '자동 저장됨 ' + new Date().toTimeString().slice(0, 5);
+  let toastTimer;
+  function toast(msg) {
+    $('toast').textContent = msg; $('toast').hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 2500);
+  }
+
+  function place(box, e) { // 선택·마우스 올림 테두리: 캔버스 밖으로 나간 요소도 보이게 캔버스 위에 따로 그린다
+    box.hidden = !e;
+    if (e) Object.assign(box.style, { left:$('canvas').offsetLeft + e.x * scale + 'px', top:$('canvas').offsetTop + e.y * scale + 'px', width:e.w * scale + 'px', height:e.h * scale + 'px' });
+  }
+  function render() {
+    $('canvas').replaceChildren(...els.map(e => {
+      const d = document.createElement('div');
+      d.className = 'el ' + e.type; d.dataset.id = e.id;
+      Object.assign(d.style, { left:e.x + 'px', top:e.y + 'px', width:e.w + 'px', height:e.h + 'px' });
+      if (e.type === 'box') Object.assign(d.style, { background:e.color, borderRadius:e.radius + 'px' });
+      else if (e.src) d.style.backgroundImage = `url(${e.src})`;
+      else d.textContent = e.text;
+      if (e.type === 'text') Object.assign(d.style, { color:e.color, fontSize:e.size + 'px', fontWeight:e.weight || 700, fontFamily:`"${e.font || 'Pretendard'}","Malgun Gothic",sans-serif` });
+      return d;
+    }));
+    for (const d of $('canvas').querySelectorAll('.text')) { // 글이 상자를 넘치면 상자 높이를 늘린다
+      const e = find(d.dataset.id);
+      if (d.scrollHeight > e.h) { e.h = d.scrollHeight; d.style.height = e.h + 'px'; }
+    }
+    place($('selBox'), find(sel)); $('hovBox').hidden = true;
+    for (const b of $('layers').children) b.setAttribute('aria-pressed', b.dataset.id === sel);
+  }
+  function fit() { // 남는 공간에 시안 전체가 보이게 축소
+    const { clientWidth:w, clientHeight:h } = $('stage');
+    scale = Math.min((w - 48) / W, (h - 48) / H);
+    Object.assign($('canvas').style, { transform:`scale(${scale})`, left:Math.round((w - W * scale) / 2) + 'px', top:Math.round((h - H * scale) / 2) + 'px' });
+    $('zoom').textContent = `화면 배율 ${Math.round(scale * 100)}%`;
+    place($('selBox'), find(sel));
+  }
+
+  const RANGE = { x:[-16384, 32768], y:[-16384, 32768], w:[1, 32768], h:[1, 32768], size:[1, 2000] };
+  const LABEL = { x:'X', y:'Y', w:'너비', h:'높이', size:'글자 크기' };
+  const field = (k, label, html, wide) => `<div class="${wide ? 'wide' : ''}"><label for="p-${k}">${label}</label>${html}</div>`;
+  const num = k => field(k, LABEL[k], `<input type="number" id="p-${k}" data-k="${k}">`);
+  const err = keys => `<p class="err wide" role="alert" data-err="${keys}" hidden></p>`;
+  const options = list => list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  function fillProps() { // 입력칸을 장면 값으로 맞춘다. 입력 중인 칸은 그대로 둔다
+    const e = find(sel);
+    for (const i of $('props').querySelectorAll('[data-k]'))
+      if (i !== document.activeElement) i.value = typeof e[i.dataset.k] === 'number' ? Math.round(e[i.dataset.k]) : e[i.dataset.k] ?? { weight:700, font:'Pretendard' }[i.dataset.k];
+  }
+  function renderProps() {
+    const e = find(sel), text = e?.type === 'text';
+    $('propsTitle').textContent = e ? `${e.name} 속성` : '속성';
+    $('props').innerHTML = !e ? '<p class="wide">고칠 요소를 선택해 주세요.</p>' :
+      (text ? field('text', '텍스트', '<textarea id="p-text" data-k="text" maxlength="500"></textarea>', true) : '') +
+      (e.type === 'img' ? field('file', '이미지', '<button class="btn" id="p-file">파일 교체</button><input type="file" id="file" accept="image/*" hidden>', true) : '') +
+      num('x') + num('y') + err('x y') + num('w') + num('h') + err('w h') +
+      (e.color ? field('color', text ? '글자 색' : '색', '<div class="pick"><input type="color" data-k="color" aria-label="색 고르기"><input id="p-color" data-k="color" maxlength="7"></div>', true) + err('color') : '') +
+      (text ? field('font', '폰트', `<select id="p-font" data-k="font">${options([['Pretendard', 'Pretendard'], ['Noto Sans KR', 'Noto Sans KR']])}</select>`, true) +
+        field('weight', '굵기', `<select id="p-weight" data-k="weight">${options([[400, 'Regular'], [500, 'Medium'], [700, 'Bold']])}</select>`) + num('size') + err('size') : '');
+    fillProps();
+    if (e?.type === 'img') {
+      $('p-file').onclick = () => $('file').click();
+      $('file').onchange = () => { if ($('file').files[0]) { e.src = URL.createObjectURL($('file').files[0]); render(); saved(); } };
+    }
+  }
+  const valid = (k, v) => RANGE[k] ? /^-?\d+$/.test(v) && +v >= RANGE[k][0] && +v <= RANGE[k][1] : k !== 'color' || /^#[0-9a-f]{6}$/i.test(v);
+  const errOf = k => $('props').querySelector(`[data-err~="${k}"]`);
+  $('props').addEventListener('input', ev => { // 올바른 값만 바로 캔버스에 반영
+    const k = ev.target.dataset.k, v = ev.target.value;
+    if (!k || !valid(k, v)) return;
+    find(sel)[k] = RANGE[k] ? +v : v;
+    if (errOf(k)) errOf(k).hidden = true;
+    render(); fillProps(); saved();
+  });
+  $('props').addEventListener('change', ev => { // 입력을 마쳤는데 잘못된 값이면 알리고 이전 값으로
+    const k = ev.target.dataset.k;
+    if (!k) return;
+    if (!valid(k, ev.target.value)) {
+      errOf(k).textContent = k === 'color' ? '색 형식이 올바르지 않습니다 (#E60012)' : `${LABEL[k]}은(는) ${RANGE[k].join('~')} 사이여야 합니다`;
+      errOf(k).hidden = false;
+    }
+    ev.target.value = find(sel)[k];
+  });
+  function select(id) { sel = id; render(); renderProps(); }
+
+  $('layers').append(...els.toReversed().map(e => {
+    const b = document.createElement('button');
+    b.dataset.id = e.id;
+    b.innerHTML = `<svg class="ic"><use href="#i-${e.type}"/></svg>${e.name}`;
+    b.onclick = () => select(e.id);
+    return b;
+  }));
+
+  // 캔버스: 눌러서 선택, 끌어서 이동. 화면 이동량을 장면 px 로 환산한다
+  let drag = null;
+  $('stage').onpointerdown = ev => {
+    if (ev.button) return;
+    document.activeElement.blur(); // 입력 중이던 칸을 먼저 확정
+    const id = ev.target.closest('.el')?.dataset.id;
+    select(id);
+    if (!id) return;
+    drag = { e:find(id), mx:ev.clientX, my:ev.clientY, x:find(id).x, y:find(id).y };
+    $('stage').setPointerCapture(ev.pointerId);
+  };
+  $('stage').onpointermove = ev => {
+    const id = ev.target.closest('.el')?.dataset.id;
+    if (!drag) return place($('hovBox'), id !== sel && find(id));
+    drag.e.x = Math.round(drag.x + (ev.clientX - drag.mx) / scale);
+    drag.e.y = Math.round(drag.y + (ev.clientY - drag.my) / scale);
+    render(); fillProps();
+  };
+  $('stage').onpointerup = $('stage').onpointercancel = () => { if (drag) { drag = null; saved(); } };
+  $('stage').onpointerleave = () => $('hovBox').hidden = true;
+
+  // 요소 목록과 AI 대화 사이 나눔 선: 끌기 또는 위아래 화살표
+  const resize = h => $('listPane').style.height = h + 'px';
+  $('split').onpointerdown = ev => $('split').setPointerCapture(ev.pointerId);
+  $('split').onpointermove = ev => { if ($('split').hasPointerCapture(ev.pointerId)) resize(ev.clientY - 6 - $('listPane').getBoundingClientRect().top); };
+  $('split').onkeydown = ev => {
+    const d = { ArrowUp:-16, ArrowDown:16 }[ev.key];
+    if (d) { ev.preventDefault(); resize($('listPane').offsetHeight + d); }
+  };
+
+  // AI 대화: 가짜 응답. 어떤 요청이든 제목을 20% 키운다
+  function say(text, who) {
+    const p = document.createElement('p');
+    if (who) p.append(Object.assign(document.createElement('b'), { textContent:who })); else p.className = 'me';
+    p.append(text);
+    $('msgs').append(p); $('msgs').scrollTop = $('msgs').scrollHeight;
+    return p;
+  }
+  const syncSend = () => $('send').disabled = busy || !$('chat').value.trim();
+  function send(text) {
+    if (busy || !text.trim()) return;
+    const who = $('prov').value;
+    $('sugg').hidden = true;
+    say(text.trim());
+    const wait = say('수정하고 있습니다.', who);
+    $('chat').value = ''; busy = true; syncSend();
+    setTimeout(() => {
+      undoSnap = JSON.stringify(els); // AI 수정 직전 장면 한 단계만 보관
+      const t = find('title'), old = t.size;
+      t.size = Math.min(2000, Math.round(old * 1.2)); t.h = Math.round(t.h * 1.2);
+      wait.remove(); say(`제목 글자 크기를 ${old}px에서 ${t.size}px로 키웠습니다.`, who);
+      busy = false; syncSend(); $('undo').disabled = false;
+      select('title'); saved();
+    }, 1200);
+  }
+  $('chat').oninput = syncSend;
+  $('chat').onkeydown = ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('chat').value); } };
+  $('send').onclick = () => send($('chat').value);
+  $('sugg').onclick = ev => { if (ev.target.matches('button')) send(ev.target.textContent); };
+
+  function ask(title, body, ok, name, done) { // name 이 있으면 이름 입력칸을 보인다
+    $('dlgTitle').textContent = title; $('dlgBody').textContent = body; $('dlgBody').hidden = !body; $('dlgOk').textContent = ok;
+    $('dlgField').hidden = !name; $('dlgInput').value = name || ''; $('dlgInput').required = !!name;
+    $('dlg').returnValue = '';
+    $('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') done($('dlgInput').value.trim()); };
+    $('dlg').showModal();
+    $(name ? 'dlgInput' : 'dlgOk').focus();
+  }
+  $('dlgNo').onclick = () => $('dlg').close();
+  $('dlgInput').oninput = () => $('dlgInput').setCustomValidity($('dlgInput').value.trim() ? '' : '템플릿 이름을 입력해 주세요.');
+  $('undo').onclick = () => ask('AI 수정 되돌리기', 'AI 수정 직전으로 돌아갑니다.\n그 뒤의 직접 편집도 함께 취소됩니다.', '되돌리기', '', () => {
+    els = JSON.parse(undoSnap); undoSnap = null; $('undo').disabled = true;
+    select(sel); saved(); toast('AI 수정 직전으로 되돌렸습니다.');
+  });
+  const ACT = {
+    preset: () => ask('최신 프리셋 다시 적용', "프리셋 '본관 1F 세로'의 최신 값을 이 프로젝트에 적용합니다.", '적용', '', () => toast('최신 프리셋 값을 적용했습니다.')),
+    template: () => ask('내 템플릿으로 저장', '', '저장', '가을세일 세로 A', n => toast(`'${n}' 템플릿을 저장했습니다.`)),
+  };
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { $('more').hidePopover(); ACT[b.dataset.act](); });
+  $('more').onbeforetoggle = () => {
+    const r = $('moreBtn').getBoundingClientRect();
+    Object.assign($('more').style, { top:r.bottom + 4 + 'px', right:innerWidth - r.right + 'px' });
+  };
+
+  new ResizeObserver(fit).observe($('stage'));
+  fit(); select(sel); saved();
+</script>
+</body>
+</html>
