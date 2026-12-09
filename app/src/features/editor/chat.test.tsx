@@ -99,7 +99,11 @@ function Harness(over: Partial<Props>) {
 
 const send = () => screen.getByTestId<HTMLButtonElement>("send");
 const composer = () => within(screen.getByTestId("composer"));
-const prov = () => screen.getByTestId<HTMLSelectElement>("prov");
+/** 제공자 칸은 입력칸 안 칩의 팝업에 있다(F7 입력 2026-12-10) — 닫혀 있으면 칩을 눌러 연다. */
+async function prov() {
+  if (!screen.queryByTestId("prov")) await userEvent.click(screen.getByTestId("modelChip"));
+  return screen.getByTestId<HTMLSelectElement>("prov");
+}
 
 describe("ChatPane 문장 (T7.8)", () => {
   it.each([
@@ -133,7 +137,7 @@ describe("ChatPane 문장 (T7.8)", () => {
     render(<Harness onSend={onSend} />);
     await userEvent.type(screen.getByLabelText("수정 요청"), "  제목 더 크게 ");
     await userEvent.click(send());
-    expect(onSend).toHaveBeenCalledExactlyOnceWith("제목 더 크게", "claude");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("제목 더 크게", "claude", null);
   });
 });
 
@@ -191,29 +195,29 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
 });
 
 describe("ChatPane 제공자 기본값 (T7.9)", () => {
-  it("마지막 사용 제공자가 사용 가능 → 그것", () => {
+  it("마지막 사용 제공자가 사용 가능 → 그것", async () => {
     renderPane({ lastProvider: "codex" });
-    expect(prov()).toHaveValue("codex");
+    expect(await prov()).toHaveValue("codex");
   });
 
   it.each([
     ["사용 불가", "agy"],
     ["목록에 없음", "gone"],
     ["없음", null],
-  ])("마지막 사용 제공자 %s → F2 기본", (_, last) => {
+  ])("마지막 사용 제공자 %s → F2 기본", async (_, last) => {
     renderPane({ lastProvider: last, text: "가" });
-    expect(prov()).toHaveValue("claude");
+    expect(await prov()).toHaveValue("claude");
     expect(send()).toBeEnabled();
   });
 
-  it("자동 항목은 없다", () => {
+  it("자동 항목은 없다", async () => {
     renderPane();
-    expect(within(prov()).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["claude", "codex", "agy"]);
+    expect(within(await prov()).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["claude", "codex", "agy"]);
   });
 
   it("사용 가능한 제공자 없음 → E_NO_PROVIDER + 설정 열기, 보내기 비활성", async () => {
     const { props } = renderPane({ overview: NONE, lastProvider: "claude", text: "가" });
-    const field = within(prov().parentElement as HTMLElement);
+    const field = composer();
     expect(field.getByRole("alert")).toHaveTextContent("E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다");
     expect(send()).toBeDisabled();
     await userEvent.click(field.getByRole("button", { name: "설정 열기" }));
@@ -229,10 +233,10 @@ describe("ChatPane 제공자 기본값 (T7.9)", () => {
   it("직접 고른 제공자로 보낸다", async () => {
     const onSend = vi.fn();
     render(<Harness onSend={onSend} lastProvider="claude" />);
-    await userEvent.selectOptions(prov(), "codex");
+    await userEvent.selectOptions(await prov(), "codex");
     await userEvent.type(screen.getByLabelText("수정 요청"), "가격 강조");
     await userEvent.click(send());
-    expect(onSend).toHaveBeenCalledExactlyOnceWith("가격 강조", "codex");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("가격 강조", "codex", null);
   });
 });
 
@@ -245,7 +249,7 @@ describe("ChatPane 이미지 안내", () => {
   it("이미지 요소 있음 → 제공자와 무관하게 안내", async () => {
     render(<Harness hasImage />);
     expect(screen.getByTestId("imgNote")).toHaveTextContent("이미지는 설명 글로 바꿔 전달됩니다.");
-    await userEvent.selectOptions(prov(), "codex");
+    await userEvent.selectOptions(await prov(), "codex");
     expect(screen.getByTestId("imgNote")).toBeInTheDocument();
   });
 });

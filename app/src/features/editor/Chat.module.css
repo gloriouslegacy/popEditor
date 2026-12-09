@@ -12,10 +12,6 @@
   padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
-.prov {
-  padding: 0 var(--space-4) var(--space-2);
-}
-
 .note,
 .label,
 .err {
@@ -100,10 +96,17 @@
   border-top: 1px solid var(--line);
 }
 
+/* 입력칸 + 오른쪽 아래 칩. 팝업은 이 상자 위에 뜬다. */
+.box {
+  position: relative;
+}
+
 .input {
+  display: block;
   width: 100%;
-  height: 56px;
-  padding: var(--space-1) var(--space-2);
+  height: 88px;
+  /* 아래 36 = 칩 높이 28 + 위아래 4(글이 칩 밑으로 가지 않게). */
+  padding: var(--space-1) var(--space-2) 36px;
   border: 1px solid var(--field);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -136,4 +139,57 @@
 .send {
   justify-self: end;
   margin-top: var(--space-1);
+}
+
+.chip {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  max-width: calc(100% - var(--space-2));
+  height: 28px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--field);
+  border-radius: var(--radius-lg);
+  background: var(--hover);
+}
+
+/* 좁은 대화 칸(256)에서 모델 이름이 잘리지 않게 generate ModelEffortField 의 두 칸(마지막 div)을 위아래로. 대화 칸 밖은 잘려 넓힐 수 없다. */
+.pop > div:last-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.errRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
 }

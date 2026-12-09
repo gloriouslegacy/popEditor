@@ -190,7 +190,7 @@ export function useEditJob(o: EditJobOptions) {
   const [text, setText] = useState("");
   const opts = useRef(o);
   const live = useRef<Live | null>(null);
-  const last = useRef<{ text: string; provider: string } | null>(null);
+  const last = useRef<{ text: string; provider: string; choice: jobs.GenerateChoice | null } | null>(null);
   const [ctx] = useState<Ctx>(() => ({ live, opts, setState, setText }));
   useEffect(() => {
     opts.current = o;
@@ -198,28 +198,28 @@ export function useEditJob(o: EditJobOptions) {
   useEffect(() => () => leave(live), []);
   const elapsed = useElapsed(state.phase === "running" ? state.startedAt : null);
   const busy = state.phase === "running" || state.phase === "applying" || state.phase === "confirm";
-  /** 보내기(앞뒤 공백 뺀 문장·제공자 id). authOverride 는 실패 버튼의 API 키 재시도만. */
+  /** 보내기(앞뒤 공백 뺀 문장·제공자 id·이번 요청만의 모델·강도, 없으면 요청에 choice 없음). authOverride 는 실패 버튼의 API 키 재시도만. */
   const send = useCallback(
-    (message: string, provider: string, authOverride?: "apiKey") => {
+    (message: string, provider: string, choice?: jobs.GenerateChoice | null, authOverride?: "apiKey") => {
       if (busy) return;
       const { projectId, preset, design, rev, selected } = opts.current;
       const me: Live = { projectId, jobId: null, handle: null, ended: false, provider: null, user: message, before: design, rev, pending: null };
       live.current = me;
-      last.current = { text: message, provider };
+      last.current = { text: message, provider, choice: choice ?? null };
       setState({ phase: "running", jobId: null, startedAt: Date.now(), cancelling: false, cancelError: null });
-      run(ctx, me, { projectId, preset, design, message, selected, provider, authOverride });
+      run(ctx, me, { projectId, preset, design, message, selected, provider, authOverride, ...(choice && { choice }) });
     },
     [busy, ctx],
   );
   const cancel = useCallback(() => cancelJob(ctx), [ctx]);
-  /** 실패 버튼: 같은 문장으로 다시 / 다른 제공자 / 실패한 제공자를 그 요청만 API 키로. 시안·선택은 지금 값. */
+  /** 실패 버튼: 같은 문장으로 다시(choice 유지) / 다른 제공자(choice 없음) / 실패한 제공자를 그 요청만 API 키로(choice 유지). 시안·선택은 지금 값. */
   const retry = useCallback(
     (kind: RetryKind) => {
       const prev = last.current;
       if (!prev || state.phase !== "failed") return;
-      if (kind === "same") send(prev.text, prev.provider);
+      if (kind === "same") send(prev.text, prev.provider, prev.choice);
       else if (kind === "other" && state.retryOther) send(prev.text, state.retryOther.id);
-      else if (kind === "key" && state.provider) send(prev.text, state.provider.id, "apiKey");
+      else if (kind === "key" && state.provider) send(prev.text, state.provider.id, prev.choice, "apiKey");
     },
     [state, send],
   );

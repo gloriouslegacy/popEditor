@@ -307,6 +307,8 @@
   "I_EDIT_IMG_NOTE": "이미지는 설명 글로 바꿔 전달됩니다.",
   "L_FIELD_EDIT_MESSAGE": "수정 요청",
   "L_EDIT_SEND": "보내기",
+  "L_EDIT_CHIP": "{provider} · {model}",
+  "L_EDIT_CHIP_DIALOG": "AI 제공자·모델 선택",
   "L_EDIT_WORKING": "AI가 고치는 중입니다.",
   "L_EDIT_REPLY": "{provider}: {text}",
   "L_EDIT_REPLY_FAILED": "{provider}: {code}: {message}",

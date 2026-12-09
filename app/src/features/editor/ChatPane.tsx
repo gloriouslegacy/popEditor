@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { limits as L, type ChatEntry } from "../../domain";
-import type { AiOverview } from "../../ipc";
+import type { AiOverview, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { FailPanel, ProviderField } from "../generate";
+import { FailPanel } from "../generate";
 import { statusKey } from "../settings";
 import { EditProgress } from "./EditProgress";
+import { ModelChip } from "./ModelChip";
 import styles from "./Chat.module.css";
 
 type FailProps = ComponentProps<typeof FailPanel>;
@@ -49,23 +50,87 @@ interface Props {
   /** 진행 중 경과 초. */
   elapsed: number;
   fail: FailProps["state"] | null;
-  /** 앞뒤 공백을 뺀 문장과 고른 제공자 id. */
-  onSend: (text: string, provider: string) => void;
+  /** 앞뒤 공백을 뺀 문장, 고른 제공자 id, 이번 요청만의 모델·강도(null = 그 제공자 설정값). */
+  onSend: (text: string, provider: string, choice: jobs.GenerateChoice | null) => void;
   /** null = 취소 버튼 숨김(결과 적용·덮어쓰기 확인 중). */
   onCancel: (() => void) | null;
   onRetry: FailProps["onRetry"];
   onOpenSettings: () => void;
 }
 
-/** 편집기 AI 대화 칸(F7): 제공자·이미지 안내·기록·진행/실패·수정 요청 입력. */
-export function ChatPane(p: Props) {
+type ComposerProps = Pick<Props, "overview" | "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings">;
+
+/** 수정 요청 입력(F7): 입력칸 + 안쪽 제공자·모델 칩 + 제공자 오류·설정 열기 + 보내기. */
+function Composer(p: ComposerProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const provider = picked ?? initialProvider(p.overview, p.lastProvider);
+  // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자가 바뀌면 버린다(F5 와 같음).
+  const [choice, setChoice] = useState<jobs.GenerateChoice | null>(null);
+  if (choice && choice.provider !== provider) setChoice(null);
   const provErr = providerError(p.overview, provider);
   const n = [...p.text.trim()].length;
   const field = format("L_FIELD_EDIT_MESSAGE");
   const textErr = n > L.editMessageMaxChars ? formatError({ code: "E_RANGE", params: { field, min: 1, max: L.editMessageMaxChars } }) : null;
   const canSend = !p.busy && n > 0 && !textErr && !provErr && provider !== null;
+  return (
+    <form
+      className={styles.composer}
+      data-testid="composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSend) p.onSend(p.text.trim(), provider, choice);
+      }}
+    >
+      <label className={styles.label} htmlFor="edit-chat">
+        {field}
+      </label>
+      <div className={styles.box}>
+        <textarea
+          id="edit-chat"
+          data-testid="chat"
+          className={styles.input}
+          value={p.text}
+          aria-invalid={textErr ? true : undefined}
+          aria-describedby={textErr ? "edit-chat-err" : undefined}
+          onChange={(e) => p.onText(e.target.value)}
+        />
+        <ModelChip
+          overview={p.overview}
+          provider={provider}
+          choice={choice}
+          onProvider={(id) => {
+            setPicked(id);
+            setChoice(null);
+          }}
+          onChoice={setChoice}
+          disabled={p.busy}
+          describedBy={provErr ? "edit-prov-err" : undefined}
+        />
+      </div>
+      {textErr && (
+        <p id="edit-chat-err" className={styles.err} role="alert">
+          {textErr}
+        </p>
+      )}
+      {provErr && (
+        <div className={styles.errRow}>
+          <p id="edit-prov-err" className={styles.err} role="alert">
+            {provErr}
+          </p>
+          <button type="button" className={styles.btn} onClick={p.onOpenSettings}>
+            {format("L_GEN_OPEN_SETTINGS")}
+          </button>
+        </div>
+      )}
+      <button type="submit" data-testid="send" className={`${styles.btn} ${styles.send}`} disabled={!canSend}>
+        {format("L_EDIT_SEND")}
+      </button>
+    </form>
+  );
+}
+
+/** 편집기 AI 대화 칸(F7): 이미지 안내·기록·진행/실패·수정 요청 입력. */
+export function ChatPane(p: Props) {
   const log = useRef<HTMLDivElement>(null);
   // 새 기록이 붙으면 맨 아래로.
   useEffect(() => {
@@ -77,9 +142,6 @@ export function ChatPane(p: Props) {
       <h2 id="edit-chat-title" className={styles.title}>
         {format("L_EDIT_CHAT")}
       </h2>
-      <div className={styles.prov}>
-        <ProviderField overview={p.overview} value={provider} error={provErr} onChange={setPicked} onOpenSettings={p.onOpenSettings} allowAuto={false} />
-      </div>
       {p.hasImage && (
         <p className={styles.note} data-testid="imgNote">
           {format("I_EDIT_IMG_NOTE")}
@@ -103,35 +165,7 @@ export function ChatPane(p: Props) {
           </div>
         )
       )}
-      <form
-        className={styles.composer}
-        data-testid="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSend) p.onSend(p.text.trim(), provider);
-        }}
-      >
-        <label className={styles.label} htmlFor="edit-chat">
-          {field}
-        </label>
-        <textarea
-          id="edit-chat"
-          data-testid="chat"
-          className={styles.input}
-          value={p.text}
-          aria-invalid={textErr ? true : undefined}
-          aria-describedby={textErr ? "edit-chat-err" : undefined}
-          onChange={(e) => p.onText(e.target.value)}
-        />
-        {textErr && (
-          <p id="edit-chat-err" className={styles.err} role="alert">
-            {textErr}
-          </p>
-        )}
-        <button type="submit" data-testid="send" className={`${styles.btn} ${styles.send}`} disabled={!canSend}>
-          {format("L_EDIT_SEND")}
-        </button>
-      </form>
+      <Composer {...p} />
     </section>
   );
 }
