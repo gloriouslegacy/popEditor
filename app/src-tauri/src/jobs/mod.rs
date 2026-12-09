@@ -3,6 +3,7 @@
 mod commands;
 mod events;
 mod generate;
+mod lifecycle;
 mod pick;
 mod prompt;
 #[cfg(test)]

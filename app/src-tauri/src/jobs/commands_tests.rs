@@ -1,14 +1,21 @@
 // jobs 명령 테스트(commands.rs 의 `mod tests`): 가짜 CLI(ai fake_cli, 실제 ai::run 경로)로 이벤트 순서·취소 뒤
 // 남은 프로세스·동시 2번째 거부·실패 뒤 다시 받기(T6.2·T6.7 백엔드)와 경계 검사. 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
+use super::super::generate::Run;
+use super::super::lifecycle::Inputs;
 use super::*;
 use crate::ai::fake_cli::{fail, run_in, tree, write};
+use crate::ai::keys::KeyState;
 use crate::ai::run::RunInput;
+use crate::ai::StatusRow;
 use crate::ai::{Login, Plan};
+use popeditor_core::{Preset, Template};
 use serde_json::{json, Value};
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
+use std::time::Instant;
 
 const BUILTIN: &str = include_str!("../../resources/templates/builtin.json");
 const TEMPLATE: &str = "builtin-sale-portrait";

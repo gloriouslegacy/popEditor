@@ -1,5 +1,6 @@
 // projects: 프로젝트 저장·열기(명세 F10, s4 §6). store 저장소 · commands·manage 명령 경계.
 mod commands;
+mod create;
 mod manage;
 mod store;
 mod store_fs;
