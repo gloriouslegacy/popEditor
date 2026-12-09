@@ -1,14 +1,16 @@
-# 세션 메모 (갱신 2026-12-05 · 커밋 git log -1 기준, origin 푸시 완료)
+# 세션 메모 (갱신 2026-12-09 · 커밋 git log -1 기준, origin 푸시 완료)
 ## 끝낸 것 (최근)
-- 로그 점검 보고서(docs/archive/review-2026-12-05-logging.md) 수정 완료: ADR baseline D6-1 실패 로그(사용자 확정 — AppError 원인 칸·코드별 레벨+`.fault()`·입력 거부 INFO·검증 명령 DEBUG·ipc 백엔드 오류 재로그 안 함·AI 상태 ERROR·화면 사전 거부 INFO), 상세 docs/nav-drafts/log-policy.md
-- 커밋(검토 통과): E1 error · E2 presets · E3 fonts · E4 settings·keys · E5 ai run · E6 exec·status · E7 storage · E8 boot·smoke·update · C1·C2 원인 문구·이중 기록 · T1 ipc · T2 화면 · T3 eslint no-console·no-empty · 안내 파일 6개 동기화
-- 진행 방식 docs/guides/run-policy.md, 루트 안내 푸시 줄은 이리 위임(커밋·푸시 보고하고 계속 · 릴리스 매번 물어봄 · 검토·다음 단계 보고하고 계속 · compact 조용히)
-- 검사(마지막): cargo fmt·clippy 0·test 368 passed · npm typecheck·lint 0·test 414 passed
-## 열린 것 (낮음 결함·후속)
-- 줄 수 초과(인라인 테스트 분리 후보): presets/store 488·fonts/store 496·settings/store 409·ai/status 463·smoke 471. error.rs 349(상한 1줄)
-- 로그: 로그 캡처 테스트 장치 없음(레벨은 level()·cause() 단언만) · 화면 `err !== e` 판정 3곳 복제 · projects·assets·jobs 명령 생길 때 D6-1 적용 · RunError::app_error() 가 why 를 with_cause 로 넘기는 건 F5 · no-floating-promises 보류
-- H8·H13·H17 낮음 후속(이전 메모): run.rs `알 수 없는 오류` 상수·키 없음 E_KEY·취소 재확인 · H17 읽기 상한 limits.json·is_dir 링크·rename 검증·clean_staging(H18) · H13 retry_key·Cause→ErrorCode·refit Limits 중복 · provider.rs allow(dead_code)
-- 단계 7 확인: ai-cli.md 끝 절 + detail 절대 경로 가림·작업 폴더 0700·정션 · plugin-log 실제 출력 대상
+- 새 디자인: docs/design/ui.md 확정, prototype/ 6장 사용자 승인. 홈·메뉴 접기·배지·빈 편집 화면을 명세 공통·F1·F2·F10 에 반영
+- 앱 적용: 색·글꼴 토큰과 Icon(8a02147)
+- Linux(v0.1.0 에 AppImage 포함): N1 키링 저장 · N1b platform(키 상태·잠금 풀기) · N2 외부 프로그램 환경 정리(35fe7f6)
+- 사용자 결정 2026-12-09: Claude 무료 계정은 빨강·사용 불가 · 소개 문구는 "제공자마다 다름" · Claude 계정 로그인은 지금 구조로 출시(이용 조건의 애매함을 알린 뒤) · 키링 라이브러리 약한 난수 수용 · 다음 버전에 Grok CLI 만 추가(API 직접 연결 안 함). 근거 docs/design/ai-cli.md
+## 진행 중 (발주)
+- n1b_judge(키 상태·무료 Claude 판정, 순수 함수) · ui_side(왼쪽 메뉴·접기) · spec_ui2(명세 높음 4건 재검토)
 ## 다음에
-- H4 core ai_wire·from_ai → H5 brand·conform → H12 templates → H14 prompt → H15 generate → H16 jobs 명령·Channel → H18 projects 명령 → H10·H11 → H19·H20 → 화면 H21~H32 → H33·H34
-- 화면 착수 전 canvas·features/generate·projects·editor 안내 파일 작성. /tmp tmpfs — 서브에 HEAD 사본 빌드 금지 Note
+- N1b 나머지: 잠금 풀기 명령·시작 때 한 번 묻기·E_KEY_READ·E_PROVIDER_UNUSABLE·DTO 잠김 값(security-reviewer 대상). cred_unlock 의 PermissionDenied 도 잠김 유지로 처리, 키링 없는 PC 의 반복 WARN 정리
+- 화면: 상태줄 배지(제공자 3개) → AI 설정 창(소개 두 줄·키 등록 펼침·잠김 N1c·N5 문구) → 프리셋(BrandKit .swatch 크기 함께) → 홈
+- N3 GTK 치명 대화상자 → N4 로그 폴더 실패
+- 이어서 단계 4: H4 core ai_wire·from_ai → H5 → H12 → H14 → H15 → H16 → H18 → H10·H11 → H19·H20 → 화면 H21~H32 → H33·H34
+## 열린 것
+- [모름] libfuse2 없는 Ubuntu 24.04 의 AppImage 실행(N7 전) · KWallet 잠긴 채 검색 · Claude 무료 계정의 subscriptionType 값과 거부 문구(단계 7)
+- 줄 수 초과(인라인 테스트 분리 후보): presets/store 488·fonts/store 496·settings/store 409·ai/status 463·smoke 471 · gate-auditor log 점검 미실행

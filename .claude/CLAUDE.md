@@ -1,13 +1,13 @@
 # popEditor — 프로젝트 규칙
 
-AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Windows 데스크톱 앱(Tauri 2 + React/TS + Rust). 공개 레포.
+AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Windows·Linux 데스크톱 앱(Tauri 2 + React/TS + Rust, Mac 은 가능성만 — 2026-12-09 사용자 확정). 공개 레포.
 모듈 목록·폴더 배치는 `docs/structure.md`, 현황은 `docs/map.md`(자동 생성, 손으로 고치지 않음)가 원천이다.
 
 ## 문서 원천 (읽는 순서)
 - `docs/mem.md`(세션 메모) → `docs/map.md` → `docs/structure.md` → `docs/roadmap.md` → `docs/spec/popeditor.md`(F1~F11) → `docs/design/`
 - 요구사항 `docs/requirements/popeditor.md`, 설계 `docs/design/{baseline,release,design-format,render,ai-cli}.md`, 구조 초안 `docs/nav-drafts/`
 - 모듈마다 `CLAUDE.md`(30줄 이하, 전체 재작성만)가 역할·의존·파일 표·테스트 명령을 가진다. 작업 전 해당 폴더의 것을 먼저 읽는다
-- 화면 모양 참고는 `prototype/index.html` — 앱에서 import·복사 금지(손으로 다시 씀)
+- 화면 디자인 기준은 `docs/design/ui.md`, 모양 참고는 `prototype/*.html`(2026-12-09 승인) — 앱에서 import·복사 금지(손으로 다시 씀)
 
 ## 일하는 방식
 - 명세 F 에 없는 입출력·설정·진입점을 만들지 않는다. 결과물이 달라지는 결정은 사용자에게 묻고 답을 F 에 날짜와 함께 적는다
@@ -23,7 +23,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 
 ## 보안
 - 서명 개인키·암호·API 키를 레포·채팅·로그·CI 출력에 두지 않는다. 공개키만 레포에
-- 화면·로그의 API 키는 끝 4자리만(4자 이하면 전부 가림). 키는 Windows 자격 증명 관리자 + CLI 실행 env 로만, 명령줄 인자 금지
+- 화면·로그의 API 키는 끝 4자리만(4자 이하면 전부 가림). 키는 OS 암호 저장소(Windows 자격 증명 관리자, Linux 시스템 키링 — 2026-12-09 사용자 확정) + CLI 실행 env 로만, 명령줄 인자·평문 파일 금지
 - capabilities 에 updater 권한을 넣지 않는다. 스모크 피드 URL 에 비밀값 금지
 - 외부 입력(업로드 바이트·SVG·폰트·CLI 출력)은 크기·개수 사전 검사, 애매하면 거부. AI CLI 는 권한 우회 플래그 없이 실행
 - 받은 외부 코드·파일은 스크래치 폴더에서 읽기만, 실행 금지
