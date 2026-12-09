@@ -1,6 +1,7 @@
 // ai run: 생성 실행 한 번(s4-structure §3) — discover → 작업 폴더(스키마·첨부 복사본) → 인증별 env → exec(마감·취소)
 // → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만), 키 원문은 env_set 으로만(API 키 방식일 때만).
 use super::exec::{self, ExecResult, ExecSpec};
+use super::model::{self, ModelChoice};
 use super::provider::{CliOutput, Provider};
 use super::workdir::WorkDir;
 use super::{discover, keys, AuthKind, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
@@ -63,6 +64,8 @@ pub(crate) struct RunInput {
     pub attachments: Vec<Attachment>,
     /// API 키 방식이면 `keys::load` 로 키를 읽어 env 로만 넘긴다. 계정이면 키 env 없이 실행.
     pub auth: AuthKind,
+    /// 모델·추론 강도(`model::validate`·`normalize` 결과). 인자는 run_args 앞에 붙는다.
+    pub choice: ModelChoice,
     /// 보통 `DEADLINE`.
     pub deadline: Duration,
     pub cancel: Arc<AtomicBool>,
@@ -183,9 +186,12 @@ fn attempt(
     let env_set = key_env(p, input.auth, load_key)?;
     let work = WorkDir::create().map_err(|e| io_failure("work dir create", &e))?;
     let req = prepare(&work, input).map_err(|e| io_failure("work dir prepare", &e))?;
+    // 모델·강도는 앞에: claude `--add-dir` 는 가변 인자라 맨 끝이어야 한다.
+    let mut args = model::args(spec.id, &input.choice);
+    args.extend(p.run_args(&req));
     let exec_spec = ExecSpec {
         program,
-        args: p.run_args(&req),
+        args,
         stdin: Some(input.stdin.as_bytes().to_vec()),
         env_set,
         env_remove: Vec::new(),

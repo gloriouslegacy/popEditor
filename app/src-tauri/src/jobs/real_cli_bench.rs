@@ -55,14 +55,14 @@ fn real_cli_bench() {
         ext: ImageExt::Png,
     }];
     let store = TemplateStore::new(&data);
-    let order = SettingsStore::load(&data).get().order;
+    let prefs = SettingsStore::load(&data).get();
     let rows = StatusCache::new().refresh();
     let ids = ai::PROVIDERS.iter().map(|p| p.spec().id.to_owned());
     let auth = ids.clone().map(|id| (id, AuthKind::Account)).collect();
     let keys = ids.map(|id| (id, KeyState::Missing)).collect();
     let providers = Providers {
         rows: &rows,
-        order: &order,
+        order: &prefs.order,
         auth: &auth,
         keys: &keys,
     };
@@ -78,6 +78,12 @@ fn real_cli_bench() {
             attachments: &attachments,
             provider: AUTO,
             auth_override: None,
+            choices: ai::PROVIDERS
+                .iter()
+                .map(|p| p.spec().id)
+                .map(|id| (id.to_owned(), prefs.choice(id)))
+                .collect(),
+            choice: None,
             seed: round,
             cancel: Arc::new(AtomicBool::new(false)),
         };

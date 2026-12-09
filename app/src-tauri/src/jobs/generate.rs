@@ -1,7 +1,7 @@
 // jobs generate: 시안 생성 흐름(spec F5·F6, s4-structure §3). 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand
 // → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
 use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc, OnceLock};
-use std::{path::PathBuf, time::Instant};
+use std::{collections::BTreeMap, path::PathBuf, time::Instant};
 
 use popeditor_core::{fit_to, AssetInfo, Design, DesignWarning, Preset, Template};
 
@@ -9,10 +9,12 @@ use super::pick::{self, Candidate};
 use super::prompt::{self, PromptInput, PromptTooLarge};
 use super::select::{Providers, AUTO};
 use super::Cause;
+use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{self as ai_run, Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::ai::{self, AuthKind, RunErrorKind};
 use crate::error::{AppError, ErrorCode};
 use normalize::{normalize, BadResponse};
+use serde::Deserialize;
 use serde_json::Value;
 
 const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
@@ -37,6 +39,13 @@ pub(crate) struct Attached {
     pub ext: ImageExt,
 }
 
+/// 요청의 모델·추론 강도(이번 요청만, 화면 `choice`). null = CLI 기본값·지정 안 함. 실행 대상의 카탈로그로 검사한다.
+#[derive(Deserialize)]
+pub(crate) struct ChoiceRequest {
+    pub model: Option<String>,
+    pub effort: Option<String>,
+}
+
 /// 생성 요청. 프롬프트 글자 수·첨부 개수·tmp 키 검사는 명령 경계 몫이다.
 pub(crate) struct Request<'a> {
     pub preset: &'a Preset,
@@ -51,6 +60,10 @@ pub(crate) struct Request<'a> {
     pub provider: &'a str,
     /// "API 키로 재시도"(그 요청만). 제공자를 id 로 지정한 요청에만 허용.
     pub auth_override: Option<AuthKind>,
+    /// 설정의 제공자별 모델·강도(`Prefs::choice`). 칸이 없는 제공자는 기본값.
+    pub choices: BTreeMap<String, ModelChoice>,
+    /// 있으면 설정 대신 이 값(목록 밖·미지원 = E_FORMAT, 실행 안 함). 설정은 바꾸지 않는다.
+    pub choice: Option<&'a ChoiceRequest>,
     /// 템플릿 배정과 요소 ID 의 난수.
     pub seed: u64,
     pub cancel: Arc<AtomicBool>,
@@ -134,6 +147,12 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     let resolved = providers.resolve(req.provider, req.auth_override);
     let provider = resolved.map_err(|r| r.app_error())?;
     let auth = req.auth_override.or(providers.auth.get(provider).copied());
+    // 실행 대상(자동이면 판정 결과)의 값: 요청 choice 는 그 제공자 카탈로그로 검사, 없으면 그 제공자의 설정값.
+    let choice = match req.choice {
+        Some(c) => model::validate(provider, c.model.as_deref(), c.effort.as_deref())?,
+        None => (req.choices.get(provider).copied())
+            .unwrap_or_else(|| model::normalize(provider, None, None)),
+    };
     let mut specs = ai::PROVIDERS.iter().map(|p| p.spec());
     let spec = specs.find(|s| s.id == provider);
     let image_input = spec.is_some_and(|s| s.image_input);
@@ -158,6 +177,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         schema: schema_line(),
         attachments: copies.collect(),
         auth: auth.unwrap_or(AuthKind::Account),
+        choice,
         deadline: DEADLINE,
         cancel: Arc::clone(&req.cancel),
     };
@@ -305,3 +325,7 @@ mod normalize;
 #[cfg(test)]
 #[path = "generate_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "generate_model_tests.rs"]
+mod model_tests;

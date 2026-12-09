@@ -17,6 +17,8 @@ fn input(provider: &str, auth: AuthKind) -> RunInput {
         schema: SCHEMA.to_owned(),
         attachments: Vec::new(),
         auth,
+        // 모델·강도 인자 없음(codex 기본값).
+        choice: model::normalize("codex", None, None),
         deadline: DEADLINE,
         cancel: Arc::new(AtomicBool::new(false)),
     }
@@ -203,6 +205,60 @@ fn api_key_payload_sets_key_env_only_and_copies_attachments() {
     assert_eq!(cwd, format!("a1.png\n{SCHEMA_FILE}\n"));
     assert!(!argv.contains(KEY) && !argv.contains(PROMPT), "{argv}");
     assert!(argv.lines().any(|a| a.ends_with("a1.png")), "{argv}");
+}
+
+/// T2.9: 모델·강도 인자는 run_args 앞, claude `--add-dir` 는 맨 끝. CLI 기본값이면 모델 인자 없음,
+/// 강도를 지원하지 않는 CLI(codex)면 강도 인자 없음.
+#[test]
+fn model_and_effort_args_go_before_run_args() {
+    let src = std::env::temp_dir().join(format!("popeditor-run-{}-msrc", std::process::id()));
+    std::fs::create_dir_all(&src).expect("create dir");
+    std::fs::write(src.join("p.png"), b"png").expect("write");
+    let (Some(dir), Some(codex_dir)) = (
+        write("model", "claude", &ok("{}")),
+        write("model-codex", "codex", &ok("{}")),
+    ) else {
+        return;
+    };
+    let argv = |dir: &Path, id: &str, choice: ModelChoice, attach: bool| {
+        let mut req = input(id, AuthKind::Account);
+        req.choice = choice;
+        if attach {
+            let source = src.join("p.png");
+            let ext = ImageExt::Png;
+            req.attachments = vec![Attachment { source, ext }];
+        }
+        let _ = go(dir, &req, None);
+        let log = record(dir, "argv.log");
+        log.lines().map(str::to_owned).collect::<Vec<_>>()
+    };
+    let sonnet = model::validate("claude", Some("claude-sonnet-5-5"), Some("high")).unwrap();
+    let full = argv(&dir, "claude", sonnet, true);
+    let low = model::validate("claude", None, Some("low")).unwrap();
+    let default_low = argv(&dir, "claude", low, false);
+    let codex_choice = model::normalize("codex", Some("claude-sonnet-5-5"), Some("high"));
+    let codex = argv(&codex_dir, "codex", codex_choice, false);
+    for d in [&dir, &codex_dir, &src] {
+        std::fs::remove_dir_all(d).expect("cleanup");
+    }
+    let head = ["--model", "claude-sonnet-5-5", "--effort", "high", "-p"];
+    assert_eq!(full[..5], head, "{full:?}");
+    assert_eq!(full[full.len() - 2], "--add-dir", "{full:?}");
+    let want = [
+        "--effort",
+        "low",
+        "-p",
+        "--output-format",
+        "json",
+        "--json-schema",
+        SCHEMA,
+    ];
+    assert_eq!(default_low, want);
+    assert!(
+        !codex.iter().any(|a| a == "--model" || a == "--effort"),
+        "{codex:?}"
+    );
+    assert_eq!(codex.first().map(String::as_str), Some("exec"), "{codex:?}");
 }
 
 #[test]

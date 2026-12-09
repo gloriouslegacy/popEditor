@@ -129,7 +129,14 @@ impl SettingsStore {
             return Err(store::save_error().with_cause("save refused, unreadable file kept"));
         }
         store::write(&self.dir, &next)?;
-        log::info!(target: "settings", "settings saved order={:?} auth={:?}", next.order, next.auth);
+        // 모델·강도는 정규화된 카탈로그 값(사용자 자유 문자열 아님). null 은 `-`.
+        let models: Vec<String> = (next.models.iter())
+            .map(|(id, m)| {
+                let (model, effort) = (m.model.as_deref(), m.effort.as_deref());
+                format!("{id}:{}/{}", model.unwrap_or("-"), effort.unwrap_or("-"))
+            })
+            .collect();
+        log::info!(target: "settings", "settings saved order={:?} auth={:?} models={models:?}", next.order, next.auth);
         *prefs = next;
         Ok(())
     }

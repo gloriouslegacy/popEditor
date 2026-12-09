@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 const BUILTIN: &str = include_str!("../../resources/templates/builtin.json");
 
 /// 1080×1920, 로고·필수 문구 없음.
-fn preset() -> Preset {
+pub(super) fn preset() -> Preset {
     serde_json::from_value(json!({
         "v": 1, "id": "0123456789abcdef", "name": "본관 1F 세로", "w": 1080, "h": 1920,
         "grid": { "cols": 1, "rows": 1 }, "outputs": ["png"], "dpi": 72,
@@ -29,7 +29,7 @@ fn builtins() -> Vec<Template> {
 }
 
 /// 상태 캐시·설정 값. claude 는 계정 로그인(`login`)에 키 저장됨, codex 는 로그인됨.
-struct Env {
+pub(super) struct Env {
     rows: Vec<StatusRow>,
     order: Vec<String>,
     auth: BTreeMap<String, AuthKind>,
@@ -37,7 +37,7 @@ struct Env {
 }
 
 impl Env {
-    fn new(login: Login) -> Self {
+    pub(super) fn new(login: Login) -> Self {
         let row = |id, login| StatusRow {
             id,
             installed: true,
@@ -54,7 +54,7 @@ impl Env {
         }
     }
 
-    fn p(&self) -> Providers<'_> {
+    pub(super) fn p(&self) -> Providers<'_> {
         Providers {
             rows: &self.rows,
             order: &self.order,
@@ -122,7 +122,7 @@ impl Fake {
 }
 
 /// stdin 문서의 `<data>` 템플릿 뼈대(와이어 모양)를 그대로 채운 응답.
-fn designs(stdin: &str, n: usize, broken: Option<usize>) -> String {
+pub(super) fn designs(stdin: &str, n: usize, broken: Option<usize>) -> String {
     let (_, rest) = stdin.split_once("<data>\n").unwrap();
     let (body, _) = rest.split_once("\n</data>").unwrap();
     let data: Value = serde_json::from_str(body).unwrap();
@@ -148,7 +148,7 @@ fn template(id: &str) -> Template {
 }
 
 /// 기본값: 자동 제공자·기본 10종 자동 배정·3안·첨부 없음.
-fn request(p: &Preset) -> Request<'_> {
+pub(super) fn request(p: &Preset) -> Request<'_> {
     Request {
         preset: p,
         templates: builtins(),
@@ -158,6 +158,8 @@ fn request(p: &Preset) -> Request<'_> {
         attachments: &[],
         provider: AUTO,
         auth_override: None,
+        choices: BTreeMap::new(),
+        choice: None,
         seed: 0x1234_5678_9abc_def0,
         cancel: Arc::new(AtomicBool::new(false)),
     }

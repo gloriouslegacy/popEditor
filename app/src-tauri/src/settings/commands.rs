@@ -7,9 +7,10 @@ use std::time::Instant;
 use log::Level;
 use tauri::{AppHandle, Manager};
 
+use self::boundary::{KeyStore, OsKeys, Status};
 use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
 use super::{check_id, format_error, AuthMode, SettingsStore};
-use crate::ai::keys::{self, KeyState};
+use crate::ai::keys::KeyState;
 use crate::ai::{self, AuthKind, Badge, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
@@ -17,70 +18,6 @@ use crate::error::{AppError, ErrorCode};
 const MAX_KEY_BYTES: usize = 4096;
 /// keys 의 E_FORMAT 예시와 같은 문구(원문 없이 고정).
 const KEY_EXAMPLE: &str = "1~512자, 공백 없이";
-
-/// 키 저장소 경계. 실제는 `ai::keys`, 테스트는 메모리 대역(ai::keys 테스트와 같은 저장소 target 을 다투지 않게).
-trait KeyStore {
-    fn save(&self, id: &str, key: &str) -> Result<(), AppError>;
-    fn last4(&self, id: &str) -> Result<Option<String>, AppError>;
-    fn delete(&self, id: &str) -> Result<(), AppError>;
-    /// 아래 기본 구현은 잠김이 없는 저장소용(메모리 대역).
-    fn status(&self, id: &str) -> Result<KeyState, AppError> {
-        let key = self.last4(id)?;
-        Ok(key.map_or(KeyState::Missing, |_| KeyState::Readable))
-    }
-    fn any_locked(&self) -> bool {
-        false
-    }
-    fn unlock(&self) -> Result<(), AppError> {
-        Ok(())
-    }
-}
-
-struct OsKeys;
-
-impl KeyStore for OsKeys {
-    fn save(&self, id: &str, key: &str) -> Result<(), AppError> {
-        keys::save(id, key).map(drop)
-    }
-
-    fn last4(&self, id: &str) -> Result<Option<String>, AppError> {
-        Ok(keys::load(id)?.map(|k| keys::last4(&k)))
-    }
-
-    fn delete(&self, id: &str) -> Result<(), AppError> {
-        keys::delete(id)
-    }
-
-    fn status(&self, id: &str) -> Result<KeyState, AppError> {
-        keys::status(id)
-    }
-
-    fn any_locked(&self) -> bool {
-        keys::any_locked()
-    }
-
-    fn unlock(&self) -> Result<(), AppError> {
-        keys::unlock()
-    }
-}
-
-/// 상태 확인 경계. 실제는 `StatusCache`(CLI 실행), 테스트는 대역(CLI 를 띄우지 않게).
-trait Status {
-    fn snapshot(&self) -> Option<Vec<StatusRow>>;
-    fn refresh(&self) -> Vec<StatusRow>;
-}
-
-impl Status for StatusCache {
-    fn snapshot(&self) -> Option<Vec<StatusRow>> {
-        StatusCache::snapshot(self)
-    }
-
-    /// 시작 때 잠금 해제 창이 떠 있으면 닫힐 때까지 기다린 뒤 확인한다(그동안 배지 확인 중).
-    fn refresh(&self) -> Vec<StatusRow> {
-        keys::start_once();
-        StatusCache::refresh(self)
-    }
-}
 
 /// 명령 한 번이 쓰는 상태.
 struct Ctx<'a> {
@@ -343,6 +280,8 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     })
 }
 
+#[path = "boundary.rs"]
+mod boundary;
 #[path = "dto.rs"]
 mod dto;
 #[path = "model_commands.rs"]

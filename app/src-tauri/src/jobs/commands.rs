@@ -11,10 +11,11 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use super::events::JobEvent;
-use super::generate::{generate, limit, Attached, Request, Run};
+use super::generate::{generate, limit, Attached, ChoiceRequest, Request, Run};
 use super::select::Providers;
 use super::JobStore;
 use crate::ai::keys::{self, KeyState};
+use crate::ai::model::ModelChoice;
 use crate::ai::run::ImageExt;
 use crate::ai::{self, AuthKind, StatusCache, StatusRow};
 use crate::assets::TmpAssets;
@@ -40,6 +41,8 @@ pub(crate) struct GenerateRequest {
     provider: String,
     /// `"apiKey"` 만 허용("API 키로 재시도", 그 요청만).
     auth_override: Option<String>,
+    /// 모델·추론 강도(이번 요청만). 없으면 실행 대상 제공자의 설정값.
+    choice: Option<ChoiceRequest>,
 }
 
 /// 생성 시작: 검사하고 자리를 잡은 뒤 작업 ID 를 바로 돌려준다. 진행·결과는 `on_event`
@@ -198,6 +201,8 @@ struct Inputs {
     order: Vec<String>,
     auth: BTreeMap<String, AuthKind>,
     keys: BTreeMap<String, KeyState>,
+    /// 설정의 제공자별 모델·강도.
+    choices: BTreeMap<String, ModelChoice>,
 }
 
 /// 없는 프리셋·템플릿 = E_REQUIRED. 상태 행은 캐시(자동 재확인 없음), 첫 확인 전이면 끝날 때까지 기다린다.
@@ -232,9 +237,13 @@ fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, AppError> {
         templates,
         chosen,
         rows,
-        order: prefs.order,
+        order: prefs.order.clone(),
         auth: auth.collect(),
-        keys: ids.map(|id| (id.to_owned(), key_state(id))).collect(),
+        keys: ids
+            .clone()
+            .map(|id| (id.to_owned(), key_state(id)))
+            .collect(),
+        choices: ids.map(|id| (id.to_owned(), prefs.choice(id))).collect(),
     })
 }
 
@@ -298,6 +307,8 @@ fn execute(
         attachments: &job.attachments,
         provider: &req.provider,
         auth_override: job.auth_override,
+        choices: inputs.choices,
+        choice: req.choice.as_ref(),
         seed: job.seed,
         cancel: Arc::clone(&job.cancel),
     };

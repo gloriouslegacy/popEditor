@@ -119,7 +119,6 @@ fn find_effort(cat: &Catalog, e: &str) -> Option<Effort> {
 }
 
 /// 그 제공자의 모델·강도 CLI 인자. 선택값을 인자로 받아 호출자(jobs)가 요청마다 덮어쓸 수 있다.
-#[cfg_attr(not(test), allow(dead_code))] // F5 jobs 연결(다음 발주)에서 사용
 pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
     match id {
         "claude" => super::claude::model_args(choice),

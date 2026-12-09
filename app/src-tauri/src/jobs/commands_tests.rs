@@ -47,6 +47,7 @@ fn inputs() -> Inputs {
         order: ids.map(String::from).to_vec(),
         auth: ids.map(|id| (id.to_owned(), AuthKind::Account)).into(),
         keys: [("claude".to_owned(), KeyState::Readable)].into(),
+        choices: BTreeMap::new(),
     }
 }
 
@@ -59,6 +60,7 @@ fn request() -> GenerateRequest {
         count: 1,
         provider: "auto".to_owned(),
         auth_override: None,
+        choice: None,
     }
 }
 
@@ -253,6 +255,45 @@ fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
         "retryOther": { "id": "codex", "name": "ChatGPT/Codex" }, "retryKey": true });
     assert_eq!(events[1], want);
     assert!(accept(&store, &request(), &no_tmp).is_ok());
+}
+
+/// T2.9 백엔드: 설정의 모델·강도가 가짜 CLI argv 맨 앞에 붙는다(실제 ai::run 경로). 요청 JSON 의 `choice` 는 선택 칸.
+#[test]
+fn settings_model_and_effort_reach_cli_argv() {
+    let reply = fake_dir("jobs-model").join("reply.json");
+    let action = format!("cat '{}'", reply.display());
+    let Some(dir) = write("jobs-model", "claude", &action) else {
+        return;
+    };
+    let run = |input: &RunInput| {
+        std::fs::write(&reply, envelope(&input.stdin)).unwrap();
+        run_in(&dir, input)
+    };
+    let mut inputs = inputs();
+    let opus = crate::ai::model::validate("claude", Some("claude-opus-5-5"), Some("xhigh"));
+    inputs.choices.insert("claude".to_owned(), opus.unwrap());
+    let (store, req) = (JobStore::new(), request());
+    let job = accept(&store, &req, &no_tmp).expect("accepted");
+    let mut kinds = Vec::new();
+    run_job(&store, job, &req, Ok(inputs), &run, &mut |e| {
+        kinds.push(e.kind())
+    });
+    let argv = std::fs::read_to_string(dir.join("argv.log")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    assert_eq!(kinds, ["started", "done"]);
+    let head: Vec<_> = argv.lines().take(5).collect();
+    assert_eq!(
+        head,
+        ["--model", "claude-opus-5-5", "--effort", "xhigh", "-p"]
+    );
+    let body = json!({ "presetId": "p", "prompt": "x", "count": 1, "provider": "auto",
+        "choice": { "model": null, "effort": "low" } });
+    let parsed: GenerateRequest = serde_json::from_value(body).unwrap();
+    let choice = parsed.choice.expect("choice");
+    assert_eq!(
+        (choice.model, choice.effort.as_deref()),
+        (None, Some("low"))
+    );
 }
 
 /// T5.3: assets 가 tmp 에 받아 둔 첨부 키는 받아들이고, 원래 이름·크기·tmp 경로·확장자로 첨부를 만든다.

@@ -1,6 +1,6 @@
 // settings 명령 테스트(commands.rs 의 `mod tests`). 키 저장소·상태 확인은 메모리 대역, 데이터 폴더는 임시 폴더.
 use super::*;
-use crate::ai::{Login, Plan};
+use crate::ai::{keys, Login, Plan};
 use crate::error::ErrorCode;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
