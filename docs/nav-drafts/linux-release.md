@@ -40,7 +40,7 @@
 - 저장 위치는 **기본(default) 컬렉션만**. `get_any_collection` 은 쓰지 않는다 — 메모리뿐인 session 컬렉션으로 넘어가 B1 이 되풀이된다 [실측: 크레이트 소스]. 기본 컬렉션이 없으면 새로 만들지 않고 실패.
 - 항목 속성 `{application: "popeditor", target: <target>}`, 덮어쓰기 켬. **되돌리기 어려움**: 바꾸면 저장한 키를 못 찾는다.
 - 전송은 `EncryptionType::Dh`. 평문 세션은 D-Bus 기록에 키가 남을 수 있다.
-- 잠긴 키링: OS 잠금 해제 창을 최대 30초 기다린다. 사용자가 닫거나 시간이 지나면 그 실행 동안 **읽기**는 다시 묻지 않고(대기 0), **키 저장**을 누르면 다시 묻는다. 저장한 키가 없으면 창이 뜨지 않는다 [추정]. → §6 질문 2
+- 잠긴 키링: 시작 때 OS 잠금 해제 창을 최대 30초 기다린다. 닫거나 시간이 지나도 앱이 스스로 다시 묻지 않는다(대기 0). API 키 칸에 `잠김`·`잠금 풀기` 버튼을 보이고, 그 버튼을 누를 때만 창을 다시 띄운다. 잠긴 동안 키 저장·삭제는 막고 API 키 방식 제공자는 사용 불가(인증 방식 유지, 자동 전환 없음). 계정 로그인은 그대로. 저장한 키가 하나도 없으면 시작 때 창이 뜨지 않고 [추정], 첫 키 저장을 누를 때 창을 띄운다(거절하면 E_KEYSTORE). 잠긴 채 키 유무를 알 수 있는지는 N1 첫 단계에서 gnome-keyring 으로 확인, KWallet 은 [모름]. → §6 질문 2 (2026-12-09 사용자 확정)
 - 실패는 모두 `E_KEYSTORE`, 인증 방식은 계정 로그인 유지(기존 동작). 원인에는 오류 종류만 싣고 비밀은 넣지 않는다. 재시도 없음.
 - `cargo test` 는 메모리 대역을 쓴다(개발자 키링을 건드리지 않게). 실제 왕복은 `#[ignore]` 테스트로 두고 `dbus-run-session` + `gnome-keyring-daemon --unlock` 안에서 돌린다(개발 PC 에 둘 다 있음 [실측]).
 
@@ -105,10 +105,12 @@
 | `linux.rs`(새) | `target_os = "linux"` | GTK 대화상자, AppImage 환경변수 |
 | `linux_cred.rs`(새) | `target_os = "linux"` | Secret Service 크레이트·항목 속성·잠금 정책 |
 
-- `mod.rs` 시그니처는 그대로라 `ai`·`settings`·`boot` 호출부는 바뀌지 않는다. 새 크레이트 2개는 `[target.'cfg(target_os = "linux")'.dependencies]` 에만 둔다.
+- N1 까지는 `mod.rs` 시그니처가 그대로라 `ai`·`settings`·`boot` 호출부가 바뀌지 않는다. 잠김 상태(N1b)는 `ai`·`settings`·`jobs/select.rs`·`lib.rs` 를 함께 바꾼다. 새 크레이트 2개는 `[target.'cfg(target_os = "linux")'.dependencies]` 에만 둔다.
 - Mac 을 나중에 더할 때(V5): `mac_cred.rs`·`mod.rs`·`Cargo.toml`·`tauri.conf.json`·워크플로. 기능 모듈은 건드리지 않는다. Mac 컴파일은 확인하지 않는다 [모름].
 
-## 4. 문서 변경안
+## 4. 문서 변경안 — 반영 끝(2026-12-09)
+다시 반영하지 않는다. 아래는 처음 제안이고 지금 원천은 명세·design 문서다.
+
 **spec**
 - 제목·범위: `1단계 (Windows·Linux 데스크톱 앱)`, `대상 OS Windows·Linux(C9)`.
 - 공통 데이터 폴더: `Windows %APPDATA%\<식별자>, Linux $XDG_DATA_HOME/<식별자>(없으면 ~/.local/share)`. 앱 창: `Windows 기본 제목줄` → `OS 기본 제목줄`.
@@ -134,16 +136,18 @@
 ## 5. 구현 발주
 | # | 시점 | 완료 기준 | 파일 |
 |---|---|---|---|
-| N1 | 지금 | 실제 키링 왕복 `#[ignore]` 테스트 통과, 키링 없는 세션에서는 저장 실패(L1) | `platform/{mod,other,linux_cred}.rs`, `Cargo.toml`, `Cargo.lock` |
+| N1 | 지금 | 실제 키링 왕복 `#[ignore]` 테스트 통과, 키링 없는 세션에서는 저장 실패(L1, T2.7). 첫 단계에서 잠긴 gnome-keyring 의 키 유무 확인 | `platform/{mod,other,linux_cred}.rs`, `Cargo.toml`, `Cargo.lock` |
+| N1b | 지금, N1 뒤(5개 넘으면 나눔) | 잠김 상태·사용 불가 판정·`잠금 풀기` 명령·E_KEY_READ·무료 계정 초록 점(T2.1·T2.8 백엔드) | `platform`, `ai/{overview,run}.rs`, `settings/commands.rs`, `jobs/select.rs`, `lib.rs` |
+| N1c | 새 디자인을 앱에 적용할 때 | `잠김`·`잠금 풀기` 화면(T2.8 화면) | `features/settings` |
 | N2 | 지금, N1 뒤 | 가짜 `APPDIR` 환경에서 띄운 자식에 그 경로가 없음(단위 테스트, L2) | `platform/{mod,other,linux}.rs` |
 | N3 | 지금, N2 뒤 | Xvfb 에서 치명 대화상자가 뜨고 닫으면 반환(L3) | `platform/{mod,other,linux}.rs`, `Cargo.toml`, `Cargo.lock` |
 | N4 | 지금, N3 뒤 | 막힌 `XDG_DATA_HOME` → 스모크 종료 2·`E_DATA_DIR`(B2) | `lib.rs`, `logging.rs` |
 | N5 | 지금 | 설정 화면 키 안내에 OS 이름 없음(§6 질문 3) | `messages.ko.json`, 관련 화면 테스트 |
 | N6 | 단계 7 직전 | `smoke.sh` 가 로컬 바이너리로 통과(T1.4 는 고정본 푸시 뒤) | `smoke.sh`, `update-feed.json` |
-| N7 | 단계 7 직전, N6 뒤 | CI 1회에서 Windows·Linux job 모두 통과 | `tauri.conf.json`, `ci.yml` |
+| N7 | 단계 7 직전, N6 뒤(앞서 libfuse2 없는 Ubuntu 24.04 에서 AppImage 실행 여부 확인) | CI 1회에서 Windows·Linux job 모두 통과 | `tauri.conf.json`, `ci.yml` |
 | N8 | 단계 7, N7 뒤 | 초안 릴리스에 두 OS 파일과 두 키가 든 `latest.json` | `release.yml` |
 
-- 문서 반영(§4)은 documenter 1건, N1 전에. N1 은 자격 증명을 다루므로 security-reviewer 대상.
+- 문서 반영(§4)은 끝났다. N1·N1b 는 자격 증명을 다루므로 security-reviewer 대상.
 - N7 의 Linux job 은 빌드·스모크만 한다(검사는 개발 PC 에서 이미 같은 OS 로 돌림). 두 job 이 한 번의 수동 실행에 같이 돌아 "CI 1~2회" 결정을 지킨다.
 - N6 로컬 바이너리는 `cargo build --release --features tauri/custom-protocol` 로 만든다(`tauri build` 아님) [추정].
 
@@ -151,6 +155,8 @@
 1. **지원할 Linux 하한** — 권장: Ubuntu 24.04 이상. 선택지: ① 24.04 이상 ② 22.04 이상(러너 지원이 2027년 4월에 끝나 곧 다시 바꿔야 함).
 2. **키링이 잠겨 있을 때**(자동 로그인 PC 등) — 권장: 저장한 키가 있으면 앱 시작 때 OS 잠금 해제 창을 띄움. 선택지: ① 띄움, 닫으면 그 실행 동안 다시 묻지 않음 ② 시작 때는 띄우지 않고 "키 없음"으로 표시, 키를 다시 저장할 때만 띄움.
 3. **키 안내 문구** — 권장: ① 모든 OS 공통 "키는 이 컴퓨터의 암호 저장소에 저장됩니다. 저장소를 쓸 수 없으면 계정 로그인만 됩니다". ② OS 별 이름 표시(design/ui.md 의 "OS 별로"에 가까움, 화면에 OS 값을 넘기는 코드 추가).
+
+확정 답(2026-12-09 사용자 확정): 질문 1 ① 24.04 이상. 질문 2 시작 때 잠금 해제 창을 띄우고, 닫으면 앱이 다시 묻지 않으며 `잠금 풀기` 버튼으로만 다시 띄움(L1). 질문 3 ① 모든 OS 공통 문구.
 
 ## 7. 손대지 않아도 되는 것
 `ai`·`settings` 모듈 구조, 업데이트 코드(주석 제외), 스모크 환경변수·표식 계약, `windows*.rs`, 렌더·출력 크레이트, 앱 식별자, 서명 키.
