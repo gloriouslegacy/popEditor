@@ -1,13 +1,14 @@
-# 세션 메모 (갱신 2026-12-09 · 4c3aa61 H31 은 로컬 커밋만, 그 앞까지 origin 푸시 완료)
+# 세션 메모 (갱신 2026-12-09 · origin 푸시 완료)
 ## 끝낸 것 (최근)
-- 단계 4 백엔드 전부 · ipc·canvas · H26 생성 폼·갤러리 · H27 첨부(+창 끌어 놓기는 파일만 취소) · 제공자 선택 · H28 진행·실패·취소(+포커스, 설정 열기 5코드 사용자 확정, 다시 시도는 authOverride 뺌) · H29 결과 카드 · JobArea 분리 · H30 프로젝트 목록(+삭제 뒤 포커스) — 모두 검토·푸시
-## 바로 다음 (재개 때)
-- H31 편집 자리(4c3aa61) reviewer 검토 → 높음 없으면 푸시. Files 밖 ipc projects.open 1줄은 수용. 그 뒤 안내 파일 갱신: ipc CLAUDE.md projects 에 open, editor CLAUDE.md 표에 useLayoutDeps(복사본)·Editor.module.css
-- H31 남은 것: ipc.test 에 projects.open 테스트 없음(488/500줄 — 묶음별 분할 먼저) · useLayoutDeps·Modal 복사본 공용화(ui 또는 canvas, 메인 결정) · 편집 화면 주 버튼 없음(출력은 단계 밖) · 재적용 확인창 프리셋 이름은 복사본 이름
-- H32 자동 저장(useAutosave·SaveStatus·shell StatusBar, T10.2) → H33 기본 10종 사용자 승인(npm run tauri dev) · H34 60초 측정 · T10.7 홈 최근 프로젝트 3개
-## 정리 후보
-- limit() 6곳 공용화 · fonts 30MB·로고 10MB 화면 상수 · tmp 상한 50 키 · 열 때 범위 검사 안 함 · 오류 조사 "은(는)" · `.vh` 두 벌 · 프로젝트 썸네일 회색(목록에 시안 없음) · PDF 참고만 카드 알림(Variant 에 정보 없음)
-- 단계 7 전: pdfium 출처 사용자 확인 + R6 위험 4 · Windows(자식 프로세스·Job Object·.cmd·WebView2 CSP·popasset·끌어 놓기 types) · AppImage 2GiB · smoke.sh(N6)
+- 단계 4 화면 전부 검토·푸시: H26 생성 폼·갤러리 · H27 첨부 · 제공자 선택 · H28 진행·실패 · H29 결과 카드 · H30 프로젝트 목록 · H31 편집 자리 · H32 자동 저장 · T10.7 홈 최근 프로젝트 · ipc 테스트 분할
+- H34 60초 측정(real_cli_bench, ignore): claude 3안 중앙값 123초(5/5 성공) → 미달. 진단(14회): 시간 = 생각+JSON 출력, 이 머신 사용자 설정 effort high 를 물려받음. `--effort low` 35~38초(장식 감소·사진 Read 안 함), medium 80~95초, 모델만 바꾸면 40~62초. 문서 크기·사진·훅은 영향 없음. 결과 /tmp/claude-1000/s/808316242856/scratchpad/clidiag/
+## 진행 중 (2026-12-09 사용자 확정, 명세에 아직 안 씀)
+- 제공자별 모델·추론 강도 사용자 선택: 설정 창 각 제공자 줄에 기본 모델·강도 저장 + 생성 폼 제공자 칸 옆에 지금 값 표시·이번 요청만 바꾸기. 모델 = 앱 고정 목록 + 맨 위 "CLI 기본값". 강도 기본 = 낮음, 지원 안 하는 CLI 는 칸 끄고 "지원 안 함"
+- 순서: CLI 옵션 조사(runner, 사용량 0) → 명세 F2·F5 에 입력·예외 쓰기(날짜) → spec-reviewer → 백엔드(settings 저장·ai run_args) → 설정 화면 → 생성 폼 → low 로 벤치 5회 재측정 + 시안 그림 사용자 품질 확인 → ai-cli.md 기록
+## 그 뒤
+- H33 기본 10종 사용자 승인(npm run tauri dev) · 단계 4 F 상태·로드맵 갱신
+- 정리 후보: Modal·useLayoutDeps·toError·when 복사본 공용화 · limit() 6곳 · `.vh` 두 벌 · 프로젝트 썸네일 회색 · PDF 참고만 카드 알림 · 오류 조사 "은(는)" · 자동 저장 늦은 응답이 표시 덮음(F8 때) · tests/fixtures 위치·jobs 안내 파일에 bench
+- 단계 7 전: pdfium 출처 · Windows(자식 프로세스·.cmd·WebView2 CSP·popasset·끌어 놓기·CLI --effort 지원) · AppImage 2GiB · smoke.sh
 ## 열린 것
-- [모름] 실제 Tauri 웹뷰 끌어 놓기·popasset 이미지 · libfuse2 · KWallet · hayro 품질 · AI 와이어 lineHeight 없음
-- 줄 수 350 닿음: error.rs·settings/commands.rs·projects/commands.rs · generate_tests 498·fonts/store 492·ipc.test 488
+- [모름] 실제 Tauri 웹뷰 끌어 놓기·popasset 이미지 · libfuse2 · KWallet · hayro 품질 · `--model sonnet` 별칭이 사용자 env 로 opus 가 될 수 있음
+- 줄 수 350 닿음: error.rs·settings/commands.rs·projects/commands.rs · generate_tests 498·fonts/store 492
