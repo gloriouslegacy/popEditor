@@ -208,6 +208,63 @@ describe("PresetForm 미리보기", () => {
   });
 });
 
+describe("PresetForm 탭", () => {
+  const OUT_ERROR = "E_RANGE: DPI은(는) 72~600 사이여야 합니다";
+  const selected = () => screen.getByRole("tab", { selected: true });
+
+  it("좌우 화살표로 옆 탭을 열고 포커스를 옮긴다, 양 끝은 이어진다", async () => {
+    renderForm();
+    await userEvent.click(await screen.findByRole("tab", { name: "해상도·방향" }));
+    for (const [key, name] of [
+      ["{ArrowRight}", "출력"],
+      ["{ArrowLeft}", "해상도·방향"],
+      ["{ArrowLeft}", "안전 여백·배치 규칙"],
+      ["{ArrowRight}", "해상도·방향"],
+    ]) {
+      await userEvent.keyboard(key);
+      expect(selected()).toHaveAccessibleName(name);
+      expect(selected()).toHaveFocus();
+    }
+  });
+
+  it("오류가 있는 탭만 아이콘과 접근성 이름으로 알리고, 고치면 사라진다", async () => {
+    renderForm();
+    await screen.findByTestId("dpi");
+    await retype("dpi", "9999");
+    const tabs = screen.getAllByRole("tab");
+    const marked = () => tabs.filter((t) => t.querySelector("svg"));
+    expect(marked()).toEqual([tabs[1]]);
+    expect(tabs[1]).toHaveAccessibleName(`출력\n${OUT_ERROR}`);
+    expect(tabs[0]).toHaveAccessibleName("해상도·방향");
+    await retype("dpi", "72");
+    expect(marked()).toEqual([]);
+    expect(tabs[1]).toHaveAccessibleName("출력");
+  });
+
+  it.each([
+    ["w", "해상도·방향"],
+    ["dpi", "출력"],
+    ["brand.colors", "브랜드 킷"],
+    ["safeMargin.top", "안전 여백·배치 규칙"],
+  ])("저장 오류의 칸이 %s 이면 %s 탭을 연다", async (field, name) => {
+    saveMock.mockRejectedValue(new AppError("E_RANGE", "presets_save E_RANGE", { field, min: "1", max: "2" }));
+    renderForm();
+    // 열릴 탭과 다른 탭에서 시작한다.
+    await userEvent.click(await screen.findByRole("tab", { name: name === "출력" ? "브랜드 킷" : "출력" }));
+    await userEvent.click(byId("save"));
+    await waitFor(() => expect(selected()).toHaveTextContent(name));
+  });
+
+  it("이름 칸의 저장 오류는 보던 탭을 그대로 둔다", async () => {
+    saveMock.mockRejectedValue(new AppError("E_DUP_NAME", "presets_save E_DUP_NAME", { field: "name" }));
+    renderForm();
+    await userEvent.click(await screen.findByRole("tab", { name: "브랜드 킷" }));
+    await userEvent.click(byId("save"));
+    await screen.findByTestId("err-name");
+    expect(selected()).toHaveTextContent("브랜드 킷");
+  });
+});
+
 describe("PresetForm 저장", () => {
   it("성공하면 목록을 다시 읽고 저장된 id 를 고르고 경고를 보인다", async () => {
     const created: Preset = { ...P1, id: "p5", name: "새 매장" };

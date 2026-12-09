@@ -75,7 +75,7 @@ function useCheck(draft: Draft | null, invalid: boolean, onError: (e: unknown) =
   return [check, setCheck] as const;
 }
 
-/** 탭 줄. 오류가 있는 탭은 경고 아이콘과 설명(title)으로 알린다: 감춘 탭의 오류도 저장을 막기 때문. */
+/** 탭 줄. 오류가 있는 탭은 경고 아이콘과 설명(title·접근성 이름)으로 알린다: 감춘 탭의 오류도 저장을 막기 때문. */
 function Tabs({ tab, setTab, errors }: TabState & { errors: Errors }) {
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
@@ -88,6 +88,8 @@ function Tabs({ tab, setTab, errors }: TabState & { errors: Errors }) {
     <div className={styles.tabs} role="tablist" onKeyDown={move}>
       {TABS.map(({ id, label, fields }) => {
         const bad = Object.keys(errors).filter((f) => fields.test(f));
+        // title 만으로는 스크린리더가 안 읽을 수 있어 접근성 이름에도 같은 글을 넣는다.
+        const say = bad.length ? [format(label), ...bad.map((f) => errors[f])].join("\n") : undefined;
         return (
           <button
             type="button"
@@ -98,7 +100,8 @@ function Tabs({ tab, setTab, errors }: TabState & { errors: Errors }) {
             aria-controls={`preset-${id}`}
             aria-selected={id === tab}
             tabIndex={id === tab ? 0 : -1}
-            title={bad.map((f) => errors[f]).join("\n") || undefined}
+            title={say}
+            aria-label={say}
             onClick={() => setTab(id)}
           >
             {format(label)}

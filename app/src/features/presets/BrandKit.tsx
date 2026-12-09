@@ -122,7 +122,7 @@ function ColorField({ brand, update }: Props) {
 function TextsField({ brand, errors, update }: Props) {
   const set = (i: number, v: string) => update((b) => ({ requiredTexts: b.requiredTexts.map((t, j) => (j === i ? v : t)) }));
   return (
-    <div className={form.field}>
+    <div className={`${styles.texts} ${styles.group}`}>
       <span className={form.label}>{fieldLabel("brand.requiredTexts")}</span>
       {brand.requiredTexts.map((t, i) => {
         const err = errors[`brand.requiredTexts.${i}`];
@@ -180,7 +180,7 @@ export function BrandKit(props: Props) {
   const { brand, update, onError } = props;
   const { families, error, reload } = useFonts();
   return (
-    <section className={form.section} data-testid="brand">
+    <section className={`${form.section} ${styles.brand}`} data-testid="brand">
       <h2 className={form.heading}>{format("L_SECTION_BRAND")}</h2>
       <LogoField {...props} />
       <ColorField {...props} />

@@ -1,18 +1,26 @@
-/* 모양은 prototype/presets.html .safe·.in·.logo 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/presets.html #safeBox·#safeIn·#logoMark 를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .box {
   width: 240px;
   height: 240px;
 }
 
-/* viewBox 비율을 유지한 채 상자 안에 맞춘다(preserveAspectRatio 기본값 meet). */
+/* 값이 범위 밖이라 그리지 못할 때의 빈 상자. */
+.box:empty {
+  border: 1px dashed var(--field);
+}
+
+/* viewBox 비율대로 위에 붙여 그린다. 세로로 길면 높이 240 안에 맞춘다(preserveAspectRatio 기본값 meet). */
 .svg {
   display: block;
   width: 100%;
-  height: 100%;
+  max-height: 100%;
+  overflow: visible;
 }
 
 .bg {
   fill: var(--hover);
+  stroke: var(--field);
+  vector-effect: non-scaling-stroke;
 }
 
 .cut {
@@ -27,6 +35,9 @@
   stroke-dasharray: 4 3;
 }
 
+/* 강조색만으로는 바탕과 대비가 낮아 밝은 선을 두른다. */
 .logo {
   fill: var(--acc);
+  stroke: var(--acc-text);
+  vector-effect: non-scaling-stroke;
 }

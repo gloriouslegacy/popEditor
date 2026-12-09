@@ -57,7 +57,7 @@ function useAction(onError: (e: unknown) => void) {
 }
 
 const Confirm = ({ text, yes, busy, testId, onYes, onNo }: { text: string; yes: string; busy: boolean; testId: string; onYes: () => void; onNo: () => void }) => (
-  <div className={form.row} data-testid={testId}>
+  <div className={styles.ask} data-testid={testId}>
     <span>{text}</span>
     <button type="button" data-testid={`${testId}Yes`} disabled={busy} onClick={onYes}>
       {yes}
@@ -84,7 +84,7 @@ function FontRows({ families, reload, onError }: Props) {
       },
     );
   return (
-    <div className={form.field}>
+    <div className={`${form.field} ${brand.group}`}>
       <span className={form.label}>{format("L_FONT_LIST")}</span>
       <ul className={styles.rows} data-testid="fontList">
         {families?.map((f) => (

@@ -1,11 +1,46 @@
-/* 모양은 prototype/presets.html #brand .drop·.swatch 를 손으로 옮김(D2), 값은 tokens.css 변수. 칸·라벨은 PresetForm.module.css. */
+/* 모양은 prototype/presets.html #brand 를 손으로 옮김(D2), 값은 tokens.css 변수. 칸·라벨은 PresetForm.module.css. */
+/* 탭 안의 보통 버튼(폰트 목록·확인 줄 포함)과 파일 선택 버튼. */
+.brand button,
+.drop input::file-selector-button {
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  font-size: var(--font-size);
+  cursor: pointer;
+}
+
+.brand button:hover:not(:disabled),
+.drop:hover input:enabled::file-selector-button {
+  background: var(--line);
+}
+
+.brand button:disabled,
+.drop input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 로고·색 / 폰트 / 필수 문구를 선으로 나눈다. */
+.group {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
 .list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-1);
   padding: 0;
   list-style: none;
+}
+
+.list:empty {
+  display: none;
 }
 
 .logo,
@@ -13,44 +48,87 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
+/* 흰 로고와 검은 로고가 모두 보이는 중간 회색. */
 .thumb {
   width: 64px;
   height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--field);
   object-fit: contain;
-  background: var(--panel);
 }
 
+/* 테두리를 뺀 안쪽이 22px. */
 .swatch {
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--line);
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--field);
   border-radius: var(--radius-sm);
 }
 
 .drop {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1) var(--space-3);
   color: var(--dim);
   font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
-.remove {
+/* 고른 파일은 바로 올라가 칸이 늘 비므로 "선택된 파일 없음" 글자는 감추고 버튼만 앞에 둔다. */
+.drop input {
+  order: -1;
+  max-width: 100%;
+  font-size: 0;
+}
+
+.drop input::file-selector-button {
+  margin: 0;
+}
+
+.drop small {
+  flex-basis: 100%;
+  font-size: inherit;
+}
+
+/* 항목에 딸린 삭제는 글자 버튼. */
+.brand .remove {
   padding: 0 var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: transparent;
+  background: none;
   color: var(--dim);
-  font: inherit;
-  cursor: pointer;
+}
+
+.brand .remove:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.texts input {
+  flex: 1;
+}
+
+.texts > button {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
+/* 제목·본문 폰트: 패밀리와 굵기를 합쳐 다른 칸과 같은 400px. */
+.brand div > select:first-child {
+  flex: 1;
+  max-width: 280px;
+}
+
+.brand select + select {
+  width: 112px;
 }
