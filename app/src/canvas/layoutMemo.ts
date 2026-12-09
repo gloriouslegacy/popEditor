@@ -1,5 +1,5 @@
 // canvas/layoutMemo: 레이아웃 결과 메모(render.md R5). 레이아웃 함수는 바깥(features → ipc fonts.layout)이 넘긴다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { limits, type Align, type Design, type Element, type TextLayout } from "../domain";
 import type { Layouts } from "./DesignView";
 import { ensureFonts, type FontUrlOf } from "./fontFaces";
@@ -80,18 +80,27 @@ export class LayoutMemo {
 const shared = new LayoutMemo();
 
 export type LayoutDeps = {
-  /** 렌더마다 새로 만들지 않는다(바뀌면 다시 계산). */
+  /** 렌더마다 새로 만들어도 된다. 다시 계산하지 않고 다음 계산 때 최신 함수를 쓴다(결과를 바꾸는 폰트 변화는 fontVersion 으로). */
   fetch: LayoutFetch;
   fontUrlOf: FontUrlOf;
   /** 업로드 폰트 목록 버전. 바뀌면 메모를 비운다. */
   fontVersion: number;
 };
 
-/** 시안 → 레이아웃(글꼴 로드까지 끝난 것). 끝나기 전 텍스트는 비어 있고, 실패하면 `error` 에 원인을 담는다(로그·문구는 부르는 쪽). */
+type LayoutResult = { layouts: Layouts; error: unknown };
+const PENDING: LayoutResult = { layouts: {}, error: null };
+
+/** 시안 → 레이아웃(글꼴 로드까지 끝난 것). 지금 시안·버전의 결과가 오기 전엔 비어 있고(옛 결과·오류를 내지 않음), 실패하면 `error` 에 원인을 담는다(로그·문구는 부르는 쪽). */
 export function useLayouts(design: Design, { fetch, fontUrlOf, fontVersion }: LayoutDeps) {
-  const [state, setState] = useState<{ layouts: Layouts; error: unknown }>({ layouts: {}, error: null });
+  const fns = useRef({ fetch, fontUrlOf });
+  useEffect(() => {
+    fns.current = { fetch, fontUrlOf };
+  });
+  const [state, setState] = useState<{ design: Design; fontVersion: number; result: LayoutResult } | null>(null);
   useEffect(() => {
     let live = true;
+    const { fetch, fontUrlOf } = fns.current;
+    const done = (result: LayoutResult) => live && setState({ design, fontVersion, result });
     shared
       .layoutsFor(design, fetch, fontVersion)
       .then(async (layouts) => {
@@ -99,12 +108,12 @@ export function useLayouts(design: Design, { fetch, fontUrlOf, fontVersion }: La
         return layouts;
       })
       .then(
-        (layouts) => live && setState({ layouts, error: null }),
-        (error: unknown) => live && setState({ layouts: {}, error }),
+        (layouts) => done({ layouts, error: null }),
+        (error: unknown) => done({ layouts: {}, error }),
       );
     return () => {
       live = false;
     };
-  }, [design, fetch, fontUrlOf, fontVersion]);
-  return state;
+  }, [design, fontVersion]);
+  return state?.design === design && state.fontVersion === fontVersion ? state.result : PENDING;
 }

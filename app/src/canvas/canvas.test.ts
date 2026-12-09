@@ -167,4 +167,87 @@ describe("fontFaces · useLayouts", () => {
     await waitFor(() => expect(result.current.error).toBe(cause));
     expect(result.current.layouts).toEqual({});
   });
+
+  /** 부를 때마다 멈춰 두고 손으로 끝내는 레이아웃 함수 대역(느린 ipc). */
+  function slowFetch() {
+    const calls: { resolve: () => void; reject: (e: unknown) => void }[] = [];
+    const fetch = vi.fn<LayoutFetch>(
+      (texts) => new Promise((res, reject) => calls.push({ resolve: () => res(texts.map((t) => layoutOf(t))), reject })),
+    );
+    return { fetch, calls };
+  }
+  const bytes = (s: string) => new TextEncoder().encode(s).length;
+  const endOf = (layout?: TextLayout) => layout?.lines[0].textRange.end;
+  const flush = () => new Promise((r) => setTimeout(r, 20));
+
+  it("useLayouts: 시안이 바뀐 직후엔 옛 레이아웃·옛 오류를 내지 않는다", async () => {
+    const { fetch, calls } = slowFetch();
+    const { result, rerender } = renderHook(({ d }) => useLayouts(d, { fetch, fontUrlOf, fontVersion: 300 }), {
+      initialProps: { d: designOf([textEl("a", "옛")]) },
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    calls[0].resolve();
+    await waitFor(() => expect(endOf(result.current.layouts.a)).toBe(bytes("옛")));
+    rerender({ d: designOf([textEl("a", "새 문구가 더 길다")]) });
+    expect(result.current.layouts).toEqual({});
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const cause = new Error("E_TEXT_TOO_LONG");
+    calls[1].reject(cause);
+    await waitFor(() => expect(result.current.error).toBe(cause));
+    rerender({ d: designOf([textEl("a", "다시")]) });
+    expect(result.current).toEqual({ layouts: {}, error: null });
+    await waitFor(() => expect(calls).toHaveLength(3));
+    calls[2].resolve();
+    await waitFor(() => expect(endOf(result.current.layouts.a)).toBe(bytes("다시")));
+  });
+
+  it("useLayouts: 느린 계산 중 시안을 두 번 바꾸면 마지막 결과만 남는다", async () => {
+    const { fetch, calls } = slowFetch();
+    const { result, rerender } = renderHook(({ d }) => useLayouts(d, { fetch, fontUrlOf, fontVersion: 400 }), {
+      initialProps: { d: designOf([textEl("a", "첫째")]) },
+    });
+    rerender({ d: designOf([textEl("a", "둘째 문구")]) });
+    rerender({ d: designOf([textEl("a", "셋째 문구는 길다")]) });
+    await waitFor(() => expect(calls).toHaveLength(3));
+    calls[2].resolve();
+    await waitFor(() => expect(endOf(result.current.layouts.a)).toBe(bytes("셋째 문구는 길다")));
+    calls[0].resolve();
+    calls[1].resolve();
+    await flush();
+    expect(endOf(result.current.layouts.a)).toBe(bytes("셋째 문구는 길다"));
+  });
+
+  it("useLayouts: 언마운트 뒤 결과가 와도 상태를 바꾸지 않는다", async () => {
+    const { fetch, calls } = slowFetch();
+    const errors = vi.spyOn(console, "error");
+    const design = designOf([textEl("a", "언마운트")]);
+    let renders = 0;
+    const { unmount } = renderHook(() => {
+      renders++;
+      return useLayouts(design, { fetch, fontUrlOf, fontVersion: 500 });
+    });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    const before = renders;
+    unmount();
+    calls[0].resolve();
+    await flush();
+    expect(renders).toBe(before);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("useLayouts: fetch·fontUrlOf 를 렌더마다 새로 만들어도 렌더가 멈춘다", async () => {
+    const fetch = fakeFetch();
+    const design = designOf([textEl("a", "루프 없음")]);
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders++;
+      return useLayouts(design, { fetch: (t) => fetch(t), fontUrlOf: (f) => fontUrlOf(f), fontVersion: 600 });
+    });
+    await waitFor(() => expect(result.current.layouts.a).toBeDefined());
+    const settled = renders;
+    await flush();
+    expect(renders).toBe(settled);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });
