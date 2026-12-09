@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asAppError, projects, type ListItem } from "../../ipc";
 import type { ProjectMeta } from "../../domain";
+import { formatDateTime } from "../../ui/format";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import styles from "./Home.module.css";
@@ -10,11 +11,6 @@ const MAX = 3;
 type Recent = { id: string; meta: ProjectMeta };
 
 const toError = (e: unknown) => asAppError(e, "projects");
-
-// shortcut: features/projects 의 when 을 복사(다른 feature 내부 import 금지), 세 번째 쓰임이 생기면 ui 로 공용화
-
-/** RFC3339(저장한 컴퓨터의 로컬 오프셋)의 날짜·분까지를 그대로 `YYYY-MM-DD HH:MM` 으로. */
-const when = (rfc3339: string) => rfc3339.slice(0, 16).replace("T", " ");
 
 /** 목록 앞에서 손상(meta 없음)을 뺀 최대 3개. 순서는 백엔드 그대로(수정 시각 최신 순). items null = 불러오는 중. */
 function useRecent() {
@@ -100,7 +96,7 @@ export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
                 <span className={styles.info}>
                   <b title={item.meta.name}>{item.meta.name}</b>
                   <small>{item.meta.preset.name}</small>
-                  <small>{format("L_PROJECT_UPDATED", { at: when(item.meta.updatedAt) })}</small>
+                  <small>{format("L_PROJECT_UPDATED", { at: formatDateTime(item.meta.updatedAt) })}</small>
                 </span>
               </button>
             </li>
