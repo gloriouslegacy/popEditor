@@ -90,8 +90,8 @@ fn svg_error(name: &str, e: &SvgError) -> AppError {
     err.with_cause(format!("svg {e}"))
 }
 
-/// 정리본 루트 `<svg …>` 의 width·height(단위 없음·px), 없거나 다른 단위면 viewBox 의 폭·높이. 올림, 1 이상.
-/// 정리본은 svg_clean 이 `이름="값"` 꼴로만 쓴다.
+/// 정리본 루트 `<svg …>` 의 width·height(단위 없음·px, 0 보다 큼). 둘 중 하나라도 없거나 0·해석 불가·다른 단위(mm·%)면
+/// viewBox 의 폭·높이. 올림, 1 이상. 정리본은 svg_clean 이 `이름="값"` 꼴로만 쓴다.
 fn svg_size(cleaned: &[u8]) -> Option<(u32, u32)> {
     let text = std::str::from_utf8(cleaned).ok()?;
     let root = &text[..text.find('>')?];
@@ -99,21 +99,18 @@ fn svg_size(cleaned: &[u8]) -> Option<(u32, u32)> {
         let start = root.find(&format!(" {key}=\""))? + key.len() + 3;
         root[start..].split('"').next()
     };
-    let px = |v: &str| v.trim().trim_end_matches("px").parse::<f64>().ok();
-    let size = match (attr("width").and_then(px), attr("height").and_then(px)) {
-        (Some(w), Some(h)) => (w, h),
-        _ => {
-            let view: Vec<f64> = attr("viewBox")?
-                .split(|c: char| c == ',' || c.is_whitespace())
-                .filter(|s| !s.is_empty())
-                .map(str::parse)
-                .collect::<Result<_, _>>()
-                .ok()?;
-            (*view.get(2)?, *view.get(3)?)
-        }
-    };
     let side = |v: f64| (v.is_finite() && v > 0.0).then(|| v.ceil().min(u32::MAX.into()) as u32);
-    Some((side(size.0)?, side(size.1)?))
+    let px = |v: &str| side(v.trim().trim_end_matches("px").parse().ok()?);
+    if let (Some(w), Some(h)) = (attr("width").and_then(px), attr("height").and_then(px)) {
+        return Some((w, h));
+    }
+    let view: Vec<f64> = attr("viewBox")?
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    Some((side(*view.get(2)?)?, side(*view.get(3)?)?))
 }
 
 #[cfg(test)]

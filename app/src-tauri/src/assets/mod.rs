@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use popeditor_core::AssetInfo;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use tauri::http::HeaderMap;
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
@@ -21,8 +22,9 @@ use crate::storage::{self, tmp};
 /// 업로드 헤더: 원래 파일 이름(퍼센트 인코딩 UTF-8).
 const NAME_HEADER: &str = "x-file-name";
 const MIB: usize = 1024 * 1024;
-// shortcut: limits.json 에 첨부 개수 키가 없어 여기 상수(jobs 와 같은 10), 키가 생기면 거기서 읽는다.
-const ATTACHMENTS_MAX: usize = 10;
+// shortcut: 화면에서 첨부를 빼는 명령이 없어(F5 에 없음) 요청당 10개는 jobs 경계에서만 세고 여기는 tmp 안전 상한만
+// (새 키만 셈), 빼기 명령이나 limits.json 키가 생기면 다시 본다.
+const TMP_MAX: usize = 50;
 const ALLOWED: &str = "png, jpg, svg, pdf, ai";
 /// 업로드 파일 이름 상한(char).
 const NAME_MAX_CHARS: usize = 255;
@@ -68,19 +70,22 @@ pub(crate) struct Imported {
 pub(crate) struct TmpAssets {
     data_dir: PathBuf,
     map: Mutex<HashMap<String, AssetInfo>>,
+    /// 변환은 동시에 1건만. 메타 락과 별개라 조회·비우기는 변환을 기다리지 않는다.
+    convert: Mutex<()>,
 }
 
 impl TmpAssets {
     pub(crate) fn new(data_dir: &Path) -> Self {
         let (data_dir, map) = (data_dir.to_path_buf(), Mutex::default());
-        Self { data_dir, map }
+        let convert = Mutex::default();
+        Self {
+            data_dir,
+            map,
+            convert,
+        }
     }
 
     /// jobs 의 첨부 조회: 키의 메타와 tmp 파일 경로. 이 앱이 가져온 키가 아니면 None.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "jobs 첨부 tmp 조회(다음 발주)가 부를 진입점")
-    )]
     pub(crate) fn get(&self, key: &str) -> Option<(AssetInfo, PathBuf)> {
         let map = self.lock();
         let i = map.get(key)?;
@@ -100,11 +105,31 @@ impl TmpAssets {
         tmp::clear_tmp(&self.data_dir)
     }
 
-    /// 개수 상한 → put_asset(같은 키면 쓰지 않음) → 메타. 이미 있는 키는 개수에 넣지 않는다.
-    fn store(&self, name: &str, a: &Asset) -> Result<String, AppError> {
+    /// 다른 모듈 테스트가 tmp 를 채울 때: 가져오기 한 번, 키를 돌려준다.
+    #[cfg(test)]
+    pub(crate) fn import_for_test(&self, name: &str, bytes: &[u8]) -> Option<String> {
+        import(self, name, bytes).expect("test import").key
+    }
+
+    /// 이미 있는 키면 쓰지 않고 먼저 올린 이름 그대로 → 안전 상한(새 키만 셈) → put_asset → 메타.
+    fn store(&self, name: &str, a: &Asset) -> Result<Imported, AppError> {
+        // put_asset 과 같은 키(`<sha256>.<ext>`). 해시는 메타 락 밖에서.
+        let hash = Sha256::digest(a.bytes.as_ref());
+        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+        let key = format!("{hex}.{}", a.ext);
+        let imported = |key: String, name: &str| Imported {
+            key: Some(key),
+            name: name.to_owned(),
+            mime: a.mime.to_owned(),
+            w: a.w,
+            h: a.h,
+        };
         let mut map = self.lock();
-        if map.len() >= ATTACHMENTS_MAX {
-            let n = ATTACHMENTS_MAX.to_string();
+        if let Some(i) = map.get(&key) {
+            return Ok(imported(key, &i.name));
+        }
+        if map.len() >= TMP_MAX {
+            let n = TMP_MAX.to_string();
             let err = AppError::new(ErrorCode::TooMany, &[("field", "attachments"), ("n", &n)]);
             return Err(err.with_cause(format!("tmp holds {}", map.len())));
         }
@@ -119,7 +144,7 @@ impl TmpAssets {
             h: a.h,
         };
         map.insert(key.as_str().to_owned(), info);
-        Ok(key.as_str().to_owned())
+        Ok(imported(key.as_str().to_owned(), name))
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, AssetInfo>> {
@@ -165,14 +190,10 @@ fn import(tmp: &TmpAssets, name: &str, bytes: &[u8]) -> Result<Imported, AppErro
     if bytes.len() > importer.max_bytes() {
         return Err(size_error(name, importer.max_bytes()));
     }
+    // 변환(디코드·그리기)은 동시에 1건만, 메타 락은 잡지 않고 기다린다.
+    let _one = tmp.convert.lock().unwrap_or_else(PoisonError::into_inner);
     let imported = match importer.convert(name, &ext, bytes)? {
-        Some(a) => Imported {
-            key: Some(tmp.store(name, &a)?),
-            name: name.to_owned(),
-            mime: a.mime.to_owned(),
-            w: a.w,
-            h: a.h,
-        },
+        Some(a) => tmp.store(name, &a)?,
         None => Imported {
             key: None,
             name: name.to_owned(),
@@ -245,10 +266,21 @@ fn upload_args<'a>(
     (file, bytes)
 }
 
-/// 제어 문자 → `?`, 255자까지(메타·오류 params·로그용, 경로 조립에는 쓰지 않음).
+/// 제어(Cc)·서식(Cf, 예 U+202E) 문자 → `?`, 255자까지(메타·오류 params·로그용, 경로 조립에는 쓰지 않음).
 fn clean_name(name: &str) -> String {
-    let safe = name.chars().map(|c| if c.is_control() { '?' } else { c });
+    let hidden = |c: char| c.is_control() || is_format(c);
+    let safe = name.chars().map(|c| if hidden(c) { '?' } else { c });
     safe.take(NAME_MAX_CHARS).collect()
+}
+
+/// 유니코드 일반 분류 Cf(서식 문자, Unicode 16 표). 표준 라이브러리에 분류 조회가 없어 직접 둔다.
+fn is_format(c: char) -> bool {
+    matches!(c,
+        '\u{AD}' | '\u{600}'..='\u{605}' | '\u{61C}' | '\u{6DD}' | '\u{70F}' | '\u{890}'..='\u{891}'
+        | '\u{8E2}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}'
+        | '\u{110BD}' | '\u{110CD}' | '\u{13430}'..='\u{1343F}' | '\u{1BCA0}'..='\u{1BCA3}'
+        | '\u{1D173}'..='\u{1D17A}' | '\u{E0001}' | '\u{E0020}'..='\u{E007F}')
 }
 
 /// `%XX` 퍼센트 인코딩(encodeURIComponent)을 UTF-8 문자열로. 잘못된 인코딩은 None.

@@ -15,7 +15,9 @@ use super::generate::{generate, Attached, Request, Run};
 use super::select::Providers;
 use super::JobStore;
 use crate::ai::keys::{self, KeyState};
+use crate::ai::run::ImageExt;
 use crate::ai::{self, AuthKind, StatusCache, StatusRow};
+use crate::assets::TmpAssets;
 use crate::error::{AppError, ErrorCode};
 use crate::settings::{AuthMode, SettingsStore};
 use crate::{logging, presets, templates};
@@ -56,8 +58,8 @@ pub(crate) async fn jobs_generate(
         "provider={:?} count={n} attachments={k}",
         clip(&request.provider)
     );
-    // shortcut: 첨부 tmp 메타(assets TmpAssets, H17·H18)가 아직 없어 모든 키를 tmp 에 없음으로 본다, 생기면 그 조회로 바꾼다.
-    let job = match accept(&app.state::<JobStore>(), &request, &|_| None) {
+    let tmp = app.state::<TmpAssets>();
+    let job = match accept(&app.state::<JobStore>(), &request, &|k| from_tmp(&tmp, k)) {
         Ok(job) => job,
         Err(e) => {
             log::log!(target: "jobs", e.level(), "generate rejected {ctx} {}", e.for_log());
@@ -168,6 +170,19 @@ fn attached(key: &str, tmp: Lookup) -> Result<Attached, AppError> {
         return Err(bad().with_cause("attachment key format"));
     }
     tmp(key).ok_or_else(|| bad().with_cause(format!("attachment not in tmp key={}", &key[..12])))
+}
+
+/// tmp 메타 조회 → 첨부(키 확장자로 ImageExt). 참고만(키 없음) PDF 는 여기 오지 않는다.
+fn from_tmp(tmp: &TmpAssets, key: &str) -> Option<Attached> {
+    let ext = ImageExt::parse(key.rsplit_once('.')?.1)?;
+    let (info, source) = tmp.get(key)?;
+    let key = key.to_owned();
+    Some(Attached {
+        key,
+        info,
+        source,
+        ext,
+    })
 }
 
 fn format_error(field: &str, example: &str) -> AppError {

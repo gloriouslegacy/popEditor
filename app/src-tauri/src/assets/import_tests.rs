@@ -132,21 +132,40 @@ fn t5_3_over_size_is_e_file_size_per_kind() {
     assert_eq!(err, AppError::new(ErrorCode::FileSize, &params));
 }
 
+/// 요청당 10개는 jobs 경계 몫. tmp 는 안전 상한 50(새 키만 셈), 같은 파일은 먼저 올린 이름 그대로.
 #[test]
-fn t5_3_eleventh_attachment_is_e_too_many_and_same_file_is_not_counted() {
+fn tmp_cap_counts_new_keys_only_and_same_file_keeps_first_name() {
     let dir = TempDir::new("count");
     let tmp = TmpAssets::new(&dir.0);
     let first = import(&tmp, "0.png", &png(1, 1)).unwrap().key;
-    let again = import(&tmp, "again.png", &png(1, 1)).unwrap().key;
-    assert_eq!(again, first, "same bytes = same key");
-    for i in 2..=ATTACHMENTS_MAX as u32 {
+    for i in 2..=TMP_MAX as u32 {
         import(&tmp, &format!("{i}.png"), &png(i, 1)).expect("within limit");
     }
-    let err = import(&tmp, "11.png", &png(99, 1)).expect_err("11th");
-    let params = [("field", "attachments"), ("n", "10")];
+    let err = import(&tmp, "51.png", &png(999, 1)).expect_err("51st new key");
+    let params = [("field", "attachments"), ("n", "50")];
     assert_eq!(err, AppError::new(ErrorCode::TooMany, &params));
+    let again = import(&tmp, "again.png", &png(1, 1)).expect("same key at cap");
+    assert_eq!((again.key.clone(), again.name.as_str()), (first, "0.png"));
+    let (info, _) = tmp.get(&again.key.unwrap()).unwrap();
+    assert_eq!(info.name, "0.png", "first name kept in meta");
     let files = fs::read_dir(tmp::tmp_assets_dir(&dir.0)).unwrap().count();
-    assert_eq!(files, ATTACHMENTS_MAX, "rejected file is not written");
+    assert_eq!(files, TMP_MAX, "rejected file is not written");
+}
+
+/// 변환은 동시에 1건만: 다른 가져오기가 변환 중이면 기다리고, 그동안 조회는 막히지 않는다.
+#[test]
+fn import_waits_while_another_conversion_runs() {
+    let dir = TempDir::new("one");
+    let tmp = TmpAssets::new(&dir.0);
+    let held = tmp.convert.lock().unwrap();
+    std::thread::scope(|s| {
+        let worker = s.spawn(|| import(&tmp, "a.png", &png(3, 3)));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!worker.is_finished(), "second conversion waits");
+        assert!(tmp.get(&"0".repeat(64)).is_none(), "lookup not blocked");
+        drop(held);
+        assert!(worker.join().unwrap().is_ok());
+    });
 }
 
 #[test]
@@ -194,9 +213,19 @@ fn clear_empties_tmp_folder_and_meta() {
     tmp.clear().expect("clear ok");
     assert!(tmp.get(&key).is_none());
     assert!(!dir.0.join("tmp").exists());
-    for i in 1..=ATTACHMENTS_MAX as u32 {
+    for i in 1..=TMP_MAX as u32 {
         import(&tmp, "b.png", &png(i, 1)).expect("count restarts after clear");
     }
+}
+
+#[test]
+fn clean_name_hides_control_and_format_chars() {
+    let hidden = "a\u{202E}gnp\u{200B}x\u{FEFF}\u{E0041}\u{AD}\t.exe";
+    assert_eq!(clean_name(hidden), "a?gnp?x????.exe");
+    let plain = "봄 세일 포스터 (최종).png";
+    assert_eq!(clean_name(plain), plain);
+    let long = clean_name(&"가".repeat(300));
+    assert_eq!(long.chars().count(), NAME_MAX_CHARS);
 }
 
 #[test]

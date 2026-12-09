@@ -255,6 +255,30 @@ fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
     assert!(accept(&store, &request(), &no_tmp).is_ok());
 }
 
+/// T5.3: assets 가 tmp 에 받아 둔 첨부 키는 받아들이고, 원래 이름·크기·tmp 경로·확장자로 첨부를 만든다.
+#[test]
+fn t5_3_request_with_attachment_in_tmp_is_accepted() {
+    let dir = fake_dir("jobs-tmp");
+    let tmp = TmpAssets::new(&dir);
+    // 헤더만 있는 PNG 40×30(시그니처 + IHDR).
+    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x28\0\0\0\x1e".to_vec();
+    png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+    let key = tmp.import_for_test("상품.png", &png).expect("png key");
+    let mut req = request();
+    req.attachments = vec![key.clone()];
+    let store = JobStore::new();
+    let got = accept(&store, &req, &|k| from_tmp(&tmp, k)).map(|j| j.attachments);
+    let unknown = from_tmp(&tmp, &format!("{}.png", "b".repeat(64))).is_none();
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let attached = got.expect("accepted");
+    let a = &attached[0];
+    let meta = (a.key.as_str(), a.info.name.as_str(), a.info.w, a.info.h);
+    assert_eq!(meta, (key.as_str(), "상품.png", 40, 30));
+    assert_eq!(a.ext, ImageExt::Png);
+    assert!(a.source.starts_with(&dir) && a.source.ends_with(&key));
+    assert!(unknown, "key not imported by this app");
+}
+
 #[test]
 fn boundary_rejects_prompt_attachments_and_auth_override_without_taking_slot() {
     use ErrorCode as E;

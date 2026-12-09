@@ -40,6 +40,18 @@ fn svg_size_reads_width_height_then_viewbox() {
     assert_eq!(size(stroke), Some((40, 20)));
     assert_eq!(size(r#"width="10mm" height="10mm""#), None);
     assert_eq!(size(r#"viewBox="0 0 0 10""#), None);
+    // 0·해석 불가·mm 단위는 viewBox 로 넘어간다.
+    let view = r#"viewBox="0 0 64 32""#;
+    for wh in [
+        r#"width="0" height="0""#,
+        r#"width="abc" height="20""#,
+        r#"width="10mm" height="10mm""#,
+        r#"width="100" height="0""#,
+    ] {
+        assert_eq!(size(&format!("{wh} {view}")), Some((64, 32)), "{wh}");
+    }
+    let zero = format!(r#"<svg {NS} width="0" height="0"/>"#);
+    assert_eq!(svg_code(&zero), "E_FILE_BROKEN", "no viewBox");
     assert_eq!(size(""), None);
     assert_eq!(svg_code(&format!("<svg {NS}/>")), "E_FILE_BROKEN");
 }
