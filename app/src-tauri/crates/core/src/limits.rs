@@ -57,6 +57,11 @@ pub struct Limits {
     pub pdf_page_max_area_px: usize,
     pub pdf_child_memory_max_bytes: usize,
     pub project_name_max_chars: usize,
+    pub edit_message_max_chars: usize,
+    pub chat_lines_max: usize,
+    pub chat_reply_max_chars: usize,
+    pub image_note_max_chars: usize,
+    pub edit_ops_max: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.

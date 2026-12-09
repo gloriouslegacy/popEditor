@@ -46,6 +46,11 @@ const RUST_LIMIT_KEYS = [
   "pdfPageMaxAreaPx",
   "pdfChildMemoryMaxBytes",
   "projectNameMaxChars",
+  "editMessageMaxChars",
+  "chatLinesMax",
+  "chatReplyMaxChars",
+  "imageNoteMaxChars",
+  "editOpsMax",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

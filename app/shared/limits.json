@@ -39,5 +39,10 @@
   "attachmentPdfMaxBytes": 52428800,
   "pdfPageMaxAreaPx": 16777216,
   "pdfChildMemoryMaxBytes": 2147483648,
-  "projectNameMaxChars": 60
+  "projectNameMaxChars": 60,
+  "editMessageMaxChars": 1000,
+  "chatLinesMax": 500,
+  "chatReplyMaxChars": 500,
+  "imageNoteMaxChars": 300,
+  "editOpsMax": 1000
 }
