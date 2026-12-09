@@ -15,8 +15,6 @@ use tauri::State;
 use crate::error::{AppError, ErrorCode};
 pub(crate) use store::TemplateStore;
 
-/// 수치 한계 단일 원천. 템플릿 이름 1~40 은 프리셋 이름과 같은 칸을 쓴다.
-const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// 로그에 남기는 이름 상한(char).
 const LOG_NAME_CHARS: usize = 40;
 
@@ -146,7 +144,9 @@ fn check(t: &Template) -> Result<(), AppError> {
                 return Err(AppError::new(ErrorCode::Required, &[("field", "name")]));
             }
             ("name", _) => {
-                let (min, max) = (limit("presetNameMinChars"), limit("presetNameMaxChars"));
+                // 템플릿 이름 1~40 은 프리셋 이름과 같은 칸을 쓴다.
+                let l = popeditor_core::limits::get();
+                let (min, max) = (l.preset_name_min_chars, l.preset_name_max_chars);
                 let params = [
                     ("field", "name"),
                     ("min", &min.to_string()),
@@ -180,10 +180,4 @@ fn frame(t: &Template) -> Preset {
 fn design_error(cause: impl std::fmt::Display) -> AppError {
     let params = [("field", "design"), ("example", "Design")];
     AppError::new(ErrorCode::Format, &params).with_cause(cause)
-}
-
-fn limit(key: &str) -> usize {
-    let limits: Value = serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses");
-    let n = limits[key].as_u64().expect("limits.json key is a number");
-    n as usize
 }

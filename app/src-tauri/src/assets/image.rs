@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use popeditor_render::{svg_clean, SvgError};
 
-use super::{broken, limit, size_error, type_error, Asset, Importer};
+use super::{broken, size_error, type_error, Asset, Importer};
 use crate::error::{AppError, ErrorCode};
 
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -21,7 +21,7 @@ impl Importer for Images {
     }
 
     fn max_bytes(&self) -> usize {
-        limit("attachmentImageMaxBytes")
+        popeditor_core::limits::get().attachment_image_max_bytes
     }
 
     fn convert<'a>(

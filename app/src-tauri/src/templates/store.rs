@@ -12,7 +12,7 @@ use popeditor_core::{
 };
 use serde_json::Value;
 
-use super::{builtin, check, design_error, limit, TemplateItem};
+use super::{builtin, check, design_error, TemplateItem};
 use crate::error::{AppError, ErrorCode};
 use crate::storage::{self, id};
 
@@ -168,7 +168,7 @@ pub(super) fn save(
 /// 화면이 보낸 시안. 요소 개수 상한을 먼저 보고, 형식 버전·모양이 어긋나면 E_FORMAT.
 fn parse_design(design: Value) -> Result<Design, AppError> {
     let count = design["elements"].as_array().map_or(0, Vec::len);
-    if count > limit("elementsMax") {
+    if count > popeditor_core::limits::get().elements_max {
         return Err(design_error(format_args!("elements={count}")));
     }
     let loaded = migrate::read::<Design>(design).map_err(design_error)?;

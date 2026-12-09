@@ -12,7 +12,9 @@ use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
 
-use super::{limit, pdfium, MIB};
+use popeditor_core::limits;
+
+use super::{pdfium, MIB};
 use crate::platform;
 
 /// hayro 가 못 그린 PDF 를 다시 그리는 대비책. None = 라이브러리 없음·못 그림.
@@ -28,22 +30,22 @@ const SELF_TIMEOUT: Duration = Duration::from_secs(25);
 
 /// PDF·.ai 입력 상한(명세 F5) = limits.json `attachmentPdfMaxBytes`. 부모(mod)가 먼저, 자식이 다시 검사한다.
 pub(super) fn max_input() -> usize {
-    limit("attachmentPdfMaxBytes")
+    limits::get().attachment_pdf_max_bytes
 }
 
 /// 출력 면적 상한(R6 메인 결정) = limits.json `pdfPageMaxAreaPx`.
 pub(super) fn max_area_px() -> f32 {
-    limit("pdfPageMaxAreaPx") as f32
+    limits::get().pdf_page_max_area_px as f32
 }
 
 /// stdout 상한: 면적 상한의 RGBA 원시 크기 + 1MiB(압축이 안 되는 PNG 도 이 안에 든다).
 pub(super) fn max_png_bytes() -> usize {
-    limit("pdfPageMaxAreaPx") * 4 + MIB
+    limits::get().pdf_page_max_area_px * 4 + MIB
 }
 
 /// 자식 메모리 상한(메인 결정) = limits.json `pdfChildMemoryMaxBytes`. 넘으면 할당 실패로 자식만 죽고 부모는 참고만.
 pub(super) fn max_memory() -> usize {
-    limit("pdfChildMemoryMaxBytes")
+    limits::get().pdf_child_memory_max_bytes
 }
 
 /// 인자가 정확히 `MODE_ARG` 하나면 그리기 모드로 돌고 종료 코드를, 아니면 None(보통 앱 시작).
@@ -114,5 +116,5 @@ pub(super) fn scale(w: f32, h: f32) -> f32 {
 
 /// 출력 한 변 상한 = limits.json `presetSizeMaxPx`(캔버스 상한).
 pub(super) fn max_side() -> f32 {
-    limit("presetSizeMaxPx") as f32
+    limits::get().preset_size_max_px as f32
 }
