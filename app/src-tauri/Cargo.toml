@@ -43,3 +43,5 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 # platform 자격 증명의 시스템 키링(Secret Service, MIT OR Apache-2.0). crypto-rust = 전송 암호화(Dh)용 순수 Rust.
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus-secret-service = { version = "4.2", features = ["crypto-rust"] }
+# platform::fatal_dialog 의 MessageDialog(MIT). tauri 가 쓰는 판과 같아야 한다(tauri 가 올리면 함께 올림).
+gtk = "0.19"

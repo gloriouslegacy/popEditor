@@ -1,7 +1,25 @@
-// platform(Linux 전용): AppImage 환경변수 정리(linux-release L2).
+// platform(Linux 전용): AppImage 환경변수 정리(linux-release L2), 치명 대화상자(L3).
 
 use std::path::PathBuf;
 use std::process::Command;
+
+use gtk::prelude::{DialogExt, GtkWindowExt};
+
+pub(super) fn fatal_dialog(message: &str) {
+    if let Err(e) = gtk::init() {
+        log::warn!(target: "platform", "fatal dialog not shown err={e}");
+        return;
+    }
+    let dialog = gtk::MessageDialog::new(
+        None::<&gtk::Window>,
+        gtk::DialogFlags::empty(),
+        gtk::MessageType::Error,
+        gtk::ButtonsType::Ok,
+        message,
+    );
+    dialog.set_title("popEditor");
+    dialog.run();
+}
 
 /// AppRun 이 넣는 값 중 경로 목록이 아니라 통째로 지울 변수.
 const APPIMAGE_VARS: [&str; 6] = [
@@ -134,6 +152,110 @@ mod tests {
             let seen = child_env(&[vars[0], vars[1], ("APPDIR", appdir)]);
             assert_eq!(seen[0], format!("APPDIR={appdir}"));
             assert_eq!(seen[1..], kept);
+        }
+    }
+
+    const DIALOG_ROLE: &str = "POPEDITOR_TEST_DIALOG_ROLE";
+    const MESSAGE: &str = "E_DATA_DIR: /x/100%s <b>를 만들 수 없습니다";
+
+    /// `launcher` 로 `dialog_role` 을 실행한 출력. 개발자의 화면·세션 버스를 물려주지 않고 60초 안에 끝나야 한다.
+    fn run_dialog(launcher: &[&str], role: &str) -> String {
+        let out = Command::new("timeout")
+            .arg("60")
+            .args(launcher)
+            .arg(std::env::current_exe().expect("test exe"))
+            .args(["--ignored", "--nocapture", "--exact"])
+            .arg("platform::linux::tests::dialog_role")
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("DBUS_SESSION_BUS_ADDRESS", "disabled:")
+            .env("NO_AT_BRIDGE", "1")
+            .env("GSETTINGS_BACKEND", "memory")
+            .env(DIALOG_ROLE, role)
+            .output()
+            .expect("run test exe");
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "role={role} {} {text}\n{}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr)
+        );
+        text
+    }
+
+    struct StdoutLog;
+
+    impl log::Log for StdoutLog {
+        fn enabled(&self, _: &log::Metadata) -> bool {
+            true
+        }
+        fn log(&self, r: &log::Record) {
+            println!("\nlog:{} {}", r.level(), r.args());
+        }
+        fn flush(&self) {}
+    }
+
+    /// 뜬 대화상자를 찾아 문구를 출력하고 사용자처럼 닫는다(`close` 창 닫기, `ok` 버튼). 아직 없으면 false.
+    fn dismiss_dialog(role: &str) -> bool {
+        use gtk::prelude::*;
+        let shown = gtk::Window::list_toplevels().into_iter().find_map(|w| {
+            let dialog = w.downcast::<gtk::MessageDialog>().ok()?;
+            dialog.is_mapped().then_some(dialog)
+        });
+        let Some(dialog) = shown else { return false };
+        let title = dialog.title().unwrap_or_default();
+        println!("\nshown:{title}|{}", dialog.text().unwrap_or_default());
+        if role == "close" {
+            dialog.close();
+        } else {
+            let ok = dialog.widget_for_response(gtk::ResponseType::Ok);
+            let ok = ok.and_downcast::<gtk::Button>().expect("ok button");
+            ok.clicked();
+        }
+        true
+    }
+
+    #[test]
+    #[ignore = "아래 두 테스트가 격리된 화면 안에서만 실행한다(혼자 돌리면 아무것도 안 함)"]
+    fn dialog_role() {
+        let Ok(role) = std::env::var(DIALOG_ROLE) else {
+            return;
+        };
+        log::set_logger(&StdoutLog).expect("set logger");
+        log::set_max_level(log::LevelFilter::Warn);
+        if role != "no-display" {
+            gtk::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+                match dismiss_dialog(&role) {
+                    true => gtk::glib::ControlFlow::Break,
+                    false => gtk::glib::ControlFlow::Continue,
+                }
+            });
+        }
+        crate::platform::fatal_dialog(MESSAGE);
+        println!("\nreturned");
+    }
+
+    #[test]
+    fn fatal_dialog_without_display_warns_and_returns() {
+        let text = run_dialog(&[], "no-display");
+        assert!(
+            text.contains("log:WARN fatal dialog not shown err="),
+            "{text}"
+        );
+        assert!(text.contains("\nreturned"), "{text}");
+    }
+
+    /// T1.2 Linux: 대화상자가 문구 그대로 뜨고, 창을 닫거나 버튼을 누르면 돌아온다.
+    #[test]
+    #[ignore = "xvfb-run 필요"]
+    fn fatal_dialog_shows_and_returns_when_closed() {
+        for role in ["close", "ok"] {
+            let text = run_dialog(&["xvfb-run", "-a", "env", "GDK_BACKEND=x11"], role);
+            let shown = text.find(&format!("shown:popEditor|{MESSAGE}\n"));
+            let returned = text.find("\nreturned");
+            assert!(shown.is_some() && shown < returned, "{text}");
+            assert!(!text.contains("log:"), "{text}");
         }
     }
 }

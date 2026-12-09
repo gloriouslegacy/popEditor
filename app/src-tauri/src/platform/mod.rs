@@ -1,6 +1,6 @@
 // platform: OS 차이(baseline D3·D4). OS 분기(`#[cfg]`)는 이 모듈 안에만 둔다.
 // 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs·windows_cred.rs, 그 밖 → other.rs,
-// Linux AppImage 환경 정리 → linux.rs, Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
+// Linux 치명 대화상자·AppImage 환경 정리 → linux.rs, Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -29,7 +29,8 @@ use windows as imp;
 use windows_cred as cred_imp;
 
 /// 치명 오류를 OS 기본 메시지 상자로 보여 주고 닫힐 때까지 기다린다. `message` 는 `코드: 문구` 형태.
-/// Windows 외 OS 는 대화상자 없이 로그만 남긴다.
+/// 메인 스레드에서만 부른다(Linux GTK 제약). 띄울 수 없으면(Linux 화면 없음 등) WARN 만 남기고 바로 돌아온다.
+/// Windows·Linux 외 OS 는 대화상자 없이 로그만 남긴다.
 pub(crate) fn fatal_dialog(message: &str) {
     imp::fatal_dialog(message)
 }

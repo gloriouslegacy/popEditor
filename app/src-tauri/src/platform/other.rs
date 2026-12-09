@@ -5,8 +5,11 @@ use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
-/// Windows 외 OS(V5 전까지 개발용): 기본 대화상자 수단을 두지 않고 로그만 남긴다.
+/// Linux 밖(Mac 등, V5 전까지 개발용)은 기본 대화상자 수단을 두지 않고 로그만 남긴다.
 pub(super) fn fatal_dialog(message: &str) {
+    #[cfg(target_os = "linux")]
+    super::linux::fatal_dialog(message);
+    #[cfg(not(target_os = "linux"))]
     log::warn!(target: "platform", "fatal dialog unsupported on this OS, logged only message={message:?}");
 }
 
