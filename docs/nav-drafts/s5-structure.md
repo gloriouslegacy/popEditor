@@ -114,12 +114,17 @@
 ## 3. 명령·IPC 계약 (새 4개, 기존 불변)
 | 명령 | 소속 | 입력 | 반환 | 오류 |
 |---|---|---|---|---|
-| `jobs_edit` | jobs/commands.rs | `{projectId, preset, design, message, selected?, provider, authOverride?}`, Channel | 작업 ID | E_REQUIRED·E_RANGE·E_FORMAT·E_TOO_MANY·(이벤트) F6 9종 |
+| `jobs_edit` | jobs/commands.rs | `{projectId, preset, design, message, selected?, provider, authOverride?}`, Channel (구현: 요청에 `choice?` 추가 — 이번 요청만 모델·강도, 2026-12-10) | 작업 ID | E_REQUIRED·E_RANGE·E_FORMAT·E_TOO_MANY·(이벤트) F6 9종 |
 | `projects_history` | projects/edit.rs | `id` | `{chat:ChatEntry[], canUndo}` 또는 null | E_FILE_BROKEN(project.json) |
-| `projects_record_edit` | projects/edit.rs | `id, {user, provider:{id,name}, result: {ok:{before,after,summary}} \| {failed:{code,message}}}` | ProjectMeta 또는 null | E_FORMAT·E_RANGE(검증)·E_SAVE(ok 의 undo·design 쓰기만, F7-4) |
-| `projects_undo` | projects/edit.rs | `id` | `{design}`, 없는 id·되돌릴 것 없음은 null [제안] | E_FORMAT(undo 검증)·E_SAVE |
-- 이벤트 추가: `{type:"edited"; provider:{id,name}; design:Design; changes:DesignChange[]; skipped:number}` (ipc/jobs.ts 손 타입, DesignChange 는 ts-rs)
+| `projects_record_edit` | projects/edit.rs | `id, {user, provider:{id,name}, result: {ok:{before,after,summary}} \| {failed:{code,message}}}` (구현: 평평한 태그 모양 `{result:"ok"\|"failed"\|"notApplied", user, provider:{id,name}, before?, after?, summary?, code?, message?}`, design-format F7-4) | ProjectMeta 또는 null | E_FORMAT·E_RANGE(검증)·E_SAVE(ok 의 undo·design 쓰기만, F7-4) |
+| `projects_undo` | projects/edit.rs | `id` | `{design}`, 없는 id·되돌릴 것 없음은 null [제안] (구현: 되돌린 Design 자체를 반환, 없으면 null) | E_FORMAT(undo 검증)·E_SAVE |
+- 이벤트 추가: `{type:"edited"; provider:{id,name}; design:Design; changes:DesignChange[]; skipped:number}` (ipc/jobs.ts 손 타입, DesignChange 는 ts-rs) (구현: `{type:"edited", provider, design, changes, skipped}` — 초안과 같음)
 - 취소는 기존 `jobs_cancel` 공용(새 명령 아님)
+- **구현과 다른 점(2026-12-10 기록, 위 표·문장은 초안 그대로 둠)**
+  - `jobs_edit` 요청 = `{projectId, preset, design, message, selected?, provider, authOverride?, choice?}`. `choice` = 이번 요청만 모델·강도(결정 4 의 "모델·강도 = 제공자 설정값, 편집기에 바꾸는 칸 없음"은 이 범위에서 대체됨, 2026-12-10)
+  - 편집기 배치 변경: 왼쪽 = 전체 AI 대화, 오른쪽 = 요소 목록 + 속성(2026-12-10 사용자 확정). 결정 3 표의 "왼쪽 위 레이어/아래 대화·오른쪽 속성"은 대체됨
+  - 추가 작업: P30(jobs_edit `choice`)·P31(대화 입력칸 모델 칩)·P32(빈 대화 예시 요청 버튼)
+  - P27 실측: 수정 중앙값 7.9초(≤ 30초 기준 충족, `#[ignore]` 실측)
 - 확인 문구(messages 새 키): `I_EDIT_PARTIAL`(일부 변경을 적용하지 못했습니다)·`I_EDIT_OVERWRITE`(편집 중 변경이 있습니다. AI 결과로 덮어쓸까요?)·`I_EDIT_UNDO_CONFIRM`(AI 수정 직전으로 돌아갑니다. 그 뒤의 직접 편집도 함께 취소됩니다)·`I_EDIT_IMG_NOTE`(#imgNote, 목업 문구 "이미지는 설명 글로 바꿔 전달됩니다." — spec 칸 없음, §8)·`L_EDIT_NO_CHANGE`(변경 없음)·`L_EDIT_NOT_APPLIED`(적용 안 함)·`L_EDIT_MORE`(외 {n}건)·요약 조각 키
 - **limits 새 키(확정안 5개)**: `editMessageMaxChars` 1000(spec F7) · `chatLinesMax` 500(M4, spec 가정 "줄 단위" — 항목 = 2줄) · `chatReplyMaxChars` 500([제안], 요약·실패 문구 자름) · `imageNoteMaxChars` 300(spec F8 메인 결정) · `editOpsMax` 1000(M4, 넘으면 형식 오류). chat 파일 바이트 상한 4MiB 는 projects 상수(limits 아님, F7-1)
 

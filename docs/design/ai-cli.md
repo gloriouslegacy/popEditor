@@ -76,6 +76,14 @@
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
 - 단계 7 확인 추가: claude·agy 도구 제한 옵션(쓰기·셸 금지) 여부, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
 
+## AI CLI 실행 때 지우는 env (단계 5 구현, `app/src-tauri/src/ai/exec.rs` `KNOWN_KEY_ENVS` 17개)
+- 상속 env 에서 지운 뒤 앱이 정한 값(`env_set`)만 넣는다. 이름 목록(값 없음):
+  - 키: `ANTHROPIC_API_KEY`·`OPENAI_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`·`CODEX_API_KEY`
+  - 인증 토큰·헤더·프로필: `ANTHROPIC_AUTH_TOKEN`·`ANTHROPIC_CUSTOM_HEADERS`·`ANTHROPIC_PROFILE`·`CODEX_ACCESS_TOKEN`
+  - 베이스 URL: `ANTHROPIC_BASE_URL`·`ANTHROPIC_BEDROCK_BASE_URL`·`ANTHROPIC_VERTEX_BASE_URL`·`OPENAI_BASE_URL`
+  - 클라우드 전환: `CLAUDE_CODE_USE_BEDROCK`·`CLAUDE_CODE_USE_VERTEX`·`CLAUDE_CODE_USE_FOUNDRY`·`GOOGLE_GENAI_USE_VERTEXAI`
+- `CLAUDE_CODE_OAUTH_TOKEN` 은 지우지 않는다(계정 로그인 유지). 위 "단계 7 확인 추가"의 env 제거 질문 중 키·토큰 부분은 이 목록으로 답함
+
 ## 단계 4 60초 측정·속도 진단 (2026-12-09)
 조건 [실측]: 개발 Linux 머신, claude 로그인 계정, 3안, 상품 사진 1장 첨부. 측정 도구 `real_cli_bench`(ignore, `POPEDITOR_REAL_CLI=claude`, 시안 저장 `POPEDITOR_BENCH_OUT`).
 

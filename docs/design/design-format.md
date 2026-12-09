@@ -77,7 +77,7 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 - AI 는 **저장 형식이 아닌 별도 "와이어 형식"**(core `ai_wire`)으로 답한다. 해시·ID·`v` 를 AI 에게 맡기지 않는다.
   - F5 생성: `{"designs":[{"template":"<템플릿 ID>","background":"#…","elements":[…]}]}` — 이미지 요소는 `"attachment":<번호>` 또는 `"logo":<번호>`, ID 는 없어도 됨.
   - F7 수정: `{"ops":[{"op":"set","id":"…","props":{…}},{"op":"add","element":{…},"above":"<id>"?},{"op":"remove","id":"…"}]}`.
-- 처리 순서(모두 core 순수 함수, I/O 없음): ① `extract_json(text)` CLI 출력에서 첫 JSON 객체(코드 울타리 허용) ② `parse_wire` serde ③ `from_ai(draft, ctx{preset, attachments, fontCatalog, rng}) -> (Design, Vec<Warning>)` 정규화 ④ F7 은 `apply_ops(design, ops) -> (Design, skipped)` + `summarize_diff(before, after)`.
+- 처리 순서(모두 core 순수 함수, I/O 없음): ① `extract_json(text)` CLI 출력에서 첫 JSON 객체(코드 울타리 허용) ② `parse_wire` serde ③ `from_ai(draft, ctx{preset, attachments, fontCatalog, rng}) -> (Design, Vec<Warning>)` 정규화 ④ F7 은 `apply_ops(design, &WireOps, preset, attachments, id_seed) -> (Design, OpsApplied{applied, skipped, fixes})` + `summarize_diff(before, after)`(단계 5 구현 기준. ~~`apply_ops(design, ops) -> (Design, skipped)`~~ 는 초안 시그니처).
 - 검증 정책:
 
 | 상황 | 처리 |
@@ -130,7 +130,7 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 - 검증(저장 때): `user` trim 1~`editMessageMaxChars`(1000) · `code` = `E_` + 대문자·`_` · `provider.id`·`name` 은 projects 의 기존 짧은 필드 상한 · `at` RFC3339 로컬 오프셋(F3 규칙). 실패 = E_RANGE·E_FORMAT, 그 항목만 안 씀
 - **기록하는 것**(2026-12-09 사용자 확정): 성공(`edited`, 변경 0개면 `변경 없음`) · 실패(`failed` 이벤트) · 취소(버튼·편집 화면 이탈 모두, `E_CANCELLED`) · 덮어쓰기 "아니오"(`notApplied`). **안 하는 것**: 작업이 시작되지 않은 경계 거부(빈 문장·E_RANGE·E_FORMAT·E_TOO_MANY·E_NO_PROVIDER·E_PROVIDER_UNUSABLE — 열린 질문 F7-Q2, 권장 = 안 함)
 - 편집 화면 이탈 취소는 화면이 사라진 뒤 기록된다 — 화면 작업 훅의 정리 단계가 `jobs_cancel` 과 `projects_record_edit(failed E_CANCELLED)` 를 기다리지 않고 보낸다. 앱 종료로 끊긴 작업은 기록되지 않을 수 있다(허용)
-- 파일 읽기 상한 = projects 상수 4MiB [제안](store.rs `MAX_DESIGN_BYTES` 와 같은 자리, limits 아님). 계산: 항목당 최대 1500자 × 이스케이프 6바이트 + 필드 ≈ 9.3KB × 250 ≈ 2.4MB
+- 파일 읽기 상한 = ~~projects 상수 4MiB [제안](store.rs `MAX_DESIGN_BYTES` 와 같은 자리, limits 아님)~~ 구현에서는 limits `chatFileMaxBytes`(4MiB, 쓰기도 넘으면 E_FILE_SIZE — F7-4 아래 참조). 계산: 항목당 최대 1500자 × 이스케이프 6바이트 + 필드 ≈ 9.3KB × 250 ≈ 2.4MB
 - 새 `result` 종류를 더하면 새 enum 값 = `v` 올림(F6)
 
 #### F7-2 undo.json
@@ -165,7 +165,9 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 | 되돌리기 | undo.json 읽기·검증 → design.json → undo.json 지움 → project.json `updatedAt` | design 쓰기 실패 = E_SAVE, 아무것도 안 바뀜. 지움 실패 = WARN, 다시 되돌려도 같은 시안(멱등) |
 | 프리셋 재적용 | 기존 순서 뒤 undo.json 지움 | 지움 실패 = WARN, 다음 열기 때 canvas 불일치로 "없음"(F7-2 ④) |
 - 화면 줄 세우기: 위 명령은 `useAutosave.run(action)` 안에서 — 진행 중 저장이 끝나길 기다리고 대기 변경은 버린다(before 가 더 새 값). 자동 저장과 엇갈려 옛 시안이 나중에 쓰이는 일을 막는다
-- 명령 1개: `projects_record_edit(id, {user, provider:{id,name}, result})`, `result` = `{ok:{before, after, summary}}` | `{failed:{code, message}}` | `"notApplied"`. 시각 `at` 은 명령이 붙인다. 명령 직접 호출도 F7-1 검증을 그대로 받는다(spec F7 무결성)
+- 명령 1개: `projects_record_edit(id, record)`. ~~`{user, provider:{id,name}, result}` 에 `result` = `{ok:{before, after, summary}}` | `{failed:{code, message}}` | `"notApplied"`~~ (초안). **구현(단계 5)**: 요청 record 는 평평한 태그 모양 `{result:"ok"|"failed"|"notApplied", user, provider:{id,name}, before?, after?, summary?, code?, message?}`(ok 는 before·after·summary, failed 는 code·message). provider id 는 `[a-z0-9-]{1,32}`. 시각 `at` 은 명령이 붙인다. 명령 직접 호출도 F7-1 검증을 그대로 받는다(spec F7 무결성)
+- `projects_undo(id)` 는 되돌린 Design 을 반환한다(없는 id 는 null, undo.json 이 없거나 깨졌으면 E_FORMAT). `projects_history(id)` 는 `{chat, canUndo}` 또는 null(없는 id). 쓰기 순서는 undo → design → chat → project. 프리셋 재적용은 undo 를 지운다
+- 쓰기 상한: design.json·chat.json 쓰기는 limits `designFileMaxBytes`·`chatFileMaxBytes`(각 4MiB)를 넘으면 E_FILE_SIZE
 - path 상자: w·h 가 경로보다 작아도 자르지 않는다(spec F8 2026-12-09 사용자 확정) — 저장 형식은 그대로(d 는 상자 기준 좌표, 상자 밖 좌표 허용). 화면 DesignView·출력 모두 clip 을 두지 않는다. 선택 테두리는 상자 기준
 
 #### F7-5 손상·새 형식
