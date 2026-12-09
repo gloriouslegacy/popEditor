@@ -1,14 +1,16 @@
-# 세션 메모 (갱신 2026-12-09 · origin 푸시 완료, 작업 트리 깨끗)
+# 세션 메모 (갱신 2026-12-09 22:40 · 단계 5 구현 진행 중, 사용량 한도 근접으로 일시 정지)
 ## 끝낸 것 (최근)
-- 단계 4(F4·F5·F6·F10) 완료 · Linux N1~N5 완료 · 단계 4 끝 구조 점검(nav-drafts/s4-review.md §13 결정) 완료
-- 단계 5 전 일괄 정리 완료: Modal·formatDateTime·`.vh`·asAppError 공용화, error·projects·jobs commands 분할, limits 를 core `limits.rs` 하나로(앱 9벌 삭제, boot 가 시작 때 check_all) — 검토 통과·푸시
-- F2 설치 안내: 설치 명령 + "설치가 잘 안 되면 <AI>에게 … 물어보거나 검색해 보세요." 한 줄(사용자 확정 "둘 다") 구현·푸시
-- 로드맵 단계 7: 실사용자 가이드는 AI CLI 설치 필요성·방법을 제공사 AI 질문·검색 유도로(사용자 확정)
+- 단계 5 전 정리 완료·푸시(limits core 통합·Modal 등 공용화·설치 안내 줄)
+- 단계 5 설계 확정·푸시: nav-drafts/s5-structure.md(발주 P1~P29+P2a·P2b, §4-1 테스트 매핑) · design-format.md "F7 대화 기록·되돌리기·이미지 설명" 절(사용자 승인) · spec F7·F8 보강(T7.1~T7.12·T8.1~T8.9·T10.8)
+- P1 limits 키 5개 로컬 커밋 441e6ca(미푸시)
+## 진행 중(발주, 진행 로그 /tmp/claude-1000/s/808316242856/scratchpad/progress_<kind>_<name>.log)
+- P17 useAutosave 늦은 응답·run (impl_s5_p17) · P2a core aiNote 필드 (impl_s5_p2a, Rust 단독) · P14 canvas useFontDeps·data-el (impl_s5_p14)
+- P18 safeArea.ts 완료(미커밋: domain/safeArea.ts·safeArea.test.ts·index.ts) → reviewer 검토 중(analyze_s5_p18_review)
 ## 다음
-- 단계 5(F8 편집기·F7 AI 채팅 편집): 먼저 architect 구조안(s4-review §7-5: 선택·끌기 canvas/editor 소속, chat.json·되돌리기 소유, EditorScreen 사전 분할, useAutosave 늦은 응답) · F10 썸네일(DesignView) 단계 5에서
-- 남은 후보: useLayoutDeps 공용(단계 6) · validate_design 분할(F8 때) · 나머지 toAppError+log 화면들 asAppError 로 · core 별칭 `limits`·`design_limits` · 겹침 경고 · "이번 요청만" 안내 · `Assignment.reused` · is_photo 확장자 의존 · [선택] T5.13 실제 CLI 실측(승인 필요)
-- 단계 7 전: pdfium 출처 · Windows(--effort·.cmd·WebView2 CSP·popasset·끌어 놓기) · codex·agy 플래그 실측 · AppImage·N6~N8 · 실사용자 가이드
+- 끝난 발주마다 reviewer → 로컬 커밋, 묶음 끝 푸시
+- Rust 는 한 번에 하나: P2a → P2 → P2b → P3 → P4·P5 → P6 → P7 → P8 → P9 → P10 → P11 → P12. TS 병렬: P15(P14 뒤) → P16 → P19~P22, P13(P10·P12 뒤), P23~P26, P27 실측은 사용자 승인, P28·P29 썸네일
+- 안내 파일 갱신 몰아서: domain(safeAreaViolations·isInSafeArea 공개, safeArea.test.ts), canvas(fontDeps·data-el), core(aiNote·limits 새 키), editor(useAutosave run)
+- domain.test.ts 머리 주석이 옛 출처(validate.rs Limits) 가리킴 — 사소, 나중
 ## 열린 것
-- [모름] 실제 Tauri 웹뷰 끌어 놓기·popasset 이미지 · libfuse2 · KWallet · hayro 품질 · haiku 가 xhigh/max 받는지
-- 줄 수 상한 가까움: generate_tests 500·fonts/store 492·store.rs(presets) 488·ai/status.rs 463·core validate.rs 437
-- 사용자 개발 환경: Mac 에서 원격, 리눅스 GUI 직접 못 봄 → 화면 확인은 그림으로(SendUserFile)
+- [모름] Tauri 웹뷰 끌어 놓기·popasset · libfuse2 · KWallet · hayro 품질 · codex·agy 수정 응답 형식
+- 사용자: Mac 원격, 리눅스 GUI 못 봄 → 화면 확인은 그림(SendUserFile)

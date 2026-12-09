@@ -24,3 +24,4 @@ export type { Stroke } from "./gen/Stroke";
 export type { TextProps } from "./gen/TextProps";
 export type { ByteRange, LayoutGlyph, LayoutLine, LayoutRun, TextLayout } from "./layout";
 export { limits, type Limits } from "./limits";
+export { isInSafeArea, safeAreaViolations } from "./safeArea";
