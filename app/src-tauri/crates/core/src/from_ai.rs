@@ -1,15 +1,15 @@
 //! AI 와이어 → 시안 정규화 — design-format.md F5 검증 정책 표. 순수 함수, 수치 한계는 `app/shared/limits.json` 에서만.
 //! 브랜드 폰트·로고 고정 위치·템플릿 구성은 다음 단계(brand·conform) 몫이다.
 
-use std::sync::OnceLock;
-
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::ai_wire::{
     WireDesign, WireElement, WireError, WireFrame, WireImage, WireShape, WireText,
 };
+use crate::design::default_line_height;
 use crate::validate::is_hex_color;
+use crate::validate_design::{design_limits, is_path_charset};
 use crate::{
     Align, Canvas, Design, Element, ElementKind, FontRef, Geom, ImageProps, Preset, ShapeProps,
     Stroke, TextProps,
@@ -18,38 +18,11 @@ use crate::{
 const BACKGROUND: &str = "#FFFFFF";
 const TEXT_COLOR: &str = "#000000";
 const SHAPE_COLOR: &str = "#CCCCCC";
-/// design.rs 의 기본 줄 간격과 같다(와이어에는 줄 간격이 없다).
-const LINE_HEIGHT: f64 = 1.25;
-
-/// 컴파일 때 넣는다(파일 I/O 아님). 칸은 validate_design.rs `DesignLimits` 와 같다.
-const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Limits {
-    elements_max: usize,
-    element_pos_min_px: i32,
-    element_pos_max_px: i32,
-    element_size_min_px: u32,
-    element_size_max_px: u32,
-    element_rotation_max_deg: f64,
-    text_size_min_px: u32,
-    text_size_max_px: u32,
-    text_max_chars: usize,
-    path_d_max_chars: usize,
-}
-
-fn limits() -> &'static Limits {
-    static LIMITS: OnceLock<Limits> = OnceLock::new();
-    LIMITS.get_or_init(|| {
-        serde_json::from_str(LIMITS_JSON).expect("embedded limits.json must match from_ai Limits")
-    })
-}
 
 /// 고쳐 받은 개수. 호출부(jobs)가 로그 한 줄로 남긴다.
 #[derive(Debug, Default, PartialEq)]
 pub struct AiFixes {
-    /// 버린 요소(모르는 kind·geom, 없는 첨부·로고 번호, path `d` 없음·길이 초과).
+    /// 버린 요소(모르는 kind·geom, 없는 첨부·로고 번호, path `d` 없음·길이 초과·허용 밖 글자).
     pub dropped: usize,
     /// limits 범위로 고친 수치.
     pub clamped: usize,
@@ -68,7 +41,7 @@ pub fn from_ai(
     attachments: &[String],
     id_seed: u32,
 ) -> Result<(Design, AiFixes), WireError> {
-    if draft.elements.len() > limits().elements_max {
+    if draft.elements.len() > design_limits().elements_max {
         return Err(WireError::TooManyElements);
     }
     let mut n = Normalizer {
@@ -118,7 +91,7 @@ impl Normalizer<'_> {
             WireElement::Unknown => return None,
         };
         let WireFrame { x, y, w, h, .. } = *frame;
-        let l = limits();
+        let l = design_limits();
         let (pos_min, pos_max) = (l.element_pos_min_px, l.element_pos_max_px);
         Some(Element {
             id,
@@ -133,7 +106,7 @@ impl Normalizer<'_> {
     }
 
     fn text(&mut self, t: &WireText) -> TextProps {
-        let l = limits();
+        let l = design_limits();
         let text: String = t.text.chars().take(l.text_max_chars).collect();
         self.fixes.truncated += usize::from(text.len() < t.text.len());
         let font = &self.preset.brand.body_font;
@@ -146,7 +119,7 @@ impl Normalizer<'_> {
             size: self.clamp(t.size, l.text_size_min_px.into(), l.text_size_max_px.into()) as u32,
             color: self.color(&t.color, TEXT_COLOR),
             align: known(&t.align).unwrap_or(Align::Left),
-            line_height: LINE_HEIGHT,
+            line_height: default_line_height(),
         }
     }
 
@@ -165,7 +138,7 @@ impl Normalizer<'_> {
     }
 
     fn shape(&mut self, s: &WireShape) -> Option<ShapeProps> {
-        let l = limits();
+        let l = design_limits();
         let geom = match s.geom.as_str() {
             "rect" => Geom::Rect {
                 radius: self.clamp(
@@ -179,7 +152,7 @@ impl Normalizer<'_> {
             "path" => Geom::Path {
                 d: s.d
                     .as_str()
-                    .filter(|d| d.chars().count() <= l.path_d_max_chars)?
+                    .filter(|d| d.chars().count() <= l.path_d_max_chars && is_path_charset(d))?
                     .to_string(),
             },
             _ => return None,
@@ -201,7 +174,7 @@ impl Normalizer<'_> {
 
     /// 요소 크기 범위의 px 길이. 선 굵기도 같은 범위를 쓴다.
     fn length(&mut self, v: f64) -> u32 {
-        let l = limits();
+        let l = design_limits();
         let (min, max) = (l.element_size_min_px, l.element_size_max_px);
         self.clamp(v, min.into(), max.into()) as u32
     }
@@ -225,7 +198,7 @@ fn known<'a, T: Deserialize<'a>>(v: &'a Value) -> Option<T> {
 
 /// F2 회전: [0, 360), 소수 2자리.
 fn rotation(deg: f64) -> f64 {
-    let full = limits().element_rotation_max_deg;
+    let full = design_limits().element_rotation_max_deg;
     let r = (deg.rem_euclid(full) * 100.0).round() / 100.0;
     // 반올림이 360 을 만들 수 있다. + 0.0 은 -0 을 0 으로 바꾼다.
     if r < full {
@@ -427,6 +400,7 @@ mod tests {
             el("shape", json!({ "geom": "star" })),
             el("shape", json!({ "geom": "path" })),
             el("shape", json!({ "geom": "path", "d": "M".repeat(10001) })),
+            el("shape", json!({ "geom": "path", "d": "M0 0\"/><script>" })),
         ] {
             let alone = run(json!([bad])).map(|_| ());
             assert_eq!(alone, Err(WireError::NoElements), "{bad}");

@@ -15,26 +15,32 @@ const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
 /// `limits.json` 의 시안 칸(camelCase). 글자 수는 char 단위.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct DesignLimits {
-    elements_max: usize,
-    element_pos_min_px: i32,
-    element_pos_max_px: i32,
-    element_size_min_px: u32,
-    element_size_max_px: u32,
+pub(crate) struct DesignLimits {
+    pub elements_max: usize,
+    pub element_pos_min_px: i32,
+    pub element_pos_max_px: i32,
+    pub element_size_min_px: u32,
+    pub element_size_max_px: u32,
     /// 회전은 [최소, 최대) — 최대는 포함하지 않는다(F2 정규화).
-    element_rotation_min_deg: f64,
-    element_rotation_max_deg: f64,
-    text_size_min_px: u32,
-    text_size_max_px: u32,
-    text_max_chars: usize,
-    path_d_max_chars: usize,
+    pub element_rotation_min_deg: f64,
+    pub element_rotation_max_deg: f64,
+    pub text_size_min_px: u32,
+    pub text_size_max_px: u32,
+    pub text_max_chars: usize,
+    pub path_d_max_chars: usize,
 }
 
-fn design_limits() -> &'static DesignLimits {
+pub(crate) fn design_limits() -> &'static DesignLimits {
     static LIMITS: OnceLock<DesignLimits> = OnceLock::new();
     LIMITS.get_or_init(|| {
         serde_json::from_str(LIMITS_JSON).expect("embedded limits.json must match DesignLimits")
     })
+}
+
+/// path `d` 에 SVG 경로 글자(명령·숫자·부호·지수·쉼표·스페이스·탭·줄바꿈)만 있는지. 문법은 보지 않는다.
+pub(crate) fn is_path_charset(d: &str) -> bool {
+    d.chars()
+        .all(|c| c.is_ascii_digit() || "MmLlHhVvCcSsQqTtAaZz.-+eE, \t\r\n".contains(c))
 }
 
 /// 시안 하나의 범위·불변식 오류 전부. 같은 필드는 요소 여럿이 어겨도 하나만 낸다.
@@ -110,8 +116,8 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
         .collect()
 }
 
-/// 색 HEX(E_FORMAT, 소문자는 저장 때 대문자로 정규화)와 path `d` 길이. `(필드, 종류, 실패)`.
-fn style_checks(d: &Design, l: &DesignLimits) -> [(&'static str, InvalidKind, bool); 5] {
+/// 색 HEX(E_FORMAT, 소문자는 저장 때 대문자로 정규화)와 path `d` 길이·글자. `(필드, 종류, 실패)`.
+fn style_checks(d: &Design, l: &DesignLimits) -> [(&'static str, InvalidKind, bool); 6] {
     use InvalidKind::{Format, Range};
     let bad = |c: &str| !is_hex_color(c);
     let shapes = || {
@@ -122,6 +128,7 @@ fn style_checks(d: &Design, l: &DesignLimits) -> [(&'static str, InvalidKind, bo
     };
     let long_path =
         |g: &Geom| matches!(g, Geom::Path { d } if d.chars().count() > l.path_d_max_chars);
+    let bad_path = |g: &Geom| matches!(g, Geom::Path { d } if !is_path_charset(d));
     [
         ("canvas.background", Format, bad(&d.canvas.background)),
         (
@@ -142,6 +149,7 @@ fn style_checks(d: &Design, l: &DesignLimits) -> [(&'static str, InvalidKind, bo
             shapes().any(|s| s.stroke.as_ref().is_some_and(|k| bad(&k.color))),
         ),
         ("elements.d", Range, shapes().any(|s| long_path(&s.geom))),
+        ("elements.d", Format, shapes().any(|s| bad_path(&s.geom))),
     ]
 }
 
@@ -293,6 +301,27 @@ mod tests {
         for (n, ok) in [(10000, true), (10001, false)] {
             let got = errors(|j| j["elements"][7]["d"] = "M".repeat(n).into());
             assert_eq!(got, range("elements.d", ok), "{n}");
+        }
+    }
+
+    #[test]
+    fn path_d_allows_only_path_characters() {
+        let set = |d: &str| errors(|j| j["elements"][7]["d"] = d.into());
+        for ok in ["MmLlHhVvCcSsQqTtAaZz", "M0,0\tL-1.5e+3\r\n+2E-1 Z", ""] {
+            assert_eq!(set(ok), vec![], "{ok:?}");
+        }
+        for bad in [
+            "M0 0\"/><script>",
+            "M0 0 B1 1",
+            "url(#a)",
+            "M0;0",
+            "M0\u{a0}0",
+            "M0\u{c}0",
+            "M0\u{0}0",
+            "M٠ 0",
+        ] {
+            let want = only("elements.d", InvalidKind::Format);
+            assert_eq!(set(bad), want, "{bad:?}");
         }
     }
 

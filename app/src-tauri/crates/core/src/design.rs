@@ -81,7 +81,7 @@ pub struct TextProps {
     pub line_height: f64,
 }
 
-fn default_line_height() -> f64 {
+pub(crate) fn default_line_height() -> f64 {
     1.25
 }
 

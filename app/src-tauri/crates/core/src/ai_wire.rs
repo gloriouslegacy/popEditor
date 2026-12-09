@@ -50,14 +50,14 @@ impl fmt::Display for WireError {
 
 impl std::error::Error for WireError {}
 
-/// F5 생성 응답 `{"designs":[…]}`.
-#[derive(Debug, Deserialize)]
+/// F5 생성 응답 `{"designs":[…]}`. 와이어 타입은 응답 원문을 담아 로그에 찍히지 않게 `Debug` 를 두지 않는다.
+#[derive(Deserialize)]
 pub struct WireDesigns {
     pub designs: Vec<WireDesign>,
 }
 
 /// 시안 초안 하나. 필수 필드만 타입을 강제하고, 선택 필드는 `Value` 로 받아 [`crate::from_ai`] 가 고친다.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct WireDesign {
     /// AI 가 따랐다고 답한 템플릿 ID.
     #[serde(default)]
@@ -67,7 +67,7 @@ pub struct WireDesign {
     pub(crate) elements: Vec<WireElement>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub(crate) enum WireElement {
     Text(WireText),
@@ -79,7 +79,7 @@ pub(crate) enum WireElement {
 }
 
 /// 요소 공통 필드.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub(crate) struct WireFrame {
     pub x: f64,
     pub y: f64,
@@ -91,7 +91,7 @@ pub(crate) struct WireFrame {
     pub rotation: Value,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub(crate) struct WireText {
     #[serde(flatten)]
     pub frame: WireFrame,
@@ -104,7 +104,7 @@ pub(crate) struct WireText {
 }
 
 /// `attachment`·`logo` 는 1부터 세는 번호(첨부 복사본 이름 `a1.png` 와 같은 번호).
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub(crate) struct WireImage {
     #[serde(flatten)]
     pub frame: WireFrame,
@@ -116,7 +116,7 @@ pub(crate) struct WireImage {
     pub fit: Value,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WireShape {
     #[serde(flatten)]
