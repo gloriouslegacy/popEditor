@@ -1,5 +1,14 @@
 @import "./tokens.css";
 
+:root {
+  color-scheme: dark;
+  accent-color: var(--acc);
+}
+
+* {
+  box-sizing: border-box;
+}
+
 html,
 body,
 #root {
@@ -11,4 +20,41 @@ body {
   background: var(--bg);
   color: var(--text);
   font: var(--font-size) / var(--line-height) var(--font-family);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+h1 {
+  font-size: var(--font-size-xl);
+}
+
+a {
+  color: var(--acc-text);
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc-text);
+  outline-offset: 1px;
 }

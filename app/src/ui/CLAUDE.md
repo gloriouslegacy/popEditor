@@ -1,20 +1,21 @@
 # app/src/ui — 공통 화면 부품
 
 역할: 여러 화면이 쓰는 표시 부품·스타일 토큰·메시지 포맷. 업무 규칙과 백엔드 호출이 없다.
-설계: docs/design/baseline.md D2·D6
+설계: docs/design/baseline.md D2·D6 · docs/design/ui.md(색·글꼴·크기)
 
 공개 진입점
-- `tokens.css`(색·간격 CSS 변수 — 목업 shell 값을 손으로 옮김) · `global.css`(tokens.css 를 import)
+- `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕)
+- `Icon` — `<Icon name="home" />`. 메뉴 7개 이름은 `ScreenId` 와 같고 나머지는 menu·up·down·plus·close·warning·right. 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
 - `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회) · `formatError({code, params})` → `코드: 문구`
 - `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
 - 이후: Button·Dialog·Field 등 두 화면 이상에서 쓰일 때만 여기로 올린다
 
 규칙
-- 컴포넌트 스타일은 CSS Modules(`*.module.css`), 값은 tokens.css 변수
+- 컴포넌트 스타일은 CSS Modules(`*.module.css`), 값은 tokens.css 변수. 입력칸 테두리 `--field`, 포커스 선 `--acc-text`, 대화상자 모서리 `--radius-lg`
 - 문구를 컴포넌트에 하드코딩하지 않는다(오류·안내는 카탈로그 키로)
 
 의존
 - 허용: `react`, `../../shared/messages.ko.json`
 - 금지: `@tauri-apps/*`, `ipc`, `features`, `shell`, `domain`, `prototype/`
 
-테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환
+테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·아이콘 14개

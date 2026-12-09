@@ -1,33 +1,45 @@
-/* 디자인 토큰 — prototype shell 블록의 값을 손으로 옮김(D2). 컴포넌트 CSS 는 이 변수만 쓴다. */
+/* 디자인 토큰 — 값의 원천은 docs/design/ui.md. 컴포넌트 CSS 는 이 변수만 쓴다. */
 :root {
   /* 색 */
-  --bg: #14161b;
-  --panel: #1d2027;
-  --line: #2c303a;
-  --text: #e6e8ee;
-  --dim: #9aa1b1;
-  --acc: #4f8cff;
-  --ok: #38c172;
+  --bg: #262627;
+  --panel: #323234;
+  --hover: #404043; /* 올린 면: 보통 버튼, 마우스 올린 줄 */
+  --text: #f2f2f3;
+  --dim: #bcbcc2;
+  --line: #4a4a4e; /* 뜻 없는 나눔 선만 */
+  --field: #8e8e95; /* 입력칸 테두리 */
+  --acc: #2f6bd0;
+  --on-acc: #ffffff;
+  --acc-text: #8fb8ff; /* 링크, 포커스 선, 선택 테두리 */
+  --ok: #4cc38a;
   --warn: #f0b429;
-  --bad: #ef5350;
-  --hover: #272b34;
+  --bad: #ff8a85;
 
   /* 글꼴 */
-  --font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-size: 14px;
+  --font-family: system-ui, "Segoe UI", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   --font-size-sm: 12px;
+  --font-size: 14px;
+  --font-size-lg: 16px; /* 묶음 제목 */
+  --font-size-xl: 20px; /* 화면 제목 */
+  --font-weight-bold: 600;
   --line-height: 1.5;
 
   /* 간격·모서리 */
-  --space-1: 2px;
+  --space-1: 4px;
   --space-2: 8px;
-  --space-3: 10px;
-  --space-4: 12px;
-  --radius: 6px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius: 4px;
   --radius-sm: 4px;
+  --radius-lg: 8px; /* 대화상자 */
+
+  /* 버튼·입력칸·목록 한 줄 높이 */
+  --control-height: 32px;
 
   /* 앱 창 껍데기 크기 */
-  --sidebar-width: 184px;
-  --statusbar-height: 28px;
-  --icon-width: 18px;
+  --sidebar-width: 160px;
+  --sidebar-width-min: 56px; /* 메뉴 접힘 */
+  --statusbar-height: 29px; /* 누르는 영역 28 + 위 선 1 */
+  --icon-width: 16px;
 }

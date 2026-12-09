@@ -1,0 +1,41 @@
+/** 16×16 칸에 그리는 선 모양. 메뉴 7개의 이름은 화면 id 와 같다. */
+const PATHS = {
+  home: "M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4",
+  projects: "M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z",
+  presets: "M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5",
+  generate: "M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5",
+  editor: "m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7",
+  export: "M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9",
+  settings:
+    "M12.5 8a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM9.75 8a1.75 1.75 0 1 1-3.5 0 1.75 1.75 0 0 1 3.5 0z" +
+    "M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  menu: "M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5",
+  up: "m3.5 10 4.5-4.5 4.5 4.5",
+  down: "M3.5 6 8 10.5 12.5 6",
+  plus: "M8 3v10M3 8h10",
+  close: "m4 4 8 8M12 4l-8 8",
+  warning: "M8 2.25 14.5 13.5h-13zM8 6.5v3M8 11.5h.01",
+  right: "m6 3 5 5-5 5",
+};
+
+export type IconName = keyof typeof PATHS;
+
+/** 장식용 선 아이콘(ui.md). 뜻은 곁의 글자나 버튼의 aria-label 로 알린다. */
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ flex: "none" }}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
