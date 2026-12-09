@@ -100,6 +100,30 @@
   background: var(--dim);
 }
 
+/* 행 바로 아래 모델·추론 강도 줄: 위 행과 한 묶음이라 구분선 없음 */
+.table .opts td {
+  height: auto;
+  padding-top: 0;
+  padding-bottom: var(--space-3);
+  border-top: 0;
+}
+
+.opts label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-4);
+  color: var(--dim);
+}
+
+.opts .input {
+  color: var(--text);
+}
+
+.opts .input:disabled {
+  opacity: 0.5;
+}
+
 /* 행 아래 펼침 칸: 설치 안내·로그인 안내·키 입력 */
 .table .more {
   height: auto;

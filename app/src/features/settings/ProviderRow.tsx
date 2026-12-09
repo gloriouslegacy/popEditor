@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import type { AppError, AuthMode, ProviderRowDto } from "../../ipc";
+import type { AppError, AuthMode, ProviderRowDto, settings } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
-import { clearError, getAiState, move, removeKey, saveKey, setAuth, unlockKeys } from "./aiStore";
+import { clearError, getAiState, move, removeKey, saveKey, setAuth, setModel, unlockKeys } from "./aiStore";
 import { statusKey } from "./ConnBadge";
 import { validateKey } from "./keyInput";
 import styles from "./Settings.module.css";
@@ -83,6 +83,7 @@ export function ProviderRow({ row, index, count, busy, locked }: Props) {
           <KeyCell row={row} busy={busy} locked={locked} expanded={form || ask} onToggle={toggleMore} buttonRef={keyButton} />
         </td>
       </tr>
+      <ModelRow row={row} busy={busy} />
       {(!row.installed || guide || form || ask) && (
         <tr>
           <td className={styles.more} colSpan={8}>
@@ -106,7 +107,59 @@ function MoveButton({ id, dir, disabled }: { id: string; dir: -1 | 1; disabled: 
   );
 }
 
-type KeyCellProps = { row: Row; busy: boolean; locked: boolean; expanded: boolean; onToggle: () => void; buttonRef: Ref<HTMLButtonElement> };
+/** 모델·추론 강도 줄. 바꾸면 바로 저장하고, 실패하면 aiStore 가 저장된 값으로 되돌린 뒤 오류는 표 위가 아니라 이 줄에 보인다. */
+function ModelRow({ row, busy }: { row: Row; busy: boolean }) {
+  const [failed, setFailed] = useState<AppError | null>(null);
+  const errId = `${useId()}-err`;
+  const { model, effort, models, efforts } = row.choice;
+  const save = async (m: string | null, e: settings.Effort | null) => {
+    setFailed(null);
+    if (await setModel(row.id, m, e)) return;
+    setFailed(getAiState().error);
+    clearError();
+  };
+  const common = { className: styles.input, "aria-describedby": failed ? errId : undefined } as const;
+  return (
+    <tr className={styles.opts}>
+      <td />
+      <td colSpan={7}>
+        <label>
+          {format("L_AI_MODEL")}
+          <select {...common} data-testid={`model_${row.id}`} value={model ?? ""} disabled={busy} onChange={(e) => void save(e.target.value || null, effort)}>
+            <option value="">{format("L_AI_MODEL_DEFAULT")}</option>
+            {models.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {format("L_AI_EFFORT")}
+          <select
+            {...common}
+            data-testid={`effort_${row.id}`}
+            value={effort ?? ""}
+            disabled={busy || efforts.length === 0}
+            onChange={(e) => void save(model, e.target.value as settings.Effort)}
+          >
+            {efforts.length === 0 && <option value="">{format("L_AI_EFFORT_UNSUPPORTED")}</option>}
+            {efforts.map((v) => (
+              <option key={v} value={v}>
+                {format(`L_AI_EFFORT_${v.toUpperCase()}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {failed && (
+          <p id={errId} className={styles.err} role="alert">
+            {formatError(failed)}
+          </p>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+type KeyCellProps ={ row: Row; busy: boolean; locked: boolean; expanded: boolean; onToggle: () => void; buttonRef: Ref<HTMLButtonElement> };
 
 /** API 키 칸: 지원 안 함 / 잠김 / 끝 4자리 / 없음 과 그 상태에서 할 수 있는 버튼 하나. */
 function KeyCell({ row, busy, locked, expanded, onToggle, buttonRef }: KeyCellProps) {

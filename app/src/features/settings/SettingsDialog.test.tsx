@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   saveKey: vi.fn(),
   removeKey: vi.fn(),
   unlockKeys: vi.fn(),
+  setModel: vi.fn(),
 }));
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -34,13 +35,22 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   keyLocked: false,
   unusableReason: null,
   dot: "green",
+  choice: { model: null, effort: null, models: [], efforts: [] },
   ...over,
 });
+
+// claude 카탈로그(모델 3개·강도 5단계), 저장값 Sonnet·높음.
+const CLAUDE_CHOICE: ProviderRowDto["choice"] = {
+  model: "claude-sonnet-5-5",
+  effort: "high",
+  models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+  efforts: ["low", "medium", "high", "xhigh", "max"],
+};
 
 // 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 점 빨강·회색·초록.
 const EXAMPLE: AiOverview = {
   rows: [
-    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red" }),
+    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red", choice: CLAUDE_CHOICE }),
     row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
     row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
@@ -75,8 +85,8 @@ async function open(overview: AiOverview | null, onClose = vi.fn()) {
 /** 표의 행 순서대로 제공자 이름(펼침 칸 행에는 이름이 없다). */
 const names = () => [...screen.getByTestId("provRows").querySelectorAll("b")].map((b) => b.textContent);
 const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
-/** 그 행 바로 아래 펼침 칸. */
-const moreOf = (name: string) => rowOf(name).nextElementSibling as HTMLElement;
+/** 그 행 아래 펼침 칸(바로 아래는 모델·추론 강도 줄). */
+const moreOf = (name: string) => rowOf(name).nextElementSibling?.nextElementSibling as HTMLElement;
 const patch = (id: string, over: Partial<ProviderRowDto>): AiOverview => ({
   ...EXAMPLE,
   rows: EXAMPLE.rows.map((r) => (r.id === id ? { ...r, ...over } : r)),
@@ -355,6 +365,66 @@ describe("SettingsDialog 조작", () => {
     reopen(true);
     expect(screen.getByTestId("settings")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("모델·강도 현재 값과 목록, 강도 미지원 행은 지원 안 함으로 비활성(T2.9)", async () => {
+    await open(EXAMPLE);
+    const opts = (id: string) => [...(screen.getByTestId(id) as HTMLSelectElement).options].map((o) => [o.value, o.text]);
+    expect(screen.getByTestId("model_claude")).toHaveValue("claude-sonnet-5-5");
+    expect(opts("model_claude")).toEqual([["", "CLI 기본값"], ...CLAUDE_CHOICE.models.map((m) => [m, m])]);
+    expect(screen.getByTestId("effort_claude")).toHaveValue("high");
+    expect(screen.getByTestId("effort_claude")).toBeEnabled();
+    expect(opts("effort_claude").map(([, t]) => t)).toEqual(["낮음", "보통", "높음", "매우 높음", "최대"]);
+    expect(screen.getByLabelText("모델", { selector: "[data-testid=model_claude]" })).toBeInTheDocument();
+    expect(screen.getByLabelText("추론 강도", { selector: "[data-testid=effort_claude]" })).toBeInTheDocument();
+
+    expect(screen.getByTestId("model_codex")).toHaveValue("");
+    expect(opts("model_codex")).toEqual([["", "CLI 기본값"]]);
+    expect(screen.getByTestId("effort_codex")).toBeDisabled();
+    expect(screen.getByTestId("effort_codex")).toHaveDisplayValue("지원 안 함");
+  });
+
+  it("모델·강도를 바꾸면 settings.setModel 로 둘 다 보내고 응답으로 갱신, 저장 중엔 비활성(T2.9)", async () => {
+    await open(EXAMPLE);
+    const saved = (over: Partial<ProviderRowDto["choice"]>) => patch("claude", { choice: { ...CLAUDE_CHOICE, ...over } });
+    let done!: (v: AiOverview) => void;
+    m.setModel.mockReturnValueOnce(new Promise((r) => (done = r)));
+    await userEvent.selectOptions(screen.getByTestId("model_claude"), "CLI 기본값");
+    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("claude", null, "high");
+    expect(screen.getByTestId("model_claude")).toBeDisabled();
+    expect(screen.getByTestId("effort_claude")).toBeDisabled();
+    await act(async () => done(saved({ model: null })));
+    expect(screen.getByTestId("model_claude")).toHaveValue("");
+
+    m.setModel.mockResolvedValueOnce(saved({ model: null, effort: "max" }));
+    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "최대");
+    expect(m.setModel).toHaveBeenLastCalledWith("claude", null, "max");
+    expect(screen.getByTestId("effort_claude")).toHaveValue("max");
+
+    m.setModel.mockResolvedValueOnce(saved({ model: "claude-opus-5-5", effort: "max" }));
+    await userEvent.selectOptions(screen.getByTestId("model_claude"), "claude-opus-5-5");
+    expect(m.setModel).toHaveBeenLastCalledWith("claude", "claude-opus-5-5", "max");
+    expect(screen.getByTestId("model_claude")).toHaveValue("claude-opus-5-5");
+    expect(m.setModel).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["E_SAVE", "E_FORMAT"])("모델·강도 저장 실패 %s → 저장된 값으로 원복, 오류는 그 행에만(T2.9)", async (code) => {
+    const { AppError } = await open(EXAMPLE);
+    m.setModel.mockRejectedValueOnce(new AppError(code, `settings_set_model ${code}`, { path: "settings.json", field: "effort", example: "low" }));
+    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "최대");
+    expect(m.setModel).toHaveBeenCalledWith("claude", "claude-sonnet-5-5", "max");
+    expect(screen.getByTestId("effort_claude")).toHaveValue("high");
+    expect(screen.getByTestId("model_claude")).toHaveValue("claude-sonnet-5-5");
+    const line = screen.getByTestId("effort_claude").closest("tr") as HTMLElement;
+    const alert = within(line).getByRole("alert");
+    expect(alert).toHaveTextContent(code);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByTestId("effort_claude")).toHaveAttribute("aria-describedby", alert.id);
+
+    m.setModel.mockResolvedValueOnce(patch("claude", { choice: { ...CLAUDE_CHOICE, effort: "low" } }));
+    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "낮음");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId("effort_claude")).toHaveValue("low");
   });
 
   it("닫기 버튼·Esc → onClose, open=false 면 그리지 않는다", async () => {

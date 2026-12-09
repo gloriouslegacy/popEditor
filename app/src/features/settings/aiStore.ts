@@ -89,6 +89,14 @@ export async function setAuth(id: string, mode: settings.AuthMode): Promise<void
   await run(() => settings.setAuth(id, mode), { ...ov, rows });
 }
 
+/** 모델(null = CLI 기본값)·강도를 함께 보낸다. 값 검사는 백엔드(E_FORMAT). 요청이 성공했을 때만 true. */
+export async function setModel(id: string, model: string | null, effort: settings.Effort | null): Promise<boolean> {
+  const ov = state.overview;
+  if (!ov) return false;
+  const rows = ov.rows.map((r) => (r.id === id ? { ...r, choice: { ...r.choice, model, effort } } : r));
+  return run(() => settings.setModel(id, model, effort), { ...ov, rows });
+}
+
 /**
  * 형식이 틀리면 ipc 를 부르지 않는다. 키는 이 호출 안에서만 쓰고 상태·error 에 남기지 않는다.
  * 저장 요청이 성공했을 때만 true(busy 로 무시·검증 실패·ipc 실패는 false).

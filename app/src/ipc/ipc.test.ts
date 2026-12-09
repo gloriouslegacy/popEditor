@@ -132,6 +132,7 @@ describe("settings", () => {
     ["setAuth", () => settings.setAuth("claude", "apiKey"), "settings_set_auth", { id: "claude", mode: "apiKey" }],
     ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
     ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
+    ["setModel", () => settings.setModel("claude", null, "high"), "settings_set_model", { provider: "claude", model: null, effort: "high" }],
   ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
     const result = { marker: cmd };
     invokeMock.mockResolvedValueOnce(result);

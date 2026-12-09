@@ -192,6 +192,7 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   keyLocked: false,
   unusableReason: null,
   dot: "green",
+  choice: { model: null, effort: null, models: [], efforts: [] },
   ...over,
 });
 
