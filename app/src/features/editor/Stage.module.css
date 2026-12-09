@@ -1,0 +1,82 @@
+/* 모양은 prototype/editor.html #stage·#selBox·#hovBox 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.stage {
+  position: relative;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.stage > svg {
+  display: block;
+}
+
+/* 요소마다 외접 상자 크기의 투명 버튼: 누르기·끌기·키보드 포커스 자리. */
+.hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: move;
+}
+
+.hit:focus-visible {
+  outline: 2px solid var(--acc-text);
+  outline-offset: 2px;
+}
+
+.selected,
+.hover,
+.warn {
+  position: absolute;
+  pointer-events: none;
+}
+
+.selected {
+  border: 2px solid var(--acc-text);
+  box-shadow:
+    0 0 0 1px var(--bg),
+    inset 0 0 0 1px var(--bg);
+}
+
+.hover {
+  border: 1px solid var(--acc-text);
+}
+
+/* 침범: 점선 + 글자(색만으로 알리지 않음). */
+.warn {
+  border: 2px dashed var(--warn);
+}
+
+/* 요소 내용을 가리지 않게 상자 바로 위(왼쪽 끝은 테두리 2px 에 맞춤). */
+.warnLabel {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  background: var(--bg);
+  color: var(--warn);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  max-width: 320px;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
