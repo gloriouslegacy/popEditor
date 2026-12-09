@@ -60,12 +60,12 @@ impl ProjectStore {
     }
 
     /// 생성·저장·이름 변경·삭제를 한 줄로 세운다(목록·열기는 잡지 않음 — 파일 쓰기는 rename 으로 원자적).
-    fn lock(&self) -> MutexGuard<'_, ()> {
+    pub(super) fn lock(&self) -> MutexGuard<'_, ()> {
         self.lock.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// `id` 는 [`is_valid_id`] 를 통과한 값.
-    fn path(&self, id: &str) -> PathBuf {
+    pub(super) fn path(&self, id: &str) -> PathBuf {
         self.dir.join(id)
     }
 
@@ -301,7 +301,7 @@ impl ProjectStore {
     }
 
     /// 형식 밖 id·폴더 없음·링크 = None. project.json 손상 = E_FILE_BROKEN(fault, ERROR).
-    fn existing_meta(&self, id: &str) -> Result<Option<ProjectMeta>, AppError> {
+    pub(super) fn existing_meta(&self, id: &str) -> Result<Option<ProjectMeta>, AppError> {
         if !is_valid_id(id) || !is_real_dir(&self.path(id)) {
             return Ok(None);
         }

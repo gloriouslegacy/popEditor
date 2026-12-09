@@ -51,9 +51,17 @@ pub(super) fn write_json(
         .map_err(|e| io_error("project write failed", &rel(id, file), &e))
 }
 
-/// 열기 → 일반 파일 확인 → `max + 1` 바이트까지만 읽음(크기 상한) → JSON → `migrate::read`(새 v·v 없음·타입 오류).
-/// 실패 = Err(사유).
+/// [`read_json`] → `migrate::read`(새 v·v 없음·타입 오류). 실패 = Err(사유).
 pub(super) fn read_file<T: Format>(path: &Path, max: u64) -> Result<T, String> {
+    let json = read_json(path, max)?;
+    // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 .v<n>.bak 보관 추가.
+    migrate::read::<T>(json)
+        .map(|loaded| loaded.value)
+        .map_err(|e| format!("format {e}"))
+}
+
+/// 열기 → 일반 파일 확인 → `max + 1` 바이트까지만 읽음(크기 상한) → JSON. 실패 = Err(사유).
+pub(super) fn read_json(path: &Path, max: u64) -> Result<serde_json::Value, String> {
     let io = |e: io::Error| format!("read kind={:?} {e}", e.kind());
     let file = File::open(path).map_err(io)?;
     if !file.metadata().map_err(io)?.is_file() {
@@ -64,11 +72,7 @@ pub(super) fn read_file<T: Format>(path: &Path, max: u64) -> Result<T, String> {
     if bytes.len() as u64 > max {
         return Err(format!("size over max={max}"));
     }
-    let json = serde_json::from_slice(&bytes).map_err(|e| format!("json {e}"))?;
-    // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 .v<n>.bak 보관 추가.
-    migrate::read::<T>(json)
-        .map(|loaded| loaded.value)
-        .map_err(|e| format!("format {e}"))
+    serde_json::from_slice(&bytes).map_err(|e| format!("json {e}"))
 }
 
 /// 링크는 따라가지 않고 링크 자체만 지운다(`remove_dir_all` 은 링크 안으로 들어가지 않음).
