@@ -128,6 +128,25 @@ describe("T5.4(화면) 이미지 미지원 → 텍스트 대체", () => {
   });
 });
 
+describe("결과 묶음 접근성·빈 화면", () => {
+  it("만들기 전에도 읽어 주는 줄이 있고 비었을 때는 시각적으로만 숨긴다", async () => {
+    await generate([variant("live A")]);
+    const live = within(result()).getByTestId("creating");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toBeEmptyDOMElement();
+    expect(live.className).toMatch(/vh/);
+  });
+
+  it("폰트 목록 전(layout 없음)에는 빈 화면 대신 결과 상태 줄을 보인다", async () => {
+    vi.mocked(fonts.list).mockReturnValue(new Promise(() => {}));
+    await generate([variant("대기 A"), variant("대기 B")]);
+    expect(screen.queryByTestId("result")).toBeNull();
+    const state = screen.getByTestId("state");
+    expect(state).toHaveTextContent("시안 2개를 만들었습니다.");
+    expect(state.parentElement!.className).not.toMatch(/vh/);
+  });
+});
+
 describe("카드 선택 → 프로젝트 생성 → 편집기", () => {
   it("고른 시안·첨부 정보·프롬프트·프리셋으로 create 한 번, 만든 뒤 editor 로", async () => {
     const vs = [variant("선택 A"), variant("선택 B", { templateId: "builtin-new-portrait", templateName: "신상품 세로" })];
