@@ -101,6 +101,11 @@ fn real_cli_bench() {
         };
         let class = class.split(':').next().unwrap_or_default();
         println!("bench round={round} secs={s:.1} designs={designs}/{COUNT} provider={provider} class={class}");
+        // 품질 확인용: POPEDITOR_BENCH_OUT(스크래치 폴더)이 있으면 회차마다 시안을 JSON 으로 남긴다.
+        if let (Ok(g), Ok(dir)) = (&result, std::env::var("POPEDITOR_BENCH_OUT")) {
+            let path = std::path::Path::new(&dir).join(format!("round{round}.json"));
+            std::fs::write(path, serde_json::to_vec_pretty(&g.designs).unwrap()).unwrap();
+        }
         // 시간 초과·한도 소진·실행 전 거부면 더 돌리지 않는다(계정 한도 보호).
         if stop {
             break;
