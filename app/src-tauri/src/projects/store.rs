@@ -19,8 +19,9 @@ const DESIGN_FILE: &str = "design.json";
 const ASSETS_DIR: &str = "assets";
 /// 프리셋 로고 위치 `<데이터>/presets/assets/`(design-format F3, popasset `preset` 영역과 같은 배치).
 const PRESETS_DIR: &str = "presets";
-/// 생성 중인 폴더 접두어. 목록은 id 형식이 아닌 이름을 무시하고, 시작 때 [`ProjectStore::clean_staging`] 이 지운다.
+/// 생성 중·삭제 중 폴더 접두어. 목록은 id 형식이 아닌 이름을 무시하고, 시작 때 [`ProjectStore::clean_staging`] 이 지운다.
 const STAGING_PREFIX: &str = ".new-";
+const TRASH_PREFIX: &str = ".del-";
 const ID_HEX_LEN: usize = 16;
 /// 이보다 큰 project.json 은 읽지 않고 손상 취급.
 const MAX_META_BYTES: u64 = 1 << 20;
@@ -35,7 +36,7 @@ pub(crate) struct ProjectStore {
 }
 
 /// 목록 한 줄. `meta` 가 None 이면 열 수 없음(broken — 삭제만).
-#[derive(Debug)]
+#[derive(Debug, Serialize)]
 pub(crate) struct ListItem {
     pub(crate) id: String,
     pub(crate) meta: Option<ProjectMeta>,
@@ -215,32 +216,35 @@ impl ProjectStore {
         Ok(Some(meta))
     }
 
-    /// 그 프로젝트 폴더만 지운다(broken 도). 지웠으면 true, 없거나 형식 밖 id 면 false. 실패 = E_SAVE.
+    /// 그 폴더만(broken 도) `.del-<id>` 로 rename(실패 = 그대로·E_SAVE) → 지움(실패 WARN, 시작 때 정리). 없거나 형식 밖 id = false.
     pub(crate) fn delete(&self, id: &str) -> Result<bool, AppError> {
         if !is_valid_id(id) {
             log::debug!(target: "projects", "delete ignored, id not in format id={id:?}");
             return Ok(false);
         }
         let _guard = self.lock();
-        match remove_path(&self.path(id)) {
-            Ok(()) => {
-                log::info!(target: "projects", "project deleted id={id}");
-                Ok(true)
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(e) => Err(io_error("project delete failed", &rel_dir(id), &e)),
+        let trash = self.dir.join(format!("{TRASH_PREFIX}{id}"));
+        match fs::rename(self.path(id), &trash) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(io_error("project delete failed", &rel_dir(id), &e)),
         }
+        if let Err(e) = remove_path(&trash) {
+            log::warn!(target: "projects", "trash cleanup failed, retried at next start dir={DIR}/{TRASH_PREFIX}{id} kind={:?} err={e}", e.kind());
+        }
+        log::info!(target: "projects", "project deleted id={id}");
+        Ok(true)
     }
 
-    /// 시작 때 1회: 끝나지 못한 생성의 `.new-*` 폴더를 지운다. 하나라도 못 지우면 E_SAVE(path `projects`).
+    /// 시작 때 1회: 끝나지 못한 생성·삭제의 `.new-*`·`.del-*` 를 지운다. 하나라도 못 지우면 E_SAVE(path `projects`).
     pub(crate) fn clean_staging(&self) -> Result<(), AppError> {
         let _guard = self.lock();
         let result = fs::read_dir(&self.dir).and_then(|entries| {
             let mut failed = Vec::new();
             for entry in entries {
                 let entry = entry?;
-                let name = entry.file_name();
-                if name.to_string_lossy().starts_with(STAGING_PREFIX) {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.starts_with(STAGING_PREFIX) || name.starts_with(TRASH_PREFIX) {
                     if let Err(e) = remove_path(&entry.path()) {
                         failed.push(format!("{name:?}: {e}"));
                     }

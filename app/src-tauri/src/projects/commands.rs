@@ -99,7 +99,7 @@ pub(crate) async fn projects_reapply(
 }
 
 /// 블로킹 스레드에서 실행하고 종단 한 줄: 성공은 `level`, 실패는 `e.level()`·원인 포함(baseline D6-1). 패닉 = E_IPC.
-async fn blocking<T, F>(
+pub(super) async fn blocking<T, F>(
     app: AppHandle,
     op: &'static str,
     level: Level,
@@ -326,12 +326,12 @@ fn now() -> String {
     chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 
-fn found<T>(v: &Option<T>) -> String {
+pub(super) fn found<T>(v: &Option<T>) -> String {
     format!("found={}", v.is_some())
 }
 
 /// 로그용 id 앞 6자.
-fn id6(id: &str) -> String {
+pub(super) fn id6(id: &str) -> String {
     id.chars().take(6).collect()
 }
 
