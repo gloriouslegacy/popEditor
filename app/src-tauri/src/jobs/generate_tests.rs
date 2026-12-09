@@ -150,7 +150,6 @@ fn template(id: &str) -> Template {
 /// 기본값: 자동 제공자·기본 10종 자동 배정·3안·첨부 없음.
 fn request(p: &Preset) -> Request<'_> {
     Request {
-        job: "job-test",
         preset: p,
         templates: builtins(),
         chosen: None,
@@ -479,7 +478,7 @@ fn partial_success_warns_once_per_dropped_design_without_raw_text() {
     let dropped: Vec<_> = lines.iter().filter(|l| l.2.contains("reason=")).collect();
     assert_eq!(dropped.len(), 1, "{lines:?}");
     assert_eq!((dropped[0].0, &*dropped[0].1), (log::Level::Warn, "jobs"));
-    let want = "job=\"job-test\" design=2 dropped reason=\"no usable elements\"";
+    let want = "design=2 dropped reason=\"no usable elements\"";
     assert_eq!(dropped[0].2, want);
 }
 

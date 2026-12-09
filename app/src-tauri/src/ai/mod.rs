@@ -6,7 +6,7 @@ mod discover;
 #[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed·취소 플래그는 F6 jobs 에서 사용
 mod exec;
 #[cfg(test)]
-mod fake_cli;
+pub(crate) mod fake_cli;
 pub(crate) mod keys;
 mod overview;
 mod provider;

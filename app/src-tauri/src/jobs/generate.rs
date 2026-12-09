@@ -39,8 +39,6 @@ pub(crate) struct Attached {
 
 /// 생성 요청. 프롬프트 글자 수·첨부 개수·tmp 키 검사는 명령 경계 몫이다.
 pub(crate) struct Request<'a> {
-    /// 로그 상관 ID(작업 ID).
-    pub job: &'a str,
     pub preset: &'a Preset,
     /// 자동 배정 후보(기본 + 내 템플릿).
     pub templates: Vec<Template>,
@@ -66,6 +64,9 @@ pub(crate) enum Progress {
     Retrying,
 }
 
+/// JobEvent `done` 의 시안 한 칸(화면 계약, camelCase).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Variant {
     pub design: Design,
     pub template_id: String,
@@ -110,7 +111,7 @@ pub(crate) fn generate(
     let plan = match prepare(&mut req, providers) {
         Ok(plan) => plan,
         Err(e) => {
-            log::log!(target: "jobs", e.level(), "job={:?} provider={:?} attempt=0 class=refused designs=0/{} {}", req.job, req.provider, req.count, e.for_log());
+            log::log!(target: "jobs", e.level(), "provider={:?} attempt=0 class=refused designs=0/{} {}", req.provider, req.count, e.for_log());
             return Err(Failure::Refused(e));
         }
     };
@@ -207,7 +208,7 @@ fn attempts(
     loop {
         let start = Instant::now();
         let log = |level: log::Level, class: &str, m: usize, rest: &dyn std::fmt::Display| {
-            log::log!(target: "jobs", level, "job={:?} provider={provider} attempt={attempt} class={class} ms={} designs={m}/{n} {rest}", req.job, start.elapsed().as_millis());
+            log::log!(target: "jobs", level, "provider={provider} attempt={attempt} class={class} ms={} designs={m}/{n} {rest}", start.elapsed().as_millis());
         };
         let wire = match once(req, plan, run, &log) {
             Ok(done) => return Ok(done),
@@ -242,7 +243,7 @@ fn once(req: &Request, plan: &Plan, run: &dyn Run, log: Log) -> Once {
             }
             Err(bad) => {
                 let head = &payload[..payload.floor_char_boundary(WIRE_LOG_MAX)];
-                log::debug!(target: "ai_wire", "job={:?} provider={provider} response={head:?}", req.job);
+                log::debug!(target: "ai_wire", "provider={provider} response={head:?}");
                 (bad, payload.len())
             }
         },

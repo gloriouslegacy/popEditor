@@ -1,15 +1,17 @@
 // ai 가짜 CLI(테스트 전용, s4-structure §4): 시나리오별 sh 본문과 호출 기록. Windows `.cmd` 판은 단계 7.
+use super::discover;
+use super::run::{run_with, RunError, RunInput};
 use crate::platform;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// 정해진 봉투를 stdout 에 쓰고 종료 0.
-pub(super) fn ok(stdout: &str) -> String {
+pub(crate) fn ok(stdout: &str) -> String {
     format!("printf '%s' {}", quote(stdout))
 }
 
 /// 문구 고정본을 stderr 에 쓰고 `code` 로 종료.
-pub(super) fn fail(code: i32, stderr: &str) -> String {
+pub(crate) fn fail(code: i32, stderr: &str) -> String {
     format!("printf '%s\\n' {} >&2\nexit {code}", quote(stderr))
 }
 
@@ -19,7 +21,7 @@ pub(super) fn slow(secs: u32) -> String {
 }
 
 /// 손자 `sleep 600` 을 띄워 pid 를 `pid_file` 에 쓰고(임시 이름 뒤 mv) 손자를 기다린다.
-pub(super) fn tree(pid_file: &Path) -> String {
+pub(crate) fn tree(pid_file: &Path) -> String {
     let f = quote(&pid_file.display().to_string());
     format!("sleep 600 &\necho $! > {f}.tmp\nmv {f}.tmp {f}\nwait")
 }
@@ -27,7 +29,7 @@ pub(super) fn tree(pid_file: &Path) -> String {
 /// 폴더 `popeditor-run-<pid>-<tag>` 에 가짜 CLI `name` 을 쓰고 폴더를 돌려준다. 모든 시나리오는 `action` 전에
 /// `argv.log`(인자 한 줄씩)·`env.log`(값이 있는 키 env 이름만, 값은 적지 않음)·`cwd.log`(작업 폴더 목록)·
 /// `stdin.log` 를 남긴다. sh 를 못 쓰는 OS 면 None(Windows 미수행, 단계 7 .cmd 판).
-pub(super) fn write(tag: &str, name: &str, action: &str) -> Option<PathBuf> {
+pub(crate) fn write(tag: &str, name: &str, action: &str) -> Option<PathBuf> {
     if !platform::fake_cli_supported() {
         return None;
     }
@@ -49,6 +51,14 @@ pub(super) fn write(tag: &str, name: &str, action: &str) -> Option<PathBuf> {
     // 짧은 틈을 기다린다(status.rs 와 같은 한계), 간헐 실패하면 exec 에 spawn 주입을 더한다.
     std::thread::sleep(Duration::from_millis(100));
     Some(dir)
+}
+
+/// `run::run` 과 같은 실행이되 폴더 `dir` 의 가짜 CLI 만 찾고 저장된 키는 없다(다른 모듈 테스트용, 실제 CLI·키링 안 씀).
+pub(crate) fn run_in(dir: &Path, input: &RunInput) -> Result<String, RunError> {
+    let dirs = [dir.to_path_buf()];
+    run_with(input, &|cmd| discover::find(cmd, None, &dirs), &|_| {
+        Ok(None)
+    })
 }
 
 /// 기록 파일 내용(없으면 빈 문자열).

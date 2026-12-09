@@ -80,11 +80,12 @@ pub(crate) fn templates_delete(
         .map(drop)
 }
 
+/// 자동 배정 후보 전부(jobs 용): 기본 10종 다음 내 템플릿(순서 없음). 손상 파일은 빠진다.
+pub(crate) fn candidates(store: &TemplateStore) -> Result<Vec<Template>, AppError> {
+    Ok(builtin::all().into_iter().chain(store.all()?).collect())
+}
+
 /// 템플릿 하나(jobs 용, 기본 포함). 형식 밖 id·없는 파일 = None, 손상 = E_FILE_BROKEN.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "jobs 생성 흐름이 호출할 crate 진입점")
-)]
 pub(crate) fn load(store: &TemplateStore, id: &str) -> Result<Option<Template>, AppError> {
     if builtin::is_builtin(id) {
         return Ok(builtin::all().into_iter().find(|t| t.id == id));

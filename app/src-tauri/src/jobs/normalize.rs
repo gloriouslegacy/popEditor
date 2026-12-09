@@ -38,7 +38,7 @@ pub(super) fn normalize(payload: &str, plan: &Plan, req: &Request) -> Normalized
     }
     // 사유는 core 오류의 고정 문구(개수·필드 이름)뿐이고 응답 원문은 없다.
     for (k, reason) in dropped {
-        log::warn!(target: "jobs", "job={:?} design={k} dropped reason={reason:?}", req.job);
+        log::warn!(target: "jobs", "design={k} dropped reason={reason:?}");
     }
     let f = fixes;
     let (d, c, r, t) = (f.dropped, f.clamped, f.recolored, f.truncated);

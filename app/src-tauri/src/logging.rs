@@ -1,5 +1,6 @@
 // logging: 로그 플러그인 설정·한 줄 형식·세션 ID(baseline D6). 모든 줄은 redact 를 거친다.
 
+use std::cell::RefCell;
 use std::hash::{BuildHasher, Hasher};
 
 use log::LevelFilter;
@@ -13,8 +14,32 @@ use crate::redact;
 const MAX_FILE_BYTES: u128 = 2 * 1024 * 1024;
 /// 회전된 지난 파일 보관 개수.
 const KEEP_FILES: usize = 5;
-/// 작업 ID 자리. AI·출력 작업(F5~)이 생기면 그 작업 ID 로 채운다.
+/// 작업 ID 자리. 작업 중인 스레드는 `job_scope` 로 그 작업 ID 를 채운다.
 const NO_JOB: &str = "-";
+
+thread_local! {
+    /// 이 스레드가 지금 맡은 작업 ID(줄의 `[j=]` 칸). 포맷터는 로그를 부른 스레드에서 돈다.
+    static JOB: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// 살아 있는 동안 이 스레드의 로그 줄 `[j=]` 칸을 작업 ID 로 채운다. 끝나면(패닉 포함) 이전 값으로 되돌린다.
+pub(crate) struct JobScope(Option<String>);
+
+/// `id` 는 앱이 만든 작업 ID 만(사용자 문자열 금지: 칸은 이스케이프 없이 찍힌다).
+pub(crate) fn job_scope(id: &str) -> JobScope {
+    JobScope(JOB.with(|j| j.replace(Some(id.to_owned()))))
+}
+
+impl Drop for JobScope {
+    fn drop(&mut self) {
+        JOB.with(|j| *j.borrow_mut() = self.0.take());
+    }
+}
+
+fn current_job() -> String {
+    JOB.with(|j| j.borrow().clone())
+        .unwrap_or_else(|| NO_JOB.to_owned())
+}
 
 /// 로그 플러그인. 위치는 OS 로그 폴더(`app_log_dir`, Windows 는 데이터 폴더 밖), 세션 ID 는 호출(실행)마다 새로 만든다.
 pub(crate) fn plugin<R: Runtime>() -> TauriPlugin<R> {
@@ -34,7 +59,7 @@ pub(crate) fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 &now,
                 record.level(),
                 &session,
-                NO_JOB,
+                &current_job(),
                 record.target(),
                 &message.to_string(),
             );
@@ -164,5 +189,18 @@ mod tests {
         assert_eq!(a.len(), 8);
         assert!(a.chars().all(|c| c.is_ascii_hexdigit()), "{a}");
         assert_ne!(a, new_session_id());
+    }
+
+    #[test]
+    fn job_scope_fills_and_restores_job_column() {
+        assert_eq!(current_job(), "-");
+        let outer = job_scope("0123456789abcdef");
+        {
+            let _inner = job_scope("fedcba9876543210");
+            assert_eq!(current_job(), "fedcba9876543210");
+        }
+        assert_eq!(current_job(), "0123456789abcdef");
+        drop(outer);
+        assert_eq!(current_job(), "-");
     }
 }

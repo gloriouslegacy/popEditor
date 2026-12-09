@@ -44,6 +44,8 @@ pub fn run() {
             fonts::fonts_list,
             fonts::fonts_upload,
             fonts::fonts_delete,
+            jobs::jobs_generate,
+            jobs::jobs_cancel,
             presets::presets_list,
             presets::presets_get,
             presets::presets_save,
@@ -86,6 +88,7 @@ pub fn run() {
             app.manage(templates::TemplateStore::new(&dir));
             app.manage(settings::SettingsStore::load(&dir));
             app.manage(ai::StatusCache::new());
+            app.manage(jobs::JobStore::new());
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
             let handle = app.handle().clone();
             // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다

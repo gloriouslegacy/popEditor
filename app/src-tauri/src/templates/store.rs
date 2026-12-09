@@ -55,7 +55,7 @@ impl TemplateStore {
     }
 
     /// 읽을 수 있는 내 템플릿 전부(순서 없음). 손상 파일은 빼고 WARN 한 줄. 폴더가 없으면 빈 목록.
-    fn all(&self) -> Result<Vec<Template>, AppError> {
+    pub(super) fn all(&self) -> Result<Vec<Template>, AppError> {
         let entries = match fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),

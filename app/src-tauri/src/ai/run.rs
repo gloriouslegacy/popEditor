@@ -143,7 +143,11 @@ pub(crate) fn run(input: &RunInput) -> Result<String, RunError> {
 }
 
 /// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다. 실패의 종단은 jobs 줄이라 실패는 DEBUG 추적(D6-1).
-fn run_with(input: &RunInput, locate: Locate, load_key: LoadKey) -> Result<String, RunError> {
+pub(super) fn run_with(
+    input: &RunInput,
+    locate: Locate,
+    load_key: LoadKey,
+) -> Result<String, RunError> {
     let start = Instant::now();
     let p = PROVIDERS.iter().find(|p| p.spec().id == input.provider);
     let result = match p {

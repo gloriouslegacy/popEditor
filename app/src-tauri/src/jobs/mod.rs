@@ -1,11 +1,61 @@
-// jobs: AI 작업 조율(spec F5·F6). select 제공자·pick 템플릿 배정·prompt 요청 문서·generate 생성 흐름.
-// 명령 jobs_generate·jobs_cancel·JobStore 가 붙기 전이라 앱 빌드에서는 아직 쓰는 곳이 없다.
-#![cfg_attr(not(test), expect(dead_code))]
-
+// jobs: AI 작업 조율(spec F5·F6). select 제공자·pick 템플릿 배정·prompt 요청 문서·generate 생성 흐름·
+// commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
+mod commands;
+mod events;
 mod generate;
 mod pick;
 mod prompt;
 mod select;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use crate::error::{AppError, ErrorCode};
+pub(crate) use commands::*; // jobs_generate·jobs_cancel(+ tauri 명령 매크로)
+
+type Slot = Option<(String, Arc<AtomicBool>)>;
+
+/// 진행 중 작업 자리(동시 1개, boot 가 manage): 작업 ID 와 취소 플래그. 락 안에서는 자리만 바꾼다.
+pub(crate) struct JobStore(Mutex<Slot>);
+
+impl JobStore {
+    pub(crate) fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Slot> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// 빈 자리면 `id` 를 올리고 취소 플래그를 준다. 작업이 이미 있으면 E_TOO_MANY(job 최대 1개).
+    fn begin(&self, id: &str) -> Result<Arc<AtomicBool>, AppError> {
+        let mut slot = self.lock();
+        if slot.is_some() {
+            let params = [("field", "job"), ("n", "1")];
+            return Err(AppError::new(ErrorCode::TooMany, &params));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        *slot = Some((id.to_owned(), Arc::clone(&cancel)));
+        Ok(cancel)
+    }
+
+    fn end(&self, id: &str) {
+        let mut slot = self.lock();
+        if slot.as_ref().is_some_and(|(j, _)| j == id) {
+            *slot = None;
+        }
+    }
+
+    /// 지금 작업이 `id` 면 취소 플래그를 세운다(exec 폴링이 프로세스 트리를 끝냄). 없거나 다른 작업이면 false.
+    fn cancel(&self, id: &str) -> bool {
+        let slot = self.lock();
+        let hit = slot.as_ref().filter(|(j, _)| j == id);
+        if let Some((_, cancel)) = hit {
+            cancel.store(true, Ordering::SeqCst);
+        }
+        hit.is_some()
+    }
+}
 
 /// 생성 실패 원인(spec F6 표 9종, `ai::run::Cause` 와 KeyRead 까지 맞춤). 재시도 버튼 판단(select)에 쓴다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
