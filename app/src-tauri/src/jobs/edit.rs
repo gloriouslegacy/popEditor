@@ -1,4 +1,4 @@
-// jobs edit: AI 대화 수정 흐름(spec F7, s5-structure 결정 4). 지정 제공자(자동 없음) → 그 제공자 설정 모델·강도 →
+// jobs edit: AI 대화 수정 흐름(spec F7, s5-structure 결정 4). 지정 제공자(자동 없음) → 요청 choice 또는 그 제공자 설정 모델·강도 →
 // edit_prompt → Run(첨부 파일 없음) → 형식 오류 1회 재요청(attempts, parse = parse_ops → apply_ops, 요소 0 개도 형식 오류)
 // → 결과 validate_design 실패 = Refused → summarize_diff. 종단: 시도마다 `jobs: edit …` 한 줄(D6-1).
 use std::collections::BTreeMap;
@@ -32,8 +32,10 @@ pub(crate) struct EditRequest<'a> {
     pub provider: &'a str,
     /// "API 키로 재시도"(그 요청만).
     pub auth_override: Option<AuthKind>,
-    /// 설정의 제공자별 모델·강도(편집기에 바꾸는 칸 없음, spec F7). 칸이 없는 제공자는 기본값.
+    /// 설정의 제공자별 모델·강도(spec F7). 칸이 없는 제공자는 기본값.
     pub choices: BTreeMap<String, ModelChoice>,
+    /// 요청 choice(이번 요청만, 경계에서 검사됨). 있으면 설정 대신 이 값. 설정은 바꾸지 않는다.
+    pub choice: Option<ModelChoice>,
     /// 작업 시드(새 요소 ID).
     pub seed: u64,
     pub cancel: Arc<AtomicBool>,
@@ -109,7 +111,7 @@ fn prepare(
     let resolved = providers.resolve(req.provider, req.auth_override);
     let provider = resolved.map_err(|r| r.app_error())?;
     let auth = req.auth_override.or(providers.auth.get(provider).copied());
-    let choice = (req.choices.get(provider).copied())
+    let choice = (req.choice.or_else(|| req.choices.get(provider).copied()))
         .unwrap_or_else(|| model::normalize(provider, None, None));
     let stdin = edit_prompt::build(&EditPromptInput {
         preset: req.preset,

@@ -16,6 +16,7 @@ fn edit_request() -> EditJobRequest {
         selected: Some(TITLE.to_owned()),
         provider: "claude".to_owned(),
         auth_override: None,
+        choice: None,
     }
 }
 
@@ -296,4 +297,93 @@ fn t7_6_edit_cancel_kills_tree_and_generate_is_refused_while_editing() {
     assert!(cancelled_at < Duration::from_secs(1), "{cancelled_at:?}");
     assert!(gone, "processes left {pids:?}");
     assert!(!store.cancel(&id), "slot freed after cancel");
+}
+
+fn pick(provider: &str, model: Option<&str>, effort: Option<&str>) -> Option<ChoiceRequest> {
+    Some(ChoiceRequest {
+        provider: provider.to_owned(),
+        model: model.map(str::to_owned),
+        effort: effort.map(str::to_owned),
+    })
+}
+
+/// F7 입력 줄(2026-12-10): 요청 choice 가 가짜 CLI argv 맨 앞에 붙고(실제 ai::run 경로), 다음 요청(choice 없음)은
+/// 설정값(opus·xhigh) 그대로 — 설정은 바뀌지 않는다. 요청 JSON 의 `choice` 는 생성과 같은 모양.
+#[test]
+fn edit_request_choice_reaches_cli_argv_for_that_request_only() {
+    let reply = fake_dir("edit-model").join("reply.json");
+    let action = format!("cat '{}'", reply.display());
+    let Some(dir) = write("edit-model", "claude", &action) else {
+        return;
+    };
+    let run = |input: &RunInput| {
+        let body = json!({ "structured_output": ops() });
+        std::fs::write(&reply, body.to_string()).unwrap();
+        run_in(&dir, input)
+    };
+    let settings = || {
+        let mut p = provider_inputs();
+        let opus = crate::ai::model::validate("claude", Some("claude-opus-5-5"), Some("xhigh"));
+        p.choices.insert("claude".to_owned(), opus.unwrap());
+        p
+    };
+    let store = JobStore::new();
+    let head = |req: &EditJobRequest| {
+        let events = go_edit(&store, req, settings(), &run);
+        let argv = std::fs::read_to_string(dir.join("argv.log")).unwrap_or_default();
+        let head: Vec<String> = argv.lines().take(5).map(str::to_owned).collect();
+        (kinds(&events).join(","), head)
+    };
+    let mut req = edit_request();
+    req.choice = pick("claude", Some("claude-haiku-5-5"), Some("max"));
+    let chosen = head(&req);
+    let plain = head(&edit_request());
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let want = |m: &str, e: &str| {
+        let argv = ["--model", m, "--effort", e, "-p"].map(String::from);
+        ("started,edited".to_owned(), argv.to_vec())
+    };
+    assert_eq!(chosen, want("claude-haiku-5-5", "max"));
+    assert_eq!(plain, want("claude-opus-5-5", "xhigh"));
+    let body = json!({ "projectId": "abcdef0123456789", "preset": preset(),
+        "design": serde_json::from_str::<Value>(NOTE).unwrap(), "message": "x", "provider": "claude",
+        "choice": { "provider": "claude", "model": null, "effort": "low" } });
+    let parsed: EditJobRequest = serde_json::from_str(&body.to_string()).unwrap();
+    let job = accept_edit(&store, &parsed).expect("accepted");
+    let low = crate::ai::model::validate("claude", None, Some("low")).unwrap();
+    assert_eq!(job.choice, Some(low));
+}
+
+/// F7·F4 규칙: 목록 밖 모델·지원 안 하는 강도·강도 지원 제공자의 빈 강도·provider 와 다른 choice.provider → E_FORMAT,
+/// 자리를 잡지 않는다(작업·CLI 없음 — 거부 뒤 같은 저장소에서 바로 받아들여짐).
+#[test]
+fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() {
+    let format = |field, example| {
+        AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
+    };
+    let rows = [
+        (
+            pick("claude", Some("gpt-9"), Some("low")),
+            format("model", "CLI 기본값"),
+        ),
+        (pick("claude", None, Some("ultra")), format("effort", "low")),
+        (pick("claude", None, None), format("effort", "low")),
+        (pick("codex", None, None), format("provider", "claude")),
+        (pick("nope", None, None), format("provider", "claude")),
+    ];
+    let store = JobStore::new();
+    for (choice, want) in rows {
+        let mut req = edit_request();
+        req.choice = choice;
+        assert_eq!(accept_edit(&store, &req).map(|j| j.slot.id), Err(want));
+    }
+    let mut req = edit_request();
+    req.provider = "codex".to_owned();
+    req.choice = pick("codex", None, Some("high"));
+    let got = accept_edit(&store, &req).map(|j| j.slot.id);
+    assert_eq!(got, Err(format("effort", "null")));
+    req.choice = pick("codex", None, None);
+    let job = accept_edit(&store, &req).expect("codex default accepted, no slot taken before");
+    let default = crate::ai::model::normalize("codex", None, None);
+    assert_eq!(job.choice, Some(default));
 }

@@ -17,6 +17,7 @@ use super::lifecycle::{
 };
 use super::select::Providers;
 use super::JobStore;
+use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::ImageExt;
 use crate::ai::{self, AuthKind};
 use crate::assets::TmpAssets;
@@ -61,6 +62,8 @@ pub(crate) struct EditJobRequest {
     provider: String,
     /// `"apiKey"` 만 허용(그 요청만).
     auth_override: Option<String>,
+    /// 모델·추론 강도(이번 요청만, provider 와 같은 제공자만). 없으면 그 제공자의 설정값.
+    choice: Option<ChoiceRequest>,
 }
 
 /// 경계 검사를 통과하고 자리를 잡은 수정 작업.
@@ -69,6 +72,7 @@ struct EditAccepted {
     /// 앞뒤 공백을 뺀 문장.
     message: String,
     auth_override: Option<AuthKind>,
+    choice: Option<ModelChoice>,
     preset: Preset,
     design: Design,
 }
@@ -168,6 +172,7 @@ fn run_edit(
             provider: &req.provider,
             auth_override: job.auth_override,
             choices: p.choices,
+            choice: job.choice,
             seed: *seed,
             cancel: Arc::clone(cancel),
         };
@@ -222,8 +227,8 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
 }
 
 /// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → projectId 형식 → 제공자 id(알려진 id 만, auto 없음) →
-/// authOverride → 프리셋·시안 바이트 상한·파싱·검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개).
-/// 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
+/// authOverride → choice(provider 와 같음, 그 카탈로그 = generate 와 같은 `model::validate`) → 프리셋·시안 바이트 상한·
+/// 파싱·검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개). 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
 fn accept_edit(store: &JobStore, req: &EditJobRequest) -> Result<EditAccepted, AppError> {
     let max = popeditor_core::limits::get().edit_message_max_chars;
     let message = text("message", &req.message, max)?;
@@ -234,6 +239,11 @@ fn accept_edit(store: &JobStore, req: &EditJobRequest) -> Result<EditAccepted, A
         return Err(format_error("provider", "claude"));
     }
     let auth_override = auth_override(req.auth_override.as_deref())?;
+    let choice = (req.choice.as_ref()).map(|c| match c.provider == req.provider {
+        true => model::validate(&c.provider, c.model.as_deref(), c.effort.as_deref()),
+        false => Err(format_error("provider", "claude")),
+    });
+    let choice = choice.transpose()?;
     let preset: Preset = parse("preset", "Preset", &req.preset)?;
     let design: Design = parse("design", "Design", &req.design)?;
     if let Some(bad) = validate_preset(&preset).first() {
@@ -253,6 +263,7 @@ fn accept_edit(store: &JobStore, req: &EditJobRequest) -> Result<EditAccepted, A
         slot: Slot::take(store, "edit")?,
         message: message.to_owned(),
         auth_override,
+        choice,
         preset,
         design,
     })

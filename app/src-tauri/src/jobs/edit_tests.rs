@@ -114,6 +114,7 @@ fn request<'a>(p: &'a Preset, d: &'a Design, message: &'a str) -> EditRequest<'a
         provider: "claude",
         auth_override: None,
         choices: BTreeMap::new(),
+        choice: None,
         seed: 0x1234_5678_9abc_def0,
         cancel: Arc::new(AtomicBool::new(false)),
     }
