@@ -23,4 +23,4 @@
 - 허용: `@tauri-apps/api`, `@tauri-apps/plugin-log`, `domain`
 - 금지: `react`, `features`, `shell`, `ui`, `canvas`, `shared/messages.ko.json`
 
-테스트: `npm test -- ipc` — `@tauri-apps/api/core` 모의(Channel 가짜 포함)로 명령·인자·헤더·구독 해제·크기 경계·null 반환·실패·로그 레벨 확인 (ipc.test.ts 488/500줄 — 더 늘면 묶음별로 나눔, projects.open 테스트 아직 없음)
+테스트: `npm test -- ipc` — `ipc.testkit.ts`(공용 모의, 각 테스트가 `./index` 보다 먼저 import) + `ipc.test.ts`(log·update·smoke·settings·assetUrl) · `ipc.files.test.ts`(fonts·presets·assets·크기 경계) · `ipc.projects.test.ts`(templates·projects·fonts.layout) · `ipc.jobs.test.ts`(Channel·구독 해제)
