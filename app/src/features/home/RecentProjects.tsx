@@ -4,6 +4,7 @@ import type { ProjectMeta } from "../../domain";
 import { formatDateTime } from "../../ui/format";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
+import { ProjectThumb, useThumbDeps } from "../projects";
 import styles from "./Home.module.css";
 
 const MAX = 3;
@@ -32,6 +33,7 @@ function useRecent() {
 /** 홈의 최근 프로젝트(명세 공통 "홈"·F10). 누르면 projects.open 으로 먼저 확인하고, 손상·없음이면 홈에 머물며 E_FILE_BROKEN. */
 export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
   const { items, error, reload } = useRecent();
+  const deps = useThumbDeps();
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   // 여는 중에 다른 화면으로 가면 늦은 응답으로 navigate·setState 하지 않는다.
@@ -91,8 +93,9 @@ export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
           {items.map((item) => (
             <li key={item.id}>
               <button type="button" className={styles.card} disabled={opening} onClick={() => open(item)} data-testid={`recent-${item.id}`}>
-                {/* shortcut: 목록 응답에 시안이 없어 썸네일은 회색 자리(프로젝트 화면과 같게), 목록이 시안(또는 썸네일)을 줄 때 canvas DesignView 로 */}
-                <span className={styles.thumb} />
+                <span className={styles.thumb} aria-hidden="true" data-testid="thumb">
+                  <ProjectThumb id={item.id} label={item.meta.name} deps={deps} />
+                </span>
                 <span className={styles.info}>
                   <b title={item.meta.name}>{item.meta.name}</b>
                   <small>{item.meta.preset.name}</small>

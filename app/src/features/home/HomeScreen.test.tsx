@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { projects, type ListItem, type Opened } from "../../ipc";
-import type { Preset, ProjectMeta } from "../../domain";
+import noted from "../../../shared/fixtures/design/v1/image-note.json";
+import { AppError, fonts, log, projects, type ListItem, type Opened } from "../../ipc";
+import type { Design, Preset, ProjectMeta } from "../../domain";
 import { HomeScreen } from "./index";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   projects: { list: vi.fn(), open: vi.fn() },
+  fonts: { list: vi.fn(), layout: vi.fn() },
+  log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
 const listMock = vi.mocked(projects.list);
@@ -30,6 +33,9 @@ const broken = (n: number): ListItem => ({ id: String(n).repeat(16), meta: null 
 beforeEach(() => {
   listMock.mockReset().mockResolvedValue([]);
   openMock.mockReset();
+  vi.mocked(log.error).mockClear();
+  vi.mocked(fonts.list).mockResolvedValue([]);
+  vi.mocked(fonts.layout).mockReset().mockImplementation(async (texts) => texts.map(() => ({ lines: [], contentHeight: 0, fallback: false })));
 });
 
 describe("HomeScreen", () => {
@@ -72,7 +78,8 @@ describe("T10.7 홈 최근 프로젝트", () => {
     expect(cards[0]).toHaveTextContent("프로젝트 1 프리셋");
     expect(cards[0]).toHaveTextContent("2026-12-08 10:01 수정");
     expect(screen.queryByText("열 수 없음")).not.toBeInTheDocument();
-    expect(openMock).not.toHaveBeenCalled();
+    // 썸네일만 보이는 3개를 차례로 연다. 손상은 열지 않는다.
+    await waitFor(() => expect(openMock.mock.calls).toEqual([1, 2, 3].map((n) => [item(n).id])));
   });
 
   it("보일 프로젝트가 0개(손상만)면 안내 한 줄", async () => {
@@ -121,5 +128,48 @@ describe("T10.7 홈 최근 프로젝트", () => {
     await userEvent.click(await screen.findByTestId(`recent-${item(2).id}`));
     expect(await screen.findByRole("alert")).toHaveTextContent("E_FILE_BROKEN: 프로젝트 2: 파일을 읽을 수 없습니다");
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("T10.8 홈 최근 썸네일", () => {
+  const thumb = async (n: number) => within(await screen.findByTestId(`recent-${item(n).id}`)).getByTestId("thumb");
+
+  it("최근 카드가 projects.open 결과를 DesignView 로 그리고, 카드 이름은 그대로", async () => {
+    listMock.mockResolvedValue([item(1)]);
+    openMock.mockResolvedValue({ meta: item(1).meta, design: noted as Design } as Opened);
+    renderHome();
+    const art = await within(await thumb(1)).findByRole("img", { hidden: true, name: "프로젝트 1" });
+    expect(art).toHaveAttribute("viewBox", "0 0 1080 1920");
+    expect(openMock).toHaveBeenCalledExactlyOnceWith(item(1).id);
+    expect(screen.getByTestId(`recent-${item(1).id}`)).toHaveAccessibleName(/^프로젝트 1/);
+  });
+
+  it.each([
+    ["열기 실패(손상)", () => openMock.mockRejectedValue(new AppError("E_FILE_BROKEN", "projects_open E_FILE_BROKEN"))],
+    ["사라진 프로젝트(null)", () => openMock.mockResolvedValue(null)],
+  ])("%s → 썸네일 없이 회색 자리, 홈 오류·화면 로그 없음, 누를 수 있음", async (_, arrange) => {
+    arrange();
+    listMock.mockResolvedValue([item(1)]);
+    renderHome();
+    await waitFor(() => expect(openMock).toHaveBeenCalledOnce());
+    await (openMock.mock.results[0].value as Promise<unknown>).catch(() => null);
+    expect(await thumb(1)).toBeEmptyDOMElement();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId(`recent-${item(1).id}`)).toBeEnabled();
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("화면을 떠난 뒤 온 응답은 그리지 않고 남은 카드는 열지 않는다", async () => {
+    let answer: (v: Opened) => void = () => {};
+    openMock.mockImplementationOnce(() => new Promise((ok) => (answer = ok)));
+    listMock.mockResolvedValue([item(1), item(2)]);
+    const { unmount } = render(<HomeScreen title="홈" navigate={vi.fn()} />);
+    await thumb(2);
+    await waitFor(() => expect(openMock).toHaveBeenCalledExactlyOnceWith(item(1).id));
+    unmount();
+    answer({ meta: item(1).meta, design: noted as Design } as Opened);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(openMock).toHaveBeenCalledOnce();
+    expect(fonts.layout).not.toHaveBeenCalled();
   });
 });

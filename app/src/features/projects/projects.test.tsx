@@ -87,6 +87,15 @@ describe("F10 썸네일", () => {
     expect(log.error).not.toHaveBeenCalled();
   });
 
+  it("앞 카드 열기가 실패해도 다음 카드가 차례대로 열려 그려진다", async () => {
+    openMock.mockRejectedValueOnce(new AppError("E_FILE_READ", "projects_open E_FILE_READ"));
+    listMock.mockResolvedValue([SALE, { id: B, meta: meta(B, "봄 세일") }]);
+    renderScreen();
+    await within(await thumb(B)).findByRole("img", { hidden: true, name: "봄 세일" });
+    expect(openMock.mock.calls).toEqual([[A], [B]]);
+    expect(await thumb(A)).toBeEmptyDOMElement();
+  });
+
   it("한 번에 하나씩 열고, 화면을 떠난 뒤 온 응답은 버리며 남은 카드는 열지 않는다", async () => {
     let answer: (v: Opened) => void = () => {};
     openMock.mockImplementationOnce(() => new Promise((ok) => (answer = ok)));
