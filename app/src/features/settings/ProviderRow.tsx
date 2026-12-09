@@ -19,7 +19,7 @@ const LOGIN: Record<Row["login"], string> = {
 const PLAN: Record<Row["plan"], string> = { free: "L_AI_PLAN_FREE", paid: "L_AI_PLAN_PAID", unknown: "L_AI_PLAN_UNKNOWN" };
 
 /** 안내 문구 키는 제공자 id 대문자(L_AI_GUIDE_INSTALL_CLAUDE 등). */
-const guideKey = (kind: "INSTALL" | "LOGIN", id: string) => `L_AI_GUIDE_${kind}_${id.toUpperCase()}`;
+const guideKey = (kind: "INSTALL" | "INSTALL_HELP" | "LOGIN", id: string) => `L_AI_GUIDE_${kind}_${id.toUpperCase()}`;
 
 /** locked: 저장한 키가 하나라도 잠겨 모든 행의 키 저장·삭제가 막힘. */
 type Props = { row: Row; index: number; count: number; busy: boolean; locked: boolean };
@@ -87,7 +87,12 @@ export function ProviderRow({ row, index, count, busy, locked }: Props) {
       {(!row.installed || guide || form || ask) && (
         <tr>
           <td className={styles.more} colSpan={8}>
-            {!row.installed && <p>{format(guideKey("INSTALL", row.id))}</p>}
+            {!row.installed && (
+              <div>
+                <p>{format(guideKey("INSTALL", row.id))}</p>
+                <p className={styles.sub}>{format(guideKey("INSTALL_HELP", row.id))}</p>
+              </div>
+            )}
             {guide && <p>{format(guideKey("LOGIN", row.id))}</p>}
             {form && <KeyForm row={row} busy={busy} onClose={closeMore} />}
             {ask && <KeyDelete row={row} busy={busy} onClose={closeMore} />}

@@ -122,6 +122,8 @@ describe("SettingsDialog 표시", () => {
     expect(agy.getByText("무료")).toBeInTheDocument();
     expect(agy.getByText("텍스트로 대체")).toBeInTheDocument();
     expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_CLAUDE"))).not.toBeInTheDocument();
+    expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_HELP_CLAUDE"))).not.toBeInTheDocument();
+    expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_HELP_AGY"))).not.toBeInTheDocument();
 
     expect(screen.getByTestId("dot_claude").className).toMatch(/red/);
     expect(screen.getByTestId("dot_codex").className).toMatch(/gray/);
@@ -130,7 +132,14 @@ describe("SettingsDialog 표시", () => {
 
   it("셋 다 미설치 → 각 행에 설치 안내(T2.5)", async () => {
     await open(NONE_INSTALLED);
-    for (const id of ["CLAUDE", "CODEX", "AGY"]) expect(screen.getByText(format(`L_AI_GUIDE_INSTALL_${id}`))).toBeInTheDocument();
+    for (const id of ["CLAUDE", "CODEX", "AGY"]) {
+      // 설치 명령 줄 바로 다음 줄이 제공사 AI 질문·검색 유도
+      const install = screen.getByText(format(`L_AI_GUIDE_INSTALL_${id}`));
+      expect(install.nextElementSibling).toHaveTextContent(format(`L_AI_GUIDE_INSTALL_HELP_${id}`));
+    }
+    expect(screen.getByText(format("L_AI_GUIDE_INSTALL_HELP_AGY"))).toHaveTextContent(
+      "설치가 잘 안 되면 Gemini에게 'Antigravity CLI 설치 방법'을 물어보거나 검색해 보세요.",
+    );
     // 행마다 점 옆 상태 글자와 설치 칸
     expect(screen.getAllByText("미설치")).toHaveLength(6);
   });
