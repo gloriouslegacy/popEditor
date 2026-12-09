@@ -5,6 +5,8 @@ import { ProviderRow } from "./ProviderRow";
 import styles from "./Settings.module.css";
 
 const COLS = ["L_AI_COL_ORDER", "L_AI_COL_PROVIDER", "L_AI_COL_INSTALL", "L_AI_COL_LOGIN", "L_AI_COL_PLAN", "L_AI_COL_IMAGE", "L_AI_COL_AUTH"];
+/** 표 아래 안내, 한 줄에 한 문장. */
+const HINTS = ["L_AI_HINT_PICK", "L_AI_HINT_AUTO", "L_AI_HINT_FAIL"];
 
 /** AI 제공자 설정 모달(F2). 상태는 aiStore(백엔드 AiOverview)를 표시만 한다. 닫기 버튼·Esc 로 onClose. */
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -58,7 +60,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             {format("L_AI_LOGIN_CHECKING")}
           </p>
         )}
-        <p className={styles.hint}>{format("L_AI_HINT_AUTO")}</p>
+        <div className={styles.hint}>
+          {HINTS.map((h) => (
+            <div key={h}>{format(h)}</div>
+          ))}
+        </div>
         <div className={styles.foot}>
           <button type="button" data-testid="recheck" className={styles.btn} disabled={busy} onClick={() => void recheck()}>
             {format("L_AI_RECHECK")}
