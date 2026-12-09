@@ -3496,6 +3496,7 @@ dependencies = [
  "gtk",
  "hayro",
  "imagesize",
+ "libc",
  "log",
  "popeditor-core",
  "popeditor-render",

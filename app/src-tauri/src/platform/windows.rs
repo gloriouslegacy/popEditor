@@ -85,6 +85,48 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     child.wait().map(drop)
 }
 
+/// 새 Job Object 에 프로세스 메모리 상한을 걸고 자기 자신을 넣는다. 핸들을 닫아도 들어 있는 프로세스가 있는 동안
+/// 상한은 남는다(KILL_ON_JOB_CLOSE 없음).
+pub(super) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    // SAFETY: 보안 속성·이름 없음(null)으로 이름 없는 Job 을 만든다.
+    let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+    if job.is_null() {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: 정수·정수 구조체로만 된 C 구조체라 0 으로 채운 값이 유효하다.
+    let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    info.ProcessMemoryLimit = bytes;
+    let size = std::mem::size_of_val(&info) as u32;
+    // SAFETY: `job` 은 위에서 연 유효한 핸들, `info` 는 호출 동안 살아 있고 크기를 함께 넘긴다.
+    // GetCurrentProcess 는 닫을 필요 없는 의사 핸들이다.
+    let set = unsafe {
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            std::ptr::from_ref(&info).cast(),
+            size,
+        ) != 0
+            && AssignProcessToJobObject(job, GetCurrentProcess()) != 0
+    };
+    let err = std::io::Error::last_os_error();
+    // SAFETY: `job` 은 위에서 연 핸들이고 여기서 한 번만 닫는다.
+    unsafe { CloseHandle(job) };
+    if set {
+        Ok(())
+    } else {
+        Err(err)
+    }
+}
+
 #[cfg(test)]
 pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &str) -> PathBuf {
     let path = dir.join(format!("{name}.cmd"));

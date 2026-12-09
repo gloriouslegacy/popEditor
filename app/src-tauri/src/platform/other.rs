@@ -69,6 +69,27 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     child.wait().map(drop)
 }
 
+pub(super) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
+    let mut lim = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `lim` 은 이 함수의 지역 값이고 getrlimit 은 그 포인터에만 쓴다.
+    if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut lim) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let cap = (bytes as libc::rlim_t).min(lim.rlim_max);
+    let lim = libc::rlimit {
+        rlim_cur: cap,
+        rlim_max: cap,
+    };
+    // SAFETY: `lim` 은 살아 있는 지역 값이고 setrlimit 은 읽기만 한다.
+    if unsafe { libc::setrlimit(libc::RLIMIT_AS, &lim) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// 테스트용 자격 증명 대역(프로세스 메모리 맵). `cargo test` 가 개발자의 실제 키링을 건드리지 않게 한다.
 #[cfg(test)]
 pub(super) mod cred {

@@ -38,9 +38,13 @@ tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 
-# platform::fatal_dialog 의 MessageBoxW(Windows 전용, 가벼운 FFI 바인딩).
+# platform::fatal_dialog 의 MessageBoxW·limit_own_memory 의 Job Object(Windows 전용, 가벼운 FFI 바인딩).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+# platform::limit_own_memory 의 setrlimit(Unix, MIT OR Apache-2.0 — tauri 경유로 이미 잠금 파일에 있음).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 # platform 자격 증명의 시스템 키링(Secret Service, MIT OR Apache-2.0). crypto-rust = 전송 암호화(Dh)용 순수 Rust.
 [target.'cfg(target_os = "linux")'.dependencies]

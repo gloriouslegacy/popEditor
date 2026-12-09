@@ -7,7 +7,9 @@ use crate::assets::tests::{code, sample_pdf};
 const ROLE: &str = "POPEDITOR_TEST_PDF_CHILD";
 const ROLE_ARGS: [&str; 3] = ["--ignored", "--exact", "assets::pdf::tests::child_role"];
 
-/// 테스트 자식: `role` 이 draw = 실제 그리기(`pdf_child::serve`), crash = abort, hang = 멈춤.
+/// 테스트 자식: `role` 이 draw = 상한을 건 실제 그리기(`guard` + `serve`), crash = abort, hang = 멈춤,
+/// self-exit = 300ms 타이머만 걸고 멈춤, mem = 상한을 걸고 그보다 크게 할당, nap = 입력을 읽지 않고 3초 뒤 끝,
+/// env = 남아 있는 AI 키 env 개수를 종료 코드로.
 fn role_command(role: &str) -> io::Result<Command> {
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.args(ROLE_ARGS).env(ROLE, role);
@@ -29,14 +31,88 @@ pub(super) fn child_stdout(out: Vec<u8>) -> Vec<u8> {
 #[test]
 #[ignore = "pdf 테스트가 자식으로만 실행한다(혼자 돌리면 아무것도 안 함)"]
 fn child_role() {
+    let hang = || loop {
+        thread::sleep(Duration::from_secs(60));
+    };
+    let guard = |after| pdf_child::guard(after).expect("child guard");
     match std::env::var(ROLE).as_deref() {
-        Ok("draw") => std::process::exit(pdf_child::serve(io::stdin().lock(), io::stdout().lock())),
+        Ok("draw") => {
+            guard(Duration::from_secs(25));
+            std::process::exit(pdf_child::serve(io::stdin().lock(), io::stdout().lock()))
+        }
         Ok("crash") => std::process::abort(),
-        Ok("hang") => loop {
-            thread::sleep(Duration::from_secs(60));
-        },
+        Ok("hang") => hang(),
+        Ok("self-exit") => {
+            guard(Duration::from_millis(300));
+            hang()
+        }
+        Ok("mem") => {
+            guard(Duration::from_secs(25));
+            let big = vec![0u8; pdf_child::MAX_MEMORY + pdf_child::MAX_MEMORY / 2];
+            std::hint::black_box(&big);
+            std::process::exit(0)
+        }
+        Ok("nap") => {
+            thread::sleep(Duration::from_secs(3));
+            std::process::exit(0)
+        }
+        Ok("env") => {
+            let left = AI_KEY_ENVS.iter().filter(|k| std::env::var_os(k).is_some());
+            std::process::exit(left.count() as i32)
+        }
         _ => {}
     }
+}
+
+fn run(cmd: io::Result<Command>, timeout: Duration) -> Result<(ExitStatus, Vec<u8>), String> {
+    let pdf = sample_pdf(10, 10);
+    run_child(cmd.unwrap(), &pdf, timeout, platform::kill_tree)
+}
+
+#[test]
+fn child_exits_by_itself_after_its_own_timer() {
+    let started = Instant::now();
+    let (status, _) = run(role_command("self-exit"), Duration::from_secs(10)).unwrap();
+    let took = started.elapsed();
+    let code = status.code();
+    assert!(code.is_some_and(|c| c != 0 && c != EXIT_BROKEN), "{status}");
+    assert!(took < Duration::from_secs(5), "took={took:?}");
+}
+
+#[test]
+fn child_over_memory_limit_dies_alone_and_is_reference_only() {
+    let (status, _) = run(role_command("mem"), CHILD_TIMEOUT).unwrap();
+    assert!(!status.success(), "{status}");
+    let mem = role_command("mem");
+    let r = first_page_with("m.pdf", &sample_pdf(10, 10), mem, CHILD_TIMEOUT);
+    assert!(r.unwrap().is_none());
+}
+
+#[test]
+fn ai_key_envs_are_not_passed_to_child() {
+    let with_key = || {
+        let mut cmd = role_command("env").unwrap();
+        cmd.env("OPENAI_API_KEY", "sk-test-not-real");
+        cmd
+    };
+    let (status, _) = run(Ok(with_key()), CHILD_TIMEOUT).unwrap();
+    assert_eq!(status.code(), Some(1), "control: the role sees a key");
+    let mut cmd = with_key();
+    remove_ai_keys(&mut cmd);
+    let (status, _) = run(Ok(cmd), CHILD_TIMEOUT).unwrap();
+    assert_eq!(status.code(), Some(0));
+}
+
+#[test]
+fn failed_kill_does_not_wait_for_pipe_threads() {
+    let started = Instant::now();
+    let refuse = |_: &mut Child| Err(io::Error::other("kill refused (test)"));
+    let input = vec![b' '; 4 << 20];
+    let cmd = role_command("nap").unwrap();
+    let why = run_child(cmd, &input, Duration::from_millis(300), refuse).unwrap_err();
+    assert!(why.contains("kill=Err"), "{why}");
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(2), "took={took:?}");
 }
 
 #[test]

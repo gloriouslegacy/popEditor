@@ -18,6 +18,13 @@ const PNG_SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// 자식 그리기 시간 상한(R6 메인 결정).
 const CHILD_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(20);
+/// 자식에게 넘기지 않는 AI 키 env. `ai/exec.rs` 의 `KNOWN_KEY_ENVS` 복제(assets 는 ai 를 참조하지 않는다 — 바뀌면 함께).
+const AI_KEY_ENVS: [&str; 4] = [
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+];
 
 /// PDF·.ai 각 50MB(명세 F5).
 pub(super) struct Pdfs;
@@ -59,7 +66,7 @@ fn first_page_with(
     }
     let started = Instant::now();
     let ran = cmd.map_err(|e| format!("child command {e}"));
-    let drawn = match ran.and_then(|cmd| run_child(cmd, bytes, timeout)) {
+    let drawn = match ran.and_then(|cmd| run_child(cmd, bytes, timeout, platform::kill_tree)) {
         Ok((status, _)) if status.code() == Some(EXIT_BROKEN) => {
             return Err(broken(name).with_cause("pdf unreadable or has no pages"));
         }
@@ -89,13 +96,20 @@ fn first_page_with(
     }
 }
 
-/// 자기 실행 파일을 숨은 그리기 모드로. AppImage 안 라이브러리 경로가 필요한 자기 자신이라 환경을 그대로 넘긴다
-/// (`prepare_child` 는 이미 넣은 변수를 건드리지 않는다).
+/// 자기 실행 파일을 숨은 그리기 모드로. AppImage 안 라이브러리 경로가 필요한 자기 자신이라 환경을 넘기되
+/// (`prepare_child` 는 이미 넣은 변수를 건드리지 않는다) AI 키 env 는 뺀다.
 #[cfg(not(test))]
 fn child_command() -> io::Result<Command> {
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.arg(pdf_child::MODE_ARG).envs(std::env::vars_os());
+    remove_ai_keys(&mut cmd);
     Ok(cmd)
+}
+
+fn remove_ai_keys(cmd: &mut Command) {
+    for name in AI_KEY_ENVS {
+        cmd.env_remove(name);
+    }
 }
 
 #[cfg(not(test))]
@@ -107,42 +121,47 @@ fn child_stdout(out: Vec<u8>) -> Vec<u8> {
 use tests::{child_command, child_stdout};
 
 /// `cmd` 를 자식으로 띄워 `input` 을 stdin 에 쓰고 stdout 을 상한까지 읽는다(stderr 는 버림).
-/// 시간 초과·대기 실패면 트리를 끊고, 출력 상한 초과·쓰기 실패와 함께 Err(이유).
+/// 시간 초과·대기 실패면 `kill`(트리 끊기)하고, 출력 상한 초과·쓰기 실패와 함께 Err(이유).
 fn run_child(
     mut cmd: Command,
     input: &[u8],
     timeout: Duration,
+    kill: fn(&mut Child) -> io::Result<()>,
 ) -> Result<(ExitStatus, Vec<u8>), String> {
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     platform::prepare_child(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("child spawn {e}"))?;
-    let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
-    thread::scope(|s| {
-        // 쓰기를 마치면 stdin 이 닫혀 자식이 끝을 안다. 자식이 먼저 죽으면 쓰기가 실패한다.
-        let writer = s.spawn(move || stdin.map_or(Ok(()), |mut w| w.write_all(input)));
-        // 상한에서 멈추면 stdout 이 닫혀 자식의 쓰기가 실패하고 자식이 끝난다.
-        let reader = s.spawn(move || {
-            let mut out = Vec::new();
-            let read = stdout.map(|r| r.take(MAX_PNG_BYTES as u64 + 1).read_to_end(&mut out));
-            read.transpose().map(|_| out)
-        });
-        let status = wait_or_kill(&mut child, timeout)?;
-        let panicked = |_| "child pipe thread panicked".to_owned();
-        let wrote = writer.join().map_err(panicked)?;
-        let out = reader.join().map_err(panicked)?;
-        let out = out.map_err(|e| format!("child stdout read {e}, {status}"))?;
-        wrote.map_err(|e| format!("child stdin write {e}, {status}"))?;
-        if out.len() > MAX_PNG_BYTES {
-            return Err(format!("child output over {MAX_PNG_BYTES} bytes, {status}"));
-        }
-        Ok((status, out))
-    })
+    let (stdin, stdout, input) = (child.stdin.take(), child.stdout.take(), input.to_vec());
+    // 파이프 스레드는 scope 로 묶지 않는다: 대기가 실패하면(kill 실패 포함) 합류하지 않고 떼어 두고, 파이프는
+    // 자식이 끝날 때(늦어도 자식 자체 타이머) 닫혀 스레드도 끝난다.
+    // 쓰기를 마치면 stdin 이 닫혀 자식이 끝을 안다. 자식이 먼저 죽으면 쓰기가 실패한다.
+    let writer = thread::spawn(move || stdin.map_or(Ok(()), |mut w| w.write_all(&input)));
+    // 상한에서 멈추면 stdout 이 닫혀 자식의 쓰기가 실패하고 자식이 끝난다.
+    let reader = thread::spawn(move || {
+        let mut out = Vec::new();
+        let read = stdout.map(|r| r.take(MAX_PNG_BYTES as u64 + 1).read_to_end(&mut out));
+        read.transpose().map(|_| out)
+    });
+    let status = wait_or_kill(&mut child, timeout, kill)?;
+    let panicked = |_| "child pipe thread panicked".to_owned();
+    let wrote = writer.join().map_err(panicked)?;
+    let out = reader.join().map_err(panicked)?;
+    let out = out.map_err(|e| format!("child stdout read {e}, {status}"))?;
+    wrote.map_err(|e| format!("child stdin write {e}, {status}"))?;
+    if out.len() > MAX_PNG_BYTES {
+        return Err(format!("child output over {MAX_PNG_BYTES} bytes, {status}"));
+    }
+    Ok((status, out))
 }
 
 /// 자식이 끝나길 `timeout` 까지 기다린다. 넘거나 대기에 실패하면 프로세스 트리를 끊고 Err(이유).
-fn wait_or_kill(child: &mut Child, timeout: Duration) -> Result<ExitStatus, String> {
+fn wait_or_kill(
+    child: &mut Child,
+    timeout: Duration,
+    kill: fn(&mut Child) -> io::Result<()>,
+) -> Result<ExitStatus, String> {
     let started = Instant::now();
     let why = loop {
         match child.try_wait() {
@@ -152,7 +171,7 @@ fn wait_or_kill(child: &mut Child, timeout: Duration) -> Result<ExitStatus, Stri
             Err(e) => break format!("child wait {e}"),
         }
     };
-    let killed = platform::kill_tree(child);
+    let killed = kill(child);
     Err(format!("{why}, kill={killed:?}"))
 }
 

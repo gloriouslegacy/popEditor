@@ -3,6 +3,8 @@
 // 쓰지 않는다. 결과는 종료 코드로만: 0 = PNG · EXIT_BROKEN = 못 읽음(E_FILE_BROKEN) · 그 밖 = 참고만.
 
 use std::io::{self, Read, Write};
+use std::thread;
+use std::time::Duration;
 
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
@@ -10,6 +12,7 @@ use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
 
 use super::MIB;
+use crate::platform;
 
 /// 앱이 자식에게 주는 유일한 인자.
 pub(super) const MODE_ARG: &str = "--popeditor-pdf-draw";
@@ -25,12 +28,29 @@ pub(super) const MAX_PNG_BYTES: usize = 4096 * 4096 * 4 + MIB;
 pub(super) const EXIT_BROKEN: i32 = 65;
 const EXIT_NOT_DRAWN: i32 = 66;
 const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
+/// 자식 스스로의 수명 상한(메인 결정): 부모의 20초 kill 보다 길게, 부모가 먼저 죽어도 고아로 남지 않게.
+const SELF_TIMEOUT: Duration = Duration::from_secs(25);
+/// 자식 메모리 상한(메인 결정). 넘으면 할당 실패로 자식만 죽고 부모는 참고만.
+// shortcut: limits.json 에 자식 메모리 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
+pub(super) const MAX_MEMORY: usize = 2048 * MIB;
 
 /// 인자가 정확히 `MODE_ARG` 하나면 그리기 모드로 돌고 종료 코드를, 아니면 None(보통 앱 시작).
 pub fn child_main() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
     let child = args.next()? == MODE_ARG && args.next().is_none();
-    child.then(|| serve(io::stdin().lock(), io::stdout().lock()))
+    child.then(|| match guard(SELF_TIMEOUT) {
+        Ok(()) => serve(io::stdin().lock(), io::stdout().lock()),
+        Err(_) => EXIT_NOT_DRAWN,
+    })
+}
+
+/// 자기 자신에게 상한을 건다: `after` 뒤 스스로 끝나는 타이머 + 메모리 `MAX_MEMORY`. 못 걸면 Err(그리지 않음).
+pub(super) fn guard(after: Duration) -> io::Result<()> {
+    thread::Builder::new().spawn(move || {
+        thread::sleep(after);
+        std::process::exit(EXIT_NOT_DRAWN)
+    })?;
+    platform::limit_own_memory(MAX_MEMORY)
 }
 
 /// 입력 상한을 다시 검사하고 첫 페이지를 그려 PNG 를 `out` 에 쓴다. 종료 코드를 돌려준다(실패면 `out` 에 쓰지 않음).

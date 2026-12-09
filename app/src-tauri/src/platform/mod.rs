@@ -57,6 +57,12 @@ pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     imp::kill_tree(child)
 }
 
+/// 이 프로세스의 메모리를 `bytes` 로 제한한다(되돌릴 수 없음). 넘는 할당은 실패해 이 프로세스만 죽는다.
+/// Unix 는 주소 공간 상한(RLIMIT_AS soft·hard, 이미 더 낮으면 그대로), Windows 는 Job Object 의 프로세스 메모리 상한.
+pub(crate) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
+    imp::limit_own_memory(bytes)
+}
+
 // 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), Linux 는 시스템 키링 기본 컬렉션(저장만
 // 잠금 해제 창을 최대 30초 기다림, 읽기·삭제는 잠겨 있으면 창 없이 실패), 그 밖은 Unsupported.
 // `target` 은 `popeditor` 로 시작해야 한다(다른 앱 항목을 덮거나 지우지 못하게). 예: `popeditor:claude`.
