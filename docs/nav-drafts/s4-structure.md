@@ -38,7 +38,7 @@ structure.md 의 templates·assets·jobs·projects·canvas 를 그대로 쓴다.
 | core `refit.rs` | 균일 맞춤(작은 비율·가운데·글자 크기 비례) | F10 재적용 규칙 |
 | core `ai_wire.rs` | 와이어 타입(평평한 요소: kind·role·x..·text·attachment·logo)·`extract_json`(코드펜스·잡음 허용, 1MiB 상한)·`parse_wire` | AI 응답 모양 |
 | core `from_ai.rs` | 와이어 → Design: clamp·기본색·첨부 번호 → 자산 키·ID(난수 인자)·0요소 시안 실패 | 정규화 정책 |
-| core `brand.rs` | role 별 브랜드 폰트·로고 고정 위치에 첫 로고 배치(안전 여백 안, 짧은 변 15% [제안]) | 브랜드 킷 반영 규칙 |
+| core `brand.rs` | role 별 브랜드 폰트·로고 고정 위치에 첫 로고 배치(안전 여백 안, 폭 = 짧은 변 25%·높이 = 폭의 0.35배, 2026-12-09 사용자 확정) | 브랜드 킷 반영 규칙 |
 | core `conform.rs` | 템플릿 구성 검사: 텍스트 role·로고 슬롯이 템플릿과 같아야 함, 남는 요소 버림, 첨부 없는 이미지 슬롯 삭제 / 같은 템플릿 두 안의 "배치 다름 5%" 판정 | F4·F5 구성·다양성 규칙 |
 | `app/shared/ai/generate.schema.json` | 와이어 JSON Schema(손으로 씀, claude `--json-schema`·codex `--output-schema` 공용) | AI 응답 모양 |
 | ai `provider.rs` | + `RunRequest`·`RunErrorKind`(8원인 중 CLI 쪽 6개)·트레이트 `run_args`·`extract_payload`·`classify` | 실행 계약 |
