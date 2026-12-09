@@ -109,6 +109,10 @@ impl Normalizer<'_> {
         let l = design_limits();
         let text: String = t.text.chars().take(l.text_max_chars).collect();
         self.fixes.truncated += usize::from(text.len() < t.text.len());
+        // 배수라 반올림하지 않는다. 없거나 숫자가 아니면 기본값.
+        let line_height = t.line_height.as_f64().unwrap_or_else(default_line_height);
+        let (lh_min, lh_max) = (l.line_height_min, l.line_height_max);
+        self.fixes.clamped += usize::from(!(lh_min..=lh_max).contains(&line_height));
         let font = &self.preset.brand.body_font;
         TextProps {
             text,
@@ -119,7 +123,7 @@ impl Normalizer<'_> {
             size: self.clamp(t.size, l.text_size_min_px.into(), l.text_size_max_px.into()) as u32,
             color: self.color(&t.color, TEXT_COLOR),
             align: known(&t.align).unwrap_or(Align::Left),
-            line_height: default_line_height(),
+            line_height: line_height.clamp(lh_min, lh_max),
         }
     }
 
@@ -301,6 +305,34 @@ mod tests {
             ("text", "size", json!(2001), json!(2000), fixes(0, 1, 0, 0)),
             ("text", "size", json!(0), json!(1), fixes(0, 1, 0, 0)),
             ("shape", "radius", json!(-5), json!(0), fixes(0, 1, 0, 0)),
+            (
+                "text",
+                "lineHeight",
+                json!(0.79),
+                json!(0.8),
+                fixes(0, 1, 0, 0),
+            ),
+            (
+                "text",
+                "lineHeight",
+                json!(3.01),
+                json!(3.0),
+                fixes(0, 1, 0, 0),
+            ),
+            (
+                "text",
+                "lineHeight",
+                json!(1.55),
+                json!(1.55),
+                fixes(0, 0, 0, 0),
+            ),
+            (
+                "text",
+                "lineHeight",
+                json!("1.5"),
+                json!(1.25),
+                fixes(0, 0, 0, 0),
+            ),
             (
                 "text",
                 "rotation",

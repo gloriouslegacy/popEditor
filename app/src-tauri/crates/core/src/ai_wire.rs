@@ -92,6 +92,7 @@ pub(crate) struct WireFrame {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct WireText {
     #[serde(flatten)]
     pub frame: WireFrame,
@@ -101,6 +102,8 @@ pub(crate) struct WireText {
     pub color: Value,
     #[serde(default)]
     pub align: Value,
+    #[serde(default)]
+    pub line_height: Value,
 }
 
 /// `attachment`·`logo` 는 1부터 세는 번호(첨부 복사본 이름 `a1.png` 와 같은 번호).

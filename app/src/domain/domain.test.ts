@@ -34,7 +34,19 @@ const RUST_LIMIT_KEYS = [
   "textSizeMinPx",
   "textSizeMaxPx",
   "textMaxChars",
+  "lineHeightMin",
+  "lineHeightMax",
   "pathDMaxChars",
+  // 앱 크레이트(jobs·assets·projects) 상수를 옮길 키 — 아직 Rust 가 읽지 않는다.
+  "promptMaxChars",
+  "attachmentsMax",
+  "designsMin",
+  "designsMax",
+  "attachmentImageMaxBytes",
+  "attachmentPdfMaxBytes",
+  "pdfPageMaxAreaPx",
+  "pdfChildMemoryMaxBytes",
+  "projectNameMaxChars",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

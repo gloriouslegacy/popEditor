@@ -27,6 +27,9 @@ pub(crate) struct DesignLimits {
     pub text_size_min_px: u32,
     pub text_size_max_px: u32,
     pub text_max_chars: usize,
+    /// 줄 간격 배수 [최소, 최대].
+    pub line_height_min: f64,
+    pub line_height_max: f64,
     pub path_d_max_chars: usize,
 }
 
@@ -53,6 +56,7 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
     let size = l.element_size_min_px..=l.element_size_max_px;
     let rotation = l.element_rotation_min_deg..l.element_rotation_max_deg;
     let text_size = l.text_size_min_px..=l.text_size_max_px;
+    let line_height = l.line_height_min..=l.line_height_max;
     let texts = || {
         els.iter().filter_map(|e| match &e.kind {
             ElementKind::Text(t) => Some(t),
@@ -98,6 +102,11 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
             "elements.text",
             Range,
             texts().any(|t| t.text.chars().count() > l.text_max_chars),
+        ),
+        (
+            "elements.lineHeight",
+            Range,
+            texts().any(|t| !line_height.contains(&t.line_height)),
         ),
         (
             "elements.src",
@@ -245,6 +254,14 @@ mod tests {
         for (n, ok) in [(0, true), (500, true), (501, false)] {
             let got = errors(|j| j["elements"][2]["text"] = "가".repeat(n).into());
             assert_eq!(got, range("elements.text", ok), "{n}");
+        }
+    }
+
+    #[test]
+    fn line_height_boundaries() {
+        for (v, ok) in [(0.79, false), (0.8, true), (3.0, true), (3.01, false)] {
+            let got = errors(|j| j["elements"][2]["lineHeight"] = v.into());
+            assert_eq!(got, range("elements.lineHeight", ok), "{v}");
         }
     }
 

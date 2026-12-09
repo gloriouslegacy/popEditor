@@ -28,5 +28,16 @@
   "textSizeMinPx": 1,
   "textSizeMaxPx": 2000,
   "textMaxChars": 500,
-  "pathDMaxChars": 10000
+  "lineHeightMin": 0.8,
+  "lineHeightMax": 3.0,
+  "pathDMaxChars": 10000,
+  "promptMaxChars": 2000,
+  "attachmentsMax": 10,
+  "designsMin": 1,
+  "designsMax": 4,
+  "attachmentImageMaxBytes": 20971520,
+  "attachmentPdfMaxBytes": 52428800,
+  "pdfPageMaxAreaPx": 16777216,
+  "pdfChildMemoryMaxBytes": 2147483648,
+  "projectNameMaxChars": 60
 }
