@@ -30,6 +30,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 
 ## 코드 규칙 (공통)
 - 줄 수: TS/TSX·Rust 350, 테스트 500, 함수 50(컴포넌트 80), CSS 300
+- 주석 처리한 코드·안 쓰는 코드·불필요한 주석을 남기지 않는다(지우고 git 이력에 맡김, 2026-12-10 사용자 확정)
 - 오류는 `E_` 코드 + `app/shared/messages.ko.json`(문구 단일 원천). 화면 문구는 한국어
 - 수치 한계는 `app/shared/limits.json` 단일 원천. Rust·TS 공유 예제는 `app/shared/fixtures/`(지우지 않음)
 - 파일 쓰기는 원자적 쓰기만. OS 분기는 Rust `platform` 안 `#[cfg]` 로만
