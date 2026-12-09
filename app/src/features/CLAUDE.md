@@ -1,6 +1,6 @@
 # app/src/features — 화면별 기능
 
-역할: 화면 하나 = 폴더 하나. `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3, F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2). F1 뼈대 단계에는 하위 폴더를 만들지 않고 shell 이 Placeholder 를 쓴다 — 해당 F 착수 때 생성.
+역할: 화면 하나 = 폴더 하나. `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3, F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2). 하위 폴더는 해당 F 착수 때 생성(그 전엔 shell 이 Placeholder).
 설계: docs/design/baseline.md D2 · 명세 docs/spec/popeditor.md · 목업 prototype/<화면>.html(참고만)
 
 공개 진입점
@@ -10,9 +10,10 @@
 - 입력 검증(범위·형식)은 화면에서 즉시 하고 같은 규칙을 백엔드도 검사(백엔드가 최종)
 - 오류 표시는 `ui/messages.format(code, params)` — 문구 하드코딩 금지
 - 목업의 요소 id(#prompt 등)는 테스트 선택자로 `data-testid` 에 옮겨 쓸 수 있다
+- 시안 그림은 canvas(DesignView·useLayouts)로만 — design 참조 고정, 레이아웃 fetch 는 `ipc fonts.layout`, 주소는 `ipc assetUrl`
 
 의존
-- 허용: `ipc`, `ui`, `domain`, 다른 feature 의 `index.ts`
+- 허용: `ipc`, `ui`, `domain`, `canvas`, 다른 feature 의 `index.ts`
 - 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일(`features/x/y`), `shell`, `prototype/`
 
 테스트: `npm test -- features/<화면>` (Vitest, ipc 모의)
