@@ -1,34 +1,8 @@
 //! 균일 맞춤 — spec F10 "해상도가 바뀌는 재적용"(2026-12-04 사용자 확정). 순수 함수.
 //! 남는 영역은 `canvas.background`(캔버스 전체를 칠한다, design-format F2)가 채우므로 요소를 만들지 않는다.
 
-use std::sync::OnceLock;
-
-use serde::Deserialize;
-
 use crate::design::{Design, Element, ElementKind, Geom};
-
-/// 컴파일 때 넣는다(파일 I/O 아님). 칸은 validate_design.rs `DesignLimits` 의 일부와 같다.
-const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
-
-/// `limits.json` 의 결과 clamp 범위·path 길이 상한(camelCase).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Limits {
-    element_pos_min_px: i32,
-    element_pos_max_px: i32,
-    element_size_min_px: u32,
-    element_size_max_px: u32,
-    text_size_min_px: u32,
-    text_size_max_px: u32,
-    path_d_max_chars: usize,
-}
-
-fn limits() -> &'static Limits {
-    static LIMITS: OnceLock<Limits> = OnceLock::new();
-    LIMITS.get_or_init(|| {
-        serde_json::from_str(LIMITS_JSON).expect("embedded limits.json must match refit Limits")
-    })
-}
+use crate::limits::get as limits;
 
 /// 비율 s = min(새W/옛W, 새H/옛H) 로 위치·크기·글자 크기·선 굵기·모서리 반지름·path 좌표를 곱하고
 /// 전체를 새 캔버스 가운데로 옮긴다. 회전·색·줄 간격은 그대로. 정수 칸은 반올림(0.5 는 0 에서 먼 쪽)한 뒤

@@ -1,0 +1,127 @@
+//! 수치 한계 — `app/shared/limits.json` 단일 원천을 한 번만 읽는다(지연 초기화). 순수 함수.
+//! 키는 [`Limits`] 필드라 오타는 컴파일 때, JSON 의 빠진 키·틀린 타입은 [`check_all`](앱 시작 때) 에서 잡힌다.
+
+use std::fmt;
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+/// 컴파일 때 넣는다(파일 I/O 아님). 화면도 같은 파일을 읽는다.
+const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
+
+/// `limits.json` 의 키 전부(camelCase). 글자 수는 char 단위.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Limits {
+    pub preset_name_min_chars: usize,
+    pub preset_name_max_chars: usize,
+    pub preset_size_min_px: u32,
+    pub preset_size_max_px: u32,
+    pub grid_min: u32,
+    pub grid_max: u32,
+    pub outputs_min: usize,
+    pub dpi_min: u32,
+    pub dpi_max: u32,
+    pub file_name_pattern_min_chars: usize,
+    pub file_name_pattern_max_chars: usize,
+    /// 확장자 뺀 파일 이름 상한(확장자·타일 번호 여유 포함). 경로 전체 길이는 export 몫.
+    pub file_name_max_chars: usize,
+    pub brand_logos_max: usize,
+    pub brand_colors_max: usize,
+    pub required_texts_max: usize,
+    pub required_text_min_chars: usize,
+    pub required_text_max_chars: usize,
+    pub safe_margin_max_percent_of_side: u32,
+    pub pdf_page_max_mm: u32,
+    pub elements_max: usize,
+    pub element_pos_min_px: i32,
+    pub element_pos_max_px: i32,
+    pub element_size_min_px: u32,
+    pub element_size_max_px: u32,
+    /// 회전은 [최소, 최대) — 최대는 포함하지 않는다(F2 정규화).
+    pub element_rotation_min_deg: f64,
+    pub element_rotation_max_deg: f64,
+    pub text_size_min_px: u32,
+    pub text_size_max_px: u32,
+    pub text_max_chars: usize,
+    /// 줄 간격 배수 [최소, 최대].
+    pub line_height_min: f64,
+    pub line_height_max: f64,
+    pub path_d_max_chars: usize,
+    pub prompt_max_chars: usize,
+    pub attachments_max: usize,
+    pub designs_min: usize,
+    pub designs_max: usize,
+    pub attachment_image_max_bytes: usize,
+    pub attachment_pdf_max_bytes: usize,
+    pub pdf_page_max_area_px: usize,
+    pub pdf_child_memory_max_bytes: usize,
+    pub project_name_max_chars: usize,
+}
+
+/// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
+#[derive(Debug)]
+pub struct LimitsError(serde_json::Error);
+
+impl fmt::Display for LimitsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "limits.json does not match Limits: {}", self.0)
+    }
+}
+
+impl std::error::Error for LimitsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+fn parse(json: &str) -> Result<Limits, LimitsError> {
+    serde_json::from_str(json).map_err(LimitsError)
+}
+
+/// 모든 키의 존재·타입 검사. 앱 시작 때 한 번 불러 [`get`] 이 패닉하지 않음을 보장한다.
+pub fn check_all() -> Result<(), LimitsError> {
+    parse(LIMITS_JSON).map(|_| ())
+}
+
+/// 수치 한계. [`check_all`] 이 실패하는 파일이면 첫 호출에서 패닉한다.
+pub fn get() -> &'static Limits {
+    static LIMITS: OnceLock<Limits> = OnceLock::new();
+    LIMITS.get_or_init(|| parse(LIMITS_JSON).expect("embedded limits.json must pass check_all"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Map, Value};
+
+    fn keys() -> Map<String, Value> {
+        serde_json::from_str(LIMITS_JSON).expect("limits.json is a JSON object")
+    }
+
+    #[test]
+    fn check_all_passes_for_embedded_file() {
+        assert!(check_all().is_ok());
+        assert_eq!(get().preset_name_max_chars, 40);
+    }
+
+    /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.
+    #[test]
+    fn every_missing_key_is_an_error_not_a_panic() {
+        let all = keys();
+        assert!(!all.is_empty());
+        for key in all.keys() {
+            let mut m = all.clone();
+            m.remove(key);
+            let err = parse(&Value::Object(m).to_string()).expect_err(key);
+            assert!(err.to_string().contains(key.as_str()), "{key}: {err}");
+        }
+    }
+
+    #[test]
+    fn wrong_type_is_an_error() {
+        let mut m = keys();
+        m.insert("gridMax".into(), Value::from(-1));
+        assert!(parse(&Value::Object(m).to_string()).is_err());
+    }
+}

@@ -7,6 +7,7 @@ mod conform;
 mod design;
 pub mod filename;
 mod from_ai;
+pub mod limits;
 pub mod migrate;
 mod preset;
 mod project;

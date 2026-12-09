@@ -2,43 +2,13 @@
 //! 순수 함수, 수치 한계는 `app/shared/limits.json` 에서만. 오류는 [`Invalid`] 계열을 그대로 쓴다.
 
 use std::collections::HashSet;
-use std::sync::OnceLock;
 
-use serde::Deserialize;
-
+use crate::limits::Limits;
 use crate::validate::is_hex_color;
 use crate::{asset_key, Design, ElementKind, Geom, Invalid, InvalidKind, Preset};
 
-/// 컴파일 때 넣는다(파일 I/O 아님). 프리셋 칸은 validate.rs `Limits` 가 같은 파일에서 읽는다.
-const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
-
-/// `limits.json` 의 시안 칸(camelCase). 글자 수는 char 단위.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct DesignLimits {
-    pub elements_max: usize,
-    pub element_pos_min_px: i32,
-    pub element_pos_max_px: i32,
-    pub element_size_min_px: u32,
-    pub element_size_max_px: u32,
-    /// 회전은 [최소, 최대) — 최대는 포함하지 않는다(F2 정규화).
-    pub element_rotation_min_deg: f64,
-    pub element_rotation_max_deg: f64,
-    pub text_size_min_px: u32,
-    pub text_size_max_px: u32,
-    pub text_max_chars: usize,
-    /// 줄 간격 배수 [최소, 최대].
-    pub line_height_min: f64,
-    pub line_height_max: f64,
-    pub path_d_max_chars: usize,
-}
-
-pub(crate) fn design_limits() -> &'static DesignLimits {
-    static LIMITS: OnceLock<DesignLimits> = OnceLock::new();
-    LIMITS.get_or_init(|| {
-        serde_json::from_str(LIMITS_JSON).expect("embedded limits.json must match DesignLimits")
-    })
-}
+/// from_ai.rs·conform.rs 가 이 이름으로 쓴다.
+pub(crate) use crate::limits::get as design_limits;
 
 /// path `d` 에 SVG 경로 글자(명령·숫자·부호·지수·쉼표·스페이스·탭·줄바꿈)만 있는지. 문법은 보지 않는다.
 pub(crate) fn is_path_charset(d: &str) -> bool {
@@ -126,7 +96,7 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
 }
 
 /// 색 HEX(E_FORMAT, 소문자는 저장 때 대문자로 정규화)와 path `d` 길이·글자. `(필드, 종류, 실패)`.
-fn style_checks(d: &Design, l: &DesignLimits) -> [(&'static str, InvalidKind, bool); 6] {
+fn style_checks(d: &Design, l: &Limits) -> [(&'static str, InvalidKind, bool); 6] {
     use InvalidKind::{Format, Range};
     let bad = |c: &str| !is_hex_color(c);
     let shapes = || {

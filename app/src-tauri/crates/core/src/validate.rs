@@ -1,51 +1,15 @@
 //! 입력 범위·개수·형식 검사 — spec F3. 순수 함수, 수치 한계는 `app/shared/limits.json` 에서만.
 //! E_ 코드·문구는 넣지 않는다 — 앱이 [`InvalidKind`] 를 코드로, `field` 를 항목 이름으로 매핑한다.
 
-use std::sync::OnceLock;
-
-use serde::Deserialize;
-
+use crate::limits::Limits;
 use crate::preset::{Brand, OutputFormat, Preset};
 use crate::{asset_key, filename};
 
-/// 컴파일 때 넣는다(파일 I/O 아님). 화면도 같은 파일을 읽는다.
-const LIMITS_JSON: &str = include_str!("../../../../shared/limits.json");
+/// preset.rs·filename.rs 가 이 이름으로 쓴다.
+pub(crate) use crate::limits::get as limits;
 
 /// 1인치 = 25.4mm 를 정수로 비교하려고 10배 한 값.
 const MM_PER_INCH_X10: u64 = 254;
-
-/// `limits.json` 의 키(camelCase). 글자 수는 char 단위.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Limits {
-    pub preset_name_min_chars: usize,
-    pub preset_name_max_chars: usize,
-    pub preset_size_min_px: u32,
-    pub preset_size_max_px: u32,
-    pub grid_min: u32,
-    pub grid_max: u32,
-    pub outputs_min: usize,
-    pub dpi_min: u32,
-    pub dpi_max: u32,
-    pub file_name_pattern_min_chars: usize,
-    pub file_name_pattern_max_chars: usize,
-    /// 확장자 뺀 파일 이름 상한(확장자·타일 번호 여유 포함). 경로 전체 길이는 export 몫.
-    pub file_name_max_chars: usize,
-    pub brand_logos_max: usize,
-    pub brand_colors_max: usize,
-    pub required_texts_max: usize,
-    pub required_text_min_chars: usize,
-    pub required_text_max_chars: usize,
-    pub safe_margin_max_percent_of_side: u32,
-    pub pdf_page_max_mm: u32,
-}
-
-pub(crate) fn limits() -> &'static Limits {
-    static LIMITS: OnceLock<Limits> = OnceLock::new();
-    LIMITS.get_or_init(|| {
-        serde_json::from_str(LIMITS_JSON).expect("embedded limits.json must match Limits")
-    })
-}
 
 /// 검사 실패 하나. `field` 는 JSON 경로(camelCase, 예: `grid.cols`).
 #[derive(Debug, Clone, PartialEq, Eq)]
