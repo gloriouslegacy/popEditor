@@ -4,10 +4,11 @@
 설계: docs/design/baseline.md D2·D6 · docs/design/ui.md(색·글꼴·크기)
 
 공개 진입점
-- `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕)
+- `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕, 전역 `.vh` = 화면에선 감추고 읽기 프로그램엔 읽히는 클래스 — live 영역용, `display:none` 대신)
 - `nav.ts` — `ScreenId` · `ScreenProps {title, projectId?, navigate(to, projectId?)}`(shell 이 모든 화면에 넘기는 전환 계약, features 는 shell 대신 이것만 안다)
 - `Icon` — `<Icon name="home" />`. 메뉴 7개 이름은 `ScreenId` 와 같고 나머지는 menu·up·down·plus·close·warning·right. 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
 - `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회) · `formatError({code, params})` → `코드: 문구`
+- `format.ts` — `formatDateTime(rfc3339)` → `YYYY-MM-DD HH:MM`(앞 16자, 오프셋 무시·시간대 변환 없음)
 - `Modal` — `{title, onClose, children, testId}`. 열면 첫 input·button 으로 포커스(입력칸이면 select), Tab 가두기, Esc → onClose, 닫히면 연 요소로 포커스. 제목 id 는 useId. projects·editor 확인창이 씀(settings 모달은 자체 틀)
 - `NoProject` — 열린 프로젝트 없이 편집·출력에 들어갔을 때 안내(T1.10) · `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
 - index 파일 없음 — 파일마다 직접 import(`../../ui/Modal`). Button·Field 등은 두 화면 이상에서 쓰일 때만 여기로 올린다
@@ -20,4 +21,4 @@
 - 허용: `react`, `../../shared/messages.ko.json`
 - 금지: `@tauri-apps/*`, `ipc`, `features`, `shell`, `domain`, `prototype/`
 
-테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·아이콘 14개·Modal(포커스·select·Tab·Esc·복귀)
+테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·아이콘 14개·Modal(포커스·select·Tab·Esc·복귀)·format

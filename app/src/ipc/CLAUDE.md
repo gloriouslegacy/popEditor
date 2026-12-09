@@ -4,8 +4,8 @@
 설계: docs/design/baseline.md D1·D6·D6-1(실패 로그) · docs/design/design-format.md F4(자산 URL) · docs/nav-drafts/s4-structure.md(H21·H22)
 
 공개 진입점
-- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·setAuth·saveKey·removeKey·setModel(provider, model|null, effort|null), 반환 `AiOverview`, 행 `choice{model, effort, models, efforts}`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove·open, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}`) · `jobs`(generate → `{jobId, unsubscribe}`·cancel, 요청 `choice?: {provider, model, effort}|null`) · `assets`(import·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `log`
-- `invoke.ts`: `call(cmd, args?, options?)`·`AppError`·`toAppError(e, cmd)`·`log.{error,warn,info}` 본체(로컬 파일을 import 하지 않음 — 순환 방지). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
+- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·setAuth·saveKey·removeKey·setModel(provider, model|null, effort|null), 반환 `AiOverview`, 행 `choice{model, effort, models, efforts}`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove·open, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}`) · `jobs`(generate → `{jobId, unsubscribe}`·cancel, 요청 `choice?: {provider, model, effort}|null`) · `assets`(import·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `asAppError` · `log`
+- `invoke.ts`: `call(cmd, args?, options?)`·`AppError`·`toAppError(e, cmd)`·`asAppError(e, cmd, scope?)`(toAppError + 바뀐 값(=E_IPC)만 `log.error("[scope ]<cmd> E_IPC")` — 화면의 오류 받기는 이것 하나)·`log.{error,warn,info}` 본체(로컬 파일을 import 하지 않음 — 순환 방지). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
 - `assets.ts`: `assetUrl(area, key)` — URL 헬퍼. Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지). 키는 해시 키 형식, `builtin-fonts` 만 안전한 파일 이름. 밖이면 E_FORMAT throw. `import`(내부 이름 importFile)·`clearTmp`
 - `jobs.ts`: Channel 핸들러를 invoke 전에 단다. `unsubscribe` 는 핸들러를 비울 뿐 작업은 계속(멈춤은 `cancel`). JobEvent 타입은 백엔드 serde 모양을 손으로 옮김
 - 실패는 `AppError { code, message, params }` 로 throw. AppError 형태가 아닌 값은 `toAppError` 가 `E_IPC`(params `{cmd}`)로 — 이 변환은 여기 한 곳만
@@ -23,4 +23,4 @@
 - 허용: `@tauri-apps/api`, `@tauri-apps/plugin-log`, `domain`
 - 금지: `react`, `features`, `shell`, `ui`, `canvas`, `shared/messages.ko.json`
 
-테스트: `npm test -- ipc` — `ipc.testkit.ts`(공용 모의, 먼저 import) + `ipc.test.ts`(log·update·smoke·settings·assetUrl) · `ipc.files.test.ts` · `ipc.projects.test.ts` · `ipc.jobs.test.ts`
+테스트: `npm test -- ipc` — `ipc.testkit.ts`(공용 모의, 먼저 import) + `ipc.test.ts`(log·asAppError·update·smoke·settings·assetUrl) · `ipc.files.test.ts` · `ipc.projects.test.ts` · `ipc.jobs.test.ts`

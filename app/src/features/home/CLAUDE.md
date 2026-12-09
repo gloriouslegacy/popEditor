@@ -5,14 +5,14 @@
 공개 진입점: `index.ts` — `HomeScreen`(shell screens 가 씀)
 
 의존
-- 나가는 것: ipc(projects.list·open, log·toAppError)·ui(Icon·messages·nav)·domain(ProjectMeta)
+- 나가는 것: ipc(projects.list·open, asAppError)·ui(Icon·messages·nav·format)·domain(ProjectMeta)
 - 들어오는 것: shell
 - 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일, shell, prototype
 
 | 파일 | 역할 |
 |---|---|
 | HomeScreen.tsx | 새 시안 만들기 → navigate("generate"), 단계 바로가기, RecentProjects 배치 |
-| RecentProjects.tsx | projects.list 에서 손상 제외 최근 3개, 0개 안내. 누르면 projects.open 으로 먼저 확인 → 성공 navigate("editor", id) / 손상·없음은 홈에 머물며 E_FILE_BROKEN(이름 포함). 화면을 떠난 뒤 늦은 응답 무시. `toError`·`when` 은 projects 의 복사본(공용화 예정 — s4-review §5) |
+| RecentProjects.tsx | projects.list 에서 손상 제외 최근 3개, 0개 안내, 시각은 ui `formatDateTime`. 누르면 projects.open 으로 먼저 확인 → 성공 navigate("editor", id) / 손상·없음은 홈에 머물며 E_FILE_BROKEN(이름 포함). 화면을 떠난 뒤 늦은 응답 무시. 오류는 `asAppError(e, "projects")` |
 | Home.module.css | 화면 스타일 |
 
 규칙
