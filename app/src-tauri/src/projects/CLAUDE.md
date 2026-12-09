@@ -1,6 +1,6 @@
 # app/src-tauri/src/projects — 프로젝트 저장·열기 (F10)
 역할: 프로젝트 폴더 배치·생성·자동 저장·목록·열기·이름 변경·삭제·최신 프리셋 재적용 흐름이 바뀔 때 수정된다(형식·refit 규칙은 core)
-설계: docs/nav-drafts/s4-structure.md §1-1·§6·165행 · docs/design/design-format.md F3·F4 · 명세 F10
+설계: docs/nav-drafts/s4-structure.md §1-1·§6·165행 · docs/design/design-format.md F3·F4 · 명세 F10 · 분할 docs/nav-drafts/s4-review.md §4 S1
 
 공개 진입점(`mod.rs` 의 pub(crate)만): 명령 `projects_create`·`projects_save_design`·`projects_rename`·`projects_reapply`·`projects_list`(`[{id, meta|null}]`)·`projects_open`(없음 → null)·`projects_delete`(없음 = 성공) · `ProjectStore`(boot manage, 시작 때 `.new-*`·`.del-*` 정리)
 
@@ -11,7 +11,8 @@
 
 | 파일 | 역할 |
 |---|---|
-| mod.rs · commands.rs · commands_tests.rs | 상태·재수출 / 명령 경계(async + spawn_blocking `blocking`, 입력 사전 검사, 종단 로그 한 줄, 패닉 → E_IPC, 없는 id → null). commands.rs 350줄 — 더 늘리지 말 것 |
+| mod.rs · commands.rs · commands_tests.rs | 상태·재수출 / 명령 경계(async + spawn_blocking `blocking`, 종단 로그 한 줄, 패닉 → E_IPC, 없는 id → null)·공용 도우미(프리셋 검사·형식 오류·상한 읽기, `pub(super)`) |
+| create.rs | 생성 규칙: `CreateRequest`·`Attachment`·사전 검사·로고 키·기본 이름 → `pub(super) fn create`(projects_create 가 부름) |
 | manage.rs · manage_tests.rs | list·open·delete 명령(T10.3~5, 열 때 복구·삭제 경합·링크 폴더 테스트) |
 | store.rs · store_tests.rs | `projects/<id>/{project.json, design.json, assets/}` 읽기·쓰기·목록·손상 격리·삭제. `save_design(…, edit)` 은 락 안 쓰기 전 meta 수정, `open_and_repair` 는 불일치면 락 안에서 다시 읽고 refit |
 | store_fs.rs | 입출력 도우미: 일반 파일만 `take(max+1)` 읽기(meta 1MiB·design 4MiB)·링크 아닌 폴더 판정·id 형식(소문자 hex 16)·상대 경로·손상 요약(항목 200자·20개) |
