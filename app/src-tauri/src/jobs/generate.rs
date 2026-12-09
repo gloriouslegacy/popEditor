@@ -1,12 +1,9 @@
 // jobs generate: 시안 생성 흐름(spec F5·F6, s4-structure §3). 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand
-// → conform → validate_design → 경고) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
+// → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
 use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
 use std::{ops::RangeInclusive, path::PathBuf, time::Instant};
 
-use popeditor_core::{
-    apply_brand, conform, design_warnings, extract_json, fit_to, from_ai, parse_wire,
-    validate_design, AiFixes, AssetInfo, Design, DesignWarning, Preset, Template, WireDesign,
-};
+use popeditor_core::{fit_to, AssetInfo, Design, DesignWarning, Preset, Template};
 
 use super::pick::{self, Candidate};
 use super::prompt::{self, PromptInput, PromptTooLarge};
@@ -15,11 +12,14 @@ use super::Cause;
 use crate::ai::run::{self as ai_run, Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::ai::{self, AuthKind, RunErrorKind};
 use crate::error::{AppError, ErrorCode};
+use normalize::{normalize, BadResponse};
 
 // shortcut: limits.json 에 시안 수 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
 const COUNT: RangeInclusive<usize> = 1..=4;
 /// 첫 요청 + 형식 오류 재요청 1회(spec F6).
 const ATTEMPTS: u32 = 2;
+/// 형식 오류 때 DEBUG(ai_wire)로 남기는 응답 앞부분 상한(바이트).
+const WIRE_LOG_MAX: usize = 2 * 1024;
 
 /// CLI 실행 한 번. 실제는 `ai::run::run`, 테스트는 대역 클로저(s4-structure §4).
 pub(crate) trait Run: Fn(&RunInput) -> Result<String, RunError> {}
@@ -28,7 +28,6 @@ impl<F: Fn(&RunInput) -> Result<String, RunError>> Run for F {}
 /// 시도 로그 한 줄(레벨·class·성공 시안 수·나머지 칸).
 type Log<'a> = &'a dyn Fn(log::Level, &str, usize, &dyn std::fmt::Display);
 type Once = Result<Generated, Result<String, Failure>>;
-type Normalized = Result<(Vec<Variant>, String), BadResponse>;
 
 /// 첨부 하나: 자산 키(`from_ai` 의 첨부 번호 → 키)·원래 파일 정보(프롬프트)·임시 폴더 원본(작업 폴더로 복사).
 pub(crate) struct Attached {
@@ -89,9 +88,6 @@ pub(crate) enum Failure {
     /// 실행 뒤 실패: 제공자 id·원인(재시도 버튼 판단, select)·화면 오류.
     Failed(&'static str, Cause, AppError),
 }
-
-/// 형식 오류의 단계와 사유(로그 전용, 응답 내용 없음).
-struct BadResponse(&'static str, String);
 
 struct Plan {
     provider: &'static str,
@@ -245,7 +241,8 @@ fn once(req: &Request, plan: &Plan, run: &dyn Run, log: Log) -> Once {
                 return Ok(Generated { provider, designs });
             }
             Err(bad) => {
-                log::debug!(target: "ai_wire", "job={:?} provider={provider} response={payload:?}", req.job);
+                let head = &payload[..payload.floor_char_boundary(WIRE_LOG_MAX)];
+                log::debug!(target: "ai_wire", "job={:?} provider={provider} response={head:?}", req.job);
                 (bad, payload.len())
             }
         },
@@ -264,59 +261,6 @@ fn once(req: &Request, plan: &Plan, run: &dyn Run, log: Log) -> Once {
         }
     };
     Err(Ok(format!("stage={stage} reason={reason:?} bytes={bytes}")))
-}
-
-/// 응답 → 시안들과 고친 수 로그 칸. 요청 수까지만 받고(넘으면 앞에서 자름) 한 안이 실패하면 그 안만 버린다.
-/// 남은 것이 없으면 형식 오류.
-fn normalize(payload: &str, plan: &Plan, req: &Request) -> Normalized {
-    let wire = extract_json(payload).and_then(parse_wire);
-    let wire = wire.map_err(|e| BadResponse(e.stage(), e.to_string()))?;
-    let (mut designs, mut fixes, mut first_err) = (Vec::new(), AiFixes::default(), None);
-    for (draft, &i) in wire.designs.iter().zip(&plan.slots) {
-        let template = &plan.templates[i];
-        match one(draft, &template.design, req, &mut fixes) {
-            Ok(design) => designs.push(Variant {
-                warnings: design_warnings(&design, req.preset),
-                design,
-                template_id: template.id.clone(),
-                template_name: template.name.clone(),
-                image_as_text: plan.image_as_text,
-            }),
-            Err(reason) => first_err = first_err.or(Some(reason)),
-        }
-    }
-    if designs.is_empty() {
-        return Err(BadResponse(
-            "normalize",
-            first_err.unwrap_or("no designs".into()),
-        ));
-    }
-    let f = fixes;
-    let (d, c, r, t) = (f.dropped, f.clamped, f.recolored, f.truncated);
-    let text = format!("dropped={d} clamped={c} recolored={r} truncated={t}");
-    Ok((designs, text))
-}
-
-/// 초안 하나 → 검증된 시안. 성공한 안의 고친 수를 `fixes` 에 더한다(conform 이 버린 요소는 dropped).
-fn one(
-    draft: &WireDesign,
-    template: &Design,
-    req: &Request,
-    fixes: &mut AiFixes,
-) -> Result<Design, String> {
-    let (preset, id_seed) = (req.preset, (req.seed >> 32) as u32);
-    let keys: Vec<String> = req.attachments.iter().map(|a| a.key.clone()).collect();
-    let (design, f) = from_ai(draft, preset, &keys, id_seed).map_err(|e| e.to_string())?;
-    let conformed = conform(apply_brand(design, preset), template, preset);
-    let (design, dropped) = conformed.map_err(|e| e.to_string())?;
-    if let Some(bad) = validate_design(&design, preset).first() {
-        return Err(format!("invalid {}:{:?}", bad.field, bad.kind));
-    }
-    fixes.dropped += f.dropped + dropped;
-    fixes.clamped += f.clamped;
-    fixes.recolored += f.recolored;
-    fixes.truncated += f.truncated;
-    Ok(design)
 }
 
 /// shortcut: 요청 문서 크기 전용 코드가 없어(error.rs 350줄) 가장 가까운 E_RANGE(KiB)로 둔다, 코드 표를 나누면 전용 코드로.
@@ -342,6 +286,9 @@ fn schema_line() -> String {
         .expect("embedded generate.schema.json parses")
         .to_string()
 }
+
+#[path = "normalize.rs"]
+mod normalize;
 
 #[cfg(test)]
 #[path = "generate_tests.rs"]

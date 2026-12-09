@@ -1,7 +1,7 @@
 use super::*;
 use crate::ai::keys::KeyState;
 use crate::ai::{Login, Plan, StatusRow};
-use popeditor_core::{layout_differs, ElementKind};
+use popeditor_core::{design_warnings, layout_differs, validate_design, ElementKind};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -438,4 +438,62 @@ fn schema_goes_to_argv_as_one_line() {
     assert!(!schema.contains('\n') && !schema.contains('\r'));
     let parse = |s: &str| serde_json::from_str::<Value>(s).unwrap();
     assert_eq!(parse(schema), parse(prompt::SCHEMA));
+}
+
+type Line = (log::Level, String, String);
+
+thread_local! {
+    static LINES: RefCell<Option<Vec<Line>>> = const { RefCell::new(None) };
+}
+
+/// 모으는 중인 스레드의 로그(레벨·target·메시지)만 담는 기록기(테스트 바이너리에 한 번 설치).
+struct Capture;
+
+impl log::Log for Capture {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+    fn log(&self, r: &log::Record) {
+        let line = (r.level(), r.target().to_owned(), r.args().to_string());
+        LINES.with(|l| l.borrow_mut().as_mut().map(|v| v.push(line)));
+    }
+    fn flush(&self) {}
+}
+
+fn captured(f: impl FnOnce()) -> Vec<Line> {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        log::set_logger(&Capture).expect("the only logger in lib tests");
+        log::set_max_level(log::LevelFilter::Debug);
+    });
+    LINES.with(|l| *l.borrow_mut() = Some(Vec::new()));
+    f();
+    LINES.with(|l| l.borrow_mut().take()).unwrap_or_default()
+}
+
+#[test]
+fn partial_success_warns_once_per_dropped_design_without_raw_text() {
+    let (p, env) = (preset(), Env::new(Login::LoggedIn));
+    let fake = Fake::new(vec![Reply::Designs(3, Some(1))]);
+    let lines = captured(|| assert_eq!(ok(go(&env, request(&p), &fake).0).designs.len(), 2));
+    let dropped: Vec<_> = lines.iter().filter(|l| l.2.contains("reason=")).collect();
+    assert_eq!(dropped.len(), 1, "{lines:?}");
+    assert_eq!((dropped[0].0, &*dropped[0].1), (log::Level::Warn, "jobs"));
+    let want = "job=\"job-test\" design=2 dropped reason=\"no usable elements\"";
+    assert_eq!(dropped[0].2, want);
+}
+
+#[test]
+fn bad_format_response_is_logged_only_up_to_2_kib() {
+    let (p, env) = (preset(), Env::new(Login::LoggedIn));
+    let long: &'static str = "가".repeat(2000).leak();
+    let fake = Fake::new(vec![Reply::Text(long), Reply::Text(long)]);
+    let lines = captured(|| assert!(go(&env, request(&p), &fake).0.is_err()));
+    let wire: Vec<_> = lines.iter().filter(|l| l.1 == "ai_wire").collect();
+    assert_eq!(wire.len(), 2, "{lines:?}");
+    // 3바이트 글자라 2048 바이트 안의 682 자까지, DEBUG 로만.
+    for (level, _, msg) in wire {
+        assert_eq!(*level, log::Level::Debug);
+        assert_eq!(msg.matches('가').count(), 682, "{msg}");
+    }
 }

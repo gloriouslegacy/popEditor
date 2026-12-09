@@ -139,13 +139,23 @@ fn untrusted_text_cannot_leave_its_block() {
 
 #[test]
 fn zero_width_characters_are_removed_but_required_texts_keep_them() {
-    let text = "봄\u{200B}세\u{200D}일\u{200F}\u{2060}\u{2064}\u{FEFF}";
+    let text = "봄\u{200B}세\u{200E}일\u{200F}\u{2060}\u{2064}\u{FEFF}";
     let p = preset(0, "none", &[text], "bottomMargin");
     let doc = run(&p, 1, &[text], true, text).unwrap();
     assert_eq!(block(&doc, "user_request"), "봄세일");
     let data = block(&doc, "data");
     assert_eq!(data["attachments"][0]["name"], "봄세일");
     assert_eq!(data["brand"]["requiredTexts"], json!([text]));
+}
+
+/// ZWJ 이모지 묶음(가족)과 ZWNJ 가 필요한 페르시아어는 그대로 나간다.
+#[test]
+fn zwnj_and_zwj_are_kept_for_emoji_and_other_scripts() {
+    let text = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{0645}\u{06CC}\u{200C}\u{062E}\u{0648}\u{0627}\u{0647}\u{0645}";
+    let p = preset(0, "none", &[], "bottomMargin");
+    let doc = run(&p, 1, &[text], true, text).unwrap();
+    assert_eq!(block(&doc, "user_request"), text);
+    assert_eq!(block(&doc, "data")["attachments"][0]["name"], text);
 }
 
 #[test]

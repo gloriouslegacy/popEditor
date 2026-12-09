@@ -110,7 +110,7 @@ pub(crate) struct RunError {
 type Fail = (Cause, Option<String>);
 
 impl RunError {
-    /// `run finished` 레벨(D6-1): 사용자 취소만 INFO, 그 밖은 사람 조치 ERROR.
+    /// 실패의 의미 레벨(D6-1): 사용자 취소만 INFO, 그 밖은 사람 조치 ERROR.
     pub(crate) fn level(&self) -> log::Level {
         if self.cause == Cause::Cancelled {
             log::Level::Info
@@ -142,7 +142,7 @@ pub(crate) fn run(input: &RunInput) -> Result<String, RunError> {
     run_with(input, &discover::locate, &keys::load)
 }
 
-/// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다(종단, D6-1). 레벨은 `RunError::level()`.
+/// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다. 실패의 종단은 jobs 줄이라 실패는 DEBUG 추적(D6-1).
 fn run_with(input: &RunInput, locate: Locate, load_key: LoadKey) -> Result<String, RunError> {
     let start = Instant::now();
     let p = PROVIDERS.iter().find(|p| p.spec().id == input.provider);
@@ -160,7 +160,7 @@ fn run_with(input: &RunInput, locate: Locate, load_key: LoadKey) -> Result<Strin
     };
     let (level, class, why) = match &result {
         Ok(_) => (log::Level::Info, "ok", None),
-        Err(e) => (e.level(), e.cause.code().as_str(), e.why.as_deref()),
+        Err(e) => (log::Level::Debug, e.cause.code().as_str(), e.why.as_deref()),
     };
     let id = p.map_or(input.provider.as_str(), |p| p.spec().id);
     let ms = start.elapsed().as_millis();

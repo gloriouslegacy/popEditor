@@ -7,8 +7,7 @@ mod pick;
 mod prompt;
 mod select;
 
-/// 생성 실패 원인(spec F6 표 9종, `ai::run::Cause` 와 KeyRead 까지 맞춤).
-/// shortcut: error::ErrorCode 에 E_LOGIN·E_LIMIT 등이 아직 없어 jobs 안에 둔다, H8 이 코드를 넣으면 그쪽으로 옮긴다.
+/// 생성 실패 원인(spec F6 표 9종, `ai::run::Cause` 와 KeyRead 까지 맞춤). 재시도 버튼 판단(select)에 쓴다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Cause {
     CliMissing,
@@ -36,6 +35,7 @@ impl Cause {
             C::Cli(K::Login) => Self::Login,
             C::Cli(K::Key) => Self::Key,
             C::Cli(K::Cli { .. }) => Self::Cli,
+            // generate 는 봉투 오류를 재요청 대상으로 먼저 가로채 여기 오지 않는다. 짝을 맞춰 둔다.
             C::Cli(K::BadEnvelope) => Self::BadResponse,
         })
     }

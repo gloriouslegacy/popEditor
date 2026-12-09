@@ -196,13 +196,13 @@ fn data_json(v: &Value) -> String {
 }
 
 /// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그 문자는 공백으로, 폭 없는 문자는 뺀다.
+/// ZWNJ·ZWJ(U+200C·U+200D)는 이모지 묶음·여러 문자 체계의 글자 모양에 필요해 남긴다.
 fn clean(text: &str) -> String {
     let hidden = |c: char| {
         c.is_control()
             || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}')
     };
-    let zero_width =
-        |c: &char| matches!(c, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
+    let zero_width = |c: &char| matches!(c, '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
     text.replace("\r\n", "\n")
         .chars()
         .filter(|c| !zero_width(c))
