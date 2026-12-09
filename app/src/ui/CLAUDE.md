@@ -9,7 +9,7 @@
 - `Icon` — `<Icon name="home" />`. 메뉴 7개 이름은 `ScreenId` 와 같고 나머지는 menu·up·down·plus·close·warning·right. 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
 - `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회) · `formatError({code, params})` → `코드: 문구`
 - `format.ts` — `formatDateTime(rfc3339)` → `YYYY-MM-DD HH:MM`(앞 16자, 오프셋 무시·시간대 변환 없음)
-- `Modal` — `{title, onClose, children, testId}`. 열면 첫 input·button 으로 포커스(입력칸이면 select), Tab 가두기, Esc → onClose, 닫히면 연 요소로 포커스. 제목 id 는 useId. projects·editor 확인창이 씀(settings 모달은 자체 틀)
+- `Modal` — `{title, onClose, children, testId}`. 열면 첫 input·button 으로 포커스(입력칸이면 select), Tab 가두기, Esc → onClose, 닫히면 연 요소로 포커스. 제목 id 는 useId. projects·editor(ReapplyDialog·EditConfirm·SaveTemplateDialog) 확인창이 씀(settings 모달은 자체 틀). 배경에 z-index 없음 — 캔버스 선택 테두리가 비치는 문제는 열린 항목
 - `NoProject` — 열린 프로젝트 없이 편집·출력에 들어갔을 때 안내(T1.10) · `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
 - index 파일 없음 — 파일마다 직접 import(`../../ui/Modal`). Button·Field 등은 두 화면 이상에서 쓰일 때만 여기로 올린다
 

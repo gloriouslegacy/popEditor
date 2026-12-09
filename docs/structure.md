@@ -1,6 +1,6 @@
 # 구조 색인 (초안 — docs/design/baseline.md·release.md)
 
-의존 방향: 화면 `shell → features → (ipc, ui, domain)` · 백엔드 `boot → 기능 모듈 → (storage, platform, ai) → domain`. 두 쪽 사이는 `app/src/ipc` ↔ Tauri 명령 하나뿐.
+의존 방향: 화면 `shell → features → (ipc, ui, canvas, domain)` · 백엔드 `boot → 기능 모듈 → (storage, platform, ai) → domain`. 두 쪽 사이는 `app/src/ipc` ↔ Tauri 명령 하나뿐.
 ★ = 첫 구현 단계(F1 뼈대 + CI artifact, 릴리스 없음)에 만드는 것. 나머지는 해당 F 착수 때 폴더를 만든다.
 
 ## 레포
@@ -14,10 +14,10 @@
 - ★`shell` — 앱 창 껍데기(사이드바·상태줄·업데이트 알림줄)·화면 전환 등록표·스모크 신호(F1, 공통 앱 창) · 의존: features, ipc, ui
 - ★`ipc` — 백엔드 명령 래퍼·실패 로그(유일한 `@tauri-apps/*` 사용처) · 의존: domain
 - ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·자리 화면(Placeholder) · 의존: 없음(shared JSON)
-- ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만 · 의존: ipc, ui, domain
-  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2)
+- ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만(순환 금지) · 의존: ipc, ui, canvas, domain
+  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2, 생성·편집기가 쓰는 제공자·모델 고르기 부품)
 - `domain` — TS 도메인 타입(시안·프리셋…) — Rust core 에서 ts-rs 로 생성한 `gen/` + limits(F3, design-format.md F1) · 의존: 없음(shared JSON)
-- `canvas` — Design + 레이아웃을 SVG 로 그리는 DesignView·레이아웃 메모(단계 4, render.md R1·R5, 초안) · 의존: domain
+- `canvas` — Design + 레이아웃을 SVG 로 그리는 DesignView·레이아웃 메모·`useFontDeps`(render.md R1·R5) · 의존: domain
 
 ## 백엔드 `app/src-tauri/src`
 - ★`boot`(lib.rs) — 플러그인(단일 인스턴스 첫 번째)·setup·명령 등록·스모크 값 전달 · 의존: 전부
@@ -28,7 +28,7 @@
 - ★`storage` — 데이터 폴더 배치·생성·원자적 쓰기·meta.json · 의존: error, platform
 - ★`update` — 업데이트 확인·설치·E_UPDATE_VERIFY 매핑 · 의존: error
 - ★`smoke` — 스모크 모드 설정·표식 파일 · 의존: error
-- `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·마이그레이션(F3, design-format.md, 초안) · 의존: serde(+dev ts-rs)
+- `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·수정 적용(edit_wire·apply_ops)·변경 요약(diff)·대화 기록(history)·마이그레이션(design-format.md) · 의존: serde(+dev ts-rs)
 - `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
 - `settings` — settings.json(F2·F9)·`settings_*` 명령 · 의존: storage, ai, domain
 - `ai` — Provider trait·claude/codex/agy·기능 표·CLI 실행·오류 분류(F2·F5~F7) · 의존: platform, redact, domain
@@ -36,8 +36,8 @@
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
 - `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render
-- `jobs` — AI 작업 조율·진행·취소·재시도(F5·F6·F7) · 의존: ai, settings(읽기), presets, templates, assets, domain
-- `projects` — 프로젝트 저장·열기·재적용(F10) · 의존: storage, domain
+- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai, settings(읽기), presets, templates, assets, domain
+- `projects` — 프로젝트 저장·열기·재적용(F10)·대화 기록·되돌리기(F7, history·edit) · 의존: storage, domain
 - `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4
 - (단계 4) `storage` 에 tmp 비우기·자산 복사(`tmp.rs`)·공용 ID(`id.rs`, presets 에서 옮김) — nav-drafts/s4-structure.md
