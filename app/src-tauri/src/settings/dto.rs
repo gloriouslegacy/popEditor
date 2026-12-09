@@ -17,7 +17,7 @@ pub(crate) struct AiOverview {
 }
 
 /// 제공자 한 행(기능 표 순서). login `loggedIn`|`expired`|`loggedOut`|`checkFailed`|`checking`,
-/// plan `free`|`paid`|`unknown`, auth `account`|`apiKey`, dot `green`|`yellow`|`red`|`gray`.
+/// plan `free`|`paid`|`unknown`, auth `account`|`apiKey`, dot `green`|`red`|`gray`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProviderRowDto {
@@ -62,7 +62,6 @@ pub(super) fn plan_str(p: Plan) -> &'static str {
 pub(super) fn dot_str(d: Dot) -> &'static str {
     match d {
         Dot::Green => "green",
-        Dot::Yellow => "yellow",
         Dot::Red => "red",
         Dot::Gray => "gray",
     }

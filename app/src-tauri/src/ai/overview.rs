@@ -1,5 +1,6 @@
 // ai overview: 상태 행 + 인증 방식 → 기본 제공자·점 색·배지(순수, spec F2 출력 칸).
-// 설정 타입(settings::Prefs)을 모른다: 호출자가 우선순위·인증 방식·키 보유를 이 입력으로 바꿔 넘긴다.
+// 설정 타입(settings::Prefs)을 모른다: 호출자가 우선순위·인증 방식·키 상태를 이 입력으로 바꿔 넘긴다.
+use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
 use std::collections::BTreeMap;
@@ -13,7 +14,6 @@ pub(crate) enum AuthKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Dot {
     Green,
-    Yellow,
     Red,
     Gray,
 }
@@ -33,13 +33,39 @@ pub(crate) struct Overview {
     pub badge: Badge,
 }
 
-/// `rows` 가 None 이면 첫 확인 전(`Badge::Checking`). `auth`·`has_key` 에 없는 id 는 계정 로그인·키 없음.
-/// API 키 방식이어도 키가 없으면 계정 로그인으로 본다(키 삭제 때 계정 로그인으로 되돌리는 규칙과 같은 결과).
+/// 사용 불가 이유(`usable` 이 보는 순서대로).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unusable {
+    NotInstalled,
+    KeyMissing,
+    KeyLocked,
+    CheckFailed,
+    Expired,
+    LoggedOut,
+    FreePlan,
+}
+
+impl Unusable {
+    /// 오류 params·화면으로 넘길 이유 코드(문구는 messages.ko.json 몫).
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::NotInstalled => "notInstalled",
+            Self::KeyMissing => "keyMissing",
+            Self::KeyLocked => "keyLocked",
+            Self::CheckFailed => "checkFailed",
+            Self::Expired => "expired",
+            Self::LoggedOut => "loggedOut",
+            Self::FreePlan => "freePlan",
+        }
+    }
+}
+
+/// `rows` 가 None 이면 첫 확인 전(`Badge::Checking`). `auth`·`keys` 에 없는 id 는 계정 로그인·키 없음.
 pub(crate) fn compute(
     rows: Option<&[StatusRow]>,
     order: &[String],
     auth: &BTreeMap<String, AuthKind>,
-    has_key: &BTreeMap<String, bool>,
+    keys: &BTreeMap<String, KeyState>,
 ) -> Overview {
     let Some(rows) = rows else {
         return Overview {
@@ -47,42 +73,55 @@ pub(crate) fn compute(
             badge: Badge::Checking,
         };
     };
-    let api_key = |id: &str| {
-        auth.get(id) == Some(&AuthKind::ApiKey) && has_key.get(id).copied().unwrap_or(false)
-    };
+    let check = |r: &StatusRow| usable(r, auth.get(r.id).copied(), keys.get(r.id).copied());
     let default = order
         .iter()
-        .find_map(|id| rows.iter().find(|r| r.id == id && usable(r, api_key(r.id))));
+        .find_map(|id| rows.iter().find(|r| r.id == id && check(r).is_ok()));
     Overview {
-        dots: rows
-            .iter()
-            .map(|r| (r.id, dot(r, usable(r, api_key(r.id)), api_key(r.id))))
-            .collect(),
+        dots: rows.iter().map(|r| (r.id, dot(check(r)))).collect(),
         badge: default.map_or(Badge::None, |r| Badge::Provider(r.id)),
     }
 }
 
-/// 사용 가능 = 설치됨 그리고 확인 실패 아님 그리고 [로그인 됨 또는 인증 방식 API 키(`api_key` = API 키 방식이고 키 있음)].
-/// 확인 실패(고장·무응답 CLI)는 API 키가 있어도 사용 불가(빨강).
-pub(crate) fn usable(r: &StatusRow, api_key: bool) -> bool {
-    r.installed && r.login != Login::CheckFailed && (r.login == Login::LoggedIn || api_key)
+/// 사용 가능 판정(spec F2 출력 칸, 이유는 점 색 순서대로 첫 번째). `auth`·`key` 가 None 이면 계정 로그인·키 없음.
+/// API 키 방식은 키를 읽을 수 있어야 하고(계정 로그인으로 바꿔 보지 않음), 확인 실패면 키가 있어도 사용 불가.
+pub(crate) fn usable(
+    row: &StatusRow,
+    auth: Option<AuthKind>,
+    key: Option<KeyState>,
+) -> Result<(), Unusable> {
+    let api_key = auth == Some(AuthKind::ApiKey);
+    match (row.login, key.unwrap_or(KeyState::Missing)) {
+        _ if !row.installed => Err(Unusable::NotInstalled),
+        (_, KeyState::Missing) if api_key => Err(Unusable::KeyMissing),
+        (_, KeyState::Locked) if api_key => Err(Unusable::KeyLocked),
+        (Login::CheckFailed, _) => Err(Unusable::CheckFailed),
+        _ if api_key => Ok(()),
+        (Login::Expired, _) => Err(Unusable::Expired),
+        (Login::LoggedOut, _) => Err(Unusable::LoggedOut),
+        (Login::LoggedIn, _) if free_plan_blocked(row) => Err(Unusable::FreePlan),
+        (Login::LoggedIn, _) => Ok(()),
+    }
 }
 
-/// 사용 가능 여부를 먼저 본다(spec F2 점 색 규칙).
-fn dot(row: &StatusRow, usable: bool, api_key: bool) -> Dot {
-    match (usable, row.login) {
-        (true, _) if api_key => Dot::Green,
-        (true, _) if row.plan == Plan::Free => Dot::Yellow,
-        (true, _) => Dot::Green,
-        (false, _) if !row.installed => Dot::Gray,
-        (false, Login::Expired | Login::CheckFailed) => Dot::Red,
-        (false, Login::LoggedIn | Login::LoggedOut) => Dot::Gray,
+/// 무료 계정 로그인으로 쓸 수 없는 제공자는 Claude 뿐(spec F2). 계정 `알 수 없음` 은 막지 않는다.
+fn free_plan_blocked(row: &StatusRow) -> bool {
+    row.id == "claude" && row.plan == Plan::Free
+}
+
+fn dot(usable: Result<(), Unusable>) -> Dot {
+    use Unusable::*;
+    match usable {
+        Ok(()) => Dot::Green,
+        Err(NotInstalled | LoggedOut) => Dot::Gray,
+        Err(KeyMissing | KeyLocked | CheckFailed | Expired | FreePlan) => Dot::Red,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use KeyState::{Locked, Missing, Readable};
     use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
     use Plan::{Free, Paid, Unknown};
 
@@ -98,65 +137,84 @@ mod tests {
         }
     }
 
-    /// 인증 방식: `api` 에 든 id 만 API 키 방식이고 키도 있다(`keyless` 에 든 id 는 키 없음), 나머지는 계정 로그인.
-    fn run(rows: Option<&[StatusRow]>, order: &[&str], api: &[&str], keyless: &[&str]) -> Overview {
-        let kind = |id: &&str| {
-            if api.contains(id) {
-                AuthKind::ApiKey
-            } else {
-                AuthKind::Account
-            }
-        };
-        let auth = order.iter().map(|id| (id.to_string(), kind(id)));
+    /// `api` 에 든 id 만 API 키 방식이고 그 키 상태를 가진다. 나머지는 계정 로그인.
+    fn run(rows: Option<&[StatusRow]>, order: &[&str], api: &[(&str, KeyState)]) -> Overview {
+        let auth = api.iter().map(|(id, _)| (id.to_string(), AuthKind::ApiKey));
+        let keys = api.iter().map(|(id, key)| (id.to_string(), *key));
         let order: Vec<String> = order.iter().map(|s| s.to_string()).collect();
-        let keys = api.iter().map(|id| (id.to_string(), !keyless.contains(id)));
         compute(rows, &order, &auth.collect(), &keys.collect())
     }
 
     #[test]
-    fn spec_example_expired_missing_free_picks_agy() {
+    fn t2_1_spec_example_expired_missing_free_picks_agy() {
         let rows = [
             row("claude", true, Expired, Paid),
             row("codex", false, LoggedOut, Unknown),
             row("agy", true, LoggedIn, Free),
         ];
-        let got = run(Some(&rows), &ORDER, &[], &[]);
+        let got = run(Some(&rows), &ORDER, &[]);
         assert_eq!(got.badge, Badge::Provider("agy"));
         let want = [
             ("claude", Dot::Red),
             ("codex", Dot::Gray),
-            ("agy", Dot::Yellow),
+            ("agy", Dot::Green),
         ];
         assert_eq!(got.dots, want);
     }
 
     #[test]
+    fn t2_1_free_account_blocks_only_claude_account_login() {
+        let rows = ORDER.map(|id| row(id, true, LoggedIn, Free));
+        let got = run(Some(&rows), &ORDER, &[]);
+        assert_eq!(got.badge, Badge::Provider("codex"));
+        let want = [
+            ("claude", Dot::Red),
+            ("codex", Dot::Green),
+            ("agy", Dot::Green),
+        ];
+        assert_eq!(got.dots, want);
+        let keyed = run(Some(&rows), &ORDER, &[("claude", Readable)]);
+        assert_eq!(keyed.badge, Badge::Provider("claude"));
+    }
+
+    #[test]
     fn none_installed_is_badge_none() {
         let rows = ORDER.map(|id| row(id, false, LoggedOut, Unknown));
-        let got = run(Some(&rows), &ORDER, &[], &[]);
+        let got = run(Some(&rows), &ORDER, &[]);
         assert_eq!(got.badge, Badge::None);
         assert!(got.dots.iter().all(|(_, d)| *d == Dot::Gray));
     }
 
     #[test]
     fn before_first_check_is_checking() {
-        let got = run(None, &ORDER, &[], &[]);
+        let got = run(None, &ORDER, &[]);
         assert_eq!((got.badge, got.dots.len()), (Badge::Checking, 0));
     }
 
     #[test]
-    fn api_key_with_key_is_usable_even_logged_out() {
-        let rows = [
-            row("claude", true, LoggedOut, Unknown),
-            row("codex", true, LoggedIn, Paid),
-        ];
-        let with_key = run(Some(&rows), &ORDER, &["claude"], &[]);
-        assert_eq!(with_key.badge, Badge::Provider("claude"));
-        assert_eq!(with_key.dots[0], ("claude", Dot::Green));
-        // 키가 없으면 계정 로그인으로 본다 → 로그인 안 됨이라 사용 불가.
-        let keyless = run(Some(&rows), &ORDER, &["claude"], &["claude"]);
-        assert_eq!(keyless.badge, Badge::Provider("codex"));
-        assert_eq!(keyless.dots[0], ("claude", Dot::Gray));
+    fn t2_1_api_key_mode_needs_readable_key_and_never_falls_back_to_login() {
+        for login in [LoggedIn, LoggedOut, Expired] {
+            let rows = [
+                row("claude", true, login, Paid),
+                row("codex", true, LoggedIn, Paid),
+            ];
+            for (key, default, dot) in [
+                (Readable, "claude", Dot::Green),
+                (Missing, "codex", Dot::Red),
+                (Locked, "codex", Dot::Red),
+            ] {
+                let got = run(Some(&rows), &ORDER, &[("claude", key)]);
+                assert_eq!(got.badge, Badge::Provider(default), "{login:?} {key:?}");
+                assert_eq!(got.dots[0], ("claude", dot), "{login:?} {key:?}");
+            }
+        }
+    }
+
+    /// 계정 로그인 방식은 저장한 키가 잠겨도 그대로다.
+    #[test]
+    fn locked_key_does_not_affect_account_login() {
+        let r = row("claude", true, LoggedIn, Paid);
+        assert_eq!(usable(&r, Some(AuthKind::Account), Some(Locked)), Ok(()));
     }
 
     #[test]
@@ -165,29 +223,29 @@ mod tests {
             row("claude", true, CheckFailed, Paid),
             row("codex", true, LoggedIn, Paid),
         ];
-        let got = run(Some(&rows), &ORDER, &["claude"], &[]);
+        let got = run(Some(&rows), &ORDER, &[("claude", Readable)]);
         assert_eq!(got.badge, Badge::Provider("codex"));
         assert_eq!(got.dots[0], ("claude", Dot::Red));
-        let alone = run(Some(&rows[..1]), &ORDER, &["claude"], &[]);
+        let alone = run(Some(&rows[..1]), &ORDER, &[("claude", Readable)]);
         assert_eq!(alone.badge, Badge::None);
     }
 
     #[test]
     fn order_decides_default_among_usable() {
         let rows = ORDER.map(|id| row(id, true, LoggedIn, Paid));
-        let got = run(Some(&rows), &["agy", "claude", "codex"], &[], &[]);
+        let got = run(Some(&rows), &["agy", "claude", "codex"], &[]);
         assert_eq!(got.badge, Badge::Provider("agy"));
     }
 
     #[test]
-    fn dot_color_for_every_combination() {
-        // (설치, 로그인, 계정, API 키 방식+키 있음) → 점 색.
+    fn t2_1_claude_dot_color_by_state() {
+        // (설치, 로그인, 계정, API 키 방식+읽을 수 있는 키) → 점 색.
         let table = [
             (false, LoggedIn, Paid, false, Dot::Gray),
             (false, LoggedOut, Unknown, false, Dot::Gray),
             (false, Expired, Unknown, true, Dot::Gray),
             (false, CheckFailed, Free, true, Dot::Gray),
-            (true, LoggedIn, Free, false, Dot::Yellow),
+            (true, LoggedIn, Free, false, Dot::Red),
             (true, LoggedIn, Paid, false, Dot::Green),
             (true, LoggedIn, Unknown, false, Dot::Green),
             (true, LoggedIn, Free, true, Dot::Green),
@@ -201,10 +259,14 @@ mod tests {
         ];
         for (installed, login, plan, api, want) in table {
             let rows = [row("claude", installed, login, plan)];
-            let api_ids: &[&str] = if api { &["claude"] } else { &[] };
-            let got = run(Some(&rows), &ORDER, api_ids, &[]);
+            let keys: &[_] = if api { &[("claude", Readable)] } else { &[] };
+            let got = run(Some(&rows), &ORDER, keys);
             let case = (installed, login, plan, api);
             assert_eq!(got.dots, [("claude", want)], "{case:?}");
         }
+        // 미설치가 키보다 먼저다.
+        let rows = [row("claude", false, LoggedOut, Unknown)];
+        let got = run(Some(&rows), &ORDER, &[("claude", Locked)]);
+        assert_eq!(got.dots, [("claude", Dot::Gray)]);
     }
 }

@@ -3,6 +3,8 @@
 
 use super::PROVIDERS;
 use crate::error::{AppError, ErrorCode};
+/// 저장한 키의 상태: 없음 · 읽을 수 있음 · 잠김.
+pub(crate) use crate::platform::CredStatus as KeyState;
 use crate::{platform, redact};
 
 const MAX_CHARS: usize = 512;
@@ -83,6 +85,14 @@ pub(crate) fn load(id: &str) -> Result<Option<String>, AppError> {
         return Ok(None);
     }
     platform::cred_read(&target(id)).map_err(|e| keystore_error("read", id, &e))
+}
+
+/// 저장된 키의 상태(잠금 해제 창을 띄우지 않음). 키 env 가 없는 제공자면 `Missing`, 모르는 id 는 E_FORMAT.
+pub(crate) fn status(id: &str) -> Result<KeyState, AppError> {
+    if !storable(id)? {
+        return Ok(KeyState::Missing);
+    }
+    platform::cred_status(&target(id)).map_err(|e| keystore_error("status", id, &e))
 }
 
 /// 키를 지운다. 없거나 키 env 가 없는 제공자면 `Ok`, 모르는 id 는 E_FORMAT.
@@ -231,6 +241,21 @@ mod tests {
         assert_eq!(delete("claude"), Ok(()));
         assert_eq!(load("claude"), Ok(None));
         assert_eq!(delete("claude"), Ok(()), "missing key is Ok");
+    }
+
+    #[test]
+    fn status_tells_missing_readable_locked() {
+        let _guard = store_lock();
+        assert_eq!(status("claude"), Ok(KeyState::Missing));
+        save("claude", "popeditor-keys-test-STATUS-4d4d").expect("saved");
+        assert_eq!(status("claude"), Ok(KeyState::Readable));
+        platform::cred_test_lock(true);
+        assert_eq!(status("claude"), Ok(KeyState::Locked));
+        assert_eq!(status("codex"), Ok(KeyState::Missing));
+        assert_eq!(status("agy"), Ok(KeyState::Missing));
+        assert_eq!(status("x"), Err(format_err("provider", "claude")));
+        assert!(platform::cred_unlock().expect("unlock"));
+        delete("claude").expect("cleanup");
     }
 
     #[test]

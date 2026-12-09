@@ -9,7 +9,8 @@ use tauri::{AppHandle, Manager};
 
 use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
 use super::{check_id, format_error, AuthMode, SettingsStore};
-use crate::ai::{self, keys, AuthKind, Badge, StatusCache, StatusRow};
+use crate::ai::keys::{self, KeyState};
+use crate::ai::{self, AuthKind, Badge, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
 /// 명령 경계 사전 검사: 키 바이트 상한(글자 수·공백 규칙은 `keys::validate`).
@@ -22,6 +23,11 @@ trait KeyStore {
     fn save(&self, id: &str, key: &str) -> Result<(), AppError>;
     fn last4(&self, id: &str) -> Result<Option<String>, AppError>;
     fn delete(&self, id: &str) -> Result<(), AppError>;
+    /// 기본 구현은 잠김이 없는 저장소용(메모리 대역).
+    fn status(&self, id: &str) -> Result<KeyState, AppError> {
+        let key = self.last4(id)?;
+        Ok(key.map_or(KeyState::Missing, |_| KeyState::Readable))
+    }
 }
 
 struct OsKeys;
@@ -37,6 +43,10 @@ impl KeyStore for OsKeys {
 
     fn delete(&self, id: &str) -> Result<(), AppError> {
         keys::delete(id)
+    }
+
+    fn status(&self, id: &str) -> Result<KeyState, AppError> {
+        keys::status(id)
     }
 }
 
@@ -228,31 +238,36 @@ fn current(c: &Ctx) -> Overview {
     build(c, c.cache.snapshot().as_deref())
 }
 
-/// 키 읽기 실패는 그 행만 키 없음으로 보인다(오류를 반환하지 않는 복구 경로라 여기서 WARN + 원인).
-fn shown_last4(c: &Ctx, id: &str) -> Option<String> {
-    c.keys.last4(id).unwrap_or_else(|e| {
+/// 키 상태와 끝 4자리(읽을 수 있을 때만 읽음). 상태 조회·읽기 실패는 그 행만 키 없음으로 보인다
+/// (오류를 반환하지 않는 복구 경로라 여기서 WARN + 원인).
+fn shown_key(c: &Ctx, id: &str) -> (KeyState, Option<String>) {
+    let read = c.keys.status(id).and_then(|state| match state {
+        KeyState::Readable => Ok((state, c.keys.last4(id)?)),
+        KeyState::Missing | KeyState::Locked => Ok((state, None)),
+    });
+    read.unwrap_or_else(|e| {
         log::warn!(target: "settings", "overview key unreadable, row shown without key provider={id} {}", e.for_log());
-        None
+        (KeyState::Missing, None)
     })
 }
 
 fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
-    let last4: Vec<_> = ai::PROVIDERS
+    let (states, last4): (Vec<_>, Vec<_>) = ai::PROVIDERS
         .iter()
-        .map(|p| shown_last4(c, p.spec().id))
-        .collect();
+        .map(|p| shown_key(c, p.spec().id))
+        .unzip();
     let kinds: BTreeMap<String, AuthKind> = prefs
         .auth
         .iter()
         .map(|(id, m)| (id.clone(), auth_kind(*m)))
         .collect();
-    let has_key = ai::PROVIDERS
+    let states = ai::PROVIDERS
         .iter()
-        .zip(&last4)
-        .map(|(p, k)| (p.spec().id.to_owned(), k.is_some()))
+        .zip(states)
+        .map(|(p, state)| (p.spec().id.to_owned(), state))
         .collect();
-    let ov = ai::overview(rows, &prefs.order, &kinds, &has_key);
+    let ov = ai::overview(rows, &prefs.order, &kinds, &states);
     let rows_dto = ai::PROVIDERS
         .iter()
         .zip(last4)
