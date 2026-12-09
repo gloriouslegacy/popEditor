@@ -3,7 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::migrate::{Format, Step};
-use crate::Design;
+use crate::refit::scale_element;
+use crate::{Design, ElementKind, Role};
 
 /// `templates/<id>.json` 한 개. `design.canvas` 는 기준 크기, 텍스트는 자리표시 문구,
 /// 이미지는 `src: null`(로고도 자리 + role logo). 템플릿은 자산을 갖지 않는다.
@@ -27,11 +28,62 @@ pub fn normalize_template(t: &mut Template) {
     t.name = t.name.trim().to_string();
 }
 
+/// 시안으로 내 템플릿을 만든다(F4): 텍스트는 role 별 자리표시 문구, 이미지는 `src: null`, 배치·스타일·도형은 그대로.
+pub fn from_design(id: String, name: String, mut design: Design) -> Template {
+    for el in &mut design.elements {
+        match &mut el.kind {
+            ElementKind::Text(t) => t.text = placeholder(&el.role).to_string(),
+            ElementKind::Image(i) => i.src = None,
+            ElementKind::Shape(_) => {}
+        }
+    }
+    Template {
+        v: 1,
+        id,
+        name,
+        design,
+    }
+}
+
+fn placeholder(role: &Option<Role>) -> &'static str {
+    match role {
+        Some(Role::Title) => "제목",
+        Some(Role::Subtitle) => "부제목",
+        Some(Role::Body) => "본문",
+        Some(Role::Price) => "가격",
+        Some(Role::Required) => "필수 문구",
+        _ => "텍스트",
+    }
+}
+
+/// 템플릿 시안을 캔버스 w×h 에 맞춘다: 상자는 축별 비율, 글자 크기·선 굵기·모서리 반지름은 작은 비율.
+/// 회전한 요소는 상자 축이 캔버스 축과 달라 중심만 축별로 옮기고 크기는 작은 비율로 맞춘다. 같은 크기면 입력 그대로다.
+pub fn fit_to(mut design: Design, w: u32, h: u32) -> Design {
+    if (w, h) == (design.canvas.w, design.canvas.h) {
+        return design;
+    }
+    let sx = f64::from(w) / f64::from(design.canvas.w);
+    let sy = f64::from(h) / f64::from(design.canvas.h);
+    let s = sx.min(sy);
+    for el in &mut design.elements {
+        if el.rotation == 0.0 {
+            scale_element(el, (sx, sy), (0.0, 0.0));
+        } else {
+            let cx = f64::from(el.x) + f64::from(el.w) / 2.0;
+            let cy = f64::from(el.y) + f64::from(el.h) / 2.0;
+            scale_element(el, (s, s), (cx * (sx - s), cy * (sy - s)));
+        }
+    }
+    design.canvas.w = w;
+    design.canvas.h = h;
+    design
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::migrate::{read, MigrateError};
-    use serde_json::Value;
+    use serde_json::{json, Value};
 
     const BASIC: &str = include_str!("../../../../shared/fixtures/template/v1/basic.json");
 
@@ -72,5 +124,79 @@ mod tests {
         t.name = "  봄세일 세로 v2 ".into();
         normalize_template(&mut t);
         assert_eq!(t.name, "봄세일 세로 v2");
+    }
+
+    #[test]
+    fn t4_2_from_design_keeps_layout_and_blanks_content() {
+        let before: Value = serde_json::from_str(include_str!(
+            "../../../../shared/fixtures/design/v1/basic.json"
+        ))
+        .unwrap();
+        let design = serde_json::from_value(before.clone()).unwrap();
+        let t = from_design("a0b1c2d3e4f50617".into(), "봄세일".into(), design);
+        assert_eq!((t.v, &*t.id, &*t.name), (1, "a0b1c2d3e4f50617", "봄세일"));
+        let mut want = before;
+        want["elements"][0]["src"] = Value::Null;
+        want["elements"][2]["text"] = "제목".into();
+        want["elements"][3]["text"] = "가격".into();
+        assert_eq!(serde_json::to_value(&t.design).unwrap(), want);
+    }
+
+    /// 1000×2000 캔버스의 요소 하나(x 100, y 200, w 300, h 400)를 `w`×`h` 에 맞춘 결과.
+    fn fitted(props: Value, w: u32, h: u32) -> Value {
+        let mut el =
+            json!({ "id": "00000001", "x": 100, "y": 200, "w": 300, "h": 400, "rotation": 0.0 });
+        let map = el.as_object_mut().unwrap();
+        map.extend(props.as_object().unwrap().clone());
+        let design = json!({ "v": 1, "canvas": { "w": 1000, "h": 2000, "background": "#FFFFFF" },
+            "elements": [el] });
+        let out = fit_to(serde_json::from_value(design).unwrap(), w, h);
+        assert_eq!((out.canvas.w, out.canvas.h), (w, h));
+        serde_json::to_value(&out.elements[0]).unwrap()
+    }
+
+    fn frame(e: &Value) -> [i64; 4] {
+        ["x", "y", "w", "h"].map(|k| e[k].as_i64().unwrap())
+    }
+
+    #[test]
+    fn t4_2_fit_to_scales_boxes_per_axis() {
+        let image = |rotation: f64| json!({ "kind": "image", "src": null, "rotation": rotation });
+        for (rotation, w, h, want) in [
+            (0.0, 1000, 2000, [100, 200, 300, 400]),
+            (0.0, 2000, 1000, [200, 100, 600, 200]),
+            (0.0, 500, 4000, [50, 400, 150, 800]),
+            // 회전: 중심 (250, 400) → (500, 200), 크기는 0.5 배.
+            (90.0, 2000, 1000, [425, 100, 150, 200]),
+        ] {
+            let got = fitted(image(rotation), w, h);
+            assert_eq!(frame(&got), want, "{rotation} {w}x{h}");
+        }
+    }
+
+    #[test]
+    fn t4_2_fit_to_uses_smaller_ratio_for_text_stroke_radius() {
+        let text = json!({ "kind": "text", "text": "제목", "size": 96, "color": "#111111",
+            "font": { "family": "Pretendard", "weight": 700 }, "align": "left", "lineHeight": 1.5 });
+        let got = fitted(text, 2000, 1000);
+        assert_eq!(
+            (&got["size"], &got["lineHeight"]),
+            (&json!(48), &json!(1.5))
+        );
+        let rect = json!({ "kind": "shape", "geom": "rect", "radius": 20, "fill": null,
+            "stroke": { "color": "#000000", "width": 4 } });
+        let got = fitted(rect, 2000, 1000);
+        assert_eq!(
+            (&got["radius"], &got["stroke"]["width"]),
+            (&json!(10), &json!(2))
+        );
+    }
+
+    #[test]
+    fn t4_2_fit_to_scales_path_per_axis() {
+        let d = "M10 10H20V20c1 2 3 4 5 6A10 10 0 0 1 30 30Z";
+        let path = json!({ "kind": "shape", "geom": "path", "d": d, "fill": null, "stroke": null });
+        let got = fitted(path, 2000, 1000);
+        assert_eq!(got["d"], "M20 5H40V10c2 1 6 2 10 3A20 5 0 0 1 60 15Z");
     }
 }

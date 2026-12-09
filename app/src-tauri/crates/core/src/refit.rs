@@ -43,24 +43,26 @@ pub fn refit(mut design: Design, new_w: u32, new_h: u32) -> Design {
     let s = (nw / old_w).min(nh / old_h);
     let (ox, oy) = ((nw - old_w * s) / 2.0, (nh - old_h * s) / 2.0);
     for el in &mut design.elements {
-        scale_element(el, s, ox, oy);
+        scale_element(el, (s, s), (ox, oy));
     }
     design.canvas.w = new_w;
     design.canvas.h = new_h;
     design
 }
 
-fn scale_element(el: &mut Element, s: f64, ox: f64, oy: f64) {
+/// 상자·path 좌표는 축별 비율 (sx, sy), 글자 크기·선 굵기·모서리 반지름은 작은 비율. 그 뒤 (ox, oy) 만큼 옮긴다.
+pub(crate) fn scale_element(el: &mut Element, (sx, sy): (f64, f64), (ox, oy): (f64, f64)) {
     let l = limits();
+    let s = sx.min(sy);
     let (pos_min, pos_max) = (
         f64::from(l.element_pos_min_px),
         f64::from(l.element_pos_max_px),
     );
-    let size = |v: u32| scaled(v, s).clamp(l.element_size_min_px, l.element_size_max_px);
-    el.x = (f64::from(el.x) * s + ox).round().clamp(pos_min, pos_max) as i32;
-    el.y = (f64::from(el.y) * s + oy).round().clamp(pos_min, pos_max) as i32;
-    el.w = size(el.w);
-    el.h = size(el.h);
+    let size = |v: u32, s: f64| scaled(v, s).clamp(l.element_size_min_px, l.element_size_max_px);
+    el.x = (f64::from(el.x) * sx + ox).round().clamp(pos_min, pos_max) as i32;
+    el.y = (f64::from(el.y) * sy + oy).round().clamp(pos_min, pos_max) as i32;
+    el.w = size(el.w, sx);
+    el.h = size(el.h, sy);
     match &mut el.kind {
         ElementKind::Text(t) => {
             t.size = scaled(t.size, s).clamp(l.text_size_min_px, l.text_size_max_px)
@@ -71,7 +73,7 @@ fn scale_element(el: &mut Element, s: f64, ox: f64, oy: f64) {
                 Geom::Rect { radius } => *radius = scaled(*radius, s),
                 // 파싱 실패·길이 초과면 원본 유지.
                 Geom::Path { d } => {
-                    if let Some(new_d) = scale_path(d, s) {
+                    if let Some(new_d) = scale_path(d, sx, sy) {
                         *d = new_d;
                     }
                 }
@@ -89,10 +91,11 @@ fn scaled(v: u32, s: f64) -> u32 {
     (f64::from(v) * s).round() as u32
 }
 
-/// path `d`(요소 상자 기준 px 좌표, design-format F2)의 숫자에 s 를 곱한다. 호(A/a)의 회전 각·두 플래그는
+/// path `d`(요소 상자 기준 px 좌표, design-format F2)의 숫자에 축별로 sx·sy 를 곱한다. 호(A/a)의 회전 각·두 플래그는
 /// 그대로. 숫자는 소수 3자리로 반올림해 끝 0 없이 쓴다. 모르는 명령·숫자 형식·유한하지 않은 값·
 /// 길이 초과면 None(호출부가 원본 유지).
-fn scale_path(d: &str, s: f64) -> Option<String> {
+/// shortcut: sx ≠ sy 면 회전 각이 0 이 아닌 호는 모양이 근사값(끝점은 맞음), 기울인 호를 쓰는 템플릿이 생기면 다시 본다.
+fn scale_path(d: &str, sx: f64, sy: f64) -> Option<String> {
     let b = d.as_bytes();
     let (mut i, mut k, mut cmd, mut out) = (0, 0, None, String::new());
     while let Some(&c) = b.get(i) {
@@ -122,7 +125,12 @@ fn scale_path(d: &str, s: f64) -> Option<String> {
         } else {
             let (v, used) = number(b.get(i..)?)?;
             i += used;
-            let v = if arc && at == 2 { v } else { v * s };
+            let v = match (c0.to_ascii_uppercase(), at) {
+                (b'A', 2) => v,
+                (b'V', _) | (b'A', 1 | 6) => v * sy,
+                (b'A', _) => v * sx,
+                _ => v * if at % 2 == 0 { sx } else { sy },
+            };
             let r = (v * 1000.0).round() / 1000.0;
             if !r.is_finite() {
                 return None;
@@ -337,9 +345,9 @@ mod tests {
         // 지수·붙은 부호·`.5.5`·붙은 플래그(`1150` = 1,1,50)
         let d = "M10,20L-5.5e1.5h10-5A25 25 30 1150,0z";
         let want = "M20 40L-110 1h20 -10A50 50 30 1 1 100 0z";
-        assert_eq!(scale_path(d, 2.0).as_deref(), Some(want));
+        assert_eq!(scale_path(d, 2.0, 2.0).as_deref(), Some(want));
         // 소수 3자리 반올림·끝 0 제거·-0 → 0
-        let rounded = scale_path("M0.0005 1.23456l1.5000 -0.0001", 1.0);
+        let rounded = scale_path("M0.0005 1.23456l1.5000 -0.0001", 1.0, 1.0);
         assert_eq!(rounded.as_deref(), Some("M0.001 1.235l1.5 0"));
     }
 
@@ -355,7 +363,7 @@ mod tests {
             "Z5",
             long.as_str(),
         ] {
-            assert_eq!(scale_path(bad, 1024.0), None, "{bad:.20}");
+            assert_eq!(scale_path(bad, 1024.0, 1024.0), None, "{bad:.20}");
         }
         let els = json!([
             path(0, 0, 100, 100, "M10 20 X5"),

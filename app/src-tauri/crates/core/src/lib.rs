@@ -2,6 +2,8 @@
 
 mod ai_wire;
 pub mod asset_key;
+mod brand;
+mod conform;
 mod design;
 pub mod filename;
 mod from_ai;
@@ -15,6 +17,8 @@ mod validate_design;
 mod warnings;
 
 pub use ai_wire::{extract_json, parse_wire, WireDesign, WireDesigns, WireError};
+pub use brand::apply_brand;
+pub use conform::{conform, layout_differs, ConformError};
 pub use design::{
     Align, Canvas, Design, Element, ElementKind, Fit, FontRef, Geom, ImageProps, Role, ShapeProps,
     Stroke, TextProps,
@@ -26,7 +30,7 @@ pub use preset::{
 };
 pub use project::{normalize_project, AssetInfo, ProjectMeta};
 pub use refit::refit;
-pub use template::{normalize_template, Template};
+pub use template::{fit_to, from_design, normalize_template, Template};
 pub use validate::{
     preset_warnings, validate_file_safe_name, validate_preset, validate_preset_name_unique,
     Invalid, InvalidKind, Warning,
