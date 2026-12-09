@@ -181,10 +181,6 @@ impl FontStore {
 
     /// 패밀리·굵기가 정확히 일치하는 폰트 바이트(render·export 용). 내장 → 업로드 순, 업로드분은 캐시.
     // shortcut: 캐시 LRU 상한 없음·로드와 무효화 사이 경합 미처리, 단계 4 에서 bytes 호출자가 생길 때 다시 본다.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "render·export(단계 4~6)가 호출할 crate 진입점")
-    )]
     pub(crate) fn bytes(&self, family: &str, weight: u16) -> Option<FontBytes> {
         let builtin = builtin::fonts()
             .iter()

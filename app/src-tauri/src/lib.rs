@@ -50,6 +50,7 @@ pub fn run() {
             fonts::fonts_list,
             fonts::fonts_upload,
             fonts::fonts_delete,
+            fonts::fonts_layout,
             jobs::jobs_generate,
             jobs::jobs_cancel,
             presets::presets_list,

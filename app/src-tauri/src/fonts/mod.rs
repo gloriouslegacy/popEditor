@@ -2,6 +2,7 @@
 mod builtin;
 mod cache;
 mod check;
+mod layout;
 mod store;
 
 use std::time::Instant;
@@ -12,6 +13,7 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::State;
 
 use crate::error::{AppError, ErrorCode};
+pub(crate) use layout::*; // fonts_layout(+ tauri 명령 매크로)
 pub(crate) use store::FontStore;
 use store::UploadOutcome;
 
