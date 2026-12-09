@@ -1,7 +1,7 @@
 use super::*;
 use crate::ai::keys::KeyState;
 use crate::ai::{Login, Plan, StatusRow};
-use popeditor_core::{design_warnings, layout_differs, validate_design, ElementKind};
+use popeditor_core::{design_warnings, fit_to, layout_differs, validate_design, ElementKind};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;

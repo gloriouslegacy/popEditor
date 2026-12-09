@@ -3,6 +3,7 @@
 // 구분자를 흉내 낼 수 없게 한다. 자산 키·로컬 경로는 넣지 않는다.
 use popeditor_core::{
     apply_brand, AssetInfo, Canvas, Design, Element, ElementKind, Preset, RequiredTextPlacement,
+    Role,
 };
 use serde_json::{json, Map, Value};
 
@@ -79,13 +80,30 @@ fn request_rules(input: &PromptInput) -> String {
 - 로고: {}
 - 필수 문구: {}
 - 첨부: {}
-",
+{}",
         m.left,
         m.top,
         logo_rule(input.preset),
         required_rule(input.preset, bottom),
         attachment_rule(input),
+        photo_rule(input),
     )
+}
+
+/// 사진 첨부(참고 PDF 제외)가 있으면 모든 시안에 사진을 넣게 하는 한 줄(spec F5), 없으면 빈 글. 번호와 고정 문구만.
+fn photo_rule(input: &PromptInput) -> String {
+    let photo = input
+        .attachments
+        .iter()
+        .position(|(_, info)| is_photo(info));
+    let Some(n) = photo.map(|i| i + 1) else {
+        return String::new();
+    };
+    if input.templates.iter().all(|(_, d)| has_photo_slot(d)) {
+        format!("- 사진: 모든 시안에서 뼈대의 사진 자리에 첨부 사진을 반드시 넣는다(사진 자리 = role logo 가 아닌 이미지 자리, 첫 사진은 첨부 {n}번). 사진 자리를 비우거나 빼지 않는다.\n")
+    } else {
+        format!("- 사진: 뼈대에 사진 자리가 없는 시안에도 이미지 자리 수 규칙의 예외로 첨부 {n}번 사진을 image 요소 하나로 넣는다. 안전 영역 안에 두고 글과 겹치지 않게 한다. 사진 자리가 있는 시안은 그 사진 자리에 첨부 사진을 반드시 넣는다.\n")
+    }
 }
 
 fn logo_rule(preset: &Preset) -> String {
@@ -188,6 +206,23 @@ fn skeleton(el: &Element) -> Value {
         ElementKind::Image(_) => {}
     }
     v
+}
+
+/// 사진 자리: role logo 가 아닌 이미지 자리(conform 이 세는 이미지 자리와 같다).
+pub(crate) fn has_photo_slot(design: &Design) -> bool {
+    let photo = |e: &Element| {
+        matches!(e.kind, ElementKind::Image(_)) && !matches!(e.role, Some(Role::Logo))
+    };
+    design.elements.iter().any(photo)
+}
+
+/// 사진 첨부: 원래 이름이 참고 PDF/.ai 가 아닌 것. PDF 첫 페이지 그림도 png 키로 와서 원래 이름 확장자로 가른다.
+pub(crate) fn is_photo(info: &AssetInfo) -> bool {
+    let ext = info
+        .name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase());
+    !matches!(ext.as_deref(), Some("pdf" | "ai"))
 }
 
 /// 한 줄 JSON. `<` 는 문자열 안에만 나오므로 바꿔도 같은 값이다.

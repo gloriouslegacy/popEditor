@@ -158,6 +158,45 @@ fn zwnj_and_zwj_are_kept_for_emoji_and_other_scripts() {
     assert_eq!(block(&doc, "data")["attachments"][0]["name"], text);
 }
 
+/// 기본 템플릿 `ids` 번째(0·1 = 사진 자리 있음, 2 = 없음)와 이름이 `names` 인 첨부로 만든 문서.
+fn photo_doc(ids: &[usize], names: &[&str]) -> String {
+    let all: Vec<Template> = serde_json::from_str(BUILTIN).unwrap();
+    let templates: Vec<_> = ids.iter().map(|&i| (&*all[i].id, &all[i].design)).collect();
+    assert!(has_photo_slot(&all[0].design) && !has_photo_slot(&all[2].design));
+    let info = |name: &&str| AssetInfo {
+        name: name.to_string(),
+        mime: "image/png".into(),
+        w: 800,
+        h: 600,
+    };
+    let infos: Vec<_> = names.iter().map(info).collect();
+    let attachments: Vec<_> = infos.iter().map(|i| ("png", i)).collect();
+    let p = preset(0, "none", &[], "bottomMargin");
+    let input = PromptInput {
+        preset: &p,
+        templates: &templates,
+        attachments: &attachments,
+        image_input: true,
+        prompt: "봄",
+    };
+    build(&input).unwrap()
+}
+
+#[test]
+fn t5_13_photo_rule_follows_photo_slots_and_skips_pdf_only() {
+    let (slot, none) = (
+        "사진 자리에 첨부 사진을 반드시 넣는다",
+        "사진 자리가 없는 시안에도",
+    );
+    let doc = photo_doc(&[0, 1], &["상품.png"]);
+    assert!(doc.contains(slot) && !doc.contains(none));
+    let doc = photo_doc(&[2, 2], &["참고.PDF", "상품.jpg"]);
+    assert!(doc.contains(none) && doc.contains("첨부 2번 사진을 image 요소 하나로 넣는다"));
+    for names in [&["참고.pdf", "안내.ai"][..], &[]] {
+        assert!(!photo_doc(&[0, 2], names).contains("- 사진:"), "{names:?}");
+    }
+}
+
 #[test]
 fn document_never_exceeds_256_kib() {
     let p = preset(5, "none", &["가"; 5], "bottomMargin");

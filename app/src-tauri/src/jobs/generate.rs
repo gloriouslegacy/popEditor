@@ -3,9 +3,8 @@
 use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc, OnceLock};
 use std::{collections::BTreeMap, path::PathBuf, time::Instant};
 
-use popeditor_core::{fit_to, AssetInfo, Design, DesignWarning, Preset, Template};
+use popeditor_core::{AssetInfo, Design, DesignWarning, Preset, Template};
 
-use super::pick::{self, Candidate};
 use super::prompt::{self, PromptInput, PromptTooLarge};
 use super::select::{Providers, AUTO};
 use super::Cause;
@@ -13,6 +12,7 @@ use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{self as ai_run, Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::ai::{self, AuthKind, RunErrorKind};
 use crate::error::{AppError, ErrorCode};
+use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
 use serde_json::Value;
@@ -170,7 +170,8 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     };
     let spec = spec_of(provider);
     let image_input = spec.is_some_and(|s| s.image_input);
-    let (used, slots) = assign(req)?;
+    let photos = req.attachments.iter().any(|a| prompt::is_photo(&a.info));
+    let (mut used, slots) = assign(req, photos)?;
     let templates = slots.iter().map(|&i| (&*used[i].id, &used[i].design));
     let attachments = req.attachments.iter().map(|a| (ext_name(a.ext), &a.info));
     let stdin = prompt::build(&PromptInput {
@@ -181,6 +182,9 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         prompt: req.prompt,
     })
     .map_err(too_large)?;
+    if photos {
+        add_photo_slot(&mut used);
+    }
     let copies = req.attachments.iter().map(|a| Attachment {
         source: a.source.clone(),
         ext: a.ext,
@@ -203,32 +207,6 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         image_as_text: !image_input && !req.attachments.is_empty(),
         input,
     })
-}
-
-/// 후보 템플릿 전부(시안을 프리셋 크기에 맞춤)와 시안마다 배정한 번호. 직접 선택이면 모두 그 템플릿.
-fn assign(req: &mut Request) -> Result<(Vec<Template>, Vec<usize>), AppError> {
-    let none = || AppError::new(ErrorCode::Required, &[("field", "template")]);
-    let chosen = req.chosen.as_ref().map(|t| t.id.clone());
-    let pool = req.chosen.take().into_iter();
-    let pool: Vec<Template> = pool.chain(std::mem::take(&mut req.templates)).collect();
-    let candidates: Vec<_> = pool
-        .iter()
-        .map(|t| Candidate {
-            id: &t.id,
-            width: t.design.canvas.w,
-            height: t.design.canvas.h,
-        })
-        .collect();
-    let (w, h) = (req.preset.w, req.preset.h);
-    let assigned = pick::assign((w, h), &candidates, req.count, chosen.as_deref(), req.seed);
-    let slot = |id: &&str| pool.iter().position(|t| t.id == *id);
-    let slots = assigned.and_then(|a| a.ids.iter().map(slot).collect());
-    let slots = slots.ok_or_else(none)?;
-    let fit = |t: Template| Template {
-        design: fit_to(t.design, w, h),
-        ..t
-    };
-    Ok((pool.into_iter().map(fit).collect(), slots))
 }
 
 /// 형식 오류면 같은 입력으로 한 번 더 묻는다. 재요청 앞에서도 취소 플래그를 본다.
@@ -333,6 +311,8 @@ pub(super) fn limit(key: &str) -> usize {
         .expect("limits.json key is a non-negative integer") as usize
 }
 
+#[path = "assign.rs"]
+mod assign;
 #[path = "normalize.rs"]
 mod normalize;
 
@@ -343,3 +323,7 @@ mod tests;
 #[cfg(test)]
 #[path = "generate_model_tests.rs"]
 mod model_tests;
+
+#[cfg(test)]
+#[path = "generate_photo_tests.rs"]
+mod photo_tests;
