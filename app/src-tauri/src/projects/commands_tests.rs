@@ -267,6 +267,41 @@ fn save_design_checks_against_project_preset() {
         .is_none());
 }
 
+/// T8.8·T8.6(301) 백엔드: 화면 검사를 건너뛴 값도 저장 경계(validate_design)에서 거부, design.json 그대로.
+/// 응답은 기존 매핑대로 E_FORMAT(design), 어긴 칸·종류는 원인에.
+#[test]
+fn save_design_rejects_values_that_skipped_screen_checks() {
+    let (dir, store) = setup("save-direct");
+    let meta = created(&store);
+    let original = design_json(&dir.0, &meta.id);
+    // 요소 2 = 텍스트(title), 요소 0 = 이미지(product).
+    let rows = [
+        (2, "x", json!(-16385), "Range"),
+        (2, "x", json!(32769), "Range"),
+        (2, "y", json!(-16385), "Range"),
+        (2, "y", json!(32769), "Range"),
+        (2, "size", json!(0), "Range"),
+        (2, "size", json!(2001), "Range"),
+        (2, "text", json!("가".repeat(501)), "Range"),
+        (2, "color", json!("#12345"), "Format"),
+        (0, "aiNote", json!("가".repeat(301)), "Range"),
+    ];
+    for (i, key, value, kind) in rows {
+        let mut bad = original.clone();
+        bad["elements"][i][key] = value;
+        let bad: Design = serde_json::from_value(bad).unwrap();
+        let err = save_design(&store, &meta.id, &bad, LATER).unwrap_err();
+        assert_eq!(err, format("design", "Design"), "{key}");
+        let cause = format!("field: \"elements.{key}\", kind: {kind}");
+        assert!(
+            err.cause().is_some_and(|c| c.contains(&cause)),
+            "{key} {:?}",
+            err.cause()
+        );
+    }
+    assert_eq!(design_json(&dir.0, &meta.id), original, "nothing written");
+}
+
 /// T10.2 백엔드: design.json 을 쓸 수 없으면 E_SAVE(데이터 폴더 상대 경로), project.json 은 그대로.
 #[test]
 fn t10_2_write_failure_is_e_save_and_meta_is_untouched() {

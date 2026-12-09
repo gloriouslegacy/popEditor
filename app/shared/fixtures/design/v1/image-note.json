@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "canvas": { "w": 1080, "h": 1920, "background": "#FFFFFF" },
+  "elements": [
+    {
+      "id": "0f1e2d3c", "kind": "image", "role": "product",
+      "x": 0, "y": 0, "w": 1080, "h": 1080, "rotation": 0.0,
+      "src": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png", "fit": "cover",
+      "aiNote": "빨간 운동화 정면, 흰 배경"
+    },
+    {
+      "id": "4b5a6978", "kind": "image", "role": "logo",
+      "x": 40, "y": 40, "w": 200, "h": 80, "rotation": 0.0,
+      "src": null, "fit": "contain"
+    },
+    {
+      "id": "a1b2c3d4", "kind": "text", "role": "title",
+      "x": 90, "y": 1200, "w": 900, "h": 120, "rotation": 0.0,
+      "text": "봄 시즌 세일", "font": { "family": "Pretendard", "weight": 700 },
+      "size": 96, "color": "#111111", "align": "center", "lineHeight": 1.25
+    }
+  ]
+}

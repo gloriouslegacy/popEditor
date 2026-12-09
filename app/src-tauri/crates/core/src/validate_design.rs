@@ -86,6 +86,17 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
                 _ => false,
             }),
         ),
+        (
+            "elements.aiNote",
+            Range,
+            els.iter().any(|e| match &e.kind {
+                ElementKind::Image(i) => i
+                    .ai_note
+                    .as_ref()
+                    .is_some_and(|n| n.chars().count() > l.image_note_max_chars),
+                _ => false,
+            }),
+        ),
     ];
     checks
         .into_iter()
@@ -319,6 +330,29 @@ mod tests {
             assert_eq!(got, only("elements.src", InvalidKind::Format), "{bad}");
         }
         assert_eq!(errors(|j| j["elements"][0]["src"] = Value::Null), vec![]);
+    }
+
+    /// 설명은 코드 포인트로 센다: 이모지(UTF-16 2칸)·한글 모두 300자 통과, 301자 E_RANGE.
+    #[test]
+    fn image_note_length_counts_code_points() {
+        for ch in ["가", "😀", "a"] {
+            for (n, ok) in [(0, true), (300, true), (301, false)] {
+                let got = errors(|j| j["elements"][0]["aiNote"] = ch.repeat(n).into());
+                assert_eq!(got, range("elements.aiNote", ok), "{ch} {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn image_note_fixture_is_valid() {
+        let json = include_str!("../../../../shared/fixtures/design/v1/image-note.json");
+        let d: Design = serde_json::from_str(json).unwrap();
+        let note = d.elements.iter().find_map(|e| match &e.kind {
+            ElementKind::Image(i) => i.ai_note.as_deref(),
+            _ => None,
+        });
+        assert_eq!(note, Some("빨간 운동화 정면, 흰 배경"));
+        assert_eq!(validate_design(&d, &preset()), vec![]);
     }
 
     #[test]
