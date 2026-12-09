@@ -1,27 +1,32 @@
 import { useId } from "react";
+import type { LayoutDeps } from "../../canvas";
 import type { ListItem } from "../../ipc";
 import { formatDateTime } from "../../ui/format";
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
+import { ProjectThumb } from "./ProjectThumb";
 import styles from "./Projects.module.css";
 
 type Props = {
   item: ListItem;
+  /** 썸네일 레이아웃 의존(화면이 `useThumbDeps` 로 한 번). */
+  deps: LayoutDeps | null;
   onOpen: (id: string) => void;
   onRename: (item: ListItem) => void;
   onDelete: (item: ListItem) => void;
 };
 
 /** 프로젝트 카드(#projList 한 칸). 손상(meta 없음)은 "열 수 없음"·열기 비활성·삭제만. */
-export function ProjectCard({ item, onOpen, onRename, onDelete }: Props) {
+export function ProjectCard({ item, deps, onOpen, onRename, onDelete }: Props) {
   const { meta } = item;
   const titleId = useId();
   const name = meta ? meta.name : format("L_PROJECT_BROKEN");
   return (
     <li className={meta ? styles.card : `${styles.card} ${styles.broken}`} data-testid={`proj-${item.id}`}>
       <button type="button" className={styles.open} disabled={!meta} onClick={() => onOpen(item.id)} data-testid="open">
-        {/* shortcut: 목록 응답에 시안이 없어 썸네일은 회색 자리, 목록이 시안(또는 썸네일)을 줄 때 canvas DesignView 로 */}
-        <span className={styles.thumb}>{!meta && <Icon name="warning" />}</span>
+        <span className={styles.thumb} aria-hidden="true" data-testid="thumb">
+          {meta ? <ProjectThumb id={item.id} label={name} deps={deps} /> : <Icon name="warning" />}
+        </span>
         <span className={styles.info}>
           <b id={titleId} title={name}>
             {name}

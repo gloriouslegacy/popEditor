@@ -3,6 +3,7 @@ import { asAppError, projects, type ListItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ProjectCard } from "./ProjectCard";
+import { useThumbDeps } from "./ProjectThumb";
 import { Modal } from "../../ui/Modal";
 import { RenameDialog } from "./RenameDialog";
 import styles from "./Projects.module.css";
@@ -72,6 +73,7 @@ type Dialog = { kind: "rename" | "delete"; item: ListItem } | null;
 /** 프로젝트 목록 화면(F10): 새 시안 만들기 → 생성 화면, 카드 → 편집 화면, 이름 변경·삭제 확인창. */
 export function ProjectsScreen({ title, navigate }: ScreenProps) {
   const { items, error, reload } = useProjectList();
+  const deps = useThumbDeps();
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const done = () => {
@@ -128,6 +130,7 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
             <ProjectCard
               key={item.id}
               item={item}
+              deps={deps}
               onOpen={(id) => navigate("editor", id)}
               onRename={(it) => setDialog({ kind: "rename", item: it })}
               onDelete={(it) => setDialog({ kind: "delete", item: it })}

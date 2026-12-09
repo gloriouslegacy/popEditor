@@ -97,12 +97,13 @@
   cursor: default;
 }
 
-/* shortcut 자리: 시안 그림 대신 회색 면(ProjectCard 주석). */
+/* 시안 썸네일(ProjectThumb)은 회색 면 안에 비율 그대로, 열기 전·실패는 회색 면만. */
 .thumb {
   display: flex;
   align-items: center;
   justify-content: center;
   height: 168px;
+  padding: var(--space-3);
   border-radius: 3px 3px 0 0;
   background: var(--bg);
 }
