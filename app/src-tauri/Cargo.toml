@@ -30,6 +30,8 @@ sha2 = "0.11"
 getrandom = "0.3"
 # presets 로고 PNG/JPEG 헤더 크기 확인(MIT, 의존 없음 — usvg 경유로 이미 잠금 파일에 있음).
 imagesize = "0.15"
+# assets 첨부 PDF/.ai 첫 페이지 → PNG(순수 Rust, MIT OR Apache-2.0, rust-version 1.92 — render.md R6, 2026-12-09 사용자 확정).
+hayro = "0.10"
 log = "0.4"
 chrono = "0.4"
 tauri-plugin-log = "2"

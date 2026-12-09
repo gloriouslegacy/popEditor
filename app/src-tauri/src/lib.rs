@@ -1,5 +1,6 @@
 // boot: 플러그인·setup·명령 등록 조립(baseline D3). 플러그인 순서: single-instance → log → updater(D6).
 mod ai;
+mod assets;
 mod error;
 mod fonts;
 mod jobs;
@@ -41,6 +42,8 @@ pub fn run() {
         .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
         .invoke_handler(tauri::generate_handler![
             app_version,
+            assets::assets_import,
+            assets::assets_clear_tmp,
             fonts::fonts_list,
             fonts::fonts_upload,
             fonts::fonts_delete,
@@ -99,6 +102,9 @@ pub fn run() {
                 log::warn!("projects staging cleanup failed {}", e.for_log());
             }
             app.manage(projects);
+            let tmp = assets::TmpAssets::new(&dir);
+            clear_tmp(&tmp, "start");
+            app.manage(tmp);
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
             let handle = app.handle().clone();
             // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
@@ -113,8 +119,22 @@ pub fn run() {
             WebviewWindowBuilder::from_config(app.handle(), main)?.build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(tmp) = app.try_state::<assets::TmpAssets>() {
+                    clear_tmp(&tmp, "exit");
+                }
+            }
+        });
+}
+
+/// 첨부 tmp 비우기(시작·종료, 명세 F5). 실패해도 시작·종료는 계속한다(남은 파일은 다음 비우기 때).
+fn clear_tmp(tmp: &assets::TmpAssets, at: &str) {
+    if let Err(e) = tmp.clear() {
+        log::warn!("tmp cleanup failed at={at} {}", e.for_log());
+    }
 }
 
 /// 로그 폴더를 쓸 수 없음 = E_DATA_DIR(F1 예외). 로거가 없어 기록은 남지 않고 대화상자·표식만 나간다.
