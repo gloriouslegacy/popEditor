@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import type { presets } from "../../ipc";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "../settings";
@@ -18,6 +18,8 @@ interface Props {
   onSubmit: (input: GenerateInput) => void;
   /** 제공자 칸 오류 옆 설정 열기(F5). */
   onOpenSettings?: () => void;
+  /** '시안 만들기' 버튼(진행이 끝나면 부르는 쪽이 포커스를 돌린다). */
+  goRef?: Ref<HTMLButtonElement>;
 }
 
 type PresetProps = Pick<Props, "presetList" | "presetError"> & { value: string | null; onChange: (id: string) => void };
@@ -104,7 +106,7 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
 }
 
 /** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자와 늘 보이는 아래 만들기 버튼. */
-export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings }: Props) {
+export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, goRef }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(DEFAULT_COUNT);
@@ -150,7 +152,7 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
         <ProviderField overview={overview} value={provider} error={providerErr} onChange={setProvider} onOpenSettings={onOpenSettings} />
       </div>
       <div className={styles.goBar}>
-        <button type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
+        <button ref={goRef} type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
           {format("L_GEN_SUBMIT")}
         </button>
         <small className={styles.hint}>{format("I_GEN_DURATION")}</small>

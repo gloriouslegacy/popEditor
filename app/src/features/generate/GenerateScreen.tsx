@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { log, presets, templates, toAppError, type TemplateItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
@@ -31,6 +31,14 @@ export function GenerateScreen({ title, navigate }: ScreenProps) {
   const { state } = job;
   const busy = state.phase === "running";
   const openSettings = () => navigate("settings");
+  const goRef = useRef<HTMLButtonElement>(null);
+  const wasRunning = useRef(false);
+
+  // 진행이 취소·결과로 끝나면 포커스를 '시안 만들기'로(실패는 FailPanel 이 옮긴다). 전환 때만 옮긴다.
+  useEffect(() => {
+    if (wasRunning.current && (state.phase === "idle" || state.phase === "done")) goRef.current?.focus();
+    wasRunning.current = state.phase === "running";
+  }, [state.phase]);
 
   // 백엔드 오류는 백엔드가 이미 남긴다. AppError 가 아닌 값(버그)만 E_IPC 로 앱 로그에 한 줄(D6-1).
   useEffect(() => {
@@ -66,6 +74,7 @@ export function GenerateScreen({ title, navigate }: ScreenProps) {
           onPresetChange={setPickedPreset}
           onSubmit={(input) => job.start({ ...input, templateId, provider: input.provider ?? "auto" })}
           onOpenSettings={openSettings}
+          goRef={goRef}
         />
       </fieldset>
       <div className={styles.work}>

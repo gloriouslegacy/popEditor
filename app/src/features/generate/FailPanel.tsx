@@ -1,10 +1,13 @@
+import { useEffect, useRef } from "react";
 import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import type { FailedState, RetryKind } from "./useGenerateJob";
 import styles from "./Generate.module.css";
 
 /** 실행 전 거부(F5): 다시 시도해도 같으니 설정 열기만. */
-const SETTINGS_CODES = ["E_NO_PROVIDER", "E_PROVIDER_UNUSABLE"];
+const NO_RETRY_CODES = ["E_NO_PROVIDER", "E_PROVIDER_UNUSABLE"];
+/** 메시지가 설정을 가리키는 실패(F6, 2026-12-09 사용자 확정): 설정 열기를 붙인다. */
+const SETTINGS_CODES = [...NO_RETRY_CODES, "E_CLI_MISSING", "E_KEY", "E_KEY_READ"];
 
 interface Props {
   state: FailedState;
@@ -14,9 +17,16 @@ interface Props {
 
 /** 실패(F6 원인표·F5 예외): 메시지와 버튼. 다른 제공자·API 키 재시도는 백엔드가 준 대상·조건대로만 보인다. */
 export function FailPanel({ state, onRetry, onOpenSettings }: Props) {
-  const toSettings = SETTINGS_CODES.includes(state.error.code);
+  const { code } = state.error;
+  const toSettings = SETTINGS_CODES.includes(code);
+  const root = useRef<HTMLElement>(null);
+  // 실패로 바뀔 때(이 묶음이 붙을 때) 한 번만 첫 버튼으로, 버튼이 없으면 묶음으로.
+  useEffect(() => {
+    const el = root.current;
+    (el?.querySelector("button") ?? el)?.focus();
+  }, []);
   return (
-    <section className={styles.panel} data-testid="fail" role="alert">
+    <section ref={root} className={styles.panel} data-testid="fail" role="alert" tabIndex={-1}>
       <h2 className={styles.failTitle}>
         <Icon name="warning" />
         {format("L_GEN_FAIL_TITLE")}
@@ -24,7 +34,7 @@ export function FailPanel({ state, onRetry, onOpenSettings }: Props) {
       <p className={styles.failMsg}>{formatError(state.error)}</p>
       <p className={styles.hint}>{format("I_GEN_KEPT")}</p>
       <div className={styles.acts}>
-        {!toSettings && (
+        {!NO_RETRY_CODES.includes(code) && (
           <button type="button" className={styles.btn} onClick={() => onRetry("same")}>
             {format("L_GEN_RETRY")}
           </button>

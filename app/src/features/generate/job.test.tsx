@@ -66,22 +66,30 @@ async function failWith(ev: JobEvent) {
 }
 
 describe("T6.1(화면) 원인별 코드·메시지", () => {
+  const RETRY = ["다시 시도"];
+  const RETRY_SETTINGS = ["다시 시도", "설정 열기"];
   it.each([
-    ["E_CLI_MISSING", {}, "Claude CLI 가 설치돼 있지 않습니다. 설정에서 설치 안내를 확인하세요"],
-    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 터미널에서 로그인한 뒤 다시 시도하세요"],
-    ["E_LIMIT", {}, "Claude 사용 한도에 도달했습니다(무료 계정 한도 포함)"],
-    ["E_BAD_RESPONSE", {}, "Claude 응답을 시안으로 바꾸지 못했습니다"],
-    ["E_TIMEOUT", {}, "Claude 응답이 180초 안에 오지 않았습니다"],
-    ["E_KEY", {}, "Claude API 키가 거부되었습니다. 설정에서 키를 확인하세요"],
-    ["E_KEY_READ", {}, "Claude API 키를 읽을 수 없습니다. 설정에서 잠금을 풀거나 키를 확인하세요"],
-    ["E_CLI", { detail: "segfault at 0x0" }, "Claude 오류: segfault at 0x0"],
-  ])("%s → 코드: 메시지, 다시 시도", async (code, extra, text) => {
+    ["E_CLI_MISSING", {}, "Claude CLI 가 설치돼 있지 않습니다. 설정에서 설치 안내를 확인하세요", RETRY_SETTINGS],
+    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 터미널에서 로그인한 뒤 다시 시도하세요", RETRY],
+    ["E_LIMIT", {}, "Claude 사용 한도에 도달했습니다(무료 계정 한도 포함)", RETRY],
+    ["E_BAD_RESPONSE", {}, "Claude 응답을 시안으로 바꾸지 못했습니다", RETRY],
+    ["E_TIMEOUT", {}, "Claude 응답이 180초 안에 오지 않았습니다", RETRY],
+    ["E_KEY", {}, "Claude API 키가 거부되었습니다. 설정에서 키를 확인하세요", RETRY_SETTINGS],
+    ["E_KEY_READ", {}, "Claude API 키를 읽을 수 없습니다. 설정에서 잠금을 풀거나 키를 확인하세요", RETRY_SETTINGS],
+    ["E_CLI", { detail: "segfault at 0x0" }, "Claude 오류: segfault at 0x0", RETRY],
+  ])("%s → 코드: 메시지, 버튼", async (code, extra, text, buttons) => {
     const panel = await failWith(failed(code, { provider: "Claude", ...extra }));
     expect(panel).toHaveAttribute("role", "alert");
     expect(panel).toHaveTextContent("시안을 만들지 못했습니다");
     expect(panel).toHaveTextContent(`${code}: ${text}`);
-    expect(buttonsIn(panel)).toEqual(["다시 시도"]);
+    expect(buttonsIn(panel)).toEqual(buttons);
     expect(screen.queryByTestId("progress")).toBeNull();
+  });
+
+  it.each(["E_CLI_MISSING", "E_KEY", "E_KEY_READ"])("설정을 가리키는 %s → 설정 열기를 누르면 설정 화면", async (code) => {
+    const panel = await failWith(failed(code, { provider: "Claude" }));
+    await user.click(within(panel).getByRole("button", { name: "설정 열기" }));
+    expect(navigate).toHaveBeenCalledWith("settings");
   });
 
   it("E_CANCELLED(취소)는 실패 화면 없이 폼으로, 상태 줄에 취소했습니다", async () => {
@@ -152,6 +160,47 @@ describe("T6.6(화면) API 키로 재시도 표시 조건", () => {
     const first = sent();
     await user.click(within(panel).getByRole("button", { name: "다시 시도" }));
     expect(sent()).toEqual(first);
+  });
+
+  it("API 키로 재시도가 실패한 뒤 다시 시도는 방금 요청을 API 키 일회 전환 없이 보낸다", async () => {
+    const panel = await failWith(failed("E_LOGIN", { provider: "Claude" }, null, true));
+    const first = sent();
+    await user.click(within(panel).getByRole("button", { name: "API 키로 재시도" }));
+    emit({ type: "started", jobId: "j1", provider: CLAUDE, stepped: false });
+    emit(failed("E_KEY", { provider: "Claude" }));
+    await user.click(within(failPanel()).getByRole("button", { name: "다시 시도" }));
+    expect(generateMock).toHaveBeenCalledTimes(3);
+    expect(sent()).toEqual({ ...first, provider: "claude" });
+    expect(sent().authOverride).toBeUndefined();
+  });
+});
+
+describe("진행·실패 전환 때 포커스", () => {
+  it("진행이 시작되면 취소로, 취소되면 시안 만들기로", async () => {
+    await renderAndSubmit();
+    const cancel = within(screen.getByTestId("progress")).getByRole("button", { name: "취소" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.click(cancel);
+    emit({ type: "cancelled" });
+    expect(go()).toHaveFocus();
+  });
+
+  it("실패하면 실패 묶음의 첫 버튼으로", async () => {
+    await failWith(failed("E_LIMIT", { provider: "Claude" }, GEMINI));
+    expect(within(failPanel()).getByRole("button", { name: "다시 시도" })).toHaveFocus();
+  });
+
+  it("F5 실행 전 거부면 설정 열기로", async () => {
+    await renderAndSubmit();
+    emit(failed("E_NO_PROVIDER", {}));
+    expect(within(failPanel()).getByRole("button", { name: "설정 열기" })).toHaveFocus();
+  });
+
+  it("결과가 오면 시안 만들기로", async () => {
+    await renderAndSubmit();
+    await waitFor(() => expect(within(screen.getByTestId("progress")).getByRole("button", { name: "취소" })).toHaveFocus());
+    emit({ type: "done", requested: 1, provider: CLAUDE, preset: {}, designs: [] } as unknown as JobEvent);
+    expect(go()).toHaveFocus();
   });
 });
 
