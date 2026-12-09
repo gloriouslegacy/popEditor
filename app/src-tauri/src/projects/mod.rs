@@ -2,6 +2,7 @@
 mod commands;
 mod manage;
 mod store;
+mod store_fs;
 
 pub(crate) use commands::*; // projects_create·save_design·rename·reapply(+ tauri 명령 매크로)
 pub(crate) use manage::*; // projects_list·open·delete(+ tauri 명령 매크로)

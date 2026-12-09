@@ -123,6 +123,126 @@ fn open_refits_design_to_preset_copy_and_rewrites_design_json() {
     assert_eq!(stored.meta.updated_at, updated_at);
 }
 
+/// 복구는 락 안에서 다시 읽은 최신 design 기준: 락을 쥔 저장이 끝난 뒤의 design(배경)을 refit 해야 한다.
+#[test]
+fn open_refit_uses_design_reread_inside_lock() {
+    use std::sync::mpsc;
+    let tmp = TempDir::new("open_refit_lock");
+    let store = ProjectStore::new(&tmp.0);
+    let mut meta: ProjectMeta = serde_json::from_str(MINIMAL).unwrap();
+    (meta.preset.w, meta.preset.h) = (1920, 1080);
+    let id = store.create(meta, &design(), &[], &[]).unwrap().id;
+    let mut newer = design();
+    newer.canvas.background = "#123456".to_owned();
+    let (entered, wait_entered) = mpsc::channel();
+    let (release, wait_release) = mpsc::channel::<()>();
+    let (store, id, newer) = (&store, &id, &newer);
+    let opened = std::thread::scope(|s| {
+        s.spawn(move || {
+            let hold = |_: &mut ProjectMeta| {
+                entered.send(()).unwrap();
+                wait_release.recv().unwrap();
+                Ok(())
+            };
+            store.save_design(id, newer, "2026-12-09T11:00:00+09:00", hold)
+        });
+        wait_entered.recv().unwrap();
+        let opener = s.spawn(|| open(store, id));
+        std::thread::sleep(std::time::Duration::from_millis(200)); // 첫 읽기(락 밖)가 옛 design 을 보도록
+        release.send(()).unwrap();
+        opener.join().unwrap()
+    });
+    let opened = opened.unwrap().expect("exists");
+    assert_eq!(opened.design.canvas.background, "#123456");
+    assert_eq!(
+        (opened.design.canvas.w, opened.design.canvas.h),
+        (1920, 1080)
+    );
+    let stored = store.open(id).unwrap().expect("exists");
+    assert_eq!(
+        stored.design.canvas.background, "#123456",
+        "newest design kept"
+    );
+    assert_eq!(stored.meta.updated_at, "2026-12-09T11:00:00+09:00");
+}
+
+#[test]
+fn list_dir_unreadable_is_fault_with_cause() {
+    let tmp = TempDir::new("list_unreadable");
+    fs::write(tmp.0.join("projects"), b"not a dir").unwrap();
+    let err = list(&ProjectStore::new(&tmp.0)).unwrap_err();
+    let expected = AppError::new(crate::error::ErrorCode::FileBroken, &[("file", "projects")]);
+    assert_eq!(err, expected);
+    assert!(err.cause().unwrap().contains("project dir unreadable"));
+    assert_eq!(err.level(), log::Level::Error);
+}
+
+/// 열기·목록이 락 없이 도는 사이 삭제가 끼어도 손상(Err·broken)이 아니라 없음·건너뜀이어야 한다.
+#[test]
+fn open_and_list_during_delete_are_none_not_broken() {
+    let tmp = TempDir::new("open_delete_race");
+    let store = ProjectStore::new(&tmp.0);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            for _ in 0..100 {
+                let id = create(&store, "잠깐", "2026-12-09T10:00:00+09:00");
+                assert!(store.delete(&id).unwrap());
+            }
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
+        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            for item in list(&store).unwrap() {
+                assert!(item.meta.is_some(), "deleted folder listed as broken");
+                open(&store, &item.id).expect("deleted while open = None, not broken");
+            }
+        }
+    });
+}
+
+#[test]
+fn read_file_rejects_non_regular_project_json() {
+    let tmp = TempDir::new("non_regular");
+    let store = ProjectStore::new(&tmp.0);
+    let id = create(&store, "폴더인 메타", "2026-12-09T10:00:00+09:00");
+    let meta = tmp.0.join("projects").join(&id).join("project.json");
+    fs::remove_file(&meta).unwrap();
+    fs::create_dir(&meta).unwrap();
+    let err = open(&store, &id).unwrap_err();
+    assert!(
+        err.cause().unwrap().contains("not a regular file"),
+        "{err:?}"
+    );
+    assert!(list(&store).unwrap()[0].meta.is_none());
+}
+
+#[test]
+fn linked_project_folder_is_not_listed_or_opened() {
+    #[cfg(unix)]
+    {
+        let tmp = TempDir::new("linked");
+        let store = ProjectStore::new(&tmp.0);
+        let real = create(&store, "진짜", "2026-12-09T10:00:00+09:00");
+        let dir = tmp.0.join("projects");
+        std::os::unix::fs::symlink(dir.join(&real), dir.join("aaaaaaaaaaaaaaaa")).unwrap();
+        let ids: Vec<String> = list(&store).unwrap().into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, [real]);
+        assert!(open(&store, "aaaaaaaaaaaaaaaa").unwrap().is_none());
+    }
+}
+
+#[test]
+fn broken_list_log_is_cut_per_item_and_count() {
+    let items: Vec<String> = (0..25)
+        .map(|n| format!("{n:016}: {}", "x".repeat(300)))
+        .collect();
+    let line = super::super::store_fs::summarize(&items);
+    assert!(line.ends_with("\"외 5개\"]"), "{line}");
+    assert_eq!(line.matches("0000000000000019").count(), 1);
+    assert!(!line.contains("0000000000000020"));
+    assert!(!line.contains(&"x".repeat(200)), "item cut at 200 chars");
+}
+
 #[test]
 fn t10_5_delete_removes_only_that_folder_and_missing_id_succeeds() {
     let tmp = TempDir::new("t10_5");

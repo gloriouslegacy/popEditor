@@ -1,0 +1,104 @@
+// projects::store 의 파일 입출력 도우미: 상한 읽기·원자적 JSON 쓰기·링크 안 따르는 삭제·실제 폴더 확인·id 형식,
+// 오류 번역(상대 경로만 params 에)과 손상 목록 로그 요약. 로그는 남기지 않고 원인을 실어 올린다(D6-1).
+
+use std::fs::{self, File};
+use std::io::{self, Read};
+use std::path::Path;
+
+use popeditor_core::migrate::{self, Format};
+use serde::Serialize;
+
+use super::store::DIR;
+use crate::error::{AppError, ErrorCode};
+use crate::storage;
+
+const ID_HEX_LEN: usize = 16;
+/// 손상 목록 로그: 항목마다 이 글자 수까지, 이 개수까지(나머지는 "외 N개").
+const LOGGED_CHARS: usize = 200;
+const LOGGED_ITEMS: usize = 20;
+
+/// 데이터 폴더 기준 상대 이름(절대 경로는 오류 params 에 넣지 않음).
+pub(super) fn rel(id: &str, file: &str) -> String {
+    format!("{DIR}/{id}/{file}")
+}
+
+pub(super) fn rel_dir(id: &str) -> String {
+    format!("{DIR}/{id}")
+}
+
+/// 자기 저장 파일 손상 = E_FILE_BROKEN(fault, 사유는 원인으로 — 로그는 호출자 종단 한 줄).
+pub(super) fn broken(id: &str, file: &str, err: &str) -> AppError {
+    let e = AppError::new(ErrorCode::FileBroken, &[("file", &rel(id, file))]);
+    e.with_cause(format_args!("project unreadable err={err}"))
+        .fault()
+}
+
+/// I/O 실패 → E_SAVE(path = 상대 경로) + 원인(로그는 호출자 종단 한 줄).
+pub(super) fn io_error(what: &str, rel_path: &str, e: &io::Error) -> AppError {
+    AppError::new(ErrorCode::Save, &[("path", rel_path)])
+        .with_cause(format_args!("{what} kind={:?} err={e}", e.kind()))
+}
+
+/// `folder/<file>` 를 원자적으로 쓴다. 오류 경로는 최종 위치(`projects/<id>/<file>`) 기준.
+pub(super) fn write_json(
+    folder: &Path,
+    id: &str,
+    file: &str,
+    value: &impl Serialize,
+) -> Result<(), AppError> {
+    let bytes = serde_json::to_vec_pretty(value).expect("stored formats always serialize to JSON");
+    storage::write_atomic(&folder.join(file), &bytes)
+        .map_err(|e| io_error("project write failed", &rel(id, file), &e))
+}
+
+/// 열기 → 일반 파일 확인 → `max + 1` 바이트까지만 읽음(크기 상한) → JSON → `migrate::read`(새 v·v 없음·타입 오류).
+/// 실패 = Err(사유).
+pub(super) fn read_file<T: Format>(path: &Path, max: u64) -> Result<T, String> {
+    let io = |e: io::Error| format!("read kind={:?} {e}", e.kind());
+    let file = File::open(path).map_err(io)?;
+    if !file.metadata().map_err(io)?.is_file() {
+        return Err("not a regular file".to_owned());
+    }
+    let mut bytes = Vec::new();
+    file.take(max + 1).read_to_end(&mut bytes).map_err(io)?;
+    if bytes.len() as u64 > max {
+        return Err(format!("size over max={max}"));
+    }
+    let json = serde_json::from_slice(&bytes).map_err(|e| format!("json {e}"))?;
+    // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 .v<n>.bak 보관 추가.
+    migrate::read::<T>(json)
+        .map(|loaded| loaded.value)
+        .map_err(|e| format!("format {e}"))
+}
+
+/// 링크는 따라가지 않고 링크 자체만 지운다(`remove_dir_all` 은 링크 안으로 들어가지 않음).
+pub(super) fn remove_path(path: &Path) -> io::Result<()> {
+    if fs::symlink_metadata(path)?.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+/// 링크가 아닌 실제 폴더만 true(없음·읽기 실패·링크 = false).
+pub(super) fn is_real_dir(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
+}
+
+/// 저장 ID 형식: 소문자 16 hex.
+pub(super) fn is_valid_id(id: &str) -> bool {
+    id.len() == ID_HEX_LEN && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// 손상 목록 로그 칸: 항목마다 200자, 20개까지 + "외 N개".
+pub(super) fn summarize(items: &[String]) -> String {
+    let mut out: Vec<String> = items
+        .iter()
+        .take(LOGGED_ITEMS)
+        .map(|s| s.chars().take(LOGGED_CHARS).collect())
+        .collect();
+    if items.len() > LOGGED_ITEMS {
+        out.push(format!("외 {}개", items.len() - LOGGED_ITEMS));
+    }
+    format!("{out:?}")
+}

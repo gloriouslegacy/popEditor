@@ -1,6 +1,7 @@
 // projects::store 테스트(store.rs 의 `mod tests`). 명세 F10 T10.1(저장 경로)·T10.3·T10.4·T10.5, F3 T3.6.
 use serde_json::{json, Value};
 
+use super::super::store_fs::rel;
 use super::*;
 
 const MINIMAL: &str = include_str!("../../../shared/fixtures/project/v1/minimal.json");

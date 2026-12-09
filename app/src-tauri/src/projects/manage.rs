@@ -1,7 +1,6 @@
 // projects 목록·열기·삭제 명령(명세 F10, s4 §6). 경계(spawn_blocking·종단 로그 한 줄)는 commands::blocking, 파일 일은 store.
 use chrono::{DateTime, FixedOffset};
 use log::Level;
-use popeditor_core::{refit, ProjectMeta};
 use tauri::AppHandle;
 
 use super::commands::{blocking, check_design, found, id6};
@@ -49,21 +48,9 @@ fn updated(item: &ListItem) -> Option<Option<DateTime<FixedOffset>>> {
     Some(DateTime::parse_from_rfc3339(&meta.updated_at).ok())
 }
 
-/// canvas ≠ 프리셋 복사본(재적용이 두 파일 사이에서 끊김)이면 WARN 후 복사본 크기로 refit → 검사 → design.json
-/// 다시 쓰기(s4 §6, updatedAt 은 그대로). 쓰기·검사 실패는 열기 실패(E_SAVE·E_FORMAT).
+/// 열기. canvas ≠ 프리셋 복사본이면 store 가 락 안에서 refit → 검사 → design.json 다시 쓰기(updatedAt 그대로).
 fn open(store: &ProjectStore, id: &str) -> Result<Option<Opened>, AppError> {
-    let Some(Opened { meta, design }) = store.open(id)? else {
-        return Ok(None);
-    };
-    let (c, p) = (&design.canvas, &meta.preset);
-    if (c.w, c.h) == (p.w, p.h) {
-        return Ok(Some(Opened { meta, design }));
-    }
-    log::warn!(target: "projects", "canvas differs from preset copy, refit and rewrite id={id} canvas={}x{} preset={}x{}", c.w, c.h, p.w, p.h);
-    let design = refit(design, p.w, p.h);
-    let check = |m: &mut ProjectMeta| check_design(&design, &m.preset);
-    let saved = store.save_design(id, &design, &meta.updated_at, check)?;
-    Ok(saved.map(|meta| Opened { meta, design }))
+    store.open_and_repair(id, check_design)
 }
 
 #[cfg(test)]

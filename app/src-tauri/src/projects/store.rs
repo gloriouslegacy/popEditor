@@ -1,19 +1,22 @@
 // projects::store: `projects/<id>/{project.json, design.json, assets/}` 생성·목록·열기·저장·이름 변경·삭제(명세 F10, s4 §6).
-// 쓰기는 storage::write_atomic·tmp::copy_asset 만 거치고 `lock()` 안에서 직렬화한다. 입력 검증·refit 은 호출자 몫.
+// 쓰기는 storage::write_atomic·tmp::copy_asset 만 거치고 `lock()` 안에서 직렬화한다. 입력 검증은 호출자 몫(열 때 refit 만 여기서).
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use popeditor_core::migrate::{self, Format};
-use popeditor_core::{Design, ProjectMeta};
+use popeditor_core::{refit, Design, Preset, ProjectMeta};
 use serde::Serialize;
 
+use super::store_fs::{
+    broken, io_error, is_real_dir, is_valid_id, read_file, rel_dir, remove_path, summarize,
+    write_json,
+};
 use crate::error::{AppError, ErrorCode};
-use crate::storage::{self, id, tmp, AssetKey};
+use crate::storage::{id, tmp, AssetKey};
 
-const DIR: &str = "projects";
+pub(super) const DIR: &str = "projects";
 const META_FILE: &str = "project.json";
 const DESIGN_FILE: &str = "design.json";
 const ASSETS_DIR: &str = "assets";
@@ -22,7 +25,6 @@ const PRESETS_DIR: &str = "presets";
 /// 생성 중·삭제 중 폴더 접두어. 목록은 id 형식이 아닌 이름을 무시하고, 시작 때 [`ProjectStore::clean_staging`] 이 지운다.
 const STAGING_PREFIX: &str = ".new-";
 const TRASH_PREFIX: &str = ".del-";
-const ID_HEX_LEN: usize = 16;
 /// 이보다 큰 project.json 은 읽지 않고 손상 취급.
 const MAX_META_BYTES: u64 = 1 << 20;
 /// design.json 상한. 요소 500개 × 글자 500자가 `\u00XX` 로 이스케이프돼도 담기는 크기(1MiB 는 모자람).
@@ -126,14 +128,15 @@ impl ProjectStore {
     }
 
     /// 프로젝트 폴더마다 project.json 만 읽는다(id 순). 읽기 실패·새 v·id 불일치 → broken, 한 줄 WARN.
-    /// id 형식이 아닌 이름(`.new-*` 포함)과 파일은 무시. 폴더가 없으면 빈 목록.
+    /// id 형식이 아닌 이름(`.new-*` 포함)·파일·링크는 무시, 읽는 사이 지워진 폴더는 건너뜀. 폴더가 없으면 빈 목록.
     pub(crate) fn list(&self) -> Result<Vec<ListItem>, AppError> {
         let entries = match fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(e) => {
-                log::error!(target: "projects", "project dir unreadable path={DIR} kind={:?} err={e}", e.kind());
-                return Err(AppError::new(ErrorCode::FileBroken, &[("file", DIR)]));
+                let err = AppError::new(ErrorCode::FileBroken, &[("file", DIR)]);
+                let why = format_args!("project dir unreadable kind={:?} err={e}", e.kind());
+                return Err(err.with_cause(why).fault());
             }
         };
         let (mut items, mut broken) = (Vec::new(), Vec::new());
@@ -149,32 +152,61 @@ impl ProjectStore {
             let Some(id) = name.to_str().filter(|n| is_valid_id(n)) else {
                 continue;
             };
-            if !entry.path().is_dir() {
+            if !is_real_dir(&entry.path()) {
                 continue;
             }
-            let meta = self
-                .read_meta(id)
-                .map_err(|err| broken.push(format!("{id}: {err}")));
+            let meta = match self.read_meta(id) {
+                Ok(meta) => Some(meta),
+                Err(_) if !is_real_dir(&entry.path()) => continue,
+                Err(err) => {
+                    broken.push(format!("{id}: {err}"));
+                    None
+                }
+            };
             items.push(ListItem {
                 id: id.to_owned(),
-                meta: meta.ok(),
+                meta,
             });
         }
         if !broken.is_empty() {
-            log::warn!(target: "projects", "broken projects listed dir={DIR} count={} items={broken:?}", broken.len());
+            log::warn!(target: "projects", "broken projects listed dir={DIR} count={} items={}", broken.len(), summarize(&broken));
         }
         items.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(items)
     }
 
-    /// 없거나 형식 밖 id 면 None. 손상(project.json·design.json) = E_FILE_BROKEN(fault, ERROR).
+    /// 없거나 형식 밖 id·링크·읽는 사이 지워짐 = None. 손상(project.json·design.json) = E_FILE_BROKEN(fault, ERROR).
     pub(crate) fn open(&self, id: &str) -> Result<Option<Opened>, AppError> {
         let Some(meta) = self.existing_meta(id)? else {
             return Ok(None);
         };
-        let design = read_file::<Design>(&self.path(id).join(DESIGN_FILE), MAX_DESIGN_BYTES)
-            .map_err(|err| broken(id, DESIGN_FILE, &err))?;
-        Ok(Some(Opened { meta, design }))
+        let path = self.path(id).join(DESIGN_FILE);
+        let design = self.read_or_gone(id, DESIGN_FILE, || read_file(&path, MAX_DESIGN_BYTES))?;
+        Ok(design.map(|design| Opened { meta, design }))
+    }
+
+    /// 열기 + canvas ≠ 프리셋 복사본이면 락 안에서 다시 읽어 재확인 → WARN → 복사본 크기로 refit → `check` →
+    /// design.json 만 다시 쓴다(s4 §6, project.json·updatedAt 그대로). 쓰기·검사 실패는 열기 실패(E_SAVE·E_FORMAT).
+    pub(crate) fn open_and_repair(
+        &self,
+        id: &str,
+        check: impl FnOnce(&Design, &Preset) -> Result<(), AppError>,
+    ) -> Result<Option<Opened>, AppError> {
+        match self.open(id)? {
+            Some(opened) if !fits(&opened) => {}
+            other => return Ok(other),
+        }
+        let _guard = self.lock();
+        let opened = match self.open(id)? {
+            Some(opened) if !fits(&opened) => opened,
+            other => return Ok(other),
+        };
+        let (c, p) = (&opened.design.canvas, &opened.meta.preset);
+        log::warn!(target: "projects", "canvas differs from preset copy, refit and rewrite id={id} canvas={}x{} preset={}x{}", c.w, c.h, p.w, p.h);
+        let design = refit(opened.design, p.w, p.h);
+        check(&design, &opened.meta.preset)?;
+        write_json(&self.path(id), id, DESIGN_FILE, &design)?;
+        Ok(Some(Opened { design, ..opened }))
     }
 
     /// 자동 저장·재적용: `edit`(검사·메타 수정, Err 면 아무것도 쓰지 않음) → design.json 원자적 쓰기 →
@@ -219,7 +251,7 @@ impl ProjectStore {
     /// 그 폴더만(broken 도) `.del-<id>` 로 rename(실패 = 그대로·E_SAVE) → 지움(실패 WARN, 시작 때 정리). 없거나 형식 밖 id = false.
     pub(crate) fn delete(&self, id: &str) -> Result<bool, AppError> {
         if !is_valid_id(id) {
-            log::debug!(target: "projects", "delete ignored, id not in format id={id:?}");
+            log::debug!(target: "projects", "delete ignored, id not in format");
             return Ok(false);
         }
         let _guard = self.lock();
@@ -268,14 +300,26 @@ impl ProjectStore {
         }
     }
 
-    /// 형식 밖 id·폴더 없음 = None. project.json 손상 = E_FILE_BROKEN(fault, ERROR).
+    /// 형식 밖 id·폴더 없음·링크 = None. project.json 손상 = E_FILE_BROKEN(fault, ERROR).
     fn existing_meta(&self, id: &str) -> Result<Option<ProjectMeta>, AppError> {
-        if !is_valid_id(id) || !self.path(id).is_dir() {
+        if !is_valid_id(id) || !is_real_dir(&self.path(id)) {
             return Ok(None);
         }
-        self.read_meta(id)
-            .map(Some)
-            .map_err(|err| broken(id, META_FILE, &err))
+        self.read_or_gone(id, META_FILE, || self.read_meta(id))
+    }
+
+    /// 읽기 실패 뒤 폴더가 없어졌으면(락 없는 목록·열기 사이에 삭제) None, 남아 있으면 손상.
+    fn read_or_gone<T>(
+        &self,
+        id: &str,
+        file: &str,
+        read: impl FnOnce() -> Result<T, String>,
+    ) -> Result<Option<T>, AppError> {
+        match read() {
+            Ok(value) => Ok(Some(value)),
+            Err(_) if !is_real_dir(&self.path(id)) => Ok(None),
+            Err(err) => Err(broken(id, file, &err)),
+        }
     }
 
     /// project.json 이 없거나·크기 초과·JSON·형식 버전 오류·내용 id ≠ 폴더 이름이면 Err(사유).
@@ -288,61 +332,9 @@ impl ProjectStore {
     }
 }
 
-/// 데이터 폴더 기준 상대 이름(절대 경로는 오류 params 에 넣지 않음).
-fn rel(id: &str, file: &str) -> String {
-    format!("{DIR}/{id}/{file}")
-}
-
-fn rel_dir(id: &str) -> String {
-    format!("{DIR}/{id}")
-}
-
-/// 자기 저장 파일 손상 = E_FILE_BROKEN(fault, 사유는 원인으로 — 로그는 호출자 종단 한 줄).
-fn broken(id: &str, file: &str, err: &str) -> AppError {
-    let e = AppError::new(ErrorCode::FileBroken, &[("file", &rel(id, file))]);
-    e.with_cause(format_args!("project unreadable err={err}"))
-        .fault()
-}
-
-/// I/O 실패 → E_SAVE(path = 상대 경로) + 원인(로그는 호출자 종단 한 줄).
-fn io_error(what: &str, rel_path: &str, e: &io::Error) -> AppError {
-    AppError::new(ErrorCode::Save, &[("path", rel_path)])
-        .with_cause(format_args!("{what} kind={:?} err={e}", e.kind()))
-}
-
-/// `folder/<file>` 를 원자적으로 쓴다. 오류 경로는 최종 위치(`projects/<id>/<file>`) 기준.
-fn write_json(folder: &Path, id: &str, file: &str, value: &impl Serialize) -> Result<(), AppError> {
-    let bytes = serde_json::to_vec_pretty(value).expect("stored formats always serialize to JSON");
-    storage::write_atomic(&folder.join(file), &bytes)
-        .map_err(|e| io_error("project write failed", &rel(id, file), &e))
-}
-
-/// 크기 상한 → JSON → `migrate::read`(새 v·v 없음·타입 오류) 순. 실패 = Err(사유).
-fn read_file<T: Format>(path: &Path, max: u64) -> Result<T, String> {
-    let size = fs::metadata(path).map_or(0, |m| m.len()); // 없음·실패는 아래 read 가 보고
-    if size > max {
-        return Err(format!("size={size} over max={max}"));
-    }
-    let bytes = fs::read(path).map_err(|e| format!("read kind={:?} {e}", e.kind()))?;
-    let json = serde_json::from_slice(&bytes).map_err(|e| format!("json {e}"))?;
-    // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 .v<n>.bak 보관 추가.
-    migrate::read::<T>(json)
-        .map(|loaded| loaded.value)
-        .map_err(|e| format!("format {e}"))
-}
-
-/// 링크는 따라가지 않고 링크 자체만 지운다(`remove_dir_all` 은 링크 안으로 들어가지 않음).
-fn remove_path(path: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(path)?.is_dir() {
-        fs::remove_dir_all(path)
-    } else {
-        fs::remove_file(path)
-    }
-}
-
-/// 저장 ID 형식: 소문자 16 hex.
-fn is_valid_id(id: &str) -> bool {
-    id.len() == ID_HEX_LEN && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+/// 프리셋 복사본 크기와 canvas 가 같으면 true(다르면 재적용이 두 파일 사이에서 끊긴 상태).
+fn fits(o: &Opened) -> bool {
+    (o.design.canvas.w, o.design.canvas.h) == (o.meta.preset.w, o.meta.preset.h)
 }
 
 #[cfg(test)]
