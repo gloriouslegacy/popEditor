@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use popeditor_render::{svg_clean, SvgError};
 
-use super::{broken, size_error, type_error, Asset, Importer, MIB};
+use super::{broken, limit, size_error, type_error, Asset, Importer};
 use crate::error::{AppError, ErrorCode};
 
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -20,9 +20,8 @@ impl Importer for Images {
         &["png", "jpg", "jpeg", "svg"]
     }
 
-    // shortcut: limits.json 에 첨부 크기 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
     fn max_bytes(&self) -> usize {
-        20 * MIB
+        limit("attachmentImageMaxBytes")
     }
 
     fn convert<'a>(

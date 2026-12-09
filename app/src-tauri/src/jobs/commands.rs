@@ -11,7 +11,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use super::events::JobEvent;
-use super::generate::{generate, Attached, Request, Run};
+use super::generate::{generate, limit, Attached, Request, Run};
 use super::select::Providers;
 use super::JobStore;
 use crate::ai::keys::{self, KeyState};
@@ -22,9 +22,6 @@ use crate::error::{AppError, ErrorCode};
 use crate::settings::{AuthMode, SettingsStore};
 use crate::{logging, presets, templates};
 
-// shortcut: limits.json 에 프롬프트 글자 수·첨부 개수 키가 없어 spec F5 값을 여기 둔다, 키가 생기면 거기서 읽는다.
-const PROMPT_MAX_CHARS: usize = 2000;
-const ATTACHMENTS_MAX: usize = 10;
 /// 로그에 남기는 사용자 문자열 상한(char).
 const LOG_CHARS: usize = 16;
 
@@ -129,13 +126,15 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
     if prompt.is_empty() {
         return Err(AppError::new(ErrorCode::Required, &[("field", "prompt")]));
     }
-    if prompt.chars().count() > PROMPT_MAX_CHARS {
-        let max = PROMPT_MAX_CHARS.to_string();
+    let max = limit("promptMaxChars");
+    if prompt.chars().count() > max {
+        let max = max.to_string();
         let params = [("field", "prompt"), ("min", "1"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
-    if req.attachments.len() > ATTACHMENTS_MAX {
-        let n = ATTACHMENTS_MAX.to_string();
+    let n = limit("attachmentsMax");
+    if req.attachments.len() > n {
+        let n = n.to_string();
         let params = [("field", "attachments"), ("n", &*n)];
         return Err(AppError::new(ErrorCode::TooMany, &params));
     }

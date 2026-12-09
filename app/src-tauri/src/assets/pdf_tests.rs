@@ -52,7 +52,7 @@ fn child_role() {
         }
         Ok("mem") => {
             guard(Duration::from_secs(25));
-            let big = vec![0u8; pdf_child::MAX_MEMORY + pdf_child::MAX_MEMORY / 2];
+            let big = vec![0u8; pdf_child::max_memory() + pdf_child::max_memory() / 2];
             std::hint::black_box(&big);
             std::process::exit(0)
         }
@@ -147,7 +147,7 @@ fn area_over_4096_squared_is_scaled_down() {
 
 #[test]
 fn child_rejects_input_over_limit_without_output() {
-    let big = io::repeat(b' ').take(MAX_INPUT as u64 + 1);
+    let big = io::repeat(b' ').take(max_input() as u64 + 1);
     let mut out = Vec::new();
     let exit = pdf_child::serve(big, &mut out, |_| panic!("fallback called"));
     assert!(exit != 0 && exit != EXIT_BROKEN, "exit={exit}");

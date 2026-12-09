@@ -8,7 +8,7 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::pdf_child::{self, EXIT_BROKEN, MAX_AREA_PX, MAX_INPUT, MAX_PNG_BYTES};
+use super::pdf_child::{self, max_area_px, max_input, max_png_bytes, EXIT_BROKEN};
 use super::{broken, Asset, Importer};
 use crate::error::AppError;
 use crate::platform;
@@ -35,7 +35,7 @@ impl Importer for Pdfs {
     }
 
     fn max_bytes(&self) -> usize {
-        MAX_INPUT
+        max_input()
     }
 
     fn convert<'a>(
@@ -137,11 +137,12 @@ fn run_child(
     // 파이프 스레드는 scope 로 묶지 않는다: 대기가 실패하면(kill 실패 포함) 합류하지 않고 떼어 두고, 파이프는
     // 자식이 끝날 때(늦어도 자식 자체 타이머) 닫혀 스레드도 끝난다.
     // 쓰기를 마치면 stdin 이 닫혀 자식이 끝을 안다. 자식이 먼저 죽으면 쓰기가 실패한다.
+    let max = max_png_bytes();
     let writer = thread::spawn(move || stdin.map_or(Ok(()), |mut w| w.write_all(&input)));
     // 상한에서 멈추면 stdout 이 닫혀 자식의 쓰기가 실패하고 자식이 끝난다.
     let reader = thread::spawn(move || {
         let mut out = Vec::new();
-        let read = stdout.map(|r| r.take(MAX_PNG_BYTES as u64 + 1).read_to_end(&mut out));
+        let read = stdout.map(|r| r.take(max as u64 + 1).read_to_end(&mut out));
         read.transpose().map(|_| out)
     });
     let status = wait_or_kill(&mut child, timeout, kill)?;
@@ -150,8 +151,8 @@ fn run_child(
     let out = reader.join().map_err(panicked)?;
     let out = out.map_err(|e| format!("child stdout read {e}, {status}"))?;
     wrote.map_err(|e| format!("child stdin write {e}, {status}"))?;
-    if out.len() > MAX_PNG_BYTES {
-        return Err(format!("child output over {MAX_PNG_BYTES} bytes, {status}"));
+    if out.len() > max {
+        return Err(format!("child output over {max} bytes, {status}"));
     }
     Ok((status, out))
 }
@@ -180,7 +181,7 @@ fn png_size(png: &[u8]) -> Result<(u32, u32), String> {
     let size = imagesize::blob_size(png).map_err(|e| format!("child output size {e}"))?;
     let (w, h) = (size.width, size.height);
     let max = pdf_child::max_side() as usize;
-    let fits = w > 0 && h > 0 && w.max(h) <= max && (w * h) as f32 <= MAX_AREA_PX;
+    let fits = w > 0 && h > 0 && w.max(h) <= max && (w * h) as f32 <= max_area_px();
     if !png.starts_with(PNG_SIG) || !fits {
         return Err(format!("child output not an allowed png w={w} h={h}"));
     }

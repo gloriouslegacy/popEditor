@@ -12,7 +12,7 @@ use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
 
-use super::{pdfium, MIB};
+use super::{limit, pdfium, MIB};
 use crate::platform;
 
 /// hayro 가 못 그린 PDF 를 다시 그리는 대비책. None = 라이브러리 없음·못 그림.
@@ -20,23 +20,31 @@ pub(super) type Fallback = fn(&[u8]) -> Option<Vec<u8>>;
 
 /// 앱이 자식에게 주는 유일한 인자.
 pub(super) const MODE_ARG: &str = "--popeditor-pdf-draw";
-/// PDF·.ai 입력 상한(명세 F5). 부모(mod)가 먼저, 자식이 다시 검사한다.
-// shortcut: limits.json 에 첨부 크기 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
-pub(super) const MAX_INPUT: usize = 50 * MIB;
-/// 출력 면적 상한(R6 메인 결정).
-// shortcut: limits.json 에 면적 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
-pub(super) const MAX_AREA_PX: f32 = 4096.0 * 4096.0;
-/// stdout 상한: 면적 상한의 RGBA 원시 크기 + 1MiB(압축이 안 되는 PNG 도 이 안에 든다).
-pub(super) const MAX_PNG_BYTES: usize = 4096 * 4096 * 4 + MIB;
 /// 흔한 종료 코드(1·2·3 abort·101 panic)와 겹치지 않게 고른 값.
 pub(super) const EXIT_BROKEN: i32 = 65;
 const EXIT_NOT_DRAWN: i32 = 66;
-const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// 자식 스스로의 수명 상한(메인 결정): 부모의 20초 kill 보다 길게, 부모가 먼저 죽어도 고아로 남지 않게.
 const SELF_TIMEOUT: Duration = Duration::from_secs(25);
-/// 자식 메모리 상한(메인 결정). 넘으면 할당 실패로 자식만 죽고 부모는 참고만.
-// shortcut: limits.json 에 자식 메모리 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
-pub(super) const MAX_MEMORY: usize = 2048 * MIB;
+
+/// PDF·.ai 입력 상한(명세 F5) = limits.json `attachmentPdfMaxBytes`. 부모(mod)가 먼저, 자식이 다시 검사한다.
+pub(super) fn max_input() -> usize {
+    limit("attachmentPdfMaxBytes")
+}
+
+/// 출력 면적 상한(R6 메인 결정) = limits.json `pdfPageMaxAreaPx`.
+pub(super) fn max_area_px() -> f32 {
+    limit("pdfPageMaxAreaPx") as f32
+}
+
+/// stdout 상한: 면적 상한의 RGBA 원시 크기 + 1MiB(압축이 안 되는 PNG 도 이 안에 든다).
+pub(super) fn max_png_bytes() -> usize {
+    limit("pdfPageMaxAreaPx") * 4 + MIB
+}
+
+/// 자식 메모리 상한(메인 결정) = limits.json `pdfChildMemoryMaxBytes`. 넘으면 할당 실패로 자식만 죽고 부모는 참고만.
+pub(super) fn max_memory() -> usize {
+    limit("pdfChildMemoryMaxBytes")
+}
 
 /// 인자가 정확히 `MODE_ARG` 하나면 그리기 모드로 돌고 종료 코드를, 아니면 None(보통 앱 시작).
 pub fn child_main() -> Option<i32> {
@@ -48,21 +56,22 @@ pub fn child_main() -> Option<i32> {
     })
 }
 
-/// 자기 자신에게 상한을 건다: `after` 뒤 스스로 끝나는 타이머 + 메모리 `MAX_MEMORY`. 못 걸면 Err(그리지 않음).
+/// 자기 자신에게 상한을 건다: `after` 뒤 스스로 끝나는 타이머 + 메모리 `max_memory`. 못 걸면 Err(그리지 않음).
 pub(super) fn guard(after: Duration) -> io::Result<()> {
     thread::Builder::new().spawn(move || {
         thread::sleep(after);
         std::process::exit(EXIT_NOT_DRAWN)
     })?;
-    platform::limit_own_memory(MAX_MEMORY)
+    platform::limit_own_memory(max_memory())
 }
 
 /// 입력 상한을 다시 검사하고 첫 페이지를 그려 PNG 를 `out` 에 쓴다. hayro 가 실패할 때만 `fallback` 을 부르고, 그것도
 /// None 이면 hayro 의 종료 코드를 돌려준다(실패면 `out` 에 쓰지 않음).
 pub(super) fn serve(input: impl Read, mut out: impl Write, fallback: Fallback) -> i32 {
     let mut bytes = Vec::new();
-    let read = input.take(MAX_INPUT as u64 + 1).read_to_end(&mut bytes);
-    if read.is_err() || bytes.len() > MAX_INPUT {
+    let max = max_input();
+    let read = input.take(max as u64 + 1).read_to_end(&mut bytes);
+    if read.is_err() || bytes.len() > max {
         return EXIT_NOT_DRAWN;
     }
     let bytes = Arc::new(bytes);
@@ -96,18 +105,14 @@ fn draw(bytes: Arc<Vec<u8>>) -> Result<Vec<u8>, i32> {
     pixmap.into_png().map_err(|_| EXIT_NOT_DRAWN)
 }
 
-/// 줄임 배율(≤ 1): 긴 변 ≤ 캔버스 상한, 면적 ≤ `MAX_AREA_PX`. hayro 는 픽셀 크기를 내림하므로 상한을 넘지 않는다.
+/// 줄임 배율(≤ 1): 긴 변 ≤ 캔버스 상한, 면적 ≤ `max_area_px`. hayro 는 픽셀 크기를 내림하므로 상한을 넘지 않는다.
 pub(super) fn scale(w: f32, h: f32) -> f32 {
     let side = max_side() / w.max(h);
-    let area = (MAX_AREA_PX / (w * h)).sqrt();
+    let area = (max_area_px() / (w * h)).sqrt();
     side.min(area).min(1.0)
 }
 
 /// 출력 한 변 상한 = limits.json `presetSizeMaxPx`(캔버스 상한).
 pub(super) fn max_side() -> f32 {
-    let limits: serde_json::Value =
-        serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses");
-    limits["presetSizeMaxPx"]
-        .as_f64()
-        .expect("limits.json presetSizeMaxPx is a number") as f32
+    limit("presetSizeMaxPx") as f32
 }

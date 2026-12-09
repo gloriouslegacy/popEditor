@@ -10,11 +10,12 @@ pub use pdf_child::child_main as pdf_child_main;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use popeditor_core::AssetInfo;
 use serde::Serialize;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::http::HeaderMap;
 use tauri::ipc::{InvokeBody, Request};
@@ -36,6 +37,17 @@ const NAME_MAX_CHARS: usize = 255;
 const TMP_REL: &str = "tmp/assets";
 /// 그리지 못한 PDF/.ai(참고만)의 mime.
 const PDF_MIME: &str = "application/pdf";
+const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
+
+/// limits.json 의 정수 상한(첨부 바이트·PDF 면적·자식 메모리·캔버스 한 변). 숨은 PDF 그리기 자식도 쓴다.
+fn limit(key: &str) -> usize {
+    static LIMITS: OnceLock<Value> = OnceLock::new();
+    let limits = LIMITS
+        .get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"));
+    limits[key]
+        .as_u64()
+        .expect("limits.json key is a non-negative integer") as usize
+}
 
 /// 첨부 형식 하나(baseline D4, V2): 확장자(소문자)·크기 상한·검사와 저장할 그림. None = 저장할 그림 없음(참고만).
 trait Importer: Sync {

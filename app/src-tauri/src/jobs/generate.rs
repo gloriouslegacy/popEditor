@@ -1,7 +1,7 @@
 // jobs generate: 시안 생성 흐름(spec F5·F6, s4-structure §3). 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand
 // → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
-use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
-use std::{ops::RangeInclusive, path::PathBuf, time::Instant};
+use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc, OnceLock};
+use std::{path::PathBuf, time::Instant};
 
 use popeditor_core::{fit_to, AssetInfo, Design, DesignWarning, Preset, Template};
 
@@ -13,9 +13,9 @@ use crate::ai::run::{self as ai_run, Attachment, ImageExt, RunError, RunInput, D
 use crate::ai::{self, AuthKind, RunErrorKind};
 use crate::error::{AppError, ErrorCode};
 use normalize::{normalize, BadResponse};
+use serde_json::Value;
 
-// shortcut: limits.json 에 시안 수 키가 없어 여기 상수, 키가 생기면 거기서 읽는다.
-const COUNT: RangeInclusive<usize> = 1..=4;
+const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// 첫 요청 + 형식 오류 재요청 1회(spec F6).
 const ATTEMPTS: u32 = 2;
 /// 형식 오류 때 DEBUG(ai_wire)로 남기는 응답 앞부분 상한(바이트).
@@ -122,8 +122,9 @@ pub(crate) fn generate(
 /// 실행 전 판정과 입력 조립. 자동 + API 키 재시도는 거부한다(다른 제공자로 가면 "그 제공자만 API 키로"를 못 지킴).
 /// 실행 인증 방식은 resolve 판정과 같은 값(요청 override, 없으면 설정)이다.
 fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
-    if !COUNT.contains(&req.count) {
-        let (min, max) = (COUNT.start().to_string(), COUNT.end().to_string());
+    let count = limit("designsMin")..=limit("designsMax");
+    if !count.contains(&req.count) {
+        let (min, max) = (count.start().to_string(), count.end().to_string());
         let params = [("field", "count"), ("min", &*min), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
@@ -286,6 +287,16 @@ fn schema_line() -> String {
     schema
         .expect("embedded generate.schema.json parses")
         .to_string()
+}
+
+/// limits.json 의 정수 상한(시안 수·프롬프트 글자 수·첨부 개수). commands 도 쓴다.
+pub(super) fn limit(key: &str) -> usize {
+    static LIMITS: OnceLock<Value> = OnceLock::new();
+    let limits = LIMITS
+        .get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"));
+    limits[key]
+        .as_u64()
+        .expect("limits.json key is a non-negative integer") as usize
 }
 
 #[path = "normalize.rs"]

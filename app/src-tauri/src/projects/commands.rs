@@ -1,5 +1,6 @@
 // projects 명령: 생성·자동 저장·이름 변경·최신 프리셋 재적용(명세 F10, s4 §6). 입력 사전 검사와 core 오류 → E_ 코드는
 // 여기서, 파일 일은 store. 명령은 async + spawn_blocking(파일 I/O·자산 복사가 async 런타임을 막지 않게, 락은 store 안에서만).
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use log::Level;
@@ -9,16 +10,14 @@ use popeditor_core::{
     ElementKind, Preset, ProjectMeta,
 };
 use serde::Deserialize;
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use super::store::{Opened, ProjectStore};
 use crate::error::{AppError, ErrorCode};
 use crate::storage::AssetKey;
 
-// shortcut: limits.json 에 프로젝트 이름·프롬프트·첨부 개수 키가 없어 spec F10·F5 값을 여기 둔다, 키가 생기면 거기서 읽는다.
-const NAME_MAX_CHARS: usize = 60;
-const PROMPT_MAX_CHARS: usize = 2000;
-const ATTACHMENTS_MAX: usize = 10;
+const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// 이름 기본값 = 프롬프트 앞 20자, 쓸 수 없으면 이 이름.
 const DEFAULT_NAME_CHARS: usize = 20;
 const DEFAULT_NAME: &str = "새 프로젝트";
@@ -159,13 +158,15 @@ fn create(store: &ProjectStore, req: CreateRequest, now: &str) -> Result<Project
 
 /// 개수·길이 사전 검사. 통과하면 첨부 자산 키(순서대로, 중복 없음).
 fn precheck(req: &CreateRequest) -> Result<Vec<AssetKey>, AppError> {
-    if req.prompt.chars().count() > PROMPT_MAX_CHARS {
-        let max = PROMPT_MAX_CHARS.to_string();
+    let max = limit("promptMaxChars");
+    if req.prompt.chars().count() > max {
+        let max = max.to_string();
         let params = [("field", "prompt"), ("min", "0"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
-    if req.attachments.len() > ATTACHMENTS_MAX {
-        let n = ATTACHMENTS_MAX.to_string();
+    let n = limit("attachmentsMax");
+    if req.attachments.len() > n {
+        let n = n.to_string();
         let params = [("field", "attachments"), ("n", &*n)];
         return Err(AppError::new(ErrorCode::TooMany, &params));
     }
@@ -239,8 +240,9 @@ fn rename(
     if name.is_empty() {
         return Err(AppError::new(ErrorCode::Required, &[("field", "name")]));
     }
-    if name.chars().count() > NAME_MAX_CHARS {
-        let max = NAME_MAX_CHARS.to_string();
+    let max = limit("projectNameMaxChars");
+    if name.chars().count() > max {
+        let max = max.to_string();
         let params = [("field", "name"), ("min", "1"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
@@ -331,6 +333,16 @@ fn found<T>(v: &Option<T>) -> String {
 /// 로그용 id 앞 6자.
 fn id6(id: &str) -> String {
     id.chars().take(6).collect()
+}
+
+/// limits.json 의 정수 상한(이름·프롬프트 글자 수·첨부 개수).
+fn limit(key: &str) -> usize {
+    static LIMITS: OnceLock<Value> = OnceLock::new();
+    let limits = LIMITS
+        .get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"));
+    limits[key]
+        .as_u64()
+        .expect("limits.json key is a non-negative integer") as usize
 }
 
 #[cfg(test)]
