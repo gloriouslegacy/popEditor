@@ -150,3 +150,10 @@
 - 컴포넌트 80줄 판정은 근사 스크립트라 화살표 컴포넌트는 덜 잡혔을 수 있다 [추정]
 - 읽지 않은 것: features/generate 허용 목록 위치(V2 셈), ipc·domain·presets 화면·settings 화면 안내 파일 본문, core·render CLAUDE.md 본문, export 관련(아직 없음)
 - `folder-check.py` 결과는 발주에 첨부되지 않아 쓰지 않았다. 변경 빈도는 `git log -n 300` 으로 대신했다
+
+## 13. 결정 (2026-12-09 사용자 확정)
+1. N1~N5: runner 로 완료 기준 실행 → 통과분만 로드맵·F2 상태 `완료`, 미완은 그 N 만 발주
+2. 단계 5 전 정리: 안 B 일괄 — S1·S2·S3·S4 · ui/Modal · limits(core `limits.rs`) · toError→ipc·when→ui · `.vh`→ui/global.css · home 안내 파일(메인). useLayoutDeps 는 §5 대로 단계 6, S5 는 F8 발주와 같이
+3. F10 썸네일: 단계 5 에서 카드가 projects_open 결과를 DesignView 로 그림(백엔드 무수정). 그때까지 F10 상태 줄에 예외
+4. limits 통합 위치: core `limits.rs`(앱·core 모두 사용, 시작 때 키 검사)
+
