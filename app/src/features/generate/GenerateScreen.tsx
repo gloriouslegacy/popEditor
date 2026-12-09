@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
-import { log, presets, templates, toAppError, type TemplateItem } from "../../ipc";
+import { useFontDeps, type FontSource } from "../../canvas";
+import { asAppError, assetUrl, fonts, log, presets, templates, toAppError, type TemplateItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { GenerateForm } from "./GenerateForm";
 import { JobArea, useGenerateRun } from "./JobArea";
 import { TemplateGallery } from "./TemplateGallery";
-import { useLayoutDeps } from "./useLayoutDeps";
 import styles from "./Generate.module.css";
+
+/** 썸네일·결과 카드 공용 폰트 의존. 목록 실패 중 AppError 가 아닌 값(버그)만 E_IPC 로 한 줄(D6-1). */
+export const fontSource: FontSource = {
+  list: () => fonts.list().catch((e) => Promise.reject(asAppError(e, "fonts_list", "generate"))),
+  layout: fonts.layout,
+  assetUrl,
+};
 
 /** 시안 생성 화면(F5): 왼쪽 요청 폼, 오른쪽 상태(빈·진행·실패·결과)와 템플릿 갤러리. */
 export function GenerateScreen({ title, navigate }: ScreenProps) {
@@ -16,7 +23,7 @@ export function GenerateScreen({ title, navigate }: ScreenProps) {
   const [tplList, setTplList] = useState<TemplateItem[] | null>(null);
   const [tplError, setTplError] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const layout = useLayoutDeps();
+  const layout = useFontDeps(fontSource);
   const run = useGenerateRun(templateId);
   const busy = run.job.state.phase === "running";
   const openSettings = () => navigate("settings");

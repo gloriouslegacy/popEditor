@@ -1,14 +1,20 @@
 import { useEffect, useId, useState } from "react";
-import { DesignView, useLayouts, type LayoutDeps } from "../../canvas";
+import { DesignView, useFontDeps, useLayouts, type FontSource, type LayoutDeps } from "../../canvas";
 import type { Design, ProjectMeta } from "../../domain";
-import { AppError, asAppError, assetUrl, log, presets, projects, type Opened } from "../../ipc";
+import { AppError, asAppError, assetUrl, fonts, log, presets, projects, type Opened } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { Modal } from "../../ui/Modal";
 import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { useAutosave } from "./useAutosave";
-import { useLayoutDeps } from "./useLayoutDeps";
 import styles from "./Editor.module.css";
+
+/** 편집 화면 폰트 의존. 목록 실패 중 AppError 가 아닌 값(버그)만 E_IPC 로 한 줄(D6-1). */
+const fontSource: FontSource = {
+  list: () => fonts.list().catch((e) => Promise.reject(asAppError(e, "fonts_list", "editor"))),
+  layout: fonts.layout,
+  assetUrl,
+};
 
 const toError = (e: unknown) => asAppError(e, "editor");
 
@@ -135,7 +141,7 @@ export function EditorScreen({ title, projectId = "" }: ScreenProps) {
   const { loaded, setLoaded, gone, setGone } = useProject(projectId);
   // 열기·재적용 결과는 백엔드가 이미 저장했으므로 넘기지 않는다. 시안을 바꾸는 편집(F8)이 생기면 그 변경을 넘긴다.
   useAutosave(projectId);
-  const deps = useLayoutDeps();
+  const deps = useFontDeps(fontSource);
   const [dialog, setDialog] = useState<"reapply" | "template" | null>(null);
   const [notice, setNotice] = useState("");
   const hintId = useId();

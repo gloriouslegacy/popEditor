@@ -5,7 +5,10 @@ import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design } from "../../domain";
 import { AppError, fonts, jobs, log, presets, templates, type TemplateItem } from "../../ipc";
 import { GenerateScreen } from "./index";
-import { useLayoutDeps } from "./useLayoutDeps";
+import { useFontDeps } from "../../canvas";
+import { fontSource } from "./GenerateScreen";
+
+const useLayoutDeps = () => useFontDeps(fontSource);
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
