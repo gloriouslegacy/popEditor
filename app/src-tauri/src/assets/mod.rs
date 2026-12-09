@@ -3,6 +3,7 @@
 mod image;
 mod pdf;
 mod pdf_child;
+mod pdfium;
 
 pub use pdf_child::child_main as pdf_child_main;
 

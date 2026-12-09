@@ -78,7 +78,8 @@ pub(super) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
     if unsafe { libc::getrlimit(libc::RLIMIT_AS, &mut lim) } != 0 {
         return Err(std::io::Error::last_os_error());
     }
-    let cap = (bytes as libc::rlim_t).min(lim.rlim_max);
+    // 이미 걸린 soft·hard 중 낮은 쪽보다 올리지 않는다(soft 를 높이면 상한이 풀린다).
+    let cap = (bytes as libc::rlim_t).min(lim.rlim_cur).min(lim.rlim_max);
     let lim = libc::rlimit {
         rlim_cur: cap,
         rlim_max: cap,
@@ -88,6 +89,11 @@ pub(super) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())
+}
+
+// shortcut: macOS 는 `libpdfium.dylib` 이지만 Mac 은 가능성만이라 Unix 공통 이름 하나, Mac 지원 때 나눈다.
+pub(super) fn pdfium_library_name() -> &'static str {
+    "libpdfium.so"
 }
 
 /// 테스트용 자격 증명 대역(프로세스 메모리 맵). `cargo test` 가 개발자의 실제 키링을 건드리지 않게 한다.

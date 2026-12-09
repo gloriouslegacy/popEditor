@@ -63,6 +63,11 @@ pub(crate) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
     imp::limit_own_memory(bytes)
 }
 
+/// PDF 대비책으로 실행 중 불러오는 pdfium 라이브러리 파일 이름(Windows `pdfium.dll`, 그 밖 `libpdfium.so`).
+pub(crate) fn pdfium_library_name() -> &'static str {
+    imp::pdfium_library_name()
+}
+
 // 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), Linux 는 시스템 키링 기본 컬렉션(저장만
 // 잠금 해제 창을 최대 30초 기다림, 읽기·삭제는 잠겨 있으면 창 없이 실패), 그 밖은 Unsupported.
 // `target` 은 `popeditor` 로 시작해야 한다(다른 앱 항목을 덮거나 지우지 못하게). 예: `popeditor:claude`.

@@ -32,6 +32,8 @@ getrandom = "0.3"
 imagesize = "0.15"
 # assets 첨부 PDF/.ai 첫 페이지 → PNG(순수 Rust, MIT OR Apache-2.0, rust-version 1.92 — render.md R6, 2026-12-09 사용자 확정).
 hayro = "0.10"
+# hayro 실패 때 대비책: pdfium 을 실행 중 동적 로드만(MIT OR Apache-2.0, 정적 링크·bindgen·image 끔 — render.md R6, 2026-12-09 사용자 확정).
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_latest"] }
 log = "0.4"
 chrono = "0.4"
 tauri-plugin-log = "2"

@@ -127,6 +127,10 @@ pub(super) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
     }
 }
 
+pub(super) fn pdfium_library_name() -> &'static str {
+    "pdfium.dll"
+}
+
 #[cfg(test)]
 pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &str) -> PathBuf {
     let path = dir.join(format!("{name}.cmd"));

@@ -1,8 +1,9 @@
 // assets::pdf_child: 숨은 PDF 그리기 모드(render.md R6). 앱 실행 파일이 `MODE_ARG` 하나로 다시 실행되면 `main` 첫 줄에서
-// 여기로 갈라진다. stdin 의 PDF 첫 페이지를 hayro 로 그려 PNG 를 stdout 에 쓰고 끝난다. 데이터 폴더·네트워크·창·로그를
+// 여기로 갈라진다. stdin 의 PDF 첫 페이지를 hayro 로(실패하면 pdfium 대비책으로) 그려 PNG 를 stdout 에 쓰고 끝난다. 데이터 폴더·네트워크·창·로그를
 // 쓰지 않는다. 결과는 종료 코드로만: 0 = PNG · EXIT_BROKEN = 못 읽음(E_FILE_BROKEN) · 그 밖 = 참고만.
 
 use std::io::{self, Read, Write};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -11,8 +12,11 @@ use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
 
-use super::MIB;
+use super::{pdfium, MIB};
 use crate::platform;
+
+/// hayro 가 못 그린 PDF 를 다시 그리는 대비책. None = 라이브러리 없음·못 그림.
+pub(super) type Fallback = fn(&[u8]) -> Option<Vec<u8>>;
 
 /// 앱이 자식에게 주는 유일한 인자.
 pub(super) const MODE_ARG: &str = "--popeditor-pdf-draw";
@@ -39,7 +43,7 @@ pub fn child_main() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
     let child = args.next()? == MODE_ARG && args.next().is_none();
     child.then(|| match guard(SELF_TIMEOUT) {
-        Ok(()) => serve(io::stdin().lock(), io::stdout().lock()),
+        Ok(()) => serve(io::stdin().lock(), io::stdout().lock(), pdfium::draw),
         Err(_) => EXIT_NOT_DRAWN,
     })
 }
@@ -53,14 +57,16 @@ pub(super) fn guard(after: Duration) -> io::Result<()> {
     platform::limit_own_memory(MAX_MEMORY)
 }
 
-/// 입력 상한을 다시 검사하고 첫 페이지를 그려 PNG 를 `out` 에 쓴다. 종료 코드를 돌려준다(실패면 `out` 에 쓰지 않음).
-pub(super) fn serve(input: impl Read, mut out: impl Write) -> i32 {
+/// 입력 상한을 다시 검사하고 첫 페이지를 그려 PNG 를 `out` 에 쓴다. hayro 가 실패할 때만 `fallback` 을 부르고, 그것도
+/// None 이면 hayro 의 종료 코드를 돌려준다(실패면 `out` 에 쓰지 않음).
+pub(super) fn serve(input: impl Read, mut out: impl Write, fallback: Fallback) -> i32 {
     let mut bytes = Vec::new();
     let read = input.take(MAX_INPUT as u64 + 1).read_to_end(&mut bytes);
     if read.is_err() || bytes.len() > MAX_INPUT {
         return EXIT_NOT_DRAWN;
     }
-    match draw(bytes) {
+    let bytes = Arc::new(bytes);
+    match draw(Arc::clone(&bytes)).or_else(|code| fallback(&bytes).ok_or(code)) {
         Ok(png) => match out.write_all(&png).and_then(|()| out.flush()) {
             Ok(()) => 0,
             Err(_) => EXIT_NOT_DRAWN,
@@ -70,7 +76,7 @@ pub(super) fn serve(input: impl Read, mut out: impl Write) -> i32 {
 }
 
 /// 첫 페이지를 원래 크기(1pt = 1px)로, 한 변·면적 상한을 넘으면 줄여 흰 바탕 PNG 로.
-fn draw(bytes: Vec<u8>) -> Result<Vec<u8>, i32> {
+fn draw(bytes: Arc<Vec<u8>>) -> Result<Vec<u8>, i32> {
     let pdf = Pdf::new(bytes).map_err(|_| EXIT_BROKEN)?;
     let page = pdf.pages().first();
     let page = page.ok_or(EXIT_BROKEN)?;

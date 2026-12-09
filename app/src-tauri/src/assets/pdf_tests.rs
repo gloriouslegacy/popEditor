@@ -1,7 +1,10 @@
 // assets::pdf 테스트 — 첫 페이지 PNG·캔버스 상한 축소·헤더/손상 E_FILE_BROKEN·자식 비정상 종료/시간 초과 = 참고만.
 // PDF 는 코드로 만든 작은 바이트만. 그리기 자식은 이 테스트 실행 파일이 `child_role` 하나만 돌며 흉내 낸다.
+use std::path::Path;
+
 use super::*;
 use crate::assets::pdf_child::max_side;
+use crate::assets::pdfium;
 use crate::assets::tests::{code, sample_pdf};
 
 const ROLE: &str = "POPEDITOR_TEST_PDF_CHILD";
@@ -38,7 +41,8 @@ fn child_role() {
     match std::env::var(ROLE).as_deref() {
         Ok("draw") => {
             guard(Duration::from_secs(25));
-            std::process::exit(pdf_child::serve(io::stdin().lock(), io::stdout().lock()))
+            let (stdin, stdout) = (io::stdin().lock(), io::stdout().lock());
+            std::process::exit(pdf_child::serve(stdin, stdout, pdfium::draw))
         }
         Ok("crash") => std::process::abort(),
         Ok("hang") => hang(),
@@ -145,9 +149,67 @@ fn area_over_4096_squared_is_scaled_down() {
 fn child_rejects_input_over_limit_without_output() {
     let big = io::repeat(b' ').take(MAX_INPUT as u64 + 1);
     let mut out = Vec::new();
-    let exit = pdf_child::serve(big, &mut out);
+    let exit = pdf_child::serve(big, &mut out, |_| panic!("fallback called"));
     assert!(exit != 0 && exit != EXIT_BROKEN, "exit={exit}");
     assert!(out.is_empty());
+}
+
+/// 폭 1pt·높이 10억pt: hayro 가 0px 로 줄여 못 그리는(참고만) PDF.
+fn thin_pdf() -> Vec<u8> {
+    sample_pdf(1, 1_000_000_000)
+}
+
+#[test]
+fn missing_pdfium_library_is_reference_only() {
+    let dir = std::env::temp_dir().join("popeditor-no-pdfium");
+    let [beside, appimage] = pdfium::library_candidates(&dir);
+    let name = platform::pdfium_library_name();
+    assert_eq!(beside, dir.join(name));
+    assert_eq!(appimage, dir.join("../lib/popeditor").join(name));
+    assert!(pdfium::draw_with(&beside, &sample_pdf(10, 10)).is_none());
+    // 테스트 실행 파일 폴더에는 라이브러리가 없다 → 대비책 없이 hayro 결과(참고만) 그대로.
+    let mut out = Vec::new();
+    let exit = pdf_child::serve(thin_pdf().as_slice(), &mut out, pdfium::draw);
+    assert!(exit != 0 && exit != EXIT_BROKEN, "exit={exit}");
+    assert!(out.is_empty());
+}
+
+#[test]
+fn pdfium_is_not_called_when_hayro_draws() {
+    let mut out = Vec::new();
+    let pdf = sample_pdf(20, 10);
+    let exit = pdf_child::serve(pdf.as_slice(), &mut out, |_| panic!("fallback called"));
+    assert_eq!(exit, 0);
+    assert_eq!(png_size(&out), (20, 10));
+}
+
+#[test]
+fn hayro_failure_then_fallback_png_is_written() {
+    fn stub(pdf: &[u8]) -> Option<Vec<u8>> {
+        assert_eq!(pdf, thin_pdf().as_slice(), "fallback gets the same bytes");
+        Some(PNG_SIG.to_vec())
+    }
+    let mut out = Vec::new();
+    assert_eq!(pdf_child::serve(thin_pdf().as_slice(), &mut out, stub), 0);
+    assert_eq!(out, PNG_SIG);
+    let mut out = Vec::new();
+    let broken = &b"%PDF-1.7\n\x00"[..];
+    assert_eq!(pdf_child::serve(broken, &mut out, |_| None), EXIT_BROKEN);
+    assert!(out.is_empty(), "both failed: hayro's code, no output");
+}
+
+/// 실제 라이브러리로만: `cargo test -p popeditor --lib -- --ignored pdfium_real <libpdfium 절대 경로>`.
+#[test]
+#[ignore = "pdfium 라이브러리 경로를 테스트 인자로 줄 때만"]
+fn pdfium_real_library_draws_first_page() {
+    let name = platform::pdfium_library_name();
+    let lib = std::env::args().skip(1).find(|a| a.ends_with(name));
+    let lib = lib.expect("pass the pdfium library path as a test argument");
+    let png = pdfium::draw_with(Path::new(&lib), &sample_pdf(200, 100)).expect("drawn");
+    assert_eq!(png_size(&png), (200, 100));
+    let png = pdfium::draw_with(Path::new(&lib), &sample_pdf(20000, 100)).expect("drawn");
+    let (w, _) = png_size(&png);
+    assert!((16380..=16384).contains(&w), "w={w}");
 }
 
 fn drawn(name: &str, bytes: &[u8]) -> Asset<'static> {
