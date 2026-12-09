@@ -49,7 +49,7 @@ pub(crate) struct Attachment {
     info: AssetInfo,
 }
 
-/// 시안 카드 선택 → 새 프로젝트(새 id). tmp 의 첨부 전부와 시안이 쓰는 프리셋 로고를 프로젝트 폴더로 복사한다.
+/// 시안 카드 선택 → 새 프로젝트(새 id). tmp 의 첨부 전부와 presets/assets 의 시안이 쓰는 프리셋 로고를 프로젝트 폴더로 복사한다.
 #[tauri::command]
 pub(crate) async fn projects_create(
     app: AppHandle,
@@ -132,9 +132,10 @@ where
 }
 
 /// 검사 순서: 프롬프트 길이·첨부 개수·키·글자 수 → 프리셋 → 시안(canvas == 프리셋 포함) → 이미지 src 가 첨부 또는
-/// 프리셋 로고 → 저장(tmp 복사 → design.json → project.json → 폴더 rename). 어긋나면 폴더를 만들지 않는다.
+/// 프리셋 로고 → 저장(첨부 tmp·로고 presets/assets 복사 → design.json → project.json → 폴더 rename). 어긋나면 폴더를 만들지 않는다.
 fn create(store: &ProjectStore, req: CreateRequest, now: &str) -> Result<ProjectMeta, AppError> {
-    let keys = asset_keys(&req, precheck(&req)?)?;
+    let attachments = precheck(&req)?;
+    let logos = logo_keys(&req, &attachments)?;
     let meta = ProjectMeta {
         v: ProjectMeta::STEPS.len() as u32 + 1,
         id: String::new(), // store 가 새 id 를 붙인다
@@ -153,7 +154,7 @@ fn create(store: &ProjectStore, req: CreateRequest, now: &str) -> Result<Project
             .map(|a| (a.key, a.info))
             .collect(),
     };
-    store.create(meta, &req.design, &keys)
+    store.create(meta, &req.design, &attachments, &logos)
 }
 
 /// 개수·길이 사전 검사. 통과하면 첨부 자산 키(순서대로, 중복 없음).
@@ -192,16 +193,18 @@ fn precheck(req: &CreateRequest) -> Result<Vec<AssetKey>, AppError> {
     Ok(keys)
 }
 
-/// 프리셋·시안 검사 뒤 tmp 에서 복사할 키: 첨부 전부 + 시안이 쓰는 프리셋 로고. 그 밖의 이미지 src = E_FORMAT(design).
-fn asset_keys(req: &CreateRequest, mut keys: Vec<AssetKey>) -> Result<Vec<AssetKey>, AppError> {
+/// 프리셋·시안 검사 뒤 presets/assets 에서 복사할 키: 시안이 쓰는 프리셋 로고(첨부와 같은 키는 첨부로 복사).
+/// 그 밖의 이미지 src = E_FORMAT(design).
+fn logo_keys(req: &CreateRequest, attachments: &[AssetKey]) -> Result<Vec<AssetKey>, AppError> {
     check_preset(&req.preset)?;
     check_design(&req.design, &req.preset)?;
     let srcs = req.design.elements.iter().filter_map(|e| match &e.kind {
         ElementKind::Image(i) => i.src.as_deref(),
         _ => None,
     });
+    let mut keys: Vec<AssetKey> = Vec::new();
     for src in srcs {
-        if keys.iter().any(|k| k.as_str() == src) {
+        if attachments.iter().chain(&keys).any(|k| k.as_str() == src) {
             continue;
         }
         if !req.preset.brand.logos.iter().any(|l| l == src) {

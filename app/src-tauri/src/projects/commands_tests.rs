@@ -1,4 +1,4 @@
-// projects 명령 테스트(commands.rs 의 `mod tests`): 생성 검사·tmp 자산 복사·이름 기본값·이름 변경 오류·
+// projects 명령 테스트(commands.rs 의 `mod tests`): 생성 검사·자산 복사(첨부 tmp·로고 presets/assets)·이름 기본값·이름 변경 오류·
 // 자동 저장 검사와 쓰기 실패 E_SAVE(T10.2 백엔드)·최신 프리셋 재적용(T10.6). 임시 데이터 폴더만 쓴다.
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,15 +46,22 @@ fn json_of(v: &impl Serialize) -> Value {
     serde_json::to_value(v).unwrap()
 }
 
-/// 데이터 폴더 + tmp 에 사진·로고를 둔 저장소.
+/// 데이터 폴더: 첨부 사진은 tmp, 프리셋 로고는 실제 위치인 presets/assets 에만 둔 저장소.
 fn setup(name: &str) -> (TempDir, ProjectStore) {
     let dir = TempDir::new(name);
     let from = tmp::tmp_assets_dir(&dir.0);
     fs::create_dir_all(&from).unwrap();
     fs::write(from.join(PHOTO), b"photo").unwrap();
-    fs::write(from.join(LOGO), b"<svg/>").unwrap();
+    let logos = preset_assets(&dir.0);
+    fs::create_dir_all(&logos).unwrap();
+    fs::write(logos.join(LOGO), b"<svg/>").unwrap();
     let store = ProjectStore::new(&dir.0);
     (dir, store)
+}
+
+/// 프리셋 로고의 실제 위치(popasset `preset` 영역).
+fn preset_assets(data: &Path) -> PathBuf {
+    data.join("presets").join("assets")
 }
 
 fn created(store: &ProjectStore) -> ProjectMeta {
@@ -152,6 +159,24 @@ fn create_rejects_bad_input_without_leaving_a_folder() {
     let err = create(&store, request(|_| {}), NOW).unwrap_err();
     let rel = format!("assets/{PHOTO}");
     assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
+    assert_eq!(fs::read_dir(dir.0.join("projects")).unwrap().count(), 0);
+}
+
+/// 로고는 presets/assets 에서만 복사한다: tmp 에만 있거나 링크면 E_SAVE, 반쯤 만든 폴더 없음.
+#[test]
+fn create_copies_logo_only_from_preset_assets() {
+    let (dir, store) = setup("create-logo");
+    let logo = preset_assets(&dir.0).join(LOGO);
+    fs::rename(&logo, tmp::tmp_assets_dir(&dir.0).join(LOGO)).unwrap();
+    let rel = format!("assets/{LOGO}");
+    let want = Err(AppError::new(ErrorCode::Save, &[("path", &rel)]));
+    let attempt = || create(&store, request(|_| {}), NOW).map(|m| m.id);
+    assert_eq!(attempt(), want);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(tmp::tmp_assets_dir(&dir.0).join(LOGO), &logo).unwrap();
+        assert_eq!(attempt(), want);
+    }
     assert_eq!(fs::read_dir(dir.0.join("projects")).unwrap().count(), 0);
 }
 

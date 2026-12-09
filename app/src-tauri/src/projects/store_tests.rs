@@ -39,7 +39,9 @@ fn names(dir: &Path) -> Vec<String> {
 }
 
 fn create(store: &ProjectStore, name: &str) -> ProjectMeta {
-    store.create(meta(name), &design("#FFFFFF"), &[]).unwrap()
+    store
+        .create(meta(name), &design("#FFFFFF"), &[], &[])
+        .unwrap()
 }
 
 fn save(store: &ProjectStore, id: &str, background: &str) -> Option<ProjectMeta> {
@@ -88,18 +90,29 @@ fn create_copies_tmp_assets_and_failure_leaves_no_folder() {
     let from = tmp::tmp_assets_dir(&tmp.0);
     fs::create_dir_all(&from).unwrap();
     fs::write(from.join(key('a').as_str()), b"img").unwrap();
+    // 로고는 presets/assets 에서만 — tmp 에 같은 키가 있어도 쓰지 않는다.
+    let logos = tmp.0.join(PRESETS_DIR).join(ASSETS_DIR);
+    fs::create_dir_all(&logos).unwrap();
+    fs::write(logos.join(key('c').as_str()), b"logo").unwrap();
+    fs::write(from.join(key('d').as_str()), b"tmp logo").unwrap();
     let store = ProjectStore::new(&tmp.0);
     let created = store
-        .create(meta("자산"), &design("#FFFFFF"), &[key('a')])
+        .create(meta("자산"), &design("#FFFFFF"), &[key('a')], &[key('c')])
         .unwrap();
     let assets = tmp.0.join(DIR).join(&created.id).join(ASSETS_DIR);
     assert_eq!(fs::read(assets.join(key('a').as_str())).unwrap(), b"img");
-    // tmp 에 없는 키 → E_SAVE(상대 경로), `.new-*` 도 새 폴더도 남지 않는다.
-    let err = store
-        .create(meta("실패"), &design("#FFFFFF"), &[key('a'), key('b')])
-        .unwrap_err();
-    let rel = format!("assets/{}", key('b').as_str());
-    assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
+    assert_eq!(fs::read(assets.join(key('c').as_str())).unwrap(), b"logo");
+    // 없는 키(첨부 b·presets/assets 에 없는 로고 d) → E_SAVE(상대 경로), `.new-*` 도 새 폴더도 남지 않는다.
+    for (attachments, logos, missing) in [
+        (vec![key('a'), key('b')], vec![], key('b')),
+        (vec![key('a')], vec![key('d')], key('d')),
+    ] {
+        let err = store
+            .create(meta("실패"), &design("#FFFFFF"), &attachments, &logos)
+            .unwrap_err();
+        let rel = format!("assets/{}", missing.as_str());
+        assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
+    }
     assert_eq!(names(&tmp.0.join(DIR)), [created.id.as_str()]);
 }
 

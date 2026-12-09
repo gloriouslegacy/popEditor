@@ -17,6 +17,8 @@ const DIR: &str = "projects";
 const META_FILE: &str = "project.json";
 const DESIGN_FILE: &str = "design.json";
 const ASSETS_DIR: &str = "assets";
+/// 프리셋 로고 위치 `<데이터>/presets/assets/`(design-format F3, popasset `preset` 영역과 같은 배치).
+const PRESETS_DIR: &str = "presets";
 /// 생성 중인 폴더 접두어. 목록은 id 형식이 아닌 이름을 무시하고, 시작 때 [`ProjectStore::clean_staging`] 이 지운다.
 const STAGING_PREFIX: &str = ".new-";
 const ID_HEX_LEN: usize = 16;
@@ -68,20 +70,21 @@ impl ProjectStore {
         self.dir.join(format!("{STAGING_PREFIX}{id}"))
     }
 
-    /// 새 id 를 붙여 `.new-<id>/` 에 tmp 자산 복사 → design.json → project.json 을 쓰고 `<id>/` 로 rename.
-    /// 실패하면 `.new-<id>/` 를 지워 반쯤 만든 프로젝트를 남기지 않는다. 돌려주는 meta 는 새 id 를 가진다.
+    /// 새 id 를 붙여 `.new-<id>/` 에 자산 복사(첨부 = tmp, 로고 = presets/assets) → design.json → project.json 을
+    /// 쓰고 `<id>/` 로 rename. 실패하면 `.new-<id>/` 를 지워 반쯤 만든 프로젝트를 남기지 않는다. 돌려주는 meta 는 새 id 를 가진다.
     pub(crate) fn create(
         &self,
         mut meta: ProjectMeta,
         design: &Design,
-        assets_from_tmp: &[AssetKey],
+        attachments: &[AssetKey],
+        logos: &[AssetKey],
     ) -> Result<ProjectMeta, AppError> {
         let _guard = self.lock();
         let taken = |k: &str| self.path(k).exists() || self.staging(k).exists();
         meta.id = id::fresh(DIR, taken, || id::new_id(DIR))?;
         let staging = self.staging(&meta.id);
         let result = self
-            .fill_staging(&staging, &meta, design, assets_from_tmp)
+            .fill_staging(&staging, &meta, design, attachments, logos)
             .and_then(|()| {
                 fs::rename(&staging, self.path(&meta.id))
                     .map_err(|e| io_error("project rename failed", &rel_dir(&meta.id), &e))
@@ -93,7 +96,7 @@ impl ProjectStore {
             }
             return Err(err);
         }
-        log::info!(target: "projects", "project created id={} assets={}", meta.id, assets_from_tmp.len());
+        log::info!(target: "projects", "project created id={} attachments={} logos={}", meta.id, attachments.len(), logos.len());
         Ok(meta)
     }
 
@@ -102,14 +105,20 @@ impl ProjectStore {
         staging: &Path,
         meta: &ProjectMeta,
         design: &Design,
-        keys: &[AssetKey],
+        attachments: &[AssetKey],
+        logos: &[AssetKey],
     ) -> Result<(), AppError> {
         let assets = staging.join(ASSETS_DIR);
         fs::create_dir_all(&assets)
             .map_err(|e| io_error("staging create failed", &rel_dir(&meta.id), &e))?;
-        let from = tmp::tmp_assets_dir(&self.data_dir);
-        for key in keys {
-            tmp::copy_asset(&from, &assets, key)?;
+        let sources = [
+            (tmp::tmp_assets_dir(&self.data_dir), attachments),
+            (self.data_dir.join(PRESETS_DIR).join(ASSETS_DIR), logos),
+        ];
+        for (from, keys) in sources {
+            for key in keys {
+                tmp::copy_asset(&from, &assets, key)?;
+            }
         }
         write_json(staging, &meta.id, DESIGN_FILE, design)?;
         write_json(staging, &meta.id, META_FILE, meta)
@@ -157,7 +166,7 @@ impl ProjectStore {
         Ok(items)
     }
 
-    /// 없거나 형식 밖 id 면 None. 손상(project.json·design.json) = E_FILE_BROKEN(WARN).
+    /// 없거나 형식 밖 id 면 None. 손상(project.json·design.json) = E_FILE_BROKEN(fault, ERROR).
     pub(crate) fn open(&self, id: &str) -> Result<Option<Opened>, AppError> {
         let Some(meta) = self.existing_meta(id)? else {
             return Ok(None);
@@ -255,7 +264,7 @@ impl ProjectStore {
         }
     }
 
-    /// 형식 밖 id·폴더 없음 = None. project.json 손상 = E_FILE_BROKEN(WARN).
+    /// 형식 밖 id·폴더 없음 = None. project.json 손상 = E_FILE_BROKEN(fault, ERROR).
     fn existing_meta(&self, id: &str) -> Result<Option<ProjectMeta>, AppError> {
         if !is_valid_id(id) || !self.path(id).is_dir() {
             return Ok(None);
