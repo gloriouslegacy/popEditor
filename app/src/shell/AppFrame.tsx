@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { SaveStatus } from "../features/editor";
 import { ConnBadge, SettingsDialog, loadAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
@@ -96,7 +97,12 @@ export function AppFrame() {
       </main>
       <div className={styles.status}>
         <StatusBar
-          left={updateCheck?.status === "failed" ? format("I_UPDATE_CHECK_FAILED") : null}
+          left={
+            <>
+              <SaveStatus />
+              {updateCheck?.status === "failed" && <span>{format("I_UPDATE_CHECK_FAILED")}</span>}
+            </>
+          }
           version={version}
           connBadge={<ConnBadge onClick={() => setSettingsOpen(true)} />}
         />

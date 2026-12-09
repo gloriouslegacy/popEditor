@@ -5,6 +5,7 @@ import { AppError, assetUrl, log, presets, projects, toAppError, type Opened } f
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { Modal, SaveTemplateDialog } from "./SaveTemplateDialog";
+import { useAutosave } from "./useAutosave";
 import { useLayoutDeps } from "./useLayoutDeps";
 import styles from "./Editor.module.css";
 
@@ -133,9 +134,11 @@ function NotOpen({ title, error }: { title: string; error?: string }) {
   );
 }
 
-/** 편집 화면 자리(단계 4): 열린 프로젝트 시안 보기·최신 프리셋 다시 적용·내 템플릿 저장. 편집 도구·자동 저장은 다음 단계. */
+/** 편집 화면 자리(단계 4): 열린 프로젝트 시안 보기·최신 프리셋 다시 적용·내 템플릿 저장. 편집 도구는 다음 단계. */
 export function EditorScreen({ title, projectId = "" }: ScreenProps) {
   const { loaded, setLoaded, gone, setGone } = useProject(projectId);
+  // 열기·재적용 결과는 백엔드가 이미 저장했으므로 넘기지 않는다. 시안을 바꾸는 편집(F8)이 생기면 그 변경을 넘긴다.
+  useAutosave(projectId);
   const deps = useLayoutDeps();
   const [dialog, setDialog] = useState<"reapply" | "template" | null>(null);
   const [notice, setNotice] = useState("");

@@ -270,5 +270,7 @@
   "I_EDITOR_REAPPLIED": "최신 프리셋 값을 적용했습니다.",
   "L_EDITOR_SAVE_TEMPLATE": "내 템플릿으로 저장",
   "L_TEMPLATE_NAME": "템플릿 이름",
-  "I_EDITOR_TEMPLATE_SAVED": "'{name}' 템플릿을 저장했습니다."
+  "I_EDITOR_TEMPLATE_SAVED": "'{name}' 템플릿을 저장했습니다.",
+  "I_AUTOSAVE_SAVING": "저장 중",
+  "I_AUTOSAVE_SAVED": "자동 저장됨 {time}"
 }
