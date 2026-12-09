@@ -1,9 +1,9 @@
-# popEditor 로드맵 — 1단계 (Windows)
+# popEditor 로드맵 — 1단계 (Windows·Linux)
 
 > 근거: docs/spec/popeditor.md (F1~F11 확정) · docs/design/baseline.md · docs/design/release.md · docs/structure.md
 > 태그·릴리스는 단계 7 에서 v0.1.0 한 번 (2026-12-04 사용자 확정).
 > CI·Tauri 빌드는 단계 7 직전 최종 1~2회만. ci.yml 은 수동 실행 전용, 구현 발주는 tauri build 없이 fmt·clippy·test·typecheck·lint 만 (2026-12-04 사용자 결정).
-> 단계 7 Windows 확인에 함께: AI CLI 3종 실측. agy 를 공식 설치하고 `-p /model` 이 한도를 쓰는지 본다. codex·agy 는 로그인된 상태의 출력, 이미지 입력, 3안 시간을 본다. claude 는 키 방식일 때 `auth status` 를 본다. 결과로 F2 판별 규칙을 맞춘다.
+> 단계 7 Windows 확인에 함께: AI CLI 3종 실측. agy 를 공식 설치하고 `-p /model` 이 한도를 쓰는지 본다. codex·agy 는 로그인된 상태의 출력, 이미지 입력, 3안 시간을 본다. claude 는 키 방식일 때 `auth status` 를 본다. 결과로 F2 판별 규칙을 맞춘다. Linux 확인도 함께: AppImage 에서 CLI 3종 상태·한글 조합 입력·빈 화면 여부(linux-release.md L7).
 > 단계 7 직전 보강 후보: updater `requireSignedVersion`(CLI 서명에 버전 기록 여부 확인 뒤), update.rs install 직전 로그 flush.
 > 단계 5~6(렌더·출력) 착수 때 함께: 업로드 PNG/JPG 로고·첨부 픽셀 수 상한(디코드 폭탄, E8b 보류분), SVG 필터(feGaussianBlur·feTurbulence 등)·패턴·마스크 중첩의 렌더 CPU·메모리 상한과 타임아웃, usvg 이미지 로더가 `std::fs` 를 타지 않게 설정(E5 보안 검토 보류분).
 
@@ -13,10 +13,11 @@
 | 2 | F11·F3 + core 크레이트 분리 (선행 결정 완료: design-format·render 확정) | F3·F11 완료 기준 | 완료(2026-12-05: F3 완료 — T3.6 은 F10 때 / F11 은 목록·업로드·형식 거부까지, 편집기·PNG·PDF·.ai 일치(T11.2·T11.4)는 단계 4~6. 렌더 스파이크 통과 — render.md R1) |
 | 3 | F2 (선행: C10 실측 → AI 경계 결정 — 2026-12-05 완료: CLI 만, agy 유지·실측은 단계 7) | F2 완료 기준 | 완료(2026-12-05: Linux 기준. Windows 실측 항목은 단계 7 — spec F2 상태 줄) |
 | 4 | F4·F5·F6·F10 (구조안 docs/nav-drafts/s4-structure.md, 발주 H1~H34) | 각 F 완료 기준 | 진행 중 |
+| 4 와 나란히 | Linux 지금분 N1~N5(키링 저장·CLI 환경 정리·치명 대화상자·로그 폴더 실패·키 안내 문구, 구조안 docs/nav-drafts/linux-release.md §5, v0.1.0 에 Linux AppImage 포함 2026-12-09 사용자 확정) | 각 N 완료 기준(같은 문서 §5) | 대기 |
 | 5 | F8·F7 (렌더 방식 확정(render.md), 단계 2 끝 스파이크 결과 반영) | 각 F 완료 기준 | 대기 |
 | 6 | F9 | F9 완료 기준 | 대기 |
-| 7 | release.yml + v0.1.0 릴리스 (사용자 태그 승인) | 초안 릴리스 → 스모크 → 공개, CI·릴리스 시도 1~2회 안 | 대기 |
-| 후속 | v0.1.0 다음 릴리스 | T1.6 업데이트 실측 → F1 완료 | 대기 |
+| 7 | release.yml + v0.1.0 릴리스 (사용자 태그 승인) | 초안 릴리스 → 스모크 → 공개, CI·릴리스 시도 1~2회 안. Linux: AppImage 스모크·`latest.json` 두 OS 키(N6~N8) | 대기 |
+| 후속 | v0.1.0 다음 릴리스 | T1.6 업데이트 실측(Windows·Linux 두 OS) → F1 완료 | 대기 |
 
 ## 단계 1 발주 (수정 파일 5개 이하, 순서)
 D1 Vite+React+TS 기본 → D2 검사 도구 ∥ D3 Tauri 기본 → D4 Rust 공통 → D5 데이터 폴더·단일 인스턴스 → D6 업데이트(공개키 필요) → D7 화면 ipc 경계 → D8 앱 창 껍데기 → D9 스모크 장치 → D10 CI

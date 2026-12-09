@@ -6,7 +6,7 @@
 ## 레포
 - ★`app/` — Tauri 앱 전체(화면+백엔드+스크립트) · 의존: 없음
 - ★`app/shared/` — 오류·안내 문구 카탈로그 `messages.ko.json`(Rust·TS 공용 데이터) · 의존: 없음
-- ★`app/scripts/` — Windows 스모크 `smoke.ps1`·피드 고정본 · 의존: 설치 파일
+- ★`app/scripts/` — Windows 스모크 `smoke.ps1`·Linux 스모크 `smoke.sh`(단계 7 직전)·피드 고정본 · 의존: 설치 파일
 - ★`.github/workflows/` — ci.yml(검사·빌드·스모크·artifact), release.yml(마지막 단계) · 의존: app
 - `prototype/` — 버리는 목업, 제품 코드가 import 금지 · 의존: 없음
 

@@ -4,10 +4,10 @@
 ## 조건
 
 - C1·C8: Tauri 2, 화면 React+TS(표시·편집만), Rust 백엔드(AI CLI 실행·렌더·파일 저장). 서버·포트 없음.
-- C9·V5: 1단계 Windows 만, 이후 Linux·Mac·Android — OS 차이가 Windows 전용 코드로 굳지 않게.
+- C9·V5: 1단계 Windows·Linux(2026-12-09 사용자 확정, Mac 은 지금 배포하지 않고 가능성만), 이후 Mac·Android — OS 차이가 Windows 전용 코드로 굳지 않게.
 - V1 출력 형식 / V2 입력 종류 / V3 AI 제공자 / V4 템플릿·프리셋(데이터) 이 늘어난다.
 - Q3 로컬 보존·실패해도 작업 유지, Q4 API 키 가림·키는 화면으로 보내지 않음.
-- 명세 공통: 오류 코드 표, "오류는 화면 메시지와 앱 로그에 함께", 데이터 폴더 = `%APPDATA%\<앱 식별자>`.
+- 명세 공통: 오류 코드 표, "오류는 화면 메시지와 앱 로그에 함께", 데이터 폴더 = Windows `%APPDATA%\<앱 식별자>`, Linux `$XDG_DATA_HOME/<앱 식별자>`.
 - 외부 I/O: 파일(데이터 폴더·출력 폴더), OS 자격 증명 저장소, 자식 프로세스(AI CLI), 네트워크(업데이트 피드), OS 대화상자, 시계(`{date}`·수정 시각), 난수(내부 ID).
 
 ## 결정
@@ -41,7 +41,7 @@
 | ★`error` | AppError·코드·메시지 카탈로그 조회 | (없음) | 오류 코드·문구 추가 |
 | ★`redact` | 키 가림 순수 함수 + 비밀값 등록부 | (없음) | 가림 규칙 변경 |
 | ★`logging` | 로그 플러그인 설정·한 줄 형식·세션 ID | redact | 로그 형식·회전 변경 |
-| ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더) | error | OS 추가(V5)·OS API 변경 |
+| ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더). Linux 전용은 `linux.rs`(GTK 대화상자·AppImage 환경변수)·`linux_cred.rs`(Secret Service 키링)로 나누고 `other.rs` 는 Unix 공통으로 유지(제안, nav-drafts/linux-release.md §3) | error | OS 추가(V5)·OS API 변경 |
 | ★`storage` | 데이터 폴더 배치·생성·원자적 쓰기·JSON 읽기/쓰기·`meta.json` | error, platform | 폴더 배치·저장 방식 변경 |
 | ★`update` | 업데이트 확인·설치 명령, 오류 → 코드 매핑 | error | 업데이트 정책 변경 |
 | ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error, storage(write_atomic — 2026-12-04 D9a 반영) | 스모크 계약 변경 |
@@ -67,7 +67,7 @@
 - `ai::Provider`(V3): 도입 조건 F2 착수 전 확정(C10 실측 뒤). 방향: `capabilities()`·`status(timeout 10s)`·`run(request, progress, cancel)`. 실행 타임아웃 180s(F6), 자동 재시도는 응답 형식 오류 1회만, 제공자 자동 전환 없음, 인증 = 계정 로그인 또는 환경변수 키(명령줄 금지). 측정: 작업 ID·제공자·경과 ms·종료 코드·분류 코드를 로그 한 줄로.
 - CLI 방식/API 방식 교체(C8): `Provider` 구현체 두 종류로. API 방식 구현은 도입 조건: 사용자가 API 방식을 요구하거나 Android 단계.
 - `export::Exporter`(V1), `assets::Importer`(V2): 형식이 이미 4종·3종이라 F9·F5 착수 때 지금 도입.
-- `platform`: trait 아님. 같은 함수 시그니처를 `#[cfg(windows)]`/`#[cfg(not(windows))]` 파일로(한 빌드에 구현체 1개).
+- `platform`: trait 아님. 같은 함수 시그니처를 `#[cfg(windows)]`/`#[cfg(not(windows))]` 파일로(한 빌드에 구현체 1개). Linux 전용 파일은 `#[cfg(target_os = "linux")]`, 그 크레이트는 `[target.'cfg(target_os = "linux")'.dependencies]` 에만 둔다(제안). `mod.rs` 시그니처는 그대로.
 - 그 밖(저장소·설정·프로젝트 등): trait 없음. 도입 조건: 두 번째 구현체가 생기면.
 - 시계·난수: trait 없음. 순수 함수는 `now`·ID 를 인자로 받고, 실제 값은 명령 경계에서 만든다.
 
@@ -79,7 +79,7 @@
 ### D6 공통 규칙 — 지금 도입
 - **줄 수 상한**(경계 재검토 신호): TS/TSX·Rust 파일 350줄, 테스트 파일 500줄, 함수 50줄(React 컴포넌트 본문 80줄), CSS 300줄. 데이터 JSON 은 제외. Rust 단위 테스트가 길면 `<모듈>/tests.rs` 로 뺀다.
 - **오류·문구 카탈로그**: `app/shared/messages.ko.json` 이 단일 원천(키 = 오류 코드·안내 ID, 값 = 명세 문구, 자리표시 `{name}`). Rust 는 `include_str!`, TS 는 JSON import. 양쪽 테스트가 "모든 코드에 문구가 있다"를 검사.
-- **로그**: `tauri-plugin-log`(Rust `log` + JS 플러그인이 같은 파일). 위치 = OS 로그 폴더(Windows `%LOCALAPPDATA%\<식별자>\logs`, 데이터 폴더 실패와 무관하게 남도록 데이터 폴더 밖). 파일 2MB 회전·5개 보관. 릴리스 Info, 개발 Debug.
+- **로그**: `tauri-plugin-log`(Rust `log` + JS 플러그인이 같은 파일). 위치 = OS 로그 폴더(Windows `%LOCALAPPDATA%\<식별자>\logs`, 데이터 폴더 실패와 무관하게 남도록 데이터 폴더 밖. Linux 는 데이터 폴더 안 `$XDG_DATA_HOME/<식별자>/logs` 라 로그 폴더 실패도 E_DATA_DIR 로 처리, 제안 nav-drafts/linux-release.md L3·L4). 파일 2MB 회전·5개 보관. 릴리스 Info, 개발 Debug.
 - **로그 한 줄 형식**: `<RFC3339 로컬시각> <LEVEL> [s=<세션ID 8hex>] [j=<작업ID>] <target>: <메시지>` — 세션 ID 는 실행마다, 작업 ID 는 AI·출력 작업에만(F5~). 화면 쪽 실패 로그는 `ipc` 한 곳에서만 남기며, 백엔드가 이미 남긴 오류는 다시 남기지 않는다(D6-1).
 - **키 가림**: 로그 포맷터가 모든 줄을 `redact` 에 통과(등록된 비밀값 + 패턴 `sk-…`·`AIza…` 등) → 끝 4자리 외 `*`. 화면으로 가는 오류 메시지의 바깥 원문(E_CLI 원문 등)은 그 값을 만드는 모듈(ai 등)이 `redact` 로 가린 뒤 params 로 넘긴다 — `error` 는 의존 없음 유지 (2026-12-04 메인 결정, D4 구현 반영). 4자 이하 비밀값은 전부 `*`. 화면·대화상자 표시는 F1 명세 문구대로 `코드: 문구` 형태(카탈로그 문구에는 코드 접두 없음).
 - **CSP**: F1 뼈대 단계는 번들 자산만 읽으므로 `null`. 도입 조건 F5 착수(외부 SVG·AI 응답이 화면에 들어오기 전) — `default-src 'self'` 기반으로 켜고 스모크로 빈 화면 회귀 확인.

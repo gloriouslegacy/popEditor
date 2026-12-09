@@ -3,7 +3,8 @@
 
 ## 조건
 
-- F1(설치·실행·단일 인스턴스·데이터 폴더·업데이트 확인/알림/검증), C9(Windows, 개발은 Linux, 확인은 Actions Windows 러너), C11(설치 파일 + 자동 업데이트, 코드 서명 없음).
+- F1(설치·실행·단일 인스턴스·데이터 폴더·업데이트 확인/알림/검증), C9(Windows·Linux, 개발은 Linux, 확인은 Actions Windows·Ubuntu 러너), C11(Windows 설치 파일 + Linux AppImage + 자동 업데이트, 코드 서명 없음).
+- 사용자 확정(2026-12-09): v0.1.0 에 Windows 설치 파일 + Linux AppImage 함께, Mac 은 지금 배포하지 않고 가능성만. 지원 하한 Ubuntu 24.04 이상. 구조안 `docs/nav-drafts/linux-release.md`(L1~L8) — 아래 Linux 줄은 그 안을 따르며 단계 7 직전 도입분이다.
 - 사용자 확정(2026-12-04): 첫 태그·릴리스는 **1단계(F1~F11) 완료 때 v0.1.0**. 그 전에는 PR/푸시마다 검사 + Windows 설치 파일 빌드·무인 설치 스모크 → **artifact 로만 보관(태그·릴리스 없음)**. 이전→새 버전 업데이트 실측은 v0.1.0 **다음 릴리스**에서. 저장소 public(gloriouslegacy/popEditor). 업데이트 피드 = 이 저장소 GitHub Releases 최신.
 - 사용자 요구: CI·릴리스를 1~2회 시도 안에 끝냄 → 첫 실행 실패 요인을 미리 줄인다.
 
@@ -17,6 +18,7 @@
 app/  package.json · package-lock.json · vite.config.ts · tsconfig.json · eslint.config.js · index.html
 app/shared/messages.ko.json     오류·안내 문구 단일 원천(baseline D6)
 app/scripts/smoke.ps1           Windows 스모크(CI·릴리스 공용)
+app/scripts/smoke.sh            Linux 스모크(bash + jq, CI·릴리스 공용, L8)
 app/scripts/fixtures/           스모크용 업데이트 피드 고정본(R8)
 app/src/                        React(shell·features·ipc·ui·domain)
 app/src-tauri/  Cargo.toml([workspace]) · Cargo.lock · build.rs · tauri.conf.json · capabilities/default.json · icons/ · src/
@@ -24,10 +26,12 @@ app/src-tauri/  Cargo.toml([workspace]) · Cargo.lock · build.rs · tauri.conf.
 
 ### R2 앱 식별자·이름·데이터 폴더 — 지금 도입, **되돌리기 어려움**
 - `identifier` = `io.github.gloriouslegacy.popeditor` → 데이터 폴더 `%APPDATA%\io.github.gloriouslegacy.popeditor\`, 로그 `%LOCALAPPDATA%\io.github.gloriouslegacy.popeditor\logs\`.
+- Linux: 데이터 `$XDG_DATA_HOME/io.github.gloriouslegacy.popeditor`(보통 `~/.local/share/…`), 로그는 그 안 `logs/`(Tauri 기본 유지, L4). 코드 변경 없음.
 - `productName` = `popEditor`(설치 폴더·시작 메뉴 이름), Cargo 패키지 `popeditor`, lib `popeditor_lib`(Tauri 관례).
 - 식별자를 바꾸면 데이터 폴더·설치 레지스트리가 갈라져 기존 사용자 데이터가 안 보인다 → v0.1.0 전에 확정, 이후 변경은 이전(migration) 코드와 함께만.
 
-### R3 번들러 — 지금 도입: NSIS 단독(`bundle.targets: ["nsis"]`)
+### R3 번들러 — 지금 도입: NSIS(Windows) + AppImage(Linux, 단계 7 직전 추가: `bundle.targets: ["nsis", "appimage"]`, L5)
+- Linux: 번들러가 현재 OS 에 맞는 것만 고른다. updater 엔드포인트·공개키·서명 키는 Windows 와 같고 `latest.json` 에 `linux-x86_64-appimage` 또는 `linux-x86_64` 가 있어야 한다. deb·rpm 은 만들지 않는다.
 - `installMode: "currentUser"` → 관리자 권한·UAC 없이 설치·업데이트, 스모크의 `/S` 무인 설치가 그대로 됨.
 - WebView2: `webviewInstallMode: { type: "downloadBootstrapper", silent: true }`(기본값). Windows 11 은 내장, 10 도 대부분 설치돼 있어 설치 파일 크기를 늘리지 않는다. 오프라인 PC 지원 요구가 생기면 `offlineInstaller`(+약 130MB)로 — 도입 조건.
 - 설치 화면 언어는 기본(영어). 도입 조건: 한국어 설치 화면 요청 시 `nsis.languages`.
@@ -59,8 +63,9 @@ app/src-tauri/  Cargo.toml([workspace]) · Cargo.lock · build.rs · tauri.conf.
 5. WebView2 설치 여부를 레지스트리에서 읽어 로그로만 출력(실패시키지 않음).
 6. `app/scripts/smoke.ps1 -Installer <bundle/nsis/*-setup.exe>`(R8).
 7. `actions/upload-artifact@v4`: 설치 파일 + `.sig`, 이름 `popEditor-<짧은 sha>`, 보관 14일. 실패 시(`if: failure()`) 스모크 표식 JSON·앱 로그 폴더도 업로드.
-- Linux job 없음: apt 의존(webkit2gtk) 실패 지점을 뺌. 개발 PC(Linux)에서 같은 fmt·clippy·test 를 돌린다. 도입 조건: Linux 빌드 단계(V5) 착수 시 ubuntu job 추가.
+- (대체됨, 2026-12-09) ~~Linux job 없음: apt 의존(webkit2gtk) 실패 지점을 뺌.~~ 단계 7 직전에 `ubuntu-24.04` 고정 job 을 더한다(L6): 빌드 + `smoke.sh` 만 하고 검사(fmt·clippy·test)는 개발 PC 에서 같은 OS 로 이미 돌린다. 한 번의 수동 실행에 Windows·Linux job 이 같이 돌아 "CI 1~2회" 결정을 지킨다. apt 목록은 첫 실행에서 확인(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils xvfb dbus jq` + 한글 입력용 `ibus-gtk3 fcitx5-frontend-gtk3`).
 - Windows 에서만 컴파일되는 `cfg(windows)` 코드는 3·4단계가 검사.
+- release.yml 모양(제안, 단계 7): `windows` → `linux`(needs windows) → `publish`(needs linux: `latest.json` 에 두 OS 키가 다 있는지 검사한 뒤 `--draft=false --latest`). 각 OS job 안에서 스모크. tauri-action 이 기존 초안의 `latest.json` 에 합치는지는 [추정].
 
 **release.yml — 도입 조건: 1단계 F1~F11 모두 완료 + 사용자가 v0.1.0 승인.** 트리거 `push: tags: v*`, job 1개 `windows-2022`, `permissions: contents: write`:
 1. 태그 = `v` + Cargo 버전인지 검사, 다르면 즉시 실패(메시지에 두 값).
@@ -87,6 +92,8 @@ app/src-tauri/  Cargo.toml([workspace]) · Cargo.lock · build.rs · tauri.conf.
 - 화면 shell 은 첫 렌더 + 업데이트 확인이 끝나면 `smoke_ready({screen, update})` 를 부른다(스모크 모드가 아니면 아무것도 안 함). 이것으로 웹뷰 로드·React 렌더·IPC·데이터 폴더를 한 번에 확인.
 - 보안: 피드를 바꿔도 내장 공개키 서명 검증은 그대로라 악성 업데이트 설치 경로가 생기지 않는다.
 
+Linux 스모크(L8, 단계 7 직전): `app/scripts/smoke.sh <AppImage 또는 로컬 바이너리 경로>` — `dbus-run-session -- xvfb-run` 안에서 T1.1 → T1.3 → T1.4 → T1.5 → T1.2 순. 환경변수·표식 계약은 위와 같다. 추가 ①: `XDG_DATA_HOME` 을 막힌 경로로 → 종료 2, `E_DATA_DIR`. 추가 ②: T1.5 동안 PATH 앞에 가짜 `claude` 를 두어 받은 환경에 `APPDIR` 경로가 없는지 본다(T1.7). 피드 고정본에 `linux-x86_64` 항목을 더한다(같은 url·서명, CI 전에 main 에 푸시).
+
 `smoke.ps1` 단계(각 단계 타임아웃, 실패 시 표식·로그 경로 출력):
 1. `<setup>.exe /S /D=<RUNNER_TEMP>\popEditor` 무인 설치(180초). 지정 폴더에 없으면 `%LOCALAPPDATA%` 아래에서 찾는다.
 2. 설치 폴더의 `*.exe`(uninstall 제외) 1개를 앱으로 잡는다(실행 파일 이름 규칙에 기대지 않음).
@@ -106,6 +113,7 @@ v0.1.0 전에는 태그·릴리스가 없어 GitHub 피드로 두 버전을 잇�
   4. 설치된 exe 의 ProductVersion 이 새 버전이 될 때까지 180초 폴링, 남은 프로세스 종료.
   5. 스모크 모드 재실행 → `version` = 새 버전, 표지 파일 존재 → **T1.6**·F1 완료.
 - 실패 시 롤백: `gh release edit <새 태그> --prerelease` → `latest` 가 v0.1.0 으로 돌아가 사용자에게 업데이트가 안 나간다. 원인은 artifact 로그로.
+- Linux: AppImage 로 같은 실측을 한다. updater 2.14.1 이 `APPIMAGE` 경로를 대상으로 잡고 ELF 확인·교체 실패 때 되돌리기를 하며 [실측: 플러그인 소스], 쓰기 권한 없는 폴더에서는 `E_UPDATE_DOWNLOAD` 가 뜰 수 있다 [추정] → 릴리스 노트에 "홈 폴더에 두세요". 서명 대상이 AppImage 자체인지 `.tar.gz` 인지는 첫 빌드에서 확인 [추정].
 - 그래서 F1 상태: 1단계 동안 "구현 완료, T1.6 은 다음 릴리스에서 검증"으로 둔다(메인이 명세 상태 줄 처리).
 
 ### R10 첫 실행 실패 요인과 대책(구현 발주에 그대로 넘김)
@@ -121,6 +129,9 @@ v0.1.0 전에는 태그·릴리스가 없어 GitHub 피드로 두 버전을 잇�
 | `latest` 가 초안·프리릴리스를 무시 | 5단계 `--draft=false --latest` |
 | 웹뷰 빈 화면·IPC 차단 | CSP `null`(baseline D6), 스모크가 `smoke_ready` 로 IPC 까지 확인, 실패 시 로그 artifact |
 | tauri-action 이 `tauri` 스크립트 필요 | `package.json` `"tauri": "tauri"` + devDep `@tauri-apps/cli` |
+| AppImage 도구(linuxdeploy·AppRun)를 빌드 중에 내려받다 실패 | 그 job 만 다시 실행 |
+| `latest.json` 에 한 OS 만 들어감 | 두 OS job 을 차례로(`needs`) 돌리고, 공개 전에 두 키가 다 있는지 검사. 없으면 초안 유지 |
+| 한글 입력 모듈 누락 | 빌드 뒤 AppDir 에 `im-ibus.so` 와 fcitx5 모듈이 있는지 검사 |
 
 ## 근거
 
