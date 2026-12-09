@@ -126,8 +126,8 @@ fn rename(
     store.rename(id, name, now)
 }
 
-/// 프리셋 검사 → 원래 프리셋(presetSourceId)인지 → 균일 맞춤 → 시안 검사 → design.json 먼저, project.json 나중.
-fn reapply(
+/// 프리셋 검사 → 원래 프리셋(presetSourceId)인지 → 균일 맞춤 → 시안 검사 → design.json 먼저, project.json 나중 → undo.json 지움.
+pub(super) fn reapply(
     store: &ProjectStore,
     id: &str,
     preset: Preset,
@@ -149,6 +149,12 @@ fn reapply(
         meta.preset = preset;
         Ok(())
     })?;
+    // 성공 뒤 undo.json 지움(F7-2 ②). 실패 = WARN, 다음 열기 때 canvas 불일치로 "없음"(F7-4).
+    if saved.is_some() {
+        if let Err(e) = store.remove_undo(&store.lock(), id) {
+            log::warn!(target: "projects", "undo not removed after reapply id={:?} {}", id6(id), e.for_log());
+        }
+    }
     Ok(saved.map(|meta| Opened { meta, design }))
 }
 
@@ -177,7 +183,7 @@ pub(super) fn format_error(field: &str, example: &str) -> AppError {
 }
 
 /// RFC3339 로컬 오프셋(design-format F3).
-fn now() -> String {
+pub(super) fn now() -> String {
     chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
 }
 

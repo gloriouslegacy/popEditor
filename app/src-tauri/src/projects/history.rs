@@ -10,8 +10,8 @@ use std::sync::MutexGuard;
 
 use popeditor_core::migrate::{self, Format, MigrateError};
 use popeditor_core::{
-    limits, normalize_chat_entry, push_entry, undo_canvas_differs, validate_design, ChatEntry,
-    ChatFile, Design, Preset, UndoFile,
+    limits, normalize_chat_entry, push_entry, undo_canvas_differs, validate_chat_entry,
+    validate_design, ChatEntry, ChatFile, Design, Preset, UndoFile,
 };
 use serde::Serialize;
 
@@ -157,10 +157,17 @@ impl ProjectStore {
         }
     }
 
-    /// 없음 = 빈 기록(로그 없음). 손상·새 v = 빈 기록 + WARN. 읽은 항목은 저장 때와 같이 정리(`normalize_chat_entry`).
+    /// 없음 = 빈 기록(로그 없음). 손상·새 v = 빈 기록 + WARN. `validate_chat_entry` 실패 항목은 버리고 WARN 한 줄,
+    /// 남은 항목은 저장 때와 같이 정리(`normalize_chat_entry`).
     fn read_chat(&self, id: &str) -> (Vec<ChatEntry>, ChatState) {
         match read::<ChatFile>(&self.path(id).join(CHAT_FILE)) {
             Ok(mut chat) => {
+                let read = chat.entries.len();
+                chat.entries.retain(|e| validate_chat_entry(e).is_empty());
+                let dropped = read - chat.entries.len();
+                if dropped > 0 {
+                    log::warn!(target: "projects", "chat entries dropped, invalid project={} count={dropped}", short(id));
+                }
                 chat.entries.iter_mut().for_each(normalize_chat_entry);
                 (chat.entries, ChatState::Fine)
             }
