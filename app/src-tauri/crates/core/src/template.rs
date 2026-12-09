@@ -45,7 +45,10 @@ pub fn from_design(id: String, name: String, mut design: Design) -> Template {
     for el in &mut design.elements {
         match &mut el.kind {
             ElementKind::Text(t) => t.text = placeholder(&el.role).to_string(),
-            ElementKind::Image(i) => i.src = None,
+            ElementKind::Image(i) => {
+                i.src = None;
+                i.ai_note = None;
+            }
             ElementKind::Shape(_) => {}
         }
     }
@@ -162,6 +165,22 @@ mod tests {
         want["elements"][2]["text"] = "제목".into();
         want["elements"][3]["text"] = "가격".into();
         assert_eq!(serde_json::to_value(&t.design).unwrap(), want);
+    }
+
+    #[test]
+    fn from_design_drops_image_ai_note() {
+        let mut before: Value = serde_json::from_str(include_str!(
+            "../../../../shared/fixtures/design/v1/basic.json"
+        ))
+        .unwrap();
+        before["elements"][0]["aiNote"] = "빨간 운동화 정면".into();
+        let t = from_design(
+            "a0b1c2d3e4f50617".into(),
+            "봄".into(),
+            serde_json::from_value(before).unwrap(),
+        );
+        let got = serde_json::to_value(&t).unwrap();
+        assert_eq!(got["design"]["elements"][0].get("aiNote"), None);
     }
 
     /// 1000×2000 캔버스의 요소 하나(x 100, y 200, w 300, h 400)를 `w`×`h` 에 맞춘 결과.

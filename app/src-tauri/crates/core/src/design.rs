@@ -108,6 +108,10 @@ pub struct ImageProps {
     pub src: Option<String>,
     #[serde(default)]
     pub fit: Fit,
+    /// AI 에 전할 설명(F7-3). 사용자만 쓰고 출력·템플릿에는 없다. `None` 이면 JSON 에서 생략.
+    #[serde(rename = "aiNote", default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub ai_note: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -195,6 +199,18 @@ mod tests {
         json.as_object_mut().unwrap().remove("v");
         let err = serde_json::from_value::<Design>(json).unwrap_err();
         assert!(err.to_string().contains("`v`"), "{err}");
+    }
+
+    #[test]
+    fn image_ai_note_round_trips_beside_src() {
+        let mut json = basic();
+        json["elements"][0]["aiNote"] = Value::from("빨간 운동화 정면, 흰 배경");
+        let design: Design = serde_json::from_value(json.clone()).unwrap();
+        let ElementKind::Image(i) = &design.elements[0].kind else {
+            panic!("첫 요소는 이미지");
+        };
+        assert_eq!(i.ai_note.as_deref(), Some("빨간 운동화 정면, 흰 배경"));
+        assert_eq!(serde_json::to_value(&design).unwrap(), json);
     }
 
     #[test]

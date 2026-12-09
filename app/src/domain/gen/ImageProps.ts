@@ -6,4 +6,8 @@ export type ImageProps = {
 /**
  * 자산 키(F4). `None` = 빈 자리(템플릿), JSON 에는 `null` 로 쓴다.
  */
-src: string | null, fit: Fit, };
+src: string | null, fit: Fit, 
+/**
+ * AI 에 전할 설명(F7-3). 사용자만 쓰고 출력·템플릿에는 없다. `None` 이면 JSON 에서 생략.
+ */
+aiNote?: string, };

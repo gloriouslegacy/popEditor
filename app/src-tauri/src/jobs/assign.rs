@@ -54,6 +54,7 @@ pub(super) fn add_photo_slot(templates: &mut [Template]) {
             kind: ElementKind::Image(ImageProps {
                 src: None,
                 fit: Fit::Cover,
+                ai_note: None,
             }),
         });
     }

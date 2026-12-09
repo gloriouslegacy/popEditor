@@ -57,6 +57,7 @@ pub(crate) fn logo_image(key: &str) -> ElementKind {
     ElementKind::Image(ImageProps {
         src: Some(key.to_string()),
         fit: Fit::Contain,
+        ai_note: None,
     })
 }
 

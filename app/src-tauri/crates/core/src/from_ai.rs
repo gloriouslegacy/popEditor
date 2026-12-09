@@ -138,6 +138,7 @@ impl Normalizer<'_> {
         Some(ImageProps {
             src: Some(keys.get(index)?.clone()),
             fit: known(&i.fit).unwrap_or_default(),
+            ai_note: None,
         })
     }
 
@@ -442,6 +443,20 @@ mod tests {
         }
         assert_eq!(run(json!([])).map(|_| ()), Err(WireError::NoElements));
         assert_eq!(WireError::NoElements.stage(), "normalize");
+    }
+
+    /// AI 는 설명을 못 쓴다(F7-3): 와이어에 `aiNote` 가 와도 첨부·로고 이미지에 없다.
+    #[test]
+    fn ai_images_have_no_ai_note() {
+        let note = json!({ "aiNote": "AI 가 쓴 설명" });
+        let logo = el(
+            "image",
+            json!({ "attachment": null, "logo": 1, "aiNote": "x" }),
+        );
+        let (d, _) = run(json!([el("image", note), logo])).unwrap();
+        for e in d["elements"].as_array().unwrap() {
+            assert_eq!(e.get("aiNote"), None, "{e}");
+        }
     }
 
     #[test]
