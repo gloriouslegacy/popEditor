@@ -1,8 +1,10 @@
 //! popEditor 저장 형식·도메인 규칙(design-format.md F1~F6). tauri·파일·시계·난수에 의존하지 않는다.
 
+mod ai_wire;
 pub mod asset_key;
 mod design;
 pub mod filename;
+mod from_ai;
 pub mod migrate;
 mod preset;
 mod project;
@@ -12,10 +14,12 @@ mod validate;
 mod validate_design;
 mod warnings;
 
+pub use ai_wire::{extract_json, parse_wire, WireDesign, WireDesigns, WireError};
 pub use design::{
     Align, Canvas, Design, Element, ElementKind, Fit, FontRef, Geom, ImageProps, Role, ShapeProps,
     Stroke, TextProps,
 };
+pub use from_ai::{from_ai, AiFixes};
 pub use preset::{
     copy_name, normalize_preset, Brand, ColorSpace, Grid, LogoAnchor, OutputFormat, Preset,
     RequiredTextPlacement, SafeMargin,

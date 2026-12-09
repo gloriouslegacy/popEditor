@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["designs"],
+  "properties": {
+    "designs": { "type": "array", "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template", "background", "elements"],
+      "properties": {
+        "template": { "type": "string" },
+        "background": { "type": "string" },
+        "elements": { "type": "array", "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "role", "x", "y", "w", "h", "rotation", "text", "size", "color", "align", "attachment", "logo", "fit", "geom", "fill", "stroke", "strokeWidth", "radius", "d"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["text", "image", "shape"] },
+            "role": { "type": ["string", "null"], "enum": ["title", "subtitle", "body", "price", "required", "logo", "product", "background", "deco", null] },
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+            "w": { "type": "integer" },
+            "h": { "type": "integer" },
+            "rotation": { "type": "number" },
+            "text": { "type": ["string", "null"] },
+            "size": { "type": ["integer", "null"] },
+            "color": { "type": ["string", "null"] },
+            "align": { "type": ["string", "null"], "enum": ["left", "center", "right", null] },
+            "attachment": { "type": ["integer", "null"] },
+            "logo": { "type": ["integer", "null"] },
+            "fit": { "type": ["string", "null"], "enum": ["cover", "contain", "fill", null] },
+            "geom": { "type": ["string", "null"], "enum": ["rect", "ellipse", "line", "path", null] },
+            "fill": { "type": ["string", "null"] },
+            "stroke": { "type": ["string", "null"] },
+            "strokeWidth": { "type": ["integer", "null"] },
+            "radius": { "type": ["integer", "null"] },
+            "d": { "type": ["string", "null"] }
+          }
+        } }
+      }
+    } }
+  }
+}

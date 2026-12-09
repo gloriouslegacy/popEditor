@@ -1,0 +1,40 @@
+요청하신 {세로형} 시안 2개입니다.
+
+```json
+{
+  "designs": [
+    {
+      "template": "builtin-sale-portrait",
+      "background": "#fff4e6",
+      "elements": [
+        { "kind": "image", "role": "product", "x": 0, "y": 0, "w": 1080, "h": 1080, "rotation": 0,
+          "text": null, "size": null, "color": null, "align": null,
+          "attachment": 1, "logo": null, "fit": "cover",
+          "geom": null, "fill": null, "stroke": null, "strokeWidth": null, "radius": null, "d": null },
+        { "kind": "shape", "role": "deco", "x": 0, "y": 1700, "w": 1080, "h": 220, "rotation": 0,
+          "text": null, "size": null, "color": null, "align": null,
+          "attachment": null, "logo": null, "fit": null,
+          "geom": "rect", "fill": "#E60012", "stroke": "#111111", "strokeWidth": 4, "radius": 12, "d": null },
+        { "kind": "text", "role": "title", "x": 90, "y": 1200, "w": 900, "h": 120, "rotation": 0,
+          "text": "봄 시즌 {세일} 30%", "size": 96, "color": "#111111", "align": "center",
+          "attachment": null, "logo": null, "fit": null,
+          "geom": null, "fill": null, "stroke": null, "strokeWidth": null, "radius": null, "d": null },
+        { "kind": "image", "role": "logo", "x": 440, "y": 1740, "w": 200, "h": 120, "rotation": 0,
+          "text": null, "size": null, "color": null, "align": null,
+          "attachment": null, "logo": 1, "fit": "contain",
+          "geom": null, "fill": null, "stroke": null, "strokeWidth": null, "radius": null, "d": null }
+      ]
+    },
+    {
+      "template": "builtin-new-portrait",
+      "background": "#FFFFFF",
+      "elements": [
+        { "kind": "text", "role": "title", "x": 90, "y": 200, "w": 900, "h": 120,
+          "text": "새봄 신상품", "size": 88, "color": "#111111", "align": "left" }
+      ]
+    }
+  ]
+}
+```
+
+마음에 드는 {시안}을 골라 주세요.
