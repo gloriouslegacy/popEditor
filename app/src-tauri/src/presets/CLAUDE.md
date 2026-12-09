@@ -2,17 +2,17 @@
 역할: 프리셋 저장·복제·삭제 흐름과 로고 보관이 바뀔 때 수정된다(항목 규칙·검증 범위는 core)
 설계: docs/design/design-format.md F3·F4 · docs/design/baseline.md D3·D5·D6-1 · 명세 F3
 
-공개 진입점: 명령 `presets_list` · `presets_get`(없으면 null) · `presets_save`(→ {preset, warnings}) · `presets_duplicate`(없으면 null) · `presets_delete`(멱등) · `presets_validate`(→ {errors, warnings, fileNameExample}) · `presets_add_logo`(E8b) · crate 안 `pub(crate) PresetStore`(boot manage)·`load(store, id)`(projects·jobs 용)
+공개 진입점: 명령 `presets_list` · `presets_get`(없으면 null) · `presets_save`(→ {preset, warnings}) · `presets_duplicate`(없으면 null) · `presets_delete`(멱등) · `presets_validate`(→ {errors, warnings, fileNameExample}) · `presets_add_logo`(E8b) · crate 안 `pub(crate) PresetStore`(boot manage)·`load(store, id)`(jobs 용)
 
 의존
-- 들어오는 것: boot(명령·상태 등록)·jobs·projects(생성 때 복사)
-- 나가는 것: storage(원자적 쓰기·put_asset·resolve·`id::{new_id, fresh}`)·popeditor-core(Preset·normalize·validate·filename·copy_name)·popeditor-render(svg_clean)
+- 들어오는 것: boot(명령·상태 등록)·jobs(프리셋 읽기). projects 는 presets 를 참조하지 않는다(프리셋 복사본은 화면이 넘김, D3)
+- 나가는 것: storage(원자적 쓰기·put_asset·resolve·`id::{new_id, fresh}`)·popeditor-core(Preset·normalize·validate·filename·copy_name·`limits::get()`)·popeditor-render(svg_clean)
 - 금지: fonts·projects 등 다른 기능 모듈 참조(브랜드 폰트가 목록에 없으면 렌더가 대체)
 
 | 파일 | 역할 |
 |---|---|
-| mod.rs | 명령·DTO·core Invalid → AppError 매핑(`to_app_error`, params 는 카탈로그 자리표시 + `field` JSON 경로)·경고 W_*·종단 `Call::finish` (345줄 — 상한 가까움, 늘리지 말 것) |
-| input.rs | from_value 전 사전 검사(배열 개수·문자열 4096B), params·원인 문자열 정리 |
+| mod.rs | 명령·DTO·core Invalid → AppError 매핑(`to_app_error`, params 는 카탈로그 자리표시 + `field` JSON 경로)·경고 W_*·종단 `Call::finish` (309줄) |
+| input.rs | from_value 전 사전 검사(배열 개수·문자열 4096B), 범위·개수 params(`key_range`·`max_count` — core `Limits` 필드 match, min·max 는 정수 to_string)·원인 문자열 정리 |
 | store.rs | `presets/<id>.json` 읽기(1MiB 상한)·쓰기·목록·삭제, 이름 중복, 저장·복제 흐름. 새 id 는 `storage::id::fresh("presets", …)` (인라인 테스트 포함 488줄 — 늘릴 때 tests.rs 분리) |
 | logos.rs | 로고 PNG/JPG/SVG(정리본) → `presets/assets/`, 참조 없는 로고 시작 때 정리 (E8b) |
 
