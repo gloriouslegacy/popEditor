@@ -187,6 +187,57 @@ fn other_provider_keys_are_never_inherited() {
     assert_eq!(got, "ANTHROPIC_API_KEY\n");
 }
 
+/// spec F2: 사용자 env 의 키·토큰·엔드포인트·백엔드 전환 변수는 계정 로그인(상태 확인과 같은 빈 env_set)·API 키
+/// 방식 모두 자식에 없고, `CLAUDE_CODE_OAUTH_TOKEN` 은 남고, API 키 방식의 앱 키는 상속값이 아니라 앱 값으로 들어간다.
+#[test]
+fn endpoint_and_token_envs_are_stripped_but_oauth_token_kept() {
+    const STRIPPED: [&str; 17] = [
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "ANTHROPIC_PROFILE",
+        "ANTHROPIC_BEDROCK_BASE_URL",
+        "ANTHROPIC_VERTEX_BASE_URL",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
+        "OPENAI_BASE_URL",
+        "CODEX_API_KEY",
+        "CODEX_ACCESS_TOKEN",
+        "GOOGLE_GENAI_USE_VERTEXAI",
+    ];
+    let record = format!(
+        "for k in {} CLAUDE_CODE_OAUTH_TOKEN; do printenv $k > /dev/null && echo $k; done\n\
+         [ \"$ANTHROPIC_API_KEY\" = \"{SENTINEL}\" ] && echo app_key=yes\nexit 0",
+        STRIPPED.join(" ")
+    );
+    let Some((dir, cli)) = fake("strip", &record) else {
+        return;
+    };
+    let mut account = spec(cli, &dir);
+    account.env_remove = vec!["ANTHROPIC_API_KEY".into()];
+    let mut api_key = spec(account.program.clone(), &dir);
+    api_key.env_set = vec![("ANTHROPIC_API_KEY".into(), SENTINEL.into())];
+    let inherit = |cmd: &mut Command| {
+        for k in STRIPPED.into_iter().chain(["CLAUDE_CODE_OAUTH_TOKEN"]) {
+            cmd.env(k, "inherited-value");
+        }
+    };
+    let got_account = exec(&account, inherit).out.stdout;
+    let got_api_key = exec(&api_key, inherit).out.stdout;
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+
+    assert_eq!(got_account, "CLAUDE_CODE_OAUTH_TOKEN\n");
+    assert_eq!(
+        got_api_key,
+        "ANTHROPIC_API_KEY\nCLAUDE_CODE_OAUTH_TOKEN\napp_key=yes\n"
+    );
+}
+
 #[test]
 fn key_only_in_env_and_removed_env_is_gone() {
     let record = "{ echo \"argv=$*\"\n\
