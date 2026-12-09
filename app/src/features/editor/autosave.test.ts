@@ -234,7 +234,7 @@ describe("늦은 응답 · run", () => {
     expect(saveMock).toHaveBeenCalledOnce();
   });
 
-  it("run 은 대기 중이던 변경을 버리고, action 안의 변경은 끝난 뒤 저장한다", async () => {
+  it("run 은 대기 중이던 변경을 버리고, 성공하면 action 안의 변경도 버린다(부르는 쪽이 결과로 화면을 바꿈)", async () => {
     const save = holdSave();
     const { result } = mount();
     act(() => result.current.edit(v(1)));
@@ -242,12 +242,35 @@ describe("늦은 응답 · run", () => {
     act(() => result.current.edit(v(2)));
     act(() => void result.current.run(() => result.current.edit(v(3))));
     await act(async () => save.ok(META));
-    await tick(300);
-    expect(saveMock).toHaveBeenCalledTimes(2);
-    expect(saveMock).toHaveBeenLastCalledWith(ID, v(3));
-    expect(saveMock).not.toHaveBeenCalledWith(ID, v(2));
     await tick(120_000);
-    expect(saveMock).toHaveBeenCalledTimes(2);
+    expect(saveMock).toHaveBeenCalledOnce();
+    expect(saveMock).toHaveBeenCalledWith(ID, v(1));
+  });
+
+  it("run 의 action 이 실패하면 action 안의 변경은 끝난 뒤 저장한다", async () => {
+    const { result } = mount();
+    let done!: Promise<void>;
+    act(() => void (done = result.current.run(() => {
+      result.current.edit(v(3));
+      throw E_SAVE;
+    })));
+    await expect(done).rejects.toBe(E_SAVE);
+    await tick(300);
+    expect(saveMock).toHaveBeenCalledExactlyOnceWith(ID, v(3));
+  });
+
+  it("run 이 성공하면 이전 저장 실패(E_SAVE) 표시를 저장됨으로 바꾸고 재시도하지 않는다", async () => {
+    saveMock.mockRejectedValueOnce(E_SAVE);
+    showStatus();
+    const { result } = mount();
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    expect(screen.getByText(/E_SAVE/)).toBeInTheDocument();
+    await act(() => result.current.run(() => "applied"));
+    expect(screen.queryByText(/E_SAVE/)).not.toBeInTheDocument();
+    expect(screen.getByText(/자동 저장됨/)).toBeInTheDocument();
+    await tick(120_000);
+    expect(saveMock).toHaveBeenCalledOnce();
   });
 
   it("저장 중이 아니면 run 은 바로 action 을 실행하고 대기 변경은 저장하지 않는다", async () => {

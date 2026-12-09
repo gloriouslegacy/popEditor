@@ -10,7 +10,7 @@ import { MAX_WAIT_MS, RETRY_MS } from "./useAutosave";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
-  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn() },
+  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn(), history: vi.fn() },
   presets: { list: vi.fn(), get: vi.fn() },
   templates: { save: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn() },
@@ -46,6 +46,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   openMock.mockResolvedValue(OPENED);
   vi.mocked(projects.saveDesign).mockResolvedValue(META);
+  vi.mocked(projects.history).mockResolvedValue({ chat: [], canUndo: false });
   vi.mocked(projects.list).mockResolvedValue([{ id: ID, meta: META }]);
   vi.mocked(presets.list).mockResolvedValue(SUMMARY);
   vi.mocked(presets.get).mockResolvedValue({ ...PRESET, w: 1920, h: 1080 });

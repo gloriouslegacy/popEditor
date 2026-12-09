@@ -120,14 +120,21 @@ class Saver {
     this.flush();
   }
 
-  /** 진행 중 저장(성공·실패)이 끝난 뒤 대기 변경·재시도를 버리고 action 실행. action 중 변경은 끝난 뒤 바로 저장. */
+  /**
+   * 진행 중 저장(성공·실패)이 끝난 뒤 대기 변경·재시도를 버리고 action 실행.
+   * 성공하면 action 중 변경도 버리고 saved — 부르는 쪽이 백엔드가 쓴 시안으로 화면을 바꾼다(F7 결과 적용·되돌리기, F10 재적용).
+   * 실패하면 action 중 변경은 끝난 뒤 바로 저장.
+   */
   async run<T>(action: () => T | Promise<T>): Promise<T> {
     this.held++;
     try {
       await this.inflight;
       this.pending = undefined;
       this.flush();
-      return await action();
+      const result = await action();
+      this.pending = undefined;
+      this.show({ status: "saved", savedAt: hhmm(new Date()) });
+      return result;
     } finally {
       this.held--;
       this.flush();
@@ -135,7 +142,7 @@ class Saver {
   }
 }
 
-/** useAutosave 반환: 바뀐 시안을 넘기는 함수 + `run(action)`(F7 결과 적용·되돌리기를 자동 저장과 엇갈리지 않게). */
+/** useAutosave 반환: 바뀐 시안을 넘기는 함수 + `run(action)`(F7 결과 적용·되돌리기를 자동 저장과 엇갈리지 않게, 성공하면 action 중 변경은 버림). */
 export type Autosave = ((design: Design) => void) & { run<T>(action: () => T | Promise<T>): Promise<T> };
 
 /**

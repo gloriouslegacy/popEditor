@@ -1,9 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFontDeps, type FontSource, type LayoutDeps } from "../../canvas";
-import type { Canvas, ProjectMeta } from "../../domain";
+import type { Canvas, Design, ProjectMeta } from "../../domain";
 import { AppError, asAppError, assetUrl, fonts, log, type Opened } from "../../ipc";
 import { format } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
+import { ChatColumn, OverwriteConfirm, useAiEdit } from "./ChatColumn";
+import { UndoDialog } from "./EditConfirm";
 import { LayersList } from "./LayersList";
 import { PropsPanel } from "./PropsPanel";
 import { NotOpen, ReapplyDialog } from "./ReapplyDialog";
@@ -33,10 +35,16 @@ function useFitScale({ w, h }: Pick<Canvas, "w" | "h">) {
   return [ref, scale] as const;
 }
 
-type WorkProps = { editor: ReturnType<typeof useEditor>; families: fonts.FontFamily[] | null; projectId: string; meta: ProjectMeta };
+type WorkProps = {
+  editor: ReturnType<typeof useEditor>;
+  families: fonts.FontFamily[] | null;
+  projectId: string;
+  meta: ProjectMeta;
+  chat: ReactNode;
+};
 
-/** 3단 배치(F8, 목업 #left·#stage·#propsPane): 왼쪽 요소 목록, 가운데 캔버스, 오른쪽 속성. */
-function Workspace({ editor: { state, dispatch, layouts, error }, families, projectId, meta }: WorkProps) {
+/** 3단 배치(F7·F8, 2026-12-10 사용자 확정): 왼쪽 AI 대화, 가운데 캔버스, 오른쪽 요소 목록(위)·속성(아래). */
+function Workspace({ editor: { state, dispatch, layouts, error }, families, projectId, meta, chat }: WorkProps) {
   const { design, selected } = state;
   const [stageRef, scale] = useFitScale(design.canvas);
   // AppError 는 백엔드·ipc 가 이미 남겼다(D6-1). 글꼴 로드 실패처럼 그 밖의 값만 여기서 한 줄.
@@ -47,9 +55,7 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
   const select = (id: string | null) => dispatch({ type: "select", id });
   return (
     <div className={styles.work}>
-      <div className={styles.left}>
-        <LayersList elements={design.elements} selected={selected} onSelect={select} />
-      </div>
+      <div className={styles.left}>{chat}</div>
       <div ref={stageRef} className={styles.stage} data-testid="canvas">
         <Stage
           design={design}
@@ -64,6 +70,7 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
         />
       </div>
       <div className={styles.right}>
+        <LayersList elements={design.elements} selected={selected} onSelect={select} />
         <PropsPanel
           element={el}
           families={families}
@@ -75,9 +82,10 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
   );
 }
 
-/** 편집 화면(F8·F10): 열린 프로젝트를 편집·자동 저장, 최신 프리셋 다시 적용·내 템플릿 저장. 폰트 목록이 오면 그린다. */
-export function EditorScreen({ title, projectId = "" }: ScreenProps) {
-  const { loaded, setLoaded, gone, setGone, autosave } = useProject(projectId);
+/** 편집 화면(F7·F8·F10): 열린 프로젝트를 편집·자동 저장, AI 대화 수정·되돌리기, 최신 프리셋 다시 적용·내 템플릿 저장. 폰트 목록이 오면 그린다. */
+export function EditorScreen({ title, projectId = "", navigate }: ScreenProps) {
+  const project = useProject(projectId);
+  const { loaded } = project;
   const [families, setFamilies] = useState<fonts.FontFamily[] | null>(null);
   // 폰트 목록 한 번으로 레이아웃 의존과 속성 패널 목록을 함께 채운다. AppError 가 아닌 실패(버그)만 E_IPC 로 한 줄(D6-1).
   const [fontSource] = useState<FontSource>(() => ({
@@ -96,52 +104,63 @@ export function EditorScreen({ title, projectId = "" }: ScreenProps) {
 
   if (!loaded || "error" in loaded) return <NotOpen title={title} error={loaded?.error} />;
   if (!deps) return <NotOpen title={title} />;
-  const body = { opened: loaded.opened, projectId, deps, families, autosave, gone, setGone };
-  return <EditorBody {...body} onReapplied={(opened) => setLoaded({ opened })} />;
+  return <EditorBody opened={loaded.opened} projectId={projectId} deps={deps} families={families} project={project} navigate={navigate} />;
 }
+
+type Dialog = "undo" | "reapply" | "template" | null;
 
 type BodyProps = {
   opened: Opened;
   projectId: string;
   deps: LayoutDeps;
   families: fonts.FontFamily[] | null;
-  autosave: Autosave;
-  gone: boolean | null;
-  setGone: (gone: boolean) => void;
-  onReapplied: (opened: Opened) => void;
+  project: ReturnType<typeof useProject>;
+  navigate: ScreenProps["navigate"];
 };
 
-function EditorBody({ opened, projectId, deps, families, autosave, gone, setGone, onReapplied }: BodyProps) {
+/** 작업 중(AI 수정)에는 되돌리기·재적용을 끈다(F7, 보내기는 ChatPane 이 끈다). 되돌리기는 기록의 canUndo 일 때만. */
+function EditorBody({ opened, projectId, deps, families, project, navigate }: BodyProps) {
+  const { autosave, run, gone, setGone, history, historyError, setCanUndo, reloadHistory } = project;
   const editor = useEditor(opened.design, deps, autosave);
-  const [dialog, setDialog] = useState<"reapply" | "template" | null>(null);
+  const { meta } = opened;
+  const ai = useAiEdit({ projectId, meta, editor, run, setCanUndo, reloadHistory });
+  const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState("");
+  // 방금 성공에 건너뛴 변경이 있으면 알림 줄에 한 번(I_EDIT_PARTIAL).
+  const [seenPartial, setSeenPartial] = useState(false);
+  if (ai.partial !== seenPartial) {
+    setSeenPartial(ai.partial);
+    if (ai.partial) setNotice(format("I_EDIT_PARTIAL"));
+  }
   const hintId = useId();
   const close = () => setDialog(null);
-
-  const { meta } = opened;
   const { design } = editor.state;
   const done = (text: string) => {
     close();
     setNotice(text);
   };
+  const button = (id: NonNullable<Dialog>, testId: string, label: string, disabled = false, describedBy?: string) => (
+    <button type="button" className={styles.btn} onClick={() => setDialog(id)} disabled={disabled} aria-describedby={describedBy} data-testid={testId}>
+      {format(label)}
+    </button>
+  );
+  const chat = (
+    <ChatColumn
+      ai={ai}
+      entries={history?.chat ?? []}
+      lastProvider={meta.lastProvider ?? null}
+      hasImage={design.elements.some((e) => e.kind === "image")}
+      onOpenSettings={() => navigate("settings")}
+    />
+  );
   return (
     <div className={styles.screen}>
       <div className={styles.bar}>
         <h1>{meta.name}</h1>
         <small>{format("L_EDITOR_PRESET", { name: meta.preset.name, w: design.canvas.w, h: design.canvas.h })}</small>
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={() => setDialog("reapply")}
-          disabled={gone !== false}
-          aria-describedby={gone ? hintId : undefined}
-          data-testid="reapplyPreset"
-        >
-          {format("L_EDITOR_REAPPLY")}
-        </button>
-        <button type="button" className={styles.btn} onClick={() => setDialog("template")} data-testid="saveTpl">
-          {format("L_EDITOR_SAVE_TEMPLATE")}
-        </button>
+        {button("undo", "undo", "L_EDIT_UNDO", !history?.canUndo || ai.busy)}
+        {button("reapply", "reapplyPreset", "L_EDITOR_REAPPLY", gone !== false || ai.busy, gone ? hintId : undefined)}
+        {button("template", "saveTpl", "L_EDITOR_SAVE_TEMPLATE")}
       </div>
       <div className={styles.messages}>
         {gone && (
@@ -149,35 +168,73 @@ function EditorBody({ opened, projectId, deps, families, autosave, gone, setGone
             {format("I_EDITOR_PRESET_GONE")}
           </p>
         )}
+        {[historyError, ai.error].map((text, i) => text && <p key={i} className={styles.err} role="alert">{text}</p>)}
         <p className={styles.notice} role="status">
           {notice}
         </p>
       </div>
-      <Workspace editor={editor} families={families} projectId={projectId} meta={meta} />
-      {dialog === "reapply" && (
-        <ReapplyDialog
-          id={projectId}
-          meta={meta}
-          run={autosave.run}
-          onDone={(next) => {
-            onReapplied(next);
-            done(format("I_EDITOR_REAPPLIED"));
-          }}
-          onGone={() => {
-            setGone(true);
-            close();
-          }}
-          onClose={close}
-        />
-      )}
-      {dialog === "template" && (
-        <SaveTemplateDialog
-          design={design}
-          onSaved={(name) => done(format("I_EDITOR_TEMPLATE_SAVED", { name }))}
-          onClose={close}
-          toError={toError}
-        />
-      )}
+      <Workspace editor={editor} families={families} projectId={projectId} meta={meta} chat={chat} />
+      <Dialogs
+        dialog={dialog}
+        projectId={projectId}
+        meta={meta}
+        design={design}
+        run={run}
+        close={close}
+        done={done}
+        onUndone={(next) => {
+          editor.dispatch({ type: "reset", design: next });
+          setCanUndo(false);
+        }}
+        onReapplied={(next) => {
+          project.setLoaded({ opened: next });
+          setCanUndo(false);
+        }}
+        onGone={() => setGone(true)}
+      />
+      <OverwriteConfirm ai={ai} />
     </div>
   );
+}
+
+type DialogsProps = {
+  dialog: Dialog;
+  projectId: string;
+  meta: ProjectMeta;
+  design: Design;
+  run: Autosave["run"];
+  close: () => void;
+  /** 창을 닫고 알림 줄에 문구. */
+  done: (text: string) => void;
+  onUndone: (design: Design) => void;
+  /** 재적용 결과(백엔드가 되돌리기를 지웠다). */
+  onReapplied: (opened: Opened) => void;
+  onGone: () => void;
+};
+
+/** 상단 막대 버튼의 확인창들. 결과는 모두 백엔드가 이미 저장했다(자동 저장 안 함). */
+function Dialogs({ dialog, projectId, meta, design, run, close, done, onUndone, onReapplied, onGone }: DialogsProps) {
+  if (dialog === "undo") {
+    const onDone = (next: Design) => {
+      onUndone(next);
+      done(format("I_EDIT_UNDONE"));
+    };
+    return <UndoDialog id={projectId} name={meta.name} run={run} onDone={onDone} onClose={close} />;
+  }
+  if (dialog === "reapply") {
+    const onDone = (next: Opened) => {
+      onReapplied(next);
+      done(format("I_EDITOR_REAPPLIED"));
+    };
+    const gone = () => {
+      onGone();
+      close();
+    };
+    return <ReapplyDialog id={projectId} meta={meta} run={run} onDone={onDone} onGone={gone} onClose={close} />;
+  }
+  if (dialog === "template") {
+    const onSaved = (name: string) => done(format("I_EDITOR_TEMPLATE_SAVED", { name }));
+    return <SaveTemplateDialog design={design} onSaved={onSaved} onClose={close} toError={toError} />;
+  }
+  return null;
 }

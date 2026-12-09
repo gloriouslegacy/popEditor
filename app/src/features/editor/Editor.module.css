@@ -1,4 +1,4 @@
-/* 모양은 prototype/editor.html #bar·#stage·#dlg 를 손으로 옮김(D2), 값은 tokens.css 변수. 대화 패널은 다음 단계. */
+/* 모양은 prototype/editor.html #bar·#stage·#dlg 를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .screen {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -94,7 +94,7 @@
   display: none;
 }
 
-/* 3단 배치(#left·#stage·#propsPane): 패널 폭은 목업 그대로 256·240. */
+/* 3단 배치(2026-12-10 사용자 확정): 왼쪽 AI 대화 전체, 오른쪽 요소 목록(위)·속성(아래). 패널 폭은 목업 그대로 256·240. */
 .work {
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr) 240px;
@@ -103,16 +103,24 @@
 
 .left,
 .right {
+  display: grid;
   min-height: 0;
   overflow: hidden;
 }
 
 .left {
+  grid-template-rows: minmax(0, 1fr);
   border-right: 1px solid var(--line);
 }
 
+/* 요소 목록은 목업 #listPane 높이(272)까지, 나머지는 속성. 둘 사이 구분선. */
 .right {
+  grid-template-rows: minmax(0, 272px) minmax(0, 1fr);
   border-left: 1px solid var(--line);
+}
+
+.right > :last-child {
+  border-top: 1px solid var(--line);
 }
 
 /* 안쪽 여백은 useFitScale 의 STAGE_PAD(24 × 2)와 같아야 한다. */

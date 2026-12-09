@@ -51,7 +51,8 @@ interface Props {
   fail: FailProps["state"] | null;
   /** 앞뒤 공백을 뺀 문장과 고른 제공자 id. */
   onSend: (text: string, provider: string) => void;
-  onCancel: () => void;
+  /** null = 취소 버튼 숨김(결과 적용·덮어쓰기 확인 중). */
+  onCancel: (() => void) | null;
   onRetry: FailProps["onRetry"];
   onOpenSettings: () => void;
 }

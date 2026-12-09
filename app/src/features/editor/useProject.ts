@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { asAppError, log, presets, projects, type AppError, type Opened } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { useAutosave } from "./useAutosave";
+import { useAutosave, type Autosave } from "./useAutosave";
 
 export const toError = (e: unknown) => asAppError(e, "editor");
 
@@ -53,5 +53,55 @@ export function useProject(id: string) {
   }, [id]);
   // 열기·재적용 결과는 백엔드가 이미 저장했으므로 넘기지 않는다. 편집(F8) 변경은 useEditor 가 넘긴다.
   const autosave = useAutosave(id);
-  return { loaded, setLoaded, gone, setGone, autosave };
+  const [run] = useState(() => serialize(autosave.run));
+  return { loaded, setLoaded, gone, setGone, autosave, run, ...useHistory(id) };
+}
+
+/**
+ * autosave.run 을 겹치지 않게 줄 세운다(재적용·AI 결과 적용·되돌리기). 앞 작업이 끝난(성공·실패) 뒤 다음을 시작한다.
+ * 결과·실패는 돌려준 약속으로 부르는 쪽이 받는다 — 줄(tail)은 순서만 잇는다.
+ */
+function serialize(run: Autosave["run"]): Autosave["run"] {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(action: () => T | Promise<T>): Promise<T> => {
+    const next = tail.then(() => run(action));
+    tail = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
+}
+
+/** 어느 프로젝트의 기록인지 함께 둔다 — id 가 바뀌면 이전 기록·오류를 보이지 않게. */
+type HistoryState = { id: string; history: projects.History | null; error: string | null };
+
+/**
+ * 대화 기록·되돌리기 가능 여부(F7). history null = 읽는 중(또는 못 읽음). reload 는 마지막 요청의 응답만 반영하고,
+ * 실패하면 이전 기록을 둔 채 문구 한 줄(백엔드 오류는 백엔드가, 버그는 toError 가 남긴다).
+ */
+function useHistory(id: string) {
+  const [s, setS] = useState<HistoryState | null>(null);
+  const seq = useRef(0);
+  const reloadHistory = useCallback(() => {
+    const n = ++seq.current;
+    const put = (patch: Partial<HistoryState>) =>
+      n === seq.current && setS((p) => ({ id, history: p?.id === id ? p.history : null, error: null, ...patch }));
+    projects.history(id).then(
+      (history) => {
+        if (history) return put({ history });
+        log.warn("editor projects_history E_FILE_BROKEN missing=true");
+        put({ error: brokenText(format("L_EDITOR_THIS_PROJECT")) });
+      },
+      (e: unknown) => put({ error: formatError(toError(e)) }),
+    );
+  }, [id]);
+  useEffect(reloadHistory, [reloadHistory]);
+  /** 적용(true)·되돌리기·재적용(false) 직후 — 다시 읽기 전에 버튼을 맞춘다. */
+  const setCanUndo = useCallback(
+    (canUndo: boolean) => setS((p) => (p?.id === id && p.history ? { ...p, history: { ...p.history, canUndo } } : p)),
+    [id],
+  );
+  const cur = s?.id === id ? s : null;
+  return { history: cur?.history ?? null, historyError: cur?.error ?? null, reloadHistory, setCanUndo };
 }

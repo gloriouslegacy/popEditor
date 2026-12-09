@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Design, DesignChange, Preset } from "../../domain";
-import { asAppError, jobs, projects, type JobHandle, type ProviderRef } from "../../ipc";
+import { asAppError, jobs, projects, type AppError, type JobHandle, type ProviderRef } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { FailPanel } from "../generate";
 import { clip, summarize } from "./summary";
@@ -30,8 +30,8 @@ export type EditJobOptions = {
   selected: string | null;
   /** 결과 적용 = 시안 교체 + `projects.recordEdit(record)`(autosave.run 안에서). 실패면 reject — 실패 화면으로 간다. */
   onApply: (after: Design, record: OkRecord) => Promise<void>;
-  /** 훅이 남긴 기록(실패·취소·적용 안 함·변경 없음)이 저장됨 — 대화 기록을 다시 읽을 때. */
-  onRecorded?: () => void;
+  /** 훅이 남긴 기록(실패·취소·적용 안 함·변경 없음)이 저장됨(error 없음) — 대화 기록을 다시 읽을 때. 저장 실패면 error. */
+  onRecorded?: (error?: AppError) => void;
 };
 
 /** 작업 하나. 화면 상태와 따로 둔다 — 늦게 온 응답·이탈 뒤 정리용. `pending` = 확인 필요로 보관 중인 결과. */
@@ -45,21 +45,21 @@ type Ctx = { live: { current: Live | null }; opts: { current: EditJobOptions }; 
 const IDLE: EditJobState = { phase: "idle", partial: false };
 const toError = (e: unknown, cmd: string) => asAppError(e, cmd, "editor");
 
-/** 기다리지 않고 남긴다. 실패는 백엔드 종단(또는 asAppError 의 E_IPC)이 이미 로그 — 화면 결과는 그대로. */
-function record(me: Live, rec: projects.EditRecord, done?: () => void) {
+/** 기다리지 않고 남긴다. 실패는 백엔드 종단(또는 asAppError 의 E_IPC)이 이미 로그 — 화면 결과는 그대로, done 에 원인만. */
+function record(me: Live, rec: projects.EditRecord, done?: EditJobOptions["onRecorded"]) {
   projects.recordEdit(me.projectId, rec).then(
     (meta) => meta && done?.(),
-    (e: unknown) => toError(e, "projects_record_edit"),
+    (e: unknown) => done?.(toError(e, "projects_record_edit")),
   );
 }
 
 /** 실패·취소 기록은 AI 가 실행된 뒤(started 받음)만 — 실행 전 거부는 기록하지 않는다(spec F7). */
-function recordFailed(me: Live, code: string, message: string, done?: () => void) {
+function recordFailed(me: Live, code: string, message: string, done?: EditJobOptions["onRecorded"]) {
   if (me.provider) record(me, { user: me.user, provider: me.provider, result: "failed", code, message: clip(message) }, done);
 }
 
 /** 덮어쓰기 "아니오"·확인 대기 중 이탈: 보관한 결과를 버리고 `notApplied`(기다리지 않음). */
-function discard(me: Live, res: EditResult, done?: () => void) {
+function discard(me: Live, res: EditResult, done?: EditJobOptions["onRecorded"]) {
   me.pending = null;
   record(me, { user: me.user, provider: res.provider, result: "notApplied" }, done);
 }
