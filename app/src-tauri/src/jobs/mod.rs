@@ -2,6 +2,7 @@
 // edit 수정 흐름·edit_prompt 수정 요청 문서·attempts 재요청 루프·commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
 mod attempts;
 mod commands;
+mod commands_edit;
 mod edit;
 mod edit_prompt;
 mod events;

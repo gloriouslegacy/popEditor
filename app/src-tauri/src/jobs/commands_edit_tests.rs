@@ -1,7 +1,8 @@
 // jobs_edit 명령 테스트(commands_tests.rs 의 `mod edit`): 경계 검사(T7.8·F7 무결성)·가짜 CLI 이벤트 순서·사용 불가·
 // authOverride·취소(T7.6)·생성과 같은 자리(E_TOO_MANY). 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
+use super::super::super::lifecycle::ProviderInputs;
 use super::*;
-use serde_json::value::to_raw_value;
+use serde_json::value::{to_raw_value, RawValue};
 
 const NOTE: &str = include_str!("../../../shared/fixtures/design/v1/image-note.json");
 const TITLE: &str = "a1b2c3d4";

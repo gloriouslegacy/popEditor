@@ -19,24 +19,31 @@ pub(crate) fn is_path_charset(d: &str) -> bool {
 /// 시안 하나의 범위·불변식 오류 전부. 같은 필드는 요소 여럿이 어겨도 하나만 낸다.
 /// `field` 는 `canvas.w`·`elements`(개수)·`elements.<속성>`(어느 요소든) 형태.
 pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
-    use InvalidKind::{DupName, Format, Range, TooMany};
     let l = design_limits();
+    common_checks(d, preset, l)
+        .into_iter()
+        .chain(text_checks(d, l))
+        .chain(image_checks(d, l))
+        .chain(style_checks(d, l))
+        .filter(|(_, _, failed)| *failed)
+        .map(|(field, kind, _)| Invalid { field, kind })
+        .collect()
+}
+
+/// `(필드, 종류, 실패)` 한 항목.
+type Check = (&'static str, InvalidKind, bool);
+
+/// canvas == 프리셋, 요소 개수·ID 형식·유일, 모든 요소의 위치·크기·회전.
+fn common_checks(d: &Design, preset: &Preset, l: &Limits) -> [Check; 10] {
+    use InvalidKind::{DupName, Format, Range, TooMany};
     let els = &d.elements;
     let pos = l.element_pos_min_px..=l.element_pos_max_px;
     let size = l.element_size_min_px..=l.element_size_max_px;
     let rotation = l.element_rotation_min_deg..l.element_rotation_max_deg;
-    let text_size = l.text_size_min_px..=l.text_size_max_px;
-    let line_height = l.line_height_min..=l.line_height_max;
-    let texts = || {
-        els.iter().filter_map(|e| match &e.kind {
-            ElementKind::Text(t) => Some(t),
-            _ => None,
-        })
-    };
     let is_id =
         |id: &str| id.len() == 8 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     let mut ids = HashSet::new();
-    let checks = [
+    [
         ("canvas.w", Range, d.canvas.w != preset.w),
         ("canvas.h", Range, d.canvas.h != preset.h),
         ("elements", TooMany, els.len() > l.elements_max),
@@ -63,6 +70,21 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
             Range,
             els.iter().any(|e| !rotation.contains(&e.rotation)),
         ),
+    ]
+}
+
+/// 텍스트 요소의 글자 크기·글자 수·줄 간격.
+fn text_checks(d: &Design, l: &Limits) -> [Check; 3] {
+    use InvalidKind::Range;
+    let text_size = l.text_size_min_px..=l.text_size_max_px;
+    let line_height = l.line_height_min..=l.line_height_max;
+    let texts = || {
+        d.elements.iter().filter_map(|e| match &e.kind {
+            ElementKind::Text(t) => Some(t),
+            _ => None,
+        })
+    };
+    [
         (
             "elements.size",
             Range,
@@ -78,36 +100,38 @@ pub fn validate_design(d: &Design, preset: &Preset) -> Vec<Invalid> {
             Range,
             texts().any(|t| !line_height.contains(&t.line_height)),
         ),
+    ]
+}
+
+/// 이미지 요소의 자산 키 형식·AI 설명 글자 수.
+fn image_checks(d: &Design, l: &Limits) -> [Check; 2] {
+    use InvalidKind::{Format, Range};
+    let images = || {
+        d.elements.iter().filter_map(|e| match &e.kind {
+            ElementKind::Image(i) => Some(i),
+            _ => None,
+        })
+    };
+    [
         (
             "elements.src",
             Format,
-            els.iter().any(|e| match &e.kind {
-                ElementKind::Image(i) => i.src.as_deref().is_some_and(|k| !asset_key::is_valid(k)),
-                _ => false,
-            }),
+            images().any(|i| i.src.as_deref().is_some_and(|k| !asset_key::is_valid(k))),
         ),
         (
             "elements.aiNote",
             Range,
-            els.iter().any(|e| match &e.kind {
-                ElementKind::Image(i) => i
-                    .ai_note
+            images().any(|i| {
+                i.ai_note
                     .as_ref()
-                    .is_some_and(|n| n.chars().count() > l.image_note_max_chars),
-                _ => false,
+                    .is_some_and(|n| n.chars().count() > l.image_note_max_chars)
             }),
         ),
-    ];
-    checks
-        .into_iter()
-        .chain(style_checks(d, l))
-        .filter(|(_, _, failed)| *failed)
-        .map(|(field, kind, _)| Invalid { field, kind })
-        .collect()
+    ]
 }
 
 /// 색 HEX(E_FORMAT, 소문자는 저장 때 대문자로 정규화)와 path `d` 길이·글자. `(필드, 종류, 실패)`.
-fn style_checks(d: &Design, l: &Limits) -> [(&'static str, InvalidKind, bool); 6] {
+fn style_checks(d: &Design, l: &Limits) -> [Check; 6] {
     use InvalidKind::{Format, Range};
     let bad = |c: &str| !is_hex_color(c);
     let shapes = || {

@@ -43,99 +43,8 @@ pub fn run() {
             smoke::on_second_instance(app);
         }))
         .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
-        .invoke_handler(tauri::generate_handler![
-            app_version,
-            assets::assets_import,
-            assets::assets_clear_tmp,
-            fonts::fonts_list,
-            fonts::fonts_upload,
-            fonts::fonts_delete,
-            fonts::fonts_layout,
-            jobs::jobs_generate,
-            jobs::jobs_edit,
-            jobs::jobs_cancel,
-            presets::presets_list,
-            presets::presets_get,
-            presets::presets_save,
-            presets::presets_duplicate,
-            presets::presets_delete,
-            presets::presets_validate,
-            presets::presets_add_logo,
-            projects::projects_create,
-            projects::projects_save_design,
-            projects::projects_rename,
-            projects::projects_reapply,
-            projects::projects_list,
-            projects::projects_open,
-            projects::projects_delete,
-            projects::projects_history,
-            projects::projects_record_edit,
-            projects::projects_undo,
-            settings::settings_get,
-            settings::settings_recheck,
-            settings::settings_set_order,
-            settings::settings_set_auth,
-            settings::settings_set_model,
-            settings::settings_save_key,
-            settings::settings_delete_key,
-            settings::settings_unlock_keys,
-            smoke::smoke_ready,
-            templates::templates_list,
-            templates::templates_save,
-            templates::templates_delete,
-            update::update_check,
-            update::update_install
-        ])
-        .setup(|app| {
-            // 로그 폴더 실패도 E_DATA_DIR 로 끝내려고 log 를 여기서 붙인다(updater 는 순서를 지키려고 그 뒤).
-            let log_ready = app.handle().plugin(logging::plugin());
-            log::info!("boot start version={}", app.package_info().version);
-            app.manage(Smoke::from_env(smoke_auto_update));
-            let smoke = app.state::<Option<Smoke>>();
-            let smoke = smoke.as_ref();
-            log_ready.unwrap_or_else(|e| abort_data_dir(&log_dir_error(app.handle(), &e), smoke));
-            // 내장 limits.json 이 core Limits 와 맞는지 한 번(이후 limits::get() 이 패닉하지 않음). 정상 빌드는 core 테스트가 보장.
-            if let Err(e) = popeditor_core::limits::check_all() {
-                log::error!("boot abort limits check failed err={e}");
-                return Err(e.into());
-            }
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
-            app.manage(UpdateState::new(smoke.and_then(Smoke::update_url_override)));
-            let dir = storage::init(app.handle(), smoke.and_then(Smoke::data_dir_override))
-                .unwrap_or_else(|err| abort_data_dir(&err, smoke));
-            if let Some(s) = smoke {
-                s.data_dir_ready(&dir);
-            }
-            app.manage(fonts::FontStore::new(&dir));
-            app.manage(presets::PresetStore::new(&dir));
-            app.manage(templates::TemplateStore::new(&dir));
-            app.manage(settings::SettingsStore::load(&dir));
-            app.manage(ai::StatusCache::new());
-            app.manage(jobs::JobStore::new());
-            let projects = projects::ProjectStore::new(&dir);
-            // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).
-            if let Err(e) = projects.clean_staging() {
-                log::warn!("projects staging cleanup failed {}", e.for_log());
-            }
-            app.manage(projects);
-            let tmp = assets::TmpAssets::new(&dir);
-            clear_tmp(&tmp, "start");
-            app.manage(tmp);
-            presets::cleanup_logos(&app.state::<presets::PresetStore>());
-            let handle = app.handle().clone();
-            // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
-            // (그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
-            tauri::async_runtime::spawn_blocking(move || {
-                ai::keys::start_once();
-                handle.state::<ai::StatusCache>().refresh();
-            });
-            app.manage(DataDir(dir));
-            // 설정의 창은 `create: false`: tauri 가 setup 전에 만들면 막힌 폴더에서 패닉하고, 치명 대화상자 뒤에 빈 창이 보인다.
-            let main = &app.config().app.windows[0];
-            WebviewWindowBuilder::from_config(app.handle(), main)?.build()?;
-            Ok(())
-        })
+        .invoke_handler(commands())
+        .setup(setup)
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
@@ -145,6 +54,104 @@ pub fn run() {
                 }
             }
         });
+}
+
+fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        app_version,
+        assets::assets_import,
+        assets::assets_clear_tmp,
+        fonts::fonts_list,
+        fonts::fonts_upload,
+        fonts::fonts_delete,
+        fonts::fonts_layout,
+        jobs::jobs_generate,
+        jobs::jobs_edit,
+        jobs::jobs_cancel,
+        presets::presets_list,
+        presets::presets_get,
+        presets::presets_save,
+        presets::presets_duplicate,
+        presets::presets_delete,
+        presets::presets_validate,
+        presets::presets_add_logo,
+        projects::projects_create,
+        projects::projects_save_design,
+        projects::projects_rename,
+        projects::projects_reapply,
+        projects::projects_list,
+        projects::projects_open,
+        projects::projects_delete,
+        projects::projects_history,
+        projects::projects_record_edit,
+        projects::projects_undo,
+        settings::settings_get,
+        settings::settings_recheck,
+        settings::settings_set_order,
+        settings::settings_set_auth,
+        settings::settings_set_model,
+        settings::settings_save_key,
+        settings::settings_delete_key,
+        settings::settings_unlock_keys,
+        smoke::smoke_ready,
+        templates::templates_list,
+        templates::templates_save,
+        templates::templates_delete,
+        update::update_check,
+        update::update_install
+    ]
+}
+
+/// boot setup: log → limits 검사 → updater → 데이터 폴더 → 상태 manage → 정리 → 백그라운드 → 메인 창.
+fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    // 로그 폴더 실패도 E_DATA_DIR 로 끝내려고 log 를 여기서 붙인다(updater 는 순서를 지키려고 그 뒤).
+    let log_ready = app.handle().plugin(logging::plugin());
+    log::info!("boot start version={}", app.package_info().version);
+    app.manage(Smoke::from_env(smoke_auto_update));
+    let smoke = app.state::<Option<Smoke>>();
+    let smoke = smoke.as_ref();
+    log_ready.unwrap_or_else(|e| abort_data_dir(&log_dir_error(app.handle(), &e), smoke));
+    // 내장 limits.json 이 core Limits 와 맞는지 한 번(이후 limits::get() 이 패닉하지 않음). 정상 빌드는 core 테스트가 보장.
+    if let Err(e) = popeditor_core::limits::check_all() {
+        log::error!("boot abort limits check failed err={e}");
+        return Err(e.into());
+    }
+    app.handle()
+        .plugin(tauri_plugin_updater::Builder::new().build())?;
+    app.manage(UpdateState::new(smoke.and_then(Smoke::update_url_override)));
+    let dir = storage::init(app.handle(), smoke.and_then(Smoke::data_dir_override))
+        .unwrap_or_else(|err| abort_data_dir(&err, smoke));
+    if let Some(s) = smoke {
+        s.data_dir_ready(&dir);
+    }
+    app.manage(fonts::FontStore::new(&dir));
+    app.manage(presets::PresetStore::new(&dir));
+    app.manage(templates::TemplateStore::new(&dir));
+    app.manage(settings::SettingsStore::load(&dir));
+    app.manage(ai::StatusCache::new());
+    app.manage(jobs::JobStore::new());
+    let projects = projects::ProjectStore::new(&dir);
+    // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).
+    if let Err(e) = projects.clean_staging() {
+        log::warn!("projects staging cleanup failed {}", e.for_log());
+    }
+    app.manage(projects);
+    let tmp = assets::TmpAssets::new(&dir);
+    clear_tmp(&tmp, "start");
+    app.manage(tmp);
+    presets::cleanup_logos(&app.state::<presets::PresetStore>());
+    let handle = app.handle().clone();
+    // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
+    // (그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
+    tauri::async_runtime::spawn_blocking(move || {
+        ai::keys::start_once();
+        handle.state::<ai::StatusCache>().refresh();
+    });
+    app.manage(DataDir(dir));
+    // 설정의 창은 `create: false`: tauri 가 setup 전에 만들면 막힌 폴더에서 패닉하고, 치명 대화상자 뒤에 빈 창이 보인다.
+    let main = &app.config().app.windows[0];
+    WebviewWindowBuilder::from_config(app.handle(), main)?.build()?;
+    Ok(())
 }
 
 /// 첨부 tmp 비우기(시작·종료, 명세 F5). 실패해도 시작·종료는 계속한다(남은 파일은 다음 비우기 때).
