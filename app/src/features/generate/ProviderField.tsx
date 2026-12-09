@@ -16,10 +16,12 @@ interface Props {
   onChange: (provider: string | null) => void;
   /** 설정 화면으로(FailPanel 의 설정 열기와 같은 동작). 없으면 버튼을 그리지 않는다. */
   onOpenSettings?: () => void;
+  /** false 면 "자동" 항목을 그리지 않는다(편집기 F7 대화 칸). 기본 true. */
+  allowAuto?: boolean;
 }
 
 /** 제공자 선택(F5 입력): 자동(기본 제공자) 또는 사용 가능한 제공자 1개. 사용 불가 제공자는 상태 글자와 함께 비활성. */
-export function ProviderField({ overview, value, error, onChange, onOpenSettings }: Props) {
+export function ProviderField({ overview, value, error, onChange, onOpenSettings, allowAuto = true }: Props) {
   const main = overview?.rows.find((r) => r.id === overview.defaultProvider);
   return (
     <div className={styles.field}>
@@ -35,7 +37,7 @@ export function ProviderField({ overview, value, error, onChange, onOpenSettings
         aria-describedby={error ? "gen-provider-err" : undefined}
         onChange={(e) => onChange(e.target.value || null)}
       >
-        <option value="">{autoLabel(main?.displayName)}</option>
+        {allowAuto && <option value="">{autoLabel(main?.displayName)}</option>}
         {overview?.rows.map((r) => (
           <option key={r.id} value={r.id} disabled={r.unusableReason !== null}>
             {r.unusableReason ? unusableLabel(r.displayName, format(statusKey(r))) : r.displayName}

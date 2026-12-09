@@ -137,6 +137,25 @@ describe("제공자 선택(F5 입력)", () => {
   });
 });
 
+describe("ProviderField allowAuto", () => {
+  const options = () => screen.getAllByRole<HTMLOptionElement>("option").map((o) => o.textContent);
+
+  it("false 면 자동 항목이 없고 첫 사용 가능 제공자를 고를 수 있다", async () => {
+    const onChange = vi.fn();
+    render(<ProviderField overview={OV} value="codex" error={null} onChange={onChange} allowAuto={false} />);
+    expect(options()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity (로그인 안 됨)"]);
+    expect(option("Claude").disabled).toBe(false);
+    await userEvent.selectOptions(provider(), "claude");
+    expect(onChange).toHaveBeenCalledWith("claude");
+  });
+
+  it("기본값이면 자동(기본 제공자 이름)이 첫 항목", () => {
+    render(<ProviderField overview={OV} value={null} error={null} onChange={vi.fn()} />);
+    expect(options()).toEqual(["자동 (Claude)", "Claude", "ChatGPT/Codex", "Gemini/Antigravity (로그인 안 됨)"]);
+    expect(option("자동 (Claude)").selected).toBe(true);
+  });
+});
+
 describe("T5.11 화면: 개요가 바뀌어 고른 제공자가 사용 불가", () => {
   it("값은 그대로 두고 칸 아래에 상태 글자와 함께 E_PROVIDER_UNUSABLE", () => {
     const field = (ov: AiOverview) => (
