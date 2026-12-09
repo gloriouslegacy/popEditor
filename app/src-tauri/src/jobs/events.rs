@@ -1,8 +1,9 @@
 // jobs events: 진행 이벤트 JobEvent(Tauri Channel, 작업마다 1개 — baseline D1, s4-structure §3).
 // 화면 타입은 ipc 가 손으로 맞춘다(ts-rs 는 core 만 씀). 경과 초는 화면이 `started` 부터 센다.
-use popeditor_core::Preset;
+use popeditor_core::{Design, DesignChange, Preset};
 use serde::Serialize;
 
+use super::edit::Edited;
 use super::generate::{Failure, Generated, Progress, Variant};
 use super::select::Providers;
 use super::Cause;
@@ -50,6 +51,17 @@ pub(crate) enum JobEvent {
         preset: Box<Preset>,
         designs: Vec<Variant>,
     },
+    /// AI 대화 수정 결과(spec F7). `skipped` > 0 이면 화면이 `일부 변경을 적용하지 못했습니다`.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 보낼 이벤트")
+    )]
+    Edited {
+        provider: ProviderRef,
+        design: Design,
+        changes: Vec<DesignChange>,
+        skipped: usize,
+    },
     Failed {
         error: AppError,
         retry_other: Option<ProviderRef>,
@@ -81,18 +93,43 @@ impl JobEvent {
         providers: &Providers,
         auth_override: Option<AuthKind>,
     ) -> Self {
-        let (error, retry_other, retry_key) = match result {
-            Ok(g) => {
-                return Self::Done {
-                    requested,
-                    provider: ProviderRef::of(g.provider),
-                    preset: Box::new(preset),
-                    designs: g.designs,
-                }
-            }
-            Err(Failure::Failed(_, Cause::Cancelled, _)) => return Self::Cancelled,
-            Err(Failure::Refused(error)) => (error, None, false),
-            Err(Failure::Failed(id, cause, error)) => (
+        match result {
+            Ok(g) => Self::Done {
+                requested,
+                provider: ProviderRef::of(g.provider),
+                preset: Box::new(preset),
+                designs: g.designs,
+            },
+            Err(f) => Self::failure(f, providers, auth_override),
+        }
+    }
+
+    /// 수정 결과 → 마지막 이벤트. 실패·취소·재시도 버튼은 생성과 같은 규칙(spec F7 "F6 표와 같은 코드·버튼").
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 부를 변환")
+    )]
+    pub(crate) fn edited(
+        result: Result<Edited, Failure>,
+        providers: &Providers,
+        auth_override: Option<AuthKind>,
+    ) -> Self {
+        match result {
+            Ok(e) => Self::Edited {
+                provider: ProviderRef::of(e.provider),
+                design: e.design,
+                changes: e.changes,
+                skipped: e.skipped,
+            },
+            Err(f) => Self::failure(f, providers, auth_override),
+        }
+    }
+
+    fn failure(f: Failure, providers: &Providers, auth_override: Option<AuthKind>) -> Self {
+        let (error, retry_other, retry_key) = match f {
+            Failure::Failed(_, Cause::Cancelled, _) => return Self::Cancelled,
+            Failure::Refused(error) => (error, None, false),
+            Failure::Failed(id, cause, error) => (
                 error,
                 providers.retry_other(id).map(ProviderRef::of),
                 auth_override.is_none() && providers.retry_key(id, cause),
@@ -111,6 +148,7 @@ impl JobEvent {
             Self::Started { .. } => "started",
             Self::Retrying { .. } => "retrying",
             Self::Done { .. } => "done",
+            Self::Edited { .. } => "edited",
             Self::Failed { .. } => "failed",
             Self::Cancelled => "cancelled",
         }

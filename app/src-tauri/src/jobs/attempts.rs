@@ -40,12 +40,23 @@ pub(super) fn attempts<T>(
     notify: &mut dyn FnMut(Progress),
     parse: &dyn Fn(&str) -> Parsed<T>,
 ) -> Result<T, Failure> {
+    flow_attempts("", call, run, notify, parse)
+}
+
+/// `attempts` 와 같고 시도 줄 맨 앞에 `flow` 칸(예 `"edit "`)을 붙인다. 생성은 빈 칸이라 줄이 그대로다.
+pub(super) fn flow_attempts<T>(
+    flow: &str,
+    call: &Call,
+    run: &dyn Run,
+    notify: &mut dyn FnMut(Progress),
+    parse: &dyn Fn(&str) -> Parsed<T>,
+) -> Result<T, Failure> {
     let (provider, zero) = (call.provider, call.zero);
     let mut attempt = 1;
     loop {
         let start = Instant::now();
         let log = |level: log::Level, class: &str, tally: &str, rest: &dyn std::fmt::Display| {
-            log::log!(target: "jobs", level, "provider={provider} attempt={attempt} class={class} ms={} {tally} {rest}", start.elapsed().as_millis());
+            log::log!(target: "jobs", level, "{flow}provider={provider} attempt={attempt} class={class} ms={} {tally} {rest}", start.elapsed().as_millis());
         };
         let wire = match once(call, run, parse, &log) {
             Ok(done) => return Ok(done),

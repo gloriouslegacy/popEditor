@@ -1,11 +1,12 @@
 // jobs: AI 작업 조율(spec F5·F6·F7). select 제공자·pick 템플릿 배정·prompt 요청 문서·generate 생성 흐름·
-// edit_prompt 수정 요청 문서·attempts 재요청 루프·commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
+// edit 수정 흐름·edit_prompt 수정 요청 문서·attempts 재요청 루프·commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
 mod attempts;
 mod commands;
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "수정 흐름(edit.rs, 단계 5 P9)이 부를 요청 문서")
+    expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 부를 수정 흐름")
 )]
+mod edit;
 mod edit_prompt;
 mod events;
 mod generate;

@@ -237,7 +237,7 @@ pub(super) fn clean(text: &str) -> String {
         c.is_control()
             || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}')
     };
-    let zero_width = |c: &char| matches!(c, '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
+    let zero_width = |c: &char| matches!(c, '\u{061C}' | '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
     text.replace("\r\n", "\n")
         .chars()
         .filter(|c| !zero_width(c))
