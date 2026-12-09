@@ -72,10 +72,21 @@ describe("선택", () => {
     const user = userEvent.setup();
     render(<Stage {...props()} />);
     await user.tab();
-    await user.tab();
     expect(hit("t1")).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("t1");
+  });
+
+  it("background 는 캔버스 버튼 없음: 배경 자리 클릭 = 선택 해제, 끌기 없음", () => {
+    render(<Stage {...props({ selectedId: "t1" })} />);
+    expect(screen.queryByRole("button", { name: "bg" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("stage").querySelector('button[data-el="bg"]')).toBeNull();
+    // 배경 그림(DesignView 의 SVG 요소) 자체를 눌러도 배경이 선택되지 않는다.
+    const bg = screen.getByTestId("stage").querySelector('g[data-el="bg"]') as SVGElement;
+    fireEvent.pointerDown(bg, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(bg, { clientX: 50, clientY: 50 });
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onMove).not.toHaveBeenCalled();
   });
 
   it("회전 요소는 외접 상자로 테두리(90° 200×100 → 100×200)", () => {
@@ -102,6 +113,18 @@ describe("드래그", () => {
     fireEvent.pointerUp(hit("t1"));
     fireEvent.pointerMove(hit("t1"), { clientX: 5, clientY: 5 });
     expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it("결과가 시작·직전 위치와 같으면 onMove 안 부름", () => {
+    render(<Stage {...props()} />);
+    fireEvent.pointerDown(hit("t1"), { button: 0, clientX: 100, clientY: 100 });
+    // 0.2px ÷ 0.5 = 0.4 → 반올림 0 → 시작 위치 그대로
+    fireEvent.pointerMove(hit("t1"), { clientX: 100.2, clientY: 100 });
+    fireEvent.pointerMove(hit("t1"), { clientX: 100, clientY: 100 });
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.pointerMove(hit("t1"), { clientX: 105, clientY: 100 });
+    fireEvent.pointerMove(hit("t1"), { clientX: 105.1, clientY: 100 });
+    expect(onMove).toHaveBeenCalledExactlyOnceWith("t1", 110, 200);
   });
 
   it("dragTo: NaN·Infinity·배율 0 은 null(무시)", () => {
@@ -139,6 +162,21 @@ describe("설명 툴팁", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("매장 정면 사진, 간판이 보이게");
     fireEvent.pointerLeave(screen.getByTestId("stage"));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("키보드 포커스 때도 보이고 aria-describedby 로 연결, 포커스 잃으면 사라짐", () => {
+    render(<Stage {...props()} />);
+    const [noted, plain] = screen.getAllByRole("button", { name: format("L_KIND_IMAGE") });
+    expect(noted).not.toHaveAttribute("aria-describedby");
+    fireEvent.focus(noted);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("매장 정면 사진, 간판이 보이게");
+    expect(noted).toHaveAttribute("aria-describedby", tip.id);
+    expect(noted).toHaveAccessibleDescription("매장 정면 사진, 간판이 보이게");
+    fireEvent.blur(noted);
+    fireEvent.focus(plain);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(plain).not.toHaveAttribute("aria-describedby");
   });
 
   it("설명 없는 이미지·텍스트는 툴팁 없음", () => {
