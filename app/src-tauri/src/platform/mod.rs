@@ -1,11 +1,13 @@
 // platform: OS 차이(baseline D3·D4). OS 분기(`#[cfg]`)는 이 모듈 안에만 둔다.
 // 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs·windows_cred.rs, 그 밖 → other.rs,
-// Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
+// Linux AppImage 환경 정리 → linux.rs, Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "linux")]
 mod linux_cred;
 #[cfg(not(windows))]
@@ -42,7 +44,8 @@ pub(crate) fn known_bin_dirs() -> Vec<PathBuf> {
     imp::known_bin_dirs()
 }
 
-/// 자식 프로세스 생성 전 준비: Windows 콘솔 창 없음, Unix 새 프로세스 그룹. `kill_tree` 전에 반드시 거친다.
+/// 자식 프로세스 생성 전 준비: Windows 콘솔 창 없음, Unix 새 프로세스 그룹, Linux AppImage 환경변수 정리.
+/// `kill_tree` 전에 반드시 거친다. `cmd` 의 환경변수를 다 정한 뒤에 부른다.
 pub(crate) fn prepare_child(cmd: &mut Command) {
     imp::prepare_child(cmd)
 }

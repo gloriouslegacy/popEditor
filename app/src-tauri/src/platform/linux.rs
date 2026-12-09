@@ -1,0 +1,139 @@
+// platform(Linux 전용): AppImage 환경변수 정리(linux-release L2).
+
+use std::path::PathBuf;
+use std::process::Command;
+
+/// AppRun 이 넣는 값 중 경로 목록이 아니라 통째로 지울 변수.
+const APPIMAGE_VARS: [&str; 6] = [
+    "APPDIR",
+    "APPIMAGE",
+    "ARGV0",
+    "OWD",
+    "GTK_THEME",
+    "PYTHONDONTWRITEBYTECODE",
+];
+
+/// 자식이 AppImage 안 라이브러리·실행 파일을 쓰지 않게, 물려줄 변수에서 `APPDIR` 아래 항목을 뺀다(그 변수의 빈 항목도).
+/// 남는 게 없으면 변수를 지운다. `APPDIR` 이 절대 경로가 아니거나 `/`(모든 경로가 걸림)면 아무것도 안 한다.
+/// `cmd` 에 이미 넣거나 지운 변수(API 키 등)는 건드리지 않으므로 그 뒤에 부른다.
+pub(super) fn clean_appimage_env(cmd: &mut Command) {
+    let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
+    let Some(appdir) = appdir.filter(|p| p.is_absolute() && p.parent().is_some()) else {
+        return;
+    };
+    for (name, value) in std::env::vars_os() {
+        if cmd.get_envs().any(|(n, _)| n == name) {
+            continue;
+        }
+        if APPIMAGE_VARS.iter().any(|v| name == *v) {
+            cmd.env_remove(name);
+            continue;
+        }
+        let mut items: Vec<PathBuf> = std::env::split_paths(&value).collect();
+        if !items.iter().any(|p| p.starts_with(&appdir)) {
+            continue;
+        }
+        items.retain(|p| !p.as_os_str().is_empty() && !p.starts_with(&appdir));
+        match std::env::join_paths(items) {
+            Ok(rest) if !rest.is_empty() => cmd.env(name, rest),
+            _ => cmd.env_remove(name),
+        };
+    }
+}
+
+/// 테스트 프로세스의 환경을 바꾸지 않게, 테스트 실행 파일이 가짜 환경으로 자기 자신을 다시 실행하고(`appimage_role`)
+/// 자식은 그 안에서 띄운다.
+#[cfg(test)]
+mod tests {
+    use crate::platform::{other::kill_command, prepare_child};
+    use std::process::Command;
+
+    const ROLE: &str = "POPEDITOR_TEST_APPIMAGE_ROLE";
+
+    /// `vars` 만 있는 환경의 앱이 띄운 자식이 본 환경(`이름=값`, 정렬).
+    fn child_env(vars: &[(&str, &str)]) -> Vec<String> {
+        let out = Command::new(std::env::current_exe().expect("test exe"))
+            .args(["--ignored", "--nocapture", "--exact"])
+            .arg("platform::linux::tests::appimage_role")
+            .env_clear()
+            .env(ROLE, "1")
+            .envs(vars.iter().copied())
+            .output()
+            .expect("run test exe");
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "{text}\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let seen = text.lines().filter_map(|l| l.strip_prefix("child:"));
+        let mut seen: Vec<String> = seen.map(str::to_owned).collect();
+        seen.sort();
+        seen
+    }
+
+    #[test]
+    #[ignore = "아래 테스트가 가짜 환경 안에서만 실행한다(혼자 돌리면 아무것도 안 함)"]
+    fn appimage_role() {
+        if std::env::var_os(ROLE).is_none() {
+            return;
+        }
+        let mut plain = Command::new("/usr/bin/env");
+        prepare_child(&mut plain);
+        assert!(kill_command(1).get_envs().eq(plain.get_envs()), "kill env");
+
+        let mut cmd = Command::new("/usr/bin/env");
+        cmd.env_remove(ROLE)
+            .env_remove("KEY_REMOVED")
+            .env("KEY_SET", "mine");
+        prepare_child(&mut cmd);
+        let out = cmd.output().expect("run env");
+        println!();
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            println!("child:{line}");
+        }
+    }
+
+    /// T1.7: 자식 환경에 AppImage 경로가 없고, 나머지 값과 호출자가 정한 변수는 그대로다.
+    #[test]
+    fn child_env_has_no_appimage_path() {
+        let seen = child_env(&[
+            ("APPDIR", "/tmp/.mount_popX"),
+            ("APPIMAGE", "/home/u/popEditor.AppImage"),
+            ("ARGV0", "./popEditor.AppImage"),
+            ("OWD", "/home/u"),
+            ("GTK_THEME", "Adwaita:light"),
+            ("PYTHONDONTWRITEBYTECODE", "1"),
+            ("PATH", "/tmp/.mount_popX/usr/bin:/usr/bin::/bin"),
+            ("LD_LIBRARY_PATH", "/tmp/.mount_popX/usr/lib/:"),
+            ("PYTHONHOME", "/tmp/.mount_popX/usr/"),
+            ("GTK_PATH", "/tmp/.mount_popX//usr/lib/gtk-3.0:/usr/lib/gtk"),
+            ("KEY_SET", "/tmp/.mount_popX/a"),
+            ("KEY_REMOVED", "/tmp/.mount_popX/a:/b"),
+            ("SIBLING", "/tmp/.mount_popX2/a::/b"),
+            ("HOME", "/home/u"),
+        ]);
+        assert_eq!(
+            seen,
+            [
+                "GTK_PATH=/usr/lib/gtk",
+                "HOME=/home/u",
+                "KEY_SET=mine",
+                "PATH=/usr/bin:/bin",
+                "SIBLING=/tmp/.mount_popX2/a::/b",
+            ]
+        );
+    }
+
+    #[test]
+    fn child_env_is_kept_without_usable_appdir() {
+        let kept = ["GTK_THEME=x", "KEY_SET=mine", "PATH=rel/bin::/bin"];
+        let vars = [("GTK_THEME", "x"), ("PATH", "rel/bin::/bin")];
+        assert_eq!(child_env(&vars), kept);
+        for appdir in ["rel", "/"] {
+            let seen = child_env(&[vars[0], vars[1], ("APPDIR", appdir)]);
+            assert_eq!(seen[0], format!("APPDIR={appdir}"));
+            assert_eq!(seen[1..], kept);
+        }
+    }
+}

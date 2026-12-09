@@ -31,26 +31,32 @@ fn bin_dirs_from(home: Option<OsString>) -> Vec<PathBuf> {
 /// 자식을 새 프로세스 그룹(pgid = 자식 pid)의 리더로 띄워 kill_tree 가 손자까지 한 번에 죽이게 한다.
 pub(super) fn prepare_child(cmd: &mut Command) {
     cmd.process_group(0);
+    #[cfg(target_os = "linux")]
+    super::linux::clean_appimage_env(cmd);
 }
 
 /// std 에 killpg 가 없어 `kill` 명령으로 그룹 전체에 SIGKILL 을 보낸다(libc 새 의존·unsafe 없이).
 /// PATH 조작을 피하려고 `/bin/kill` 이 있으면 그것을 쓴다.
-/// 자식을 아직 거두지 않았으므로 그 pid·pgid 는 재사용되지 않는다.
-pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
-    let pid = child.id();
+pub(super) fn kill_command(pid: u32) -> Command {
     let kill = std::path::Path::new("/bin/kill");
     let program = if kill.is_file() {
         kill
     } else {
         "kill".as_ref()
     };
-    let group = Command::new(program)
-        .args(["-KILL", "--", &format!("-{pid}")])
+    let mut cmd = Command::new(program);
+    cmd.args(["-KILL", "--", &format!("-{pid}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    match group {
+        .stderr(Stdio::null());
+    prepare_child(&mut cmd);
+    cmd
+}
+
+/// 자식을 아직 거두지 않았으므로 그 pid·pgid 는 재사용되지 않는다.
+pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
+    let pid = child.id();
+    match kill_command(pid).status() {
         Ok(s) if s.success() => log::debug!(target: "platform", "process group killed pgid={pid}"),
         other => {
             log::warn!(target: "platform", "process group kill failed pgid={pid} result={other:?}, killing child only, grandchild processes may remain");
