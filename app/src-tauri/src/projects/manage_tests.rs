@@ -98,18 +98,29 @@ fn t10_4_same_name_projects_are_both_listed_and_opened() {
 }
 
 #[test]
-fn open_missing_or_bad_id_is_none_and_canvas_mismatch_is_not_refit() {
+fn open_missing_or_bad_id_is_none() {
     let tmp = TempDir::new("open");
     let store = ProjectStore::new(&tmp.0);
     assert!(open(&store, MISSING).unwrap().is_none());
     assert!(open(&store, "../exports").unwrap().is_none());
+}
+
+/// 재적용이 design.json(새 크기)과 project.json(옛 프리셋) 사이에서 끊긴 상태 → 열 때 복사본 크기로 맞춰 다시 쓴다.
+#[test]
+fn open_refits_design_to_preset_copy_and_rewrites_design_json() {
+    let tmp = TempDir::new("open_refit");
+    let store = ProjectStore::new(&tmp.0);
     let mut meta: ProjectMeta = serde_json::from_str(MINIMAL).unwrap();
-    meta.preset.w = 1920;
-    meta.preset.h = 1080;
+    let updated_at = meta.updated_at.clone();
+    (meta.preset.w, meta.preset.h) = (1920, 1080);
     let id = store.create(meta, &design(), &[], &[]).unwrap().id;
     let opened = open(&store, &id).unwrap().expect("exists");
-    let json = |d: &Design| serde_json::to_value(d).unwrap();
-    assert_eq!(json(&opened.design), json(&design()), "not refit");
+    let size = |o: &Opened| (o.design.canvas.w, o.design.canvas.h);
+    assert_eq!(size(&opened), (1920, 1080));
+    assert_eq!(opened.meta.updated_at, updated_at, "not a user edit");
+    let stored = store.open(&id).unwrap().expect("exists");
+    assert_eq!(size(&stored), (1920, 1080), "design.json rewritten");
+    assert_eq!(stored.meta.updated_at, updated_at);
 }
 
 #[test]

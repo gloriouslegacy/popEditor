@@ -304,7 +304,7 @@ fn check_preset(p: &Preset) -> Result<(), AppError> {
 }
 
 /// 시안 범위·canvas == 프리셋. 첫 오류를 원인으로 E_FORMAT(field design).
-fn check_design(d: &Design, p: &Preset) -> Result<(), AppError> {
+pub(super) fn check_design(d: &Design, p: &Preset) -> Result<(), AppError> {
     match validate_design(d, p).first() {
         Some(invalid) => {
             Err(format_error("design", "Design").with_cause(format_args!("{invalid:?}")))
