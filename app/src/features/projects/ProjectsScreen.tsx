@@ -3,7 +3,8 @@ import { log, projects, toAppError, type AppError, type ListItem } from "../../i
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ProjectCard } from "./ProjectCard";
-import { Modal, RenameDialog } from "./RenameDialog";
+import { Modal } from "../../ui/Modal";
+import { RenameDialog } from "./RenameDialog";
 import styles from "./Projects.module.css";
 
 /** ipc 실패를 AppError 로. AppError 가 아닌 값(버그)은 E_IPC 로 보이고 앱 로그에 한 줄(D6-1, 백엔드 오류는 백엔드가 이미 남김). */
