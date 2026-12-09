@@ -3,7 +3,9 @@ import { call } from "./invoke";
 export type AuthMode = "account" | "apiKey";
 
 /** 백엔드 `ProviderRowDto`(제공자 한 행). 키는 끝 4자리만 — 키 없음 null, 4자 이하 키는 빈 문자열.
- * keySupported false = 그 제공자는 API 키 방식을 고를 수 없음(키 환경변수 모름). */
+ * keySupported false = 그 제공자는 API 키 방식을 고를 수 없음(키 환경변수 모름).
+ * keyLocked = 저장한 키가 잠겨 읽을 수 없음(인증 방식과 무관, keyLast4 는 null).
+ * unusableReason null = 사용 가능하거나 첫 확인 전. */
 export type ProviderRowDto = {
   id: string;
   displayName: string;
@@ -14,7 +16,9 @@ export type ProviderRowDto = {
   auth: AuthMode;
   keySupported: boolean;
   keyLast4: string | null;
-  dot: "green" | "yellow" | "red" | "gray";
+  keyLocked: boolean;
+  unusableReason: "notInstalled" | "keyMissing" | "keyLocked" | "checkFailed" | "expired" | "loggedOut" | "freePlan" | null;
+  dot: "green" | "red" | "gray";
 };
 
 /** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. */
@@ -39,3 +43,6 @@ export const setAuth = (id: string, mode: AuthMode): Promise<AiOverview> => call
 export const saveKey = (id: string, key: string): Promise<AiOverview> => call<AiOverview>("settings_save_key", { id, key });
 
 export const removeKey = (id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
+
+/** OS 잠금 해제 창을 띄운다(사용자가 `잠금 풀기` 를 누를 때만). */
+export const unlockKeys = (): Promise<AiOverview> => call<AiOverview>("settings_unlock_keys");

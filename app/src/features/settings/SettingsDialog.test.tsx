@@ -29,16 +29,18 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   auth: "account",
   keySupported: true,
   keyLast4: null,
+  keyLocked: false,
+  unusableReason: null,
   dot: "green",
   ...over,
 });
 
-// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 점 빨강·회색·노랑.
+// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 점 빨강·회색·초록.
 const EXAMPLE: AiOverview = {
   rows: [
-    row("claude", "Claude", { login: "expired", plan: "unknown", dot: "red" }),
-    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", dot: "gray" }),
-    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false, dot: "yellow" }),
+    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red" }),
+    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
+    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
   order: ["claude", "codex", "agy"],
   badge: "provider",
@@ -47,7 +49,7 @@ const EXAMPLE: AiOverview = {
 
 const NONE_INSTALLED: AiOverview = {
   ...EXAMPLE,
-  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", dot: "gray" })),
+  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
   badge: "none",
   defaultProvider: null,
 };
@@ -100,7 +102,7 @@ describe("SettingsDialog 표시", () => {
 
     expect(screen.getByTestId("dot_claude").className).toMatch(/red/);
     expect(screen.getByTestId("dot_codex").className).toMatch(/gray/);
-    expect(screen.getByTestId("dot_agy").className).toMatch(/yellow/);
+    expect(screen.getByTestId("dot_agy").className).toMatch(/green/);
   });
 
   it("셋 다 미설치 → 각 행에 설치 안내(T2.5)", async () => {

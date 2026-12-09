@@ -28,6 +28,8 @@ const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => 
   auth: "account",
   keySupported: true,
   keyLast4: null,
+  keyLocked: false,
+  unusableReason: null,
   dot: "green",
   ...over,
 });

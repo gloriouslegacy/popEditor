@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
 import { AppFrame } from "./AppFrame";
@@ -129,16 +129,18 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   auth: "account",
   keySupported: true,
   keyLast4: null,
+  keyLocked: false,
+  unusableReason: null,
   dot: "green",
   ...over,
 });
 
-// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 기본 agy, 점 노랑.
+// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 기본 agy, 점 빨강·회색·초록.
 const EXAMPLE: AiOverview = {
   rows: [
-    row("claude", "Claude", { login: "expired", plan: "unknown", dot: "red" }),
-    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", dot: "gray" }),
-    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false, dot: "yellow" }),
+    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red" }),
+    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
+    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
   order: ["claude", "codex", "agy"],
   badge: "provider",
@@ -147,10 +149,14 @@ const EXAMPLE: AiOverview = {
 
 const NONE_INSTALLED: AiOverview = {
   ...EXAMPLE,
-  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", dot: "gray" })),
+  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
   badge: "none",
   defaultProvider: null,
 };
+
+/** 배지의 점마다 [옆 글자, 점 색]. */
+const dots = () =>
+  screen.getAllByTestId("connBadgeDot").map((d) => [d.parentElement?.textContent, /green|red|gray/.exec(d.className)?.[0]]);
 
 /** aiStore(load 1회 표식·overview)를 비운 AppFrame. */
 async function freshFrame() {
@@ -163,27 +169,53 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     checkMock.mockResolvedValue({ status: "none" });
   });
 
-  it("첫 확인 전 → AI: 확인 중, 점 회색", async () => {
+  it("첫 응답 전 → AI: 확인 중, 회색 점 하나", async () => {
     const Frame = await freshFrame();
     render(<Frame />);
-    expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 중");
-    expect(screen.getByTestId("connBadgeDot").className).toMatch(/gray/);
+    expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
   });
 
-  it("명세 예시(기본 agy 무료) → AI: Gemini/Antigravity, 점 노랑 (T2.1)", async () => {
+  it("응답이 checking → 제공자 글자 없이 AI: 확인 중, 회색 점 하나", async () => {
+    const reply = Promise.resolve<AiOverview>({ ...EXAMPLE, badge: "checking", defaultProvider: null });
+    m.settings.get.mockReturnValueOnce(reply);
+    const Frame = await freshFrame();
+    render(<Frame />);
+    await act(() => reply);
+    expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
+    expect(screen.getByTestId("connBadge")).toHaveTextContent(/^AI: 확인 중$/);
+  });
+
+  it("명세 예시(기본 agy 무료) → AI: Gemini/Antigravity, 제공자 3개의 점·상태 글자 (T2.1)", async () => {
     m.settings.get.mockResolvedValueOnce(EXAMPLE);
     const Frame = await freshFrame();
     render(<Frame />);
     expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
-    expect(screen.getByTestId("connBadgeDot").className).toMatch(/yellow/);
+    expect(dots()).toEqual([
+      ["Claude 로그인 만료", "red"],
+      ["ChatGPT/Codex 미설치", "gray"],
+      ["Gemini/Antigravity 사용 가능", "green"],
+    ]);
   });
 
-  it("셋 다 미설치 → AI: 없음, 점 회색 (T2.5)", async () => {
+  it("셋 다 미설치 → AI: 없음, 셋 다 회색 점·미설치 (T2.5)", async () => {
     m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
     const Frame = await freshFrame();
     render(<Frame />);
     expect(await screen.findByText("AI: 없음")).toBeInTheDocument();
-    expect(screen.getByTestId("connBadgeDot").className).toMatch(/gray/);
+    expect(dots()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity"].map((name) => [`${name} 미설치`, "gray"]));
+  });
+
+  it.each([
+    ["loggedOut", "로그인 안 됨"],
+    ["checkFailed", "확인 실패"],
+    ["keyMissing", "API 키 없음"],
+    ["keyLocked", "API 키 잠김"],
+    ["freePlan", "무료 계정 사용 불가"],
+  ] as const)("사용 불가 이유 %s → %s", async (unusableReason, text) => {
+    m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, rows: [row("claude", "Claude", { unusableReason, dot: "red" }), ...EXAMPLE.rows.slice(1)] });
+    const Frame = await freshFrame();
+    render(<Frame />);
+    expect(await screen.findByText(`Claude ${text}`)).toBeInTheDocument();
   });
 
   it("배지 클릭 → 설정 모달 열림, 닫기 → 닫힘", async () => {
@@ -191,7 +223,7 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     const Frame = await freshFrame();
     render(<Frame />);
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "AI: Gemini/Antigravity" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^AI: Gemini\/Antigravity/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("close"));
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
