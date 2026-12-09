@@ -59,7 +59,7 @@ describe("생성 화면 템플릿 갤러리", () => {
     expect(headings()).toEqual(["기본 템플릿, 세로", `기본 템플릿, 가로${DIFF}`, "내 템플릿"]);
     expect(within(screen.getByTestId("tpls")).getAllByRole("img")).toHaveLength(2);
     expect(screen.getByTestId("autoT")).toBeChecked();
-    expect(screen.getByRole("status")).toHaveTextContent("시안을 만들 준비가 되었습니다.");
+    expect(screen.getByText("시안을 만들 준비가 되었습니다.")).toHaveAttribute("role", "status");
     expect(fonts.layout).toHaveBeenCalled();
   });
 

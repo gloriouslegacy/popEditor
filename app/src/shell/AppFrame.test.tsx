@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
 import { AppFrame } from "./AppFrame";
@@ -148,6 +148,25 @@ describe("AppFrame 화면·상태줄", () => {
     expect(screen.getByText("편집 중 p1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "출력" }));
     expect(screen.getByText("출력할 것 p1")).toBeInTheDocument();
+  });
+});
+
+describe("AppFrame 창 끌어 놓기", () => {
+  beforeEach(() => {
+    checkMock.mockResolvedValue({ status: "none" });
+  });
+
+  it("칸 밖에 놓은 파일은 기본 동작(웹뷰 이동)을 취소하고, 화면의 drop 처리는 그대로 받는다", () => {
+    const onDrop = vi.fn();
+    swapScreen("home", () => <div data-testid="zone" onDrop={onDrop} />);
+    const { unmount } = render(<AppFrame />);
+    // fireEvent 는 preventDefault 되면 false 를 돌려준다.
+    expect(fireEvent.dragOver(document.body)).toBe(false);
+    expect(fireEvent.drop(document.body)).toBe(false);
+    expect(fireEvent.drop(screen.getByTestId("zone"))).toBe(false);
+    expect(onDrop).toHaveBeenCalledOnce();
+    unmount();
+    expect(fireEvent.drop(document.body)).toBe(true);
   });
 });
 

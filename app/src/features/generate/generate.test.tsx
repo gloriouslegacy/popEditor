@@ -23,6 +23,8 @@ const TOO_LONG = "E_RANGE: 프롬프트은(는) 1~2000 사이여야 합니다";
 
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 const prompt = () => screen.getByLabelText("프롬프트");
+/** 내용 있는 alert 의 글자(첨부 칸의 늘 있는 빈 alert 영역은 뺀다). */
+const alerts = () => screen.queryAllByRole("alert").flatMap((a) => (a.textContent ? [a.textContent] : []));
 
 /** 화면을 띄우고 프리셋 목록이 들어올 때까지 기다린다. */
 async function renderScreen(list: Summary[] = [PORTRAIT, LANDSCAPE]) {
@@ -63,14 +65,14 @@ describe("프롬프트 즉시 검사", () => {
   it("처음 빈 프롬프트는 오류 없이 버튼만 비활성", async () => {
     await renderScreen();
     expect(go()).toBeDisabled();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(alerts()).toEqual([]);
   });
 
   it("공백만 넣으면 버튼 비활성 + 칸 옆 E_REQUIRED", async () => {
     await renderScreen();
     await userEvent.type(prompt(), "   ");
     expect(go()).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(REQUIRED);
+    expect(alerts()).toEqual([REQUIRED]);
     expect(prompt()).toHaveAttribute("aria-invalid", "true");
   });
 
@@ -78,10 +80,10 @@ describe("프롬프트 즉시 검사", () => {
     await renderScreen();
     await userEvent.click(prompt());
     await userEvent.paste("가".repeat(2001));
-    expect(screen.getByRole("alert")).toHaveTextContent(TOO_LONG);
+    expect(alerts()).toEqual([TOO_LONG]);
     expect(go()).toBeDisabled();
     await userEvent.type(prompt(), "{backspace}");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(alerts()).toEqual([]);
     expect(go()).toBeEnabled();
   });
 });
@@ -115,13 +117,13 @@ describe("만들기", () => {
   it("프리셋 목록을 못 읽으면 칸 아래 오류", async () => {
     listMock.mockRejectedValue(new AppError("E_DATA_DIR", "presets_list E_DATA_DIR", { path: "/data" }));
     render(<GenerateScreen title="시안 생성" navigate={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("E_DATA_DIR: /data를 만들 수 없습니다");
+    expect(await screen.findByText(/^E_DATA_DIR: \/data를 만들 수 없습니다/)).toHaveAttribute("role", "alert");
     expect(go()).toBeDisabled();
   });
 });
 
 it("오른쪽은 준비 안내", async () => {
   await renderScreen();
-  expect(screen.getByRole("status")).toHaveTextContent("시안을 만들 준비가 되었습니다.");
+  expect(screen.getByText("시안을 만들 준비가 되었습니다.")).toHaveAttribute("role", "status");
   expect(screen.getByRole("heading", { name: "시안 생성" })).toBeInTheDocument();
 });

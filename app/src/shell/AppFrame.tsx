@@ -16,8 +16,25 @@ function toSmokeUpdate(result: UpdateCheck): smoke.SmokeUpdate {
   return result.status === "available" ? `available:${result.version}` : result.status;
 }
 
+/**
+ * 창 끌어 놓기는 웹뷰가 받는다(tauri.conf dragDropEnabled:false). 놓을 칸 밖에 놓은 파일로 웹뷰가 이동해
+ * 앱 화면이 사라지지 않게 기본 동작만 취소한다. 칸의 처리(React)는 버블 끝인 window 보다 먼저 돈다.
+ */
+function useCancelWindowDrop() {
+  useEffect(() => {
+    const cancel = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", cancel);
+    window.addEventListener("drop", cancel);
+    return () => {
+      window.removeEventListener("dragover", cancel);
+      window.removeEventListener("drop", cancel);
+    };
+  }, []);
+}
+
 /** 앱 창 껍데기(명세 공통 "앱 창"): 알림줄·사이드바·현재 화면·상태줄. */
 export function AppFrame() {
+  useCancelWindowDrop();
   const [screen, setScreen] = useState<ScreenId>("home");
   const [projectId, setProjectId] = useState<string>();
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);

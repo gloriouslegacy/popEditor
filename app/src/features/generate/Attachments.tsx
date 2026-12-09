@@ -32,19 +32,36 @@ type Props = {
   onBusy: (busy: boolean) => void;
 };
 
-/** 화면을 떠나면(언마운트) tmp 첨부를 비운다. 백엔드 오류는 백엔드가 남기고 AppError 가 아닌 값만 한 줄(D6-1). */
+/** tmp 첨부 비우기. 백엔드 오류는 백엔드가 남기고 AppError 가 아닌 값만 한 줄(D6-1). */
+const clearTmp = () =>
+  void assets.clearTmp().catch((e: unknown) => {
+    if (toAppError(e, "assets_clear_tmp") !== e) log.error("generate assets_clear_tmp E_IPC");
+  });
+
+/** 화면을 떠나면(언마운트) tmp 첨부를 비운다. */
 function useClearTmpOnLeave() {
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
-      assets.clearTmp().catch((e: unknown) => {
-        if (toAppError(e, "assets_clear_tmp") !== e) log.error("generate assets_clear_tmp E_IPC");
-      });
+      clearTmp();
     };
   }, []);
   return alive;
+}
+
+/** 가져오기가 끝나면(손상 확인 대화를 닫은 뒤 포함) 포커스를 '파일 추가'로. 다른 칸(프롬프트 등)으로 옮긴 포커스는 빼앗지 않는다. */
+function useFocusAddWhenDone(busy: boolean) {
+  const root = useRef<HTMLDivElement>(null);
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (wasBusy.current && !busy && (at === document.body || root.current?.contains(at))) addBtn.current?.focus();
+    wasBusy.current = busy;
+  }, [busy]);
+  return { root, addBtn };
 }
 
 /** 손상 확인 상태와, 답(true = 빼고 진행)을 기다리는 confirm. */
@@ -95,6 +112,8 @@ function useImport({ files, onChange, onBusy }: Props) {
       setCurrent(file.name);
       try {
         const got = await assets.import(file);
+        // 기다리는 동안 화면을 떠났으면 떠날 때 비운 뒤 생긴 이 파일도 비운다.
+        if (!alive.current) return clearTmp();
         n += 1;
         onChange((prev) => [...prev, { ...got, size: file.size }]);
       } catch (e) {
@@ -114,7 +133,7 @@ function useImport({ files, onChange, onBusy }: Props) {
 /** 손상 파일 확인: 그 파일을 빼고 남은 파일을 계속 가져올지. */
 const BrokenAsk = ({ ask }: { ask: Ask }) => (
   <div className={styles.ask} data-testid="brokenAsk">
-    <p role="alert">
+    <p>
       {ask.text}
       <br />
       {format("I_ATTACH_SKIP")}
@@ -150,7 +169,7 @@ export function Attachments(props: Props) {
   const { errors, setErrors, current, ask, busy, add } = useImport(props);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const addBtn = useRef<HTMLButtonElement>(null);
+  const { root, addBtn } = useFocusAddWhenDone(busy);
   const remove = (i: number) => {
     onChange((prev) => prev.filter((_, j) => j !== i));
     setErrors([]);
@@ -159,6 +178,7 @@ export function Attachments(props: Props) {
 
   return (
     <div
+      ref={root}
       className={`${styles.field} ${over ? styles.over : ""}`}
       role="group"
       aria-labelledby="gen-attach-label"
@@ -207,17 +227,18 @@ export function Attachments(props: Props) {
           ))}
         </ul>
       )}
-      {current && (
-        <p className={styles.hint} role="status">
-          {format("I_ATTACH_LOADING", { file: current })}
-        </p>
-      )}
-      {ask && <BrokenAsk ask={ask} />}
-      {errors.length > 0 && (
-        <p className={styles.err} role="alert" data-testid="fileErr">
-          {errors.join("\n")}
-        </p>
-      )}
+      {/* 읽어 주는 영역은 늘 두고 내용만 넣는다(새로 그린 영역은 화면 읽기 프로그램이 놓친다). */}
+      <p className={styles.hint} role="status">
+        {current && format("I_ATTACH_LOADING", { file: current })}
+      </p>
+      <div role="alert">
+        {ask && <BrokenAsk ask={ask} />}
+        {errors.length > 0 && (
+          <p className={styles.err} data-testid="fileErr">
+            {errors.join("\n")}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

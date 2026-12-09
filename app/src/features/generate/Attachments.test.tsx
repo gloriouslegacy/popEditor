@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, assets, type Imported, type presets } from "../../ipc";
 import { GenerateForm } from "./GenerateForm";
@@ -31,6 +31,8 @@ const upload = (...names: string[]) => user.upload(screen.getByTestId("fileInput
 const rows = () => screen.queryAllByRole("listitem").map((li) => li.querySelector("span")?.textContent);
 const fileErr = () => screen.getByTestId("fileErr");
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
+/** 첨부 칸의 늘 있는 읽어 주는 영역(status = 진행, alert = 거부·손상 확인). */
+const live = (role: "status" | "alert") => within(screen.getByTestId("attachments")).getByRole(role);
 const idle = () => waitFor(() => expect(screen.getByRole("button", { name: "파일 추가" })).toBeEnabled());
 
 beforeEach(() => {
@@ -159,7 +161,7 @@ describe("목록·제출", () => {
     renderForm();
     await user.type(screen.getByLabelText("프롬프트"), "세일");
     await upload("a.png", "b.png");
-    expect(await screen.findByRole("status")).toHaveTextContent("a.png을(를) 가져오는 중입니다.");
+    await waitFor(() => expect(live("status")).toHaveTextContent("a.png을(를) 가져오는 중입니다."));
     expect(importMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "파일 추가" })).toBeDisabled();
     expect(go()).toBeDisabled();
@@ -174,5 +176,64 @@ describe("목록·제출", () => {
     expect(clearMock).not.toHaveBeenCalled();
     unmount();
     expect(clearMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("가져오는 중에 떠나면 끝난 가져오기의 tmp 파일도 한 번 더 비운다", async () => {
+    let release = () => {};
+    importMock.mockImplementationOnce((f) => new Promise((r) => (release = () => r(ok(f)))));
+    const { unmount } = renderForm();
+    await upload("a.png", "b.png");
+    unmount();
+    expect(clearMock).toHaveBeenCalledTimes(1);
+    release();
+    await waitFor(() => expect(clearMock).toHaveBeenCalledTimes(2));
+    expect(importMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("포커스·읽어 주는 영역", () => {
+  const addBtn = () => screen.getByRole("button", { name: "파일 추가" });
+
+  it("가져오기가 끝나면 포커스가 파일 추가로 간다", async () => {
+    renderForm();
+    await upload("a.png");
+    await waitFor(() => expect(addBtn()).toHaveFocus());
+  });
+
+  it("손상 확인 대화를 닫으면 포커스가 파일 추가로 간다", async () => {
+    importMock.mockRejectedValue(broken("bad.ai"));
+    renderForm();
+    await upload("bad.ai");
+    await user.click(await screen.findByRole("button", { name: "취소" }));
+    await waitFor(() => expect(addBtn()).toHaveFocus());
+  });
+
+  it("가져오는 동안 다른 칸(프롬프트)으로 옮긴 포커스는 빼앗지 않는다", async () => {
+    let release = () => {};
+    importMock.mockImplementationOnce((f) => new Promise((r) => (release = () => r(ok(f)))));
+    renderForm();
+    await upload("a.png");
+    await user.click(screen.getByLabelText("프롬프트"));
+    release();
+    await idle();
+    expect(screen.getByLabelText("프롬프트")).toHaveFocus();
+  });
+
+  it("읽어 주는 영역(진행·거부)은 처음부터 비어 있는 채로 있고 내용만 바뀐다", async () => {
+    let release = () => {};
+    importMock.mockImplementationOnce((f) => new Promise((r) => (release = () => r(ok(f)))));
+    renderForm();
+    const status = live("status");
+    const alert = live("alert");
+    expect(status).toBeEmptyDOMElement();
+    expect(alert).toBeEmptyDOMElement();
+    await upload("a.png", "memo.txt");
+    expect(live("status")).toBe(status);
+    expect(status).toHaveTextContent("a.png을(를) 가져오는 중입니다.");
+    release();
+    await idle();
+    expect(status).toBeEmptyDOMElement();
+    expect(live("alert")).toBe(alert);
+    expect(alert).toHaveTextContent("E_FILE_TYPE: memo.txt");
   });
 });
