@@ -2,9 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { error as logError, info as logInfo, warn as logWarn } from "@tauri-apps/plugin-log";
 import type { Preset } from "../domain";
-import { AppError, app, assetUrl, fonts, log, presets, settings, smoke, toAppError, update } from "./index";
+import { AppError, app, assetUrl, assets, fonts, jobs, log, presets, settings, smoke, toAppError, update, type JobEvent } from "./index";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+// Channel 대역: 실제 Channel 은 Tauri 내부 콜백 등록이 필요하다. 백엔드 메시지는 테스트가 onmessage 를 직접 불러 흉내 낸다.
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  Channel: class {
+    onmessage: (m: unknown) => void;
+    constructor(onmessage: (m: unknown) => void = () => {}) {
+      this.onmessage = onmessage;
+    }
+  },
+}));
 vi.mock("@tauri-apps/plugin-log", () => ({
   error: vi.fn(() => Promise.resolve()),
   warn: vi.fn(() => Promise.resolve()),
@@ -347,5 +356,76 @@ describe("app.version", () => {
     invokeMock.mockResolvedValueOnce("0.0.1");
     await expect(app.version()).resolves.toBe("0.0.1");
     expect(invokeMock).toHaveBeenCalledWith("app_version", undefined, undefined);
+  });
+});
+
+describe("jobs", () => {
+  const request: jobs.GenerateRequest = { presetId: "p1", prompt: "봄 세일", attachments: [], templateId: null, count: 2, provider: "auto" };
+  const started: JobEvent = { type: "started", jobId: "00ab", provider: { id: "claude", name: "Claude" }, stepped: false };
+  const sentChannel = () => (invokeMock.mock.calls[0][1] as { onEvent: { onmessage: (e: JobEvent) => void } }).onEvent;
+
+  it("generate 는 jobs_generate 에 request 와 Channel(onEvent) 을 넘기고 작업 ID 를 돌려준다", async () => {
+    invokeMock.mockResolvedValueOnce("00ab");
+    const handle = await jobs.generate(request, () => {});
+    expect(handle.jobId).toBe("00ab");
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("jobs_generate", { request, onEvent: expect.anything() }, undefined);
+  });
+
+  it("Channel 메시지는 onEvent 로 오고, unsubscribe 뒤로는 오지 않는다", async () => {
+    invokeMock.mockResolvedValueOnce("00ab");
+    const onEvent = vi.fn();
+    const handle = await jobs.generate(request, onEvent);
+    sentChannel().onmessage(started);
+    expect(onEvent).toHaveBeenCalledExactlyOnceWith(started);
+    handle.unsubscribe();
+    sentChannel().onmessage({ type: "cancelled" });
+    expect(onEvent).toHaveBeenCalledOnce();
+  });
+
+  it("generate 경계 거부(E_TOO_MANY) 를 AppError 로 던지고 다시 로그하지 않는다", async () => {
+    invokeMock.mockRejectedValueOnce({ code: "E_TOO_MANY", message: "문구", params: { field: "attachments", n: "10" } });
+    await expect(jobs.generate(request, () => {})).rejects.toMatchObject({ code: "E_TOO_MANY" });
+    expect(logMock).not.toHaveBeenCalled();
+  });
+
+  it("cancel 은 jobs_cancel 에 jobId 를 넘긴다", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    await expect(jobs.cancel("00ab")).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("jobs_cancel", { jobId: "00ab" }, undefined);
+  });
+});
+
+describe("assets", () => {
+  it("import 는 바이트 본문과 인코딩된 파일 이름(한글·공백) 헤더를 넘기고 결과를 돌려준다", async () => {
+    const result = { key: null, name: "참고 자료.pdf", mime: "application/pdf", w: 0, h: 0 };
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(assets.import(new File([new Uint8Array([7, 8])], "참고 자료.pdf"))).resolves.toEqual(result);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_import", new Uint8Array([7, 8]), {
+      headers: { "x-file-name": "%EC%B0%B8%EA%B3%A0%20%EC%9E%90%EB%A3%8C.pdf" },
+    });
+  });
+
+  it.each([
+    ["사진.png", 20],
+    ["로고.SVG", 20],
+    ["문서.pdf", 50],
+    ["원본.ai", 50],
+  ])("%s 는 %iMB 까지 보내고, 초과면 백엔드를 부르지 않고 E_FILE_SIZE 로 거부한다", async (name, mb) => {
+    invokeMock.mockResolvedValueOnce({ key: null, name, mime: "x", w: 0, h: 0 });
+    await assets.import(sizedFile(name, mb * MB));
+    expect(invokeMock).toHaveBeenCalledOnce();
+    invokeMock.mockClear();
+    const err = await assets.import(sizedFile(name, mb * MB + 1)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AppError);
+    expect(err).toMatchObject({ code: "E_FILE_SIZE", params: { file: name, limit: String(mb) } });
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(infoMock).toHaveBeenCalledExactlyOnceWith("assets_import E_FILE_SIZE");
+    expect(JSON.stringify(infoMock.mock.calls)).not.toContain(name);
+  });
+
+  it("clearTmp 는 assets_clear_tmp 를 인자 없이 부른다", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    await expect(assets.clearTmp()).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_clear_tmp", undefined, undefined);
   });
 });
