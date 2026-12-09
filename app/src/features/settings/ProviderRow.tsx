@@ -159,7 +159,7 @@ function ModelRow({ row, busy }: { row: Row; busy: boolean }) {
   );
 }
 
-type KeyCellProps ={ row: Row; busy: boolean; locked: boolean; expanded: boolean; onToggle: () => void; buttonRef: Ref<HTMLButtonElement> };
+type KeyCellProps = { row: Row; busy: boolean; locked: boolean; expanded: boolean; onToggle: () => void; buttonRef: Ref<HTMLButtonElement> };
 
 /** API 키 칸: 지원 안 함 / 잠김 / 끝 4자리 / 없음 과 그 상태에서 할 수 있는 버튼 하나. */
 function KeyCell({ row, busy, locked, expanded, onToggle, buttonRef }: KeyCellProps) {

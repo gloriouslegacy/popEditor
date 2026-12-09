@@ -54,7 +54,7 @@ export function JobArea({ run: { job, sent }, layout, onOpenSettings, onOpen }: 
   const cards = showsCards(state) && sent && layout;
   return (
     <>
-      <section className={state.phase === "running" || state.phase === "failed" || cards ? styles.vh : styles.state}>
+      <section className={state.phase === "running" || state.phase === "failed" || cards ? "vh" : styles.state}>
         <p className={styles.empty} data-testid="state" role="status">
           {statusText(state)}
         </p>

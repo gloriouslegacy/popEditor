@@ -53,7 +53,7 @@ export const saveKey = (id: string, key: string): Promise<AiOverview> => call<Ai
 export const setModel = (provider: string, model: string | null, effort: Effort | null): Promise<AiOverview> =>
   call<AiOverview>("settings_set_model", { provider, model, effort });
 
-export const removeKey =(id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
+export const removeKey = (id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
 
 /** OS 잠금 해제 창을 띄운다(사용자가 `잠금 풀기` 를 누를 때만). */
 export const unlockKeys = (): Promise<AiOverview> => call<AiOverview>("settings_unlock_keys");

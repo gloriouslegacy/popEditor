@@ -84,7 +84,7 @@ export function ResultGallery({ result, sent, layout, onOpen }: Props) {
         ))}
       </div>
       {/* live 영역은 늘 두고, 빌 때는 화면에서만 감춘다(display:none 이면 첫 알림을 놓칠 수 있다). */}
-      <p className={picking ? styles.info : styles.vh} aria-live="polite" data-testid="creating">
+      <p className={picking ? styles.info : "vh"} aria-live="polite" data-testid="creating">
         {picking ? format("I_PROJECT_CREATING") : ""}
       </p>
       {error && (
