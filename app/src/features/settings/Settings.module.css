@@ -1,79 +1,95 @@
-/* 모양은 prototype/index.html #settings(.modal-bg·.modal·.guide·.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/index.html #settings(.cell·.more·.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .bg {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .modal {
-  width: 920px;
-  max-width: 96vw;
-  max-height: 92vh;
+  display: grid;
+  gap: var(--space-4);
+  width: 960px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
   overflow-y: auto;
-  padding: var(--space-4);
+  padding: var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--panel);
-  box-sizing: border-box;
-}
-
-.title {
-  margin: 0 0 var(--space-1);
-  font-size: var(--font-size);
-}
-
-.hint {
-  margin: var(--space-2) 0;
-  color: var(--dim);
-  font-size: var(--font-size-sm);
+  word-break: keep-all;
 }
 
 .table {
   width: 100%;
+  border-bottom: 1px solid var(--line);
   border-collapse: collapse;
 }
 
-.table th,
-.table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--line);
+.table th {
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--dim);
+  font-weight: 400;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
   text-align: left;
-  vertical-align: top;
+  white-space: nowrap;
 }
 
-.table th {
-  color: var(--dim);
-  font-weight: 500;
-  font-size: var(--font-size-sm);
+.table td {
+  height: 64px;
+  padding: var(--space-2);
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.table tr > :first-child {
+  padding-left: 0;
+}
+
+.table tr > :last-child {
+  padding-right: 0;
+}
+
+.table b {
+  font-weight: var(--font-weight-bold);
 }
 
 .sub {
   display: block;
   color: var(--dim);
   font-size: var(--font-size-sm);
+  line-height: 16px;
 }
 
-.dim {
-  color: var(--dim);
+.cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cell > span {
+  flex: 1;
+}
+
+.cell > .num {
+  flex: none;
+  width: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: var(--space-2);
+  margin-right: var(--space-1);
   border-radius: 50%;
 }
 
 .green {
   background: var(--ok);
-}
-
-.yellow {
-  background: var(--warn);
 }
 
 .red {
@@ -84,80 +100,87 @@
   background: var(--dim);
 }
 
-.guide {
-  margin-top: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--dim);
-  font-family: ui-monospace, monospace;
-  font-size: var(--font-size-sm);
+/* 행 아래 펼침 칸: 설치 안내·로그인 안내·키 입력 */
+.table .more {
+  height: auto;
+  padding: 0 0 var(--space-4);
+  border-top: 0;
+  white-space: normal;
 }
 
-.key {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.more > * {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.more > * + * {
   margin-top: var(--space-2);
+}
+
+.more label {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
 }
 
 .input {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
   border-radius: var(--radius);
   background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
 
-.key .input {
-  flex: 1;
-}
-
-.btn,
-.sm {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--hover);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
+.more .input {
+  width: 360px;
 }
 
 .btn {
-  padding: var(--space-2) var(--space-4);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.sm {
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-sm);
+.btn:hover:not(:disabled) {
+  background: var(--line);
 }
 
-.pri {
-  border-color: var(--acc);
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  padding: 0;
+}
+
+.pri,
+.pri:hover:not(:disabled) {
   background: var(--acc);
-}
-
-.danger {
-  border-color: var(--bad);
-  color: var(--bad);
-}
-
-.btn:disabled,
-.sm:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
 }
 
 .err {
-  display: block;
-  margin: var(--space-2) 0;
-  color: var(--warn);
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
 }
 
 .foot {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }

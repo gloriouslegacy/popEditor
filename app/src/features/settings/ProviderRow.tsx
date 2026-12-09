@@ -1,7 +1,9 @@
-import { useState } from "react";
-import type { AuthMode, ProviderRowDto } from "../../ipc";
+import { useId, useRef, useState, type FormEvent, type Ref } from "react";
+import type { AppError, AuthMode, ProviderRowDto } from "../../ipc";
+import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
-import { move, removeKey, saveKey, setAuth } from "./aiStore";
+import { clearError, getAiState, move, removeKey, saveKey, setAuth, unlockKeys } from "./aiStore";
+import { statusKey } from "./ConnBadge";
 import { validateKey } from "./keyInput";
 import styles from "./Settings.module.css";
 
@@ -19,120 +21,173 @@ const PLAN: Record<Row["plan"], string> = { free: "L_AI_PLAN_FREE", paid: "L_AI_
 /** 안내 문구 키는 제공자 id 대문자(L_AI_GUIDE_INSTALL_CLAUDE 등). */
 const guideKey = (kind: "INSTALL" | "LOGIN", id: string) => `L_AI_GUIDE_${kind}_${id.toUpperCase()}`;
 
-type Props = { row: Row; index: number; count: number; busy: boolean };
+/** locked: 저장한 키가 하나라도 잠겨 모든 행의 키 저장·삭제가 막힘. */
+type Props = { row: Row; index: number; count: number; busy: boolean; locked: boolean };
 
-/** 설정 표 한 행(F2). 상태·점 색은 백엔드 값을 표시만 하고, 바꾸는 요청은 aiStore 로만 보낸다. */
-export function ProviderRow({ row, index, count, busy }: Props) {
+/** 설정 표 한 행과 그 아래 펼침 칸(F2). 상태·점 색은 백엔드 값을 표시만 하고, 바꾸는 요청은 aiStore 로만 보낸다. */
+export function ProviderRow({ row, index, count, busy, locked }: Props) {
   const [guide, setGuide] = useState(false);
-  return (
-    <tr>
-      <td>
-        {index + 1}{" "}
-        <button type="button" className={styles.sm} aria-label={format("L_MOVE_UP")} disabled={busy || index === 0} onClick={() => void move(row.id, -1)}>
-          ▲
-        </button>{" "}
-        <button
-          type="button"
-          className={styles.sm}
-          aria-label={format("L_MOVE_DOWN")}
-          disabled={busy || index === count - 1}
-          onClick={() => void move(row.id, 1)}
-        >
-          ▼
-        </button>
-      </td>
-      <td>
-        <b>{row.displayName}</b>
-        <small className={styles.sub}>
-          <code>{row.id}</code>
-        </small>
-      </td>
-      <td>
-        {row.installed ? format("L_AI_INSTALLED") : <span className={styles.dim}>{format("L_AI_NOT_INSTALLED")}</span>}
-        {!row.installed && <div className={styles.guide}>{format(guideKey("INSTALL", row.id))}</div>}
-      </td>
-      <td>
-        <i data-testid={`dot_${row.id}`} className={`${styles.dot} ${styles[row.dot]}`} aria-hidden="true" />
-        {format(LOGIN[row.login])}
-      </td>
-      <td>{format(PLAN[row.plan])}</td>
-      <td>{format(row.imageInput ? "L_AI_IMAGE_YES" : "L_AI_IMAGE_TEXT")}</td>
-      <td>
-        <select
-          data-testid={`auth_${row.id}`}
-          className={styles.input}
-          aria-label={format("L_AI_COL_AUTH")}
-          value={row.auth}
-          disabled={busy}
-          onChange={(e) => void setAuth(row.id, e.target.value as AuthMode)}
-        >
-          <option value="account">{format("L_AI_AUTH_ACCOUNT")}</option>
-          <option value="apiKey" disabled={!row.keySupported || row.keyLast4 === null}>
-            {format("L_AI_AUTH_API_KEY")}
-          </option>
-        </select>{" "}
-        <button type="button" className={styles.sm} aria-expanded={guide} onClick={() => setGuide((g) => !g)}>
-          {format("L_AI_GUIDE")}
-        </button>
-        {guide && <div className={styles.guide}>{format(guideKey("LOGIN", row.id))}</div>}
-        <KeyField row={row} busy={busy} />
-      </td>
-    </tr>
-  );
-}
-
-/** 키 저장·삭제. 키 원문은 이 컴포넌트 입력 state 에만 두고, 저장 성공 뒤 비운다. 표시는 keyLast4 만. */
-function KeyField({ row, busy }: { row: Row; busy: boolean }) {
-  const [key, setKey] = useState("");
-  if (!row.keySupported) return <small className={styles.sub}>{format("L_AI_KEY_UNSUPPORTED")}</small>;
-
-  const bad = key === "" ? null : validateKey(key);
-  const placeholder = format("L_AI_KEY_PLACEHOLDER", { provider: row.displayName });
-  const save = async () => {
-    // 실패·무시면 고쳐 다시 저장할 수 있게 남긴다(오류는 aiStore error 로 표시).
-    if (await saveKey(row.id, key)) setKey("");
+  const [adding, setAdding] = useState(false);
+  const keyButton = useRef<HTMLButtonElement>(null);
+  const form = adding && !locked && row.keyLast4 === null;
+  const closeForm = () => {
+    setAdding(false);
+    keyButton.current?.focus();
   };
   return (
     <>
-      {row.keyLast4 !== null ? (
-        <div className={styles.key}>
-          {format("L_AI_KEY_SAVED", { tail: row.keyLast4 })}{" "}
-          <button
-            type="button"
-            data-testid={`keyDel_${row.id}`}
-            className={`${styles.sm} ${styles.danger}`}
-            disabled={busy}
-            onClick={() => void removeKey(row.id)}
-          >
-            {format("L_AI_KEY_DELETE")}
-          </button>
-        </div>
-      ) : (
-        <div className={styles.key}>
-          <input
-            type="password"
-            data-testid={`key_${row.id}`}
+      <tr>
+        <td>
+          <div className={styles.cell}>
+            <span className={styles.num}>{index + 1}</span>
+            <MoveButton id={row.id} dir={-1} disabled={busy || index === 0} />
+            <MoveButton id={row.id} dir={1} disabled={busy || index === count - 1} />
+          </div>
+        </td>
+        <td>
+          <b>{row.displayName}</b>
+          <small className={styles.sub}>
+            <i data-testid={`dot_${row.id}`} className={`${styles.dot} ${styles[row.dot]}`} aria-hidden="true" />
+            {format(row.login === "checking" ? LOGIN.checking : statusKey(row))}
+          </small>
+        </td>
+        <td>{format(row.installed ? "L_AI_INSTALLED" : "L_AI_NOT_INSTALLED")}</td>
+        <td>
+          <div className={styles.cell}>
+            <span>{format(LOGIN[row.login])}</span>
+            <button type="button" className={styles.btn} aria-label={format("L_AI_GUIDE_NAME")} aria-expanded={guide} onClick={() => setGuide((g) => !g)}>
+              {format("L_AI_GUIDE")}
+            </button>
+          </div>
+        </td>
+        <td>{format(PLAN[row.plan])}</td>
+        <td>{format(row.imageInput ? "L_AI_IMAGE_YES" : "L_AI_IMAGE_TEXT")}</td>
+        <td>
+          <select
+            data-testid={`auth_${row.id}`}
             className={styles.input}
-            value={key}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            autoComplete="off"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            onChange={(e) => setKey(e.target.value)}
-          />
-          <button type="button" className={styles.sm} disabled={busy || key === "" || bad !== null} onClick={() => void save()}>
-            {format("L_SAVE")}
-          </button>
-        </div>
+            aria-label={format("L_AI_COL_AUTH")}
+            value={row.auth}
+            disabled={busy}
+            onChange={(e) => void setAuth(row.id, e.target.value as AuthMode)}
+          >
+            <option value="account">{format("L_AI_AUTH_ACCOUNT")}</option>
+            <option value="apiKey" disabled={!row.keySupported || row.keyLast4 === null}>
+              {format("L_AI_AUTH_API_KEY")}
+            </option>
+          </select>
+        </td>
+        <td>
+          <KeyCell row={row} busy={busy} locked={locked} adding={form} onAdd={() => setAdding(!form)} buttonRef={keyButton} />
+        </td>
+      </tr>
+      {(!row.installed || guide || form) && (
+        <tr>
+          <td className={styles.more} colSpan={8}>
+            {!row.installed && <p>{format(guideKey("INSTALL", row.id))}</p>}
+            {guide && <p>{format(guideKey("LOGIN", row.id))}</p>}
+            {form && <KeyForm row={row} busy={busy} onClose={closeForm} />}
+          </td>
+        </tr>
       )}
-      {bad && (
-        <small className={styles.err} role="alert">
-          {formatError(bad)}
-        </small>
-      )}
-      <small className={styles.sub}>{format("L_AI_KEY_STORE_HINT")}</small>
     </>
+  );
+}
+
+function MoveButton({ id, dir, disabled }: { id: string; dir: -1 | 1; disabled: boolean }) {
+  const name = format(dir < 0 ? "L_MOVE_UP" : "L_MOVE_DOWN");
+  return (
+    <button type="button" className={`${styles.btn} ${styles.icon}`} aria-label={name} title={name} disabled={disabled} onClick={() => void move(id, dir)}>
+      <Icon name={dir < 0 ? "up" : "down"} />
+    </button>
+  );
+}
+
+type KeyCellProps = { row: Row; busy: boolean; locked: boolean; adding: boolean; onAdd: () => void; buttonRef: Ref<HTMLButtonElement> };
+
+/** API 키 칸: 지원 안 함 / 잠김 / 끝 4자리 / 없음 과 그 상태에서 할 수 있는 버튼 하나. */
+function KeyCell({ row, busy, locked, adding, onAdd, buttonRef }: KeyCellProps) {
+  if (!row.keySupported) return <span>{format("L_AI_KEY_UNSUPPORTED")}</span>;
+  const common = { ref: buttonRef, type: "button", className: styles.btn } as const;
+  if (row.keyLocked) {
+    return (
+      <div className={styles.cell}>
+        <span>{format("L_AI_KEY_LOCKED")}</span>
+        <button {...common} data-testid={`unlock_${row.id}`} disabled={busy} onClick={() => void unlockKeys()}>
+          {format("L_AI_KEY_UNLOCK")}
+        </button>
+      </div>
+    );
+  }
+  if (row.keyLast4 !== null) {
+    return (
+      <div className={styles.cell}>
+        <span>{format("L_AI_KEY_SAVED", { tail: row.keyLast4 })}</span>
+        <button {...common} data-testid={`keyDel_${row.id}`} disabled={busy || locked} onClick={() => void removeKey(row.id)}>
+          {format("L_AI_KEY_DELETE")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.cell}>
+      <span>{format("L_AI_KEY_NONE")}</span>
+      <button {...common} data-testid={`keyAdd_${row.id}`} aria-expanded={adding} disabled={busy || locked} onClick={onAdd}>
+        {format("L_AI_KEY_ADD")}
+      </button>
+    </div>
+  );
+}
+
+/** 키 입력. 키 원문은 이 컴포넌트 입력 state 에만 두고, 저장 성공·취소로 닫히면 함께 사라진다. */
+function KeyForm({ row, busy, onClose }: { row: Row; busy: boolean; onClose: () => void }) {
+  const [key, setKey] = useState("");
+  const [failed, setFailed] = useState<AppError | null>(null);
+  const id = useId();
+  const bad = key === "" ? null : validateKey(key);
+  const error = bad ?? failed;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setFailed(null);
+    if (await saveKey(row.id, key)) {
+      onClose();
+      return;
+    }
+    // 고쳐 다시 저장할 수 있게 값은 남기고, 오류는 표 위가 아니라 이 칸 아래로 옮겨 보인다.
+    setFailed(getAiState().error);
+    clearError();
+  };
+  return (
+    <form onSubmit={(e) => void save(e)}>
+      <label htmlFor={id}>{format("L_AI_KEY_LABEL", { provider: row.displayName })}</label>
+      <div className={styles.cell}>
+        <input
+          id={id}
+          type="password"
+          data-testid={`key_${row.id}`}
+          className={styles.input}
+          value={key}
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          aria-invalid={error !== null}
+          aria-describedby={`${id}-err`}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={busy || key === "" || bad !== null}>
+          {format("L_SAVE")}
+        </button>
+        <button type="button" className={styles.btn} disabled={busy} onClick={onClose}>
+          {format("L_CANCEL")}
+        </button>
+      </div>
+      {error && (
+        <p id={`${id}-err`} className={styles.err} role="alert">
+          {formatError(error)}
+        </p>
+      )}
+    </form>
   );
 }

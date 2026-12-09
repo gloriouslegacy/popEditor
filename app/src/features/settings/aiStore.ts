@@ -105,3 +105,8 @@ export async function saveKey(id: string, key: string): Promise<boolean> {
 export async function removeKey(id: string): Promise<void> {
   await run(() => settings.removeKey(id));
 }
+
+/** OS 잠금 해제 창을 띄운다. 거절하면 오류 없이 잠긴 overview 가 온다. */
+export async function unlockKeys(): Promise<void> {
+  await run(settings.unlockKeys);
+}
