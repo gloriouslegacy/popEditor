@@ -3,7 +3,7 @@ import { limits as L, type ChatEntry } from "../../domain";
 import type { AiOverview, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { FailPanel } from "../generate";
-import { statusKey } from "../settings";
+import { providerError } from "../settings";
 import { EditProgress } from "./EditProgress";
 import { ModelChip } from "./ModelChip";
 import styles from "./Chat.module.css";
@@ -18,15 +18,6 @@ function initialProvider(ov: AiOverview | null, last: string | null): string | n
   if (!ov) return null;
   const usable = ov.rows.some((r) => r.id === last && r.unusableReason === null);
   return usable ? last : ov.defaultProvider;
-}
-
-/** 제공자 검사(F7 예외 = F5 실행 전 판정). 첫 상태 확인 전은 막지 않는다 — 최종 판정은 백엔드. */
-function providerError(ov: AiOverview | null, id: string | null): string | null {
-  if (!ov || ov.badge === "checking") return null;
-  if (id === null) return formatError({ code: "E_NO_PROVIDER" });
-  const row = ov.rows.find((r) => r.id === id);
-  if (!row?.unusableReason) return null;
-  return formatError({ code: "E_PROVIDER_UNUSABLE", params: { provider: row.displayName, status: format(statusKey(row)) } });
 }
 
 /** AI 줄(F7 출력): `<이름>: <요약>` · `<이름>: <코드>: <문구>`(취소 포함) · `<이름>: 적용 안 함`. */
@@ -72,7 +63,8 @@ function Composer({ inputRef, ...p }: ComposerProps) {
   // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자가 바뀌면 버린다(F5 와 같음).
   const [choice, setChoice] = useState<jobs.GenerateChoice | null>(null);
   if (choice && choice.provider !== provider) setChoice(null);
-  const provErr = providerError(p.overview, provider);
+  // null = 고른 제공자 없음(자동 아님, F7 예외 = F5 실행 전 판정).
+  const provErr = providerError(p.overview, provider, false);
   const n = [...p.text.trim()].length;
   const field = format("L_FIELD_EDIT_MESSAGE");
   const textErr = n > L.editMessageMaxChars ? formatError({ code: "E_RANGE", params: { field, min: 1, max: L.editMessageMaxChars } }) : null;

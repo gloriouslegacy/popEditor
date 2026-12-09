@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, presets, ProviderRowDto } from "../../ipc";
+import { ProviderField } from "../settings";
 import { providerError } from "./generateDraft";
-import { ProviderField } from "./ProviderField";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted.
 const m = vi.hoisted(() => ({ get: vi.fn() }));

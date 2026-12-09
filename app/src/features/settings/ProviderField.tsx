@@ -1,7 +1,7 @@
 import type { settings } from "../../ipc";
 import { format } from "../../ui/messages";
-import { statusKey } from "../settings";
-import styles from "./Generate.module.css";
+import { statusKey } from "./ConnBadge";
+import styles from "./Fields.module.css";
 
 const autoLabel = (name?: string) => (name ? format("L_GEN_PROVIDER_AUTO_NAMED", { provider: name }) : format("L_GEN_PROVIDER_AUTO"));
 const unusableLabel = (name: string, status: string) => format("L_GEN_PROVIDER_UNUSABLE", { provider: name, status });

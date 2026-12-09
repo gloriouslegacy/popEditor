@@ -1,11 +1,9 @@
 import { useState, type Ref } from "react";
 import type { jobs, presets, ProjectAttachment } from "../../ipc";
 import { format } from "../../ui/messages";
-import { useAiOverview } from "../settings";
+import { ModelEffortField, ProviderField, useAiOverview } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
 import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
-import { ModelEffortField } from "./ModelEffortField";
-import { ProviderField } from "./ProviderField";
 import styles from "./Generate.module.css";
 
 interface Props {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiOverview, jobs } from "../../ipc";
 import { format } from "../../ui/messages";
-import { ModelEffortField, ProviderField } from "../generate";
+import { ModelEffortField, ProviderField } from "../settings";
 import styles from "./Chat.module.css";
 
 interface Props {

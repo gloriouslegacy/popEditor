@@ -13,6 +13,7 @@ import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { Stage } from "./Stage";
 import type { Autosave } from "./useAutosave";
 import { useEditor } from "./useEditor";
+import { useEditorDialogs, type Dialog } from "./useEditorDialogs";
 import { toError, useProject } from "./useProject";
 import styles from "./Editor.module.css";
 
@@ -107,8 +108,6 @@ export function EditorScreen({ title, projectId = "", navigate }: ScreenProps) {
   return <EditorBody opened={loaded.opened} projectId={projectId} deps={deps} families={families} project={project} navigate={navigate} />;
 }
 
-type Dialog = "undo" | "reapply" | "template" | null;
-
 type BodyProps = {
   opened: Opened;
   projectId: string;
@@ -120,27 +119,15 @@ type BodyProps = {
 
 /** 작업 중(AI 수정)에는 되돌리기·재적용을 끈다(F7, 보내기는 ChatPane 이 끈다). 되돌리기는 기록의 canUndo 일 때만. */
 function EditorBody({ opened, projectId, deps, families, project, navigate }: BodyProps) {
-  const { autosave, run, gone, setGone, history, historyError, setCanUndo, reloadHistory } = project;
+  const { autosave, run, gone, history, historyError, setCanUndo, reloadHistory } = project;
   const editor = useEditor(opened.design, deps, autosave);
   const { meta } = opened;
   const ai = useAiEdit({ projectId, meta, editor, run, setCanUndo, reloadHistory });
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [notice, setNotice] = useState("");
-  // 방금 성공에 건너뛴 변경이 있으면 알림 줄에 한 번(I_EDIT_PARTIAL).
-  const [seenPartial, setSeenPartial] = useState(false);
-  if (ai.partial !== seenPartial) {
-    setSeenPartial(ai.partial);
-    if (ai.partial) setNotice(format("I_EDIT_PARTIAL"));
-  }
+  const { dialog, open, notice, handlers } = useEditorDialogs(editor, project, ai.partial);
   const hintId = useId();
-  const close = () => setDialog(null);
   const { design } = editor.state;
-  const done = (text: string) => {
-    close();
-    setNotice(text);
-  };
   const button = (id: NonNullable<Dialog>, testId: string, label: string, disabled = false, describedBy?: string) => (
-    <button type="button" className={styles.btn} onClick={() => setDialog(id)} disabled={disabled} aria-describedby={describedBy} data-testid={testId}>
+    <button type="button" className={styles.btn} onClick={() => open(id)} disabled={disabled} aria-describedby={describedBy} data-testid={testId}>
       {format(label)}
     </button>
   );
@@ -174,24 +161,7 @@ function EditorBody({ opened, projectId, deps, families, project, navigate }: Bo
         </p>
       </div>
       <Workspace editor={editor} families={families} projectId={projectId} meta={meta} chat={chat} />
-      <Dialogs
-        dialog={dialog}
-        projectId={projectId}
-        meta={meta}
-        design={design}
-        run={run}
-        close={close}
-        done={done}
-        onUndone={(next) => {
-          editor.dispatch({ type: "reset", design: next });
-          setCanUndo(false);
-        }}
-        onReapplied={(next) => {
-          project.setLoaded({ opened: next });
-          setCanUndo(false);
-        }}
-        onGone={() => setGone(true)}
-      />
+      <Dialogs dialog={dialog} projectId={projectId} meta={meta} design={design} run={run} {...handlers} />
       <OverwriteConfirm ai={ai} />
     </div>
   );

@@ -1,6 +1,6 @@
 import type { jobs, settings } from "../../ipc";
 import { format } from "../../ui/messages";
-import styles from "./Generate.module.css";
+import styles from "./Fields.module.css";
 
 const NONE: settings.ModelChoice = { model: null, effort: null, models: [], efforts: [] };
 
