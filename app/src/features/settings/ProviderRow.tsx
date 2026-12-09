@@ -27,11 +27,13 @@ type Props = { row: Row; index: number; count: number; busy: boolean; locked: bo
 /** 설정 표 한 행과 그 아래 펼침 칸(F2). 상태·점 색은 백엔드 값을 표시만 하고, 바꾸는 요청은 aiStore 로만 보낸다. */
 export function ProviderRow({ row, index, count, busy, locked }: Props) {
   const [guide, setGuide] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [more, setMore] = useState<"add" | "del" | null>(null);
   const keyButton = useRef<HTMLButtonElement>(null);
-  const form = adding && !locked && row.keyLast4 === null;
-  const closeForm = () => {
-    setAdding(false);
+  const form = more === "add" && !locked && row.keyLast4 === null;
+  const ask = more === "del" && !locked && row.keyLast4 !== null;
+  const toggleMore = () => setMore(form || ask ? null : row.keyLast4 === null ? "add" : "del");
+  const closeMore = () => {
+    setMore(null);
     keyButton.current?.focus();
   };
   return (
@@ -78,15 +80,16 @@ export function ProviderRow({ row, index, count, busy, locked }: Props) {
           </select>
         </td>
         <td>
-          <KeyCell row={row} busy={busy} locked={locked} adding={form} onAdd={() => setAdding(!form)} buttonRef={keyButton} />
+          <KeyCell row={row} busy={busy} locked={locked} expanded={form || ask} onToggle={toggleMore} buttonRef={keyButton} />
         </td>
       </tr>
-      {(!row.installed || guide || form) && (
+      {(!row.installed || guide || form || ask) && (
         <tr>
           <td className={styles.more} colSpan={8}>
             {!row.installed && <p>{format(guideKey("INSTALL", row.id))}</p>}
             {guide && <p>{format(guideKey("LOGIN", row.id))}</p>}
-            {form && <KeyForm row={row} busy={busy} onClose={closeForm} />}
+            {form && <KeyForm row={row} busy={busy} onClose={closeMore} />}
+            {ask && <KeyDelete row={row} busy={busy} onClose={closeMore} />}
           </td>
         </tr>
       )}
@@ -103,10 +106,10 @@ function MoveButton({ id, dir, disabled }: { id: string; dir: -1 | 1; disabled: 
   );
 }
 
-type KeyCellProps = { row: Row; busy: boolean; locked: boolean; adding: boolean; onAdd: () => void; buttonRef: Ref<HTMLButtonElement> };
+type KeyCellProps = { row: Row; busy: boolean; locked: boolean; expanded: boolean; onToggle: () => void; buttonRef: Ref<HTMLButtonElement> };
 
 /** API 키 칸: 지원 안 함 / 잠김 / 끝 4자리 / 없음 과 그 상태에서 할 수 있는 버튼 하나. */
-function KeyCell({ row, busy, locked, adding, onAdd, buttonRef }: KeyCellProps) {
+function KeyCell({ row, busy, locked, expanded, onToggle, buttonRef }: KeyCellProps) {
   if (!row.keySupported) return <span>{format("L_AI_KEY_UNSUPPORTED")}</span>;
   const common = { ref: buttonRef, type: "button", className: styles.btn } as const;
   if (row.keyLocked) {
@@ -123,7 +126,7 @@ function KeyCell({ row, busy, locked, adding, onAdd, buttonRef }: KeyCellProps) 
     return (
       <div className={styles.cell}>
         <span>{format("L_AI_KEY_SAVED", { tail: row.keyLast4 })}</span>
-        <button {...common} data-testid={`keyDel_${row.id}`} disabled={busy || locked} onClick={() => void removeKey(row.id)}>
+        <button {...common} data-testid={`keyDel_${row.id}`} aria-expanded={expanded} disabled={busy || locked} onClick={onToggle}>
           {format("L_AI_KEY_DELETE")}
         </button>
       </div>
@@ -132,9 +135,33 @@ function KeyCell({ row, busy, locked, adding, onAdd, buttonRef }: KeyCellProps) 
   return (
     <div className={styles.cell}>
       <span>{format("L_AI_KEY_NONE")}</span>
-      <button {...common} data-testid={`keyAdd_${row.id}`} aria-expanded={adding} disabled={busy || locked} onClick={onAdd}>
+      <button {...common} data-testid={`keyAdd_${row.id}`} aria-expanded={expanded} disabled={busy || locked} onClick={onToggle}>
         {format("L_AI_KEY_ADD")}
       </button>
+    </div>
+  );
+}
+
+/** 키 삭제 확인. 처음 포커스는 취소, 삭제 요청이 끝나면 성공·실패 모두 닫는다(실패 문구는 표 위). */
+function KeyDelete({ row, busy, onClose }: { row: Row; busy: boolean; onClose: () => void }) {
+  const text = format("L_AI_KEY_DEL_CONFIRM", { provider: row.displayName });
+  return (
+    <div role="group" aria-label={text}>
+      <p>{text}</p>
+      <div className={styles.cell}>
+        <button
+          type="button"
+          data-testid={`keyDelYes_${row.id}`}
+          className={`${styles.btn} ${styles.danger}`}
+          disabled={busy}
+          onClick={() => void removeKey(row.id).then(onClose)}
+        >
+          {format("L_REMOVE")}
+        </button>
+        <button type="button" className={styles.btn} autoFocus disabled={busy} onClick={onClose}>
+          {format("L_CANCEL")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -168,13 +195,16 @@ function KeyForm({ row, busy, onClose }: { row: Row; busy: boolean; onClose: () 
           className={styles.input}
           value={key}
           autoFocus
-          autoComplete="off"
+          autoComplete="new-password"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
           aria-invalid={error !== null}
-          aria-describedby={`${id}-err`}
-          onChange={(e) => setKey(e.target.value)}
+          aria-describedby={error ? `${id}-err` : undefined}
+          onChange={(e) => {
+            setKey(e.target.value);
+            setFailed(null);
+          }}
         />
         <button type="submit" className={`${styles.btn} ${styles.pri}`} disabled={busy || key === "" || bad !== null}>
           {format("L_SAVE")}

@@ -93,7 +93,7 @@ describe("SettingsDialog 표시", () => {
     expect(screen.getByRole("heading", { name: format("L_AI_TITLE") })).toBeInTheDocument();
     expect(screen.getByText("이 컴퓨터에 설치된 AI CLI를 실행합니다.")).toBeInTheDocument();
     expect(screen.getByText("무료 계정 사용 여부와 한도는 제공자마다 다릅니다.")).toBeInTheDocument();
-    expect(screen.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다")).toBeInTheDocument();
+    expect(screen.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다.")).toBeInTheDocument();
     for (const h of ["PICK", "AUTO", "FAIL"]) expect(screen.getByText(format(`L_AI_HINT_${h}`))).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(
       ["ORDER", "PROVIDER", "INSTALL", "LOGIN", "PLAN", "IMAGE", "AUTH", "KEY"].map((c) => format(`L_AI_COL_${c}`)),
@@ -210,20 +210,83 @@ describe("SettingsDialog 조작", () => {
     // 키 삭제 뒤 다시 펼친 입력 칸이 비어 있어야 원문이 state 에 남지 않은 것이다.
     m.removeKey.mockResolvedValueOnce(EXAMPLE);
     await userEvent.click(screen.getByTestId("keyDel_claude"));
+    await userEvent.click(screen.getByTestId("keyDelYes_claude"));
     expect(m.removeKey).toHaveBeenCalledWith("claude");
     expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("keyAdd_claude"));
     expect(screen.getByTestId("key_claude")).toHaveValue("");
   });
 
-  it("저장 실패 E_KEYSTORE → 입력칸 아래에만 오류, 값은 남는다", async () => {
+  it("키 삭제 → 확인만 열리고 포커스는 취소, 취소하면 그대로, 삭제하면 1번 호출", async () => {
+    await open(patch("claude", { keyLast4: "1234" }));
+    await userEvent.click(screen.getByTestId("keyDel_claude"));
+    const ask = within(within(moreOf("Claude")).getByRole("group", { name: "Claude API 키를 삭제할까요?" }));
+    expect(ask.getByRole("button", { name: "취소" })).toHaveFocus();
+    expect(m.removeKey).not.toHaveBeenCalled();
+
+    await userEvent.click(ask.getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.getByTestId("keyDel_claude")).toHaveFocus();
+    expect(screen.getByText("••••1234")).toBeInTheDocument();
+    expect(m.removeKey).not.toHaveBeenCalled();
+
+    let done!: (v: AiOverview) => void;
+    m.removeKey.mockReturnValueOnce(new Promise((r) => (done = r)));
+    await userEvent.click(screen.getByTestId("keyDel_claude"));
+    await userEvent.dblClick(screen.getByTestId("keyDelYes_claude"));
+    expect(screen.getByTestId("keyDelYes_claude")).toBeDisabled();
+    await act(async () => done(EXAMPLE));
+    expect(m.removeKey).toHaveBeenCalledTimes(1);
+    expect(m.removeKey).toHaveBeenCalledWith("claude");
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.getByTestId("keyAdd_claude")).toHaveFocus();
+  });
+
+  it("저장 실패 E_KEYSTORE → 입력칸 아래에만 오류, 값은 남고 고쳐 쓰면 오류가 사라진다", async () => {
     const { AppError } = await open(EXAMPLE);
     m.saveKey.mockRejectedValueOnce(new AppError("E_KEYSTORE", "settings_save_key E_KEYSTORE"));
     await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    await userEvent.type(screen.getByTestId("key_claude"), "sk-abcd1234{Enter}");
-    expect(within(moreOf("Claude")).getByRole("alert")).toHaveTextContent("E_KEYSTORE");
+    const input = screen.getByTestId("key_claude");
+    expect(input).not.toHaveAttribute("aria-describedby");
+    await userEvent.type(input, "sk-abcd1234{Enter}");
+    const alert = within(moreOf("Claude")).getByRole("alert");
+    expect(alert).toHaveTextContent("E_KEYSTORE");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(screen.getByTestId("key_claude")).toHaveValue("sk-abcd1234");
+    expect(input).toHaveAttribute("aria-describedby", alert.id);
+    expect(input).toHaveValue("sk-abcd1234");
+
+    await userEvent.type(input, "5");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("Tab·Shift+Tab 은 창 안에서만 돈다(비활성 요소 제외)", async () => {
+    render(<button>창 밖</button>);
+    await open(EXAMPLE);
+    const dialog = screen.getByTestId("settings");
+    // Claude 행의 위로 버튼은 비활성이라 첫 요소는 아래로 버튼이다.
+    const first = within(rowOf("Claude")).getByRole("button", { name: "아래로" });
+    const last = screen.getByTestId("close");
+
+    expect(dialog).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(last).toHaveFocus();
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(last).toHaveFocus();
+
+    act(() => dialog.focus());
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+    // 가운데에서는 다음 요소로 그대로 간다.
+    await userEvent.tab();
+    expect(within(rowOf("Claude")).getByRole("button", { name: "로그인 안내" })).toHaveFocus();
+
+    // 누른 버튼이 비활성이 되어 포커스가 창 밖으로 빠져도 Tab 이면 돌아온다.
+    act(() => (document.activeElement as HTMLElement).blur());
+    await userEvent.tab();
+    expect(first).toHaveFocus();
   });
 
   it("잠김 → 저장·삭제 막힘, 풀기 거절이면 그대로, 풀리면 정상(T2.8)", async () => {

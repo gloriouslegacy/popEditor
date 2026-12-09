@@ -40,6 +40,14 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !modal.current) return;
+      // 끝에서 반대쪽 끝으로 돈다. 포커스가 창 자체나 창 밖(-1)이어도 창 안 첫·끝 요소로 보낸다.
+      const items = [...modal.current.querySelectorAll<HTMLElement>("button:enabled, select:enabled, input:enabled")];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const edge = e.shiftKey ? 0 : items.length - 1;
+      if (at !== -1 && at !== edge) return;
+      e.preventDefault();
+      items[e.shiftKey ? items.length - 1 : 0]?.focus();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
