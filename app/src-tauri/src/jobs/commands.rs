@@ -5,7 +5,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use super::events::JobEvent;
-use super::generate::{limit, Attached, ChoiceRequest};
+use super::generate::{Attached, ChoiceRequest};
 use super::lifecycle::{failed, gather, run_job, send, Accepted};
 use super::JobStore;
 use crate::ai::run::ImageExt;
@@ -109,13 +109,13 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
     if prompt.is_empty() {
         return Err(AppError::new(ErrorCode::Required, &[("field", "prompt")]));
     }
-    let max = limit("promptMaxChars");
+    let max = popeditor_core::limits::get().prompt_max_chars;
     if prompt.chars().count() > max {
         let max = max.to_string();
         let params = [("field", "prompt"), ("min", "1"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
-    let n = limit("attachmentsMax");
+    let n = popeditor_core::limits::get().attachments_max;
     if req.attachments.len() > n {
         let n = n.to_string();
         let params = [("field", "attachments"), ("n", &*n)];

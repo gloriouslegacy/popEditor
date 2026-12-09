@@ -6,7 +6,7 @@ use popeditor_core::{
 };
 use serde::Deserialize;
 
-use super::commands::{check_design, check_preset, format_error, limit};
+use super::commands::{check_design, check_preset, format_error};
 use super::store::ProjectStore;
 use crate::error::{AppError, ErrorCode};
 use crate::storage::AssetKey;
@@ -73,13 +73,13 @@ pub(super) fn create(
 
 /// 개수·길이 사전 검사. 통과하면 첨부 자산 키(순서대로, 중복 없음).
 fn precheck(req: &CreateRequest) -> Result<Vec<AssetKey>, AppError> {
-    let max = limit("promptMaxChars");
+    let max = popeditor_core::limits::get().prompt_max_chars;
     if req.prompt.chars().count() > max {
         let max = max.to_string();
         let params = [("field", "prompt"), ("min", "0"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
-    let n = limit("attachmentsMax");
+    let n = popeditor_core::limits::get().attachments_max;
     if req.attachments.len() > n {
         let n = n.to_string();
         let params = [("field", "attachments"), ("n", &*n)];

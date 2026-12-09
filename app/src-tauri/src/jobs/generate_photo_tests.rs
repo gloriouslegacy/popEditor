@@ -4,6 +4,7 @@ use super::tests::{designs, preset, request, Env};
 use super::*;
 use crate::ai::Login;
 use popeditor_core::{Element, ElementKind};
+use serde_json::Value;
 use std::cell::RefCell;
 
 const BUILTIN: &str = include_str!("../../resources/templates/builtin.json");

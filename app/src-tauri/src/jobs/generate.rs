@@ -1,6 +1,6 @@
 // jobs generate: 시안 생성 흐름(spec F5·F6, s4-structure §3). 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand
 // → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
-use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc, OnceLock};
+use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
 use std::{collections::BTreeMap, path::PathBuf, time::Instant};
 
 use popeditor_core::{AssetInfo, Design, DesignWarning, Preset, Template};
@@ -15,9 +15,7 @@ use crate::error::{AppError, ErrorCode};
 use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
-use serde_json::Value;
 
-const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// 첫 요청 + 형식 오류 재요청 1회(spec F6).
 const ATTEMPTS: u32 = 2;
 /// 형식 오류 때 DEBUG(ai_wire)로 남기는 응답 앞부분 상한(바이트).
@@ -138,7 +136,8 @@ pub(crate) fn generate(
 /// 실행 전 판정과 입력 조립. 자동 + API 키 재시도는 거부한다(다른 제공자로 가면 "그 제공자만 API 키로"를 못 지킴).
 /// 실행 인증 방식은 resolve 판정과 같은 값(요청 override, 없으면 설정)이다.
 fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
-    let count = limit("designsMin")..=limit("designsMax");
+    let limits = popeditor_core::limits::get();
+    let count = limits.designs_min..=limits.designs_max;
     if !count.contains(&req.count) {
         let (min, max) = (count.start().to_string(), count.end().to_string());
         let params = [("field", "count"), ("min", &*min), ("max", &*max)];
@@ -299,16 +298,6 @@ fn schema_line() -> String {
     schema
         .expect("embedded generate.schema.json parses")
         .to_string()
-}
-
-/// limits.json 의 정수 상한(시안 수·프롬프트 글자 수·첨부 개수). commands 도 쓴다.
-pub(super) fn limit(key: &str) -> usize {
-    static LIMITS: OnceLock<Value> = OnceLock::new();
-    let limits = LIMITS
-        .get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"));
-    limits[key]
-        .as_u64()
-        .expect("limits.json key is a non-negative integer") as usize
 }
 
 #[path = "assign.rs"]
