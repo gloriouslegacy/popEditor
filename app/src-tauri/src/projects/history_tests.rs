@@ -56,6 +56,11 @@ fn preset(store: &ProjectStore, id: &str) -> Preset {
 }
 
 /// 유효한 JSON 을 뒤 공백으로 정확히 `len` 바이트로 늘린다.
+/// chat.json·undo.json 읽기 상한(limits `chatFileMaxBytes`).
+fn max_bytes() -> u64 {
+    popeditor_core::limits::get().chat_file_max_bytes as u64
+}
+
 fn padded(value: &Value, len: u64) -> Vec<u8> {
     let mut bytes = serde_json::to_vec(value).unwrap();
     bytes.resize(len as usize, b' ');
@@ -126,7 +131,7 @@ fn chat_over_line_limit_drops_oldest_whole_entries() {
 #[test]
 fn broken_chat_reads_empty_then_moves_to_bad_on_next_write() {
     let (_tmp, store, id, dir) = setup("chat_broken");
-    let over = padded(&chat_json(&[entry("a")]), MAX_HISTORY_BYTES + 1);
+    let over = padded(&chat_json(&[entry("a")]), max_bytes() + 1);
     let cases: [(&str, Vec<u8>); 5] = [
         ("size over", over),
         ("json", b"{ not json".to_vec()),
@@ -159,9 +164,9 @@ fn broken_chat_reads_empty_then_moves_to_bad_on_next_write() {
 fn chat_at_byte_limit_is_read_and_one_over_is_refused() {
     let (_tmp, store, id, dir) = setup("chat_bytes");
     let value = chat_json(&[entry("a")]);
-    fs::write(dir.join(CHAT_FILE), padded(&value, MAX_HISTORY_BYTES)).unwrap();
+    fs::write(dir.join(CHAT_FILE), padded(&value, max_bytes())).unwrap();
     assert_eq!(users(&history(&store, &id).chat), ["a"]);
-    fs::write(dir.join(CHAT_FILE), padded(&value, MAX_HISTORY_BYTES + 1)).unwrap();
+    fs::write(dir.join(CHAT_FILE), padded(&value, max_bytes() + 1)).unwrap();
     assert!(history(&store, &id).chat.is_empty());
 }
 
@@ -221,10 +226,7 @@ fn undo_is_ignored_when_broken_newer_invalid_or_canvas_differs() {
         ("newer", serde_json::to_vec(&newer).unwrap()),
         ("canvas", serde_json::to_vec(&undo(canvas)).unwrap()),
         ("invalid", serde_json::to_vec(&undo(invalid)).unwrap()),
-        (
-            "size over",
-            padded(&undo(good.clone()), MAX_HISTORY_BYTES + 1),
-        ),
+        ("size over", padded(&undo(good.clone()), max_bytes() + 1)),
     ];
     for (case, bytes) in cases {
         fs::write(dir.join(UNDO_FILE), &bytes).unwrap();
@@ -233,7 +235,7 @@ fn undo_is_ignored_when_broken_newer_invalid_or_canvas_differs() {
         // 열기는 읽기만: 지우지 않고 다음 적용 때 덮어쓴다.
         assert_eq!(fs::read(dir.join(UNDO_FILE)).unwrap(), bytes, "{case}");
     }
-    fs::write(dir.join(UNDO_FILE), padded(&undo(good), MAX_HISTORY_BYTES)).unwrap();
+    fs::write(dir.join(UNDO_FILE), padded(&undo(good), max_bytes())).unwrap();
     assert!(history(&store, &id).can_undo, "at byte limit");
 }
 

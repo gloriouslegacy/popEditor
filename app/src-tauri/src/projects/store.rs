@@ -27,8 +27,6 @@ const STAGING_PREFIX: &str = ".new-";
 const TRASH_PREFIX: &str = ".del-";
 /// 이보다 큰 project.json 은 읽지 않고 손상 취급.
 const MAX_META_BYTES: u64 = 1 << 20;
-/// design.json 상한. 요소 500개 × 글자 500자가 `\u00XX` 로 이스케이프돼도 담기는 크기(1MiB 는 모자람).
-const MAX_DESIGN_BYTES: u64 = 4 << 20;
 
 /// 프로젝트 저장소(데이터 폴더 기준). 메모리 사본 없이 매번 파일을 읽는다.
 pub(crate) struct ProjectStore {
@@ -181,7 +179,8 @@ impl ProjectStore {
             return Ok(None);
         };
         let path = self.path(id).join(DESIGN_FILE);
-        let design = self.read_or_gone(id, DESIGN_FILE, || read_file(&path, MAX_DESIGN_BYTES))?;
+        let max = popeditor_core::limits::get().design_file_max_bytes as u64;
+        let design = self.read_or_gone(id, DESIGN_FILE, || read_file(&path, max))?;
         Ok(design.map(|design| Opened { meta, design }))
     }
 

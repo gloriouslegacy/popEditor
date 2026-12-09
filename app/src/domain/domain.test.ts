@@ -51,6 +51,8 @@ const RUST_LIMIT_KEYS = [
   "chatReplyMaxChars",
   "imageNoteMaxChars",
   "editOpsMax",
+  "designFileMaxBytes",
+  "chatFileMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

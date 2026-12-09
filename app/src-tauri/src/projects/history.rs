@@ -22,8 +22,6 @@ use crate::error::AppError;
 const CHAT_FILE: &str = "chat.json";
 const CHAT_BAD_FILE: &str = "chat.json.bad";
 const UNDO_FILE: &str = "undo.json";
-/// chat.json·undo.json 읽기 상한(F7-1, store.rs design.json 상한과 같은 값). 넘으면 읽지 않고 손상 취급.
-const MAX_HISTORY_BYTES: u64 = 4 << 20;
 
 /// `projects_history` 응답.
 #[derive(Debug, Serialize)]
@@ -184,7 +182,8 @@ fn read<T: Format>(path: &Path) -> Result<T, Unread> {
     if fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
         return Err(Unread::Missing);
     }
-    let json = read_json(path, MAX_HISTORY_BYTES).map_err(Unread::Broken)?;
+    let max = popeditor_core::limits::get().chat_file_max_bytes as u64;
+    let json = read_json(path, max).map_err(Unread::Broken)?;
     // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 chat 의 .v<n>.bak 보관 추가(F6).
     match migrate::read::<T>(json) {
         Ok(loaded) => Ok(loaded.value),

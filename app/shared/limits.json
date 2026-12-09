@@ -44,5 +44,7 @@
   "chatLinesMax": 500,
   "chatReplyMaxChars": 500,
   "imageNoteMaxChars": 300,
-  "editOpsMax": 1000
+  "editOpsMax": 1000,
+  "designFileMaxBytes": 4194304,
+  "chatFileMaxBytes": 4194304
 }

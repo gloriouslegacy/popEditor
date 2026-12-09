@@ -25,9 +25,6 @@ use crate::logging;
 
 /// 로그에 남기는 사용자 문자열 상한(char).
 const LOG_CHARS: usize = 16;
-/// 수정 요청의 시안·프리셋 JSON 바이트 상한(파싱 전). projects 의 design.json 상한(4MiB)과 같다.
-// shortcut: limits.json 키 없이 상수, limits 에 입력 JSON 바이트 상한 키가 생기면 그것으로.
-const MAX_INPUT_JSON_BYTES: usize = 4 << 20;
 
 /// 생성 요청(화면 → 백엔드). 시안 수 1..=4 는 generate 가 검사한다.
 #[derive(Deserialize)]
@@ -266,11 +263,12 @@ fn is_project_id(id: &str) -> bool {
     id.len() == 16 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// 화면이 넘긴 JSON: 바이트 상한을 넘으면 파싱 전에 E_RANGE, 모양이 틀리면 E_FORMAT(원인에 serde 위치).
+/// 화면이 넘긴 JSON: 바이트 상한(projects design.json 과 같은 키)을 넘으면 파싱 전에 E_RANGE, 모양이 틀리면 E_FORMAT(원인에 serde 위치).
 fn parse<T: DeserializeOwned>(field: &str, example: &str, raw: &RawValue) -> Result<T, AppError> {
     let len = raw.get().len();
-    if len > MAX_INPUT_JSON_BYTES {
-        let max = MAX_INPUT_JSON_BYTES.to_string();
+    let max = popeditor_core::limits::get().design_file_max_bytes;
+    if len > max {
+        let max = max.to_string();
         let params = [("field", field), ("min", "1"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params).with_cause(format!("bytes={len}")));
     }

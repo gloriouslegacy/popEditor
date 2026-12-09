@@ -62,6 +62,10 @@ pub struct Limits {
     pub chat_reply_max_chars: usize,
     pub image_note_max_chars: usize,
     pub edit_ops_max: usize,
+    /// design.json 읽기·수정 요청 시안 JSON 바이트 상한. 요소 500개 × 글자 500자가 `\u00XX` 로 이스케이프돼도 담기는 크기.
+    pub design_file_max_bytes: usize,
+    /// chat.json·undo.json 읽기 바이트 상한(F7-1). 넘으면 손상 취급.
+    pub chat_file_max_bytes: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -108,6 +112,8 @@ mod tests {
     fn check_all_passes_for_embedded_file() {
         assert!(check_all().is_ok());
         assert_eq!(get().preset_name_max_chars, 40);
+        assert_eq!(get().design_file_max_bytes, 4 << 20);
+        assert_eq!(get().chat_file_max_bytes, 4 << 20);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

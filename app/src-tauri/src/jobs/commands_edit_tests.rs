@@ -149,7 +149,7 @@ fn edit_rejects_oversized_json_before_parsing() {
         RawValue::from_string(body).unwrap()
     };
     let (note, preset_json) = (NOTE.trim(), serde_json::to_string(&preset()).unwrap());
-    let max = MAX_INPUT_JSON_BYTES;
+    let max = popeditor_core::limits::get().design_file_max_bytes;
     let range = |field| {
         let max = max.to_string();
         AppError::new(
