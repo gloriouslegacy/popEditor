@@ -1,0 +1,123 @@
+import { useState } from "react";
+import type { presets } from "../../ipc";
+import { format } from "../../ui/messages";
+import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, toInput, type GenerateInput } from "./generateDraft";
+import styles from "./Generate.module.css";
+
+interface Props {
+  title: string;
+  /** null = 아직 못 읽음. */
+  presetList: presets.PresetSummary[] | null;
+  /** 프리셋 목록을 읽지 못했을 때의 문구(formatError 를 거친 값). */
+  presetError: string | null;
+  onSubmit: (input: GenerateInput) => void;
+}
+
+type PresetProps = Pick<Props, "presetList" | "presetError"> & { value: string | null; onChange: (id: string) => void };
+
+/** 프리셋 선택(필수). 목록이 비었거나 못 읽으면 막고 칸 아래에 안내·오류. */
+function PresetField({ presetList, presetError, value, onChange }: PresetProps) {
+  const note = presetError ?? (presetList?.length === 0 ? format("I_PRESET_EMPTY") : null);
+  return (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor="gen-preset">
+        {format("L_FIELD_PRESET")}
+      </label>
+      <select
+        id="gen-preset"
+        data-testid="preset"
+        className={styles.input}
+        value={value ?? ""}
+        disabled={!presetList?.length}
+        aria-describedby={note ? "gen-preset-note" : undefined}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {presetList?.map((p) => (
+          <option key={p.id} value={p.id}>
+            {format("L_GEN_PRESET_OPTION", { name: p.name, w: p.w, h: p.h })}
+          </option>
+        ))}
+      </select>
+      {note && (
+        <p id="gen-preset-note" className={presetError ? styles.err : styles.hint} role={presetError ? "alert" : undefined}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·시안 수와 늘 보이는 아래 만들기 버튼. */
+export function GenerateForm({ title, presetList, presetError, onSubmit }: Props) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState("");
+  const [count, setCount] = useState(DEFAULT_COUNT);
+  // 처음 열었을 때 빈 프롬프트에 오류를 띄우지 않는다. 한 번 입력하거나 떠나면 바로 보인다.
+  const [touched, setTouched] = useState(false);
+
+  // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
+  const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
+  const draft = { presetId, prompt, count };
+  const promptErr = touched ? promptError(prompt) : null;
+
+  const submit = () => {
+    if (presetId !== null && canSubmit(draft)) onSubmit(toInput({ ...draft, presetId }));
+  };
+
+  return (
+    <form
+      className={styles.ask}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <div className={styles.form}>
+        <h1>{title}</h1>
+        <PresetField presetList={presetList} presetError={presetError} value={presetId} onChange={setPicked} />
+        <div className={`${styles.field} ${styles.grow}`}>
+          <label className={styles.label} htmlFor="gen-prompt">
+            {format("L_FIELD_PROMPT")}
+          </label>
+          <textarea
+            id="gen-prompt"
+            data-testid="prompt"
+            className={`${styles.input} ${styles.prompt}`}
+            value={prompt}
+            aria-invalid={promptErr ? true : undefined}
+            aria-describedby={promptErr ? "gen-prompt-err" : undefined}
+            onChange={(e) => {
+              setPrompt(e.target.value);
+              setTouched(true);
+            }}
+            onBlur={() => setTouched(true)}
+          />
+          {promptErr && (
+            <p id="gen-prompt-err" className={styles.err} role="alert">
+              {promptErr}
+            </p>
+          )}
+        </div>
+        {/* 첨부 파일 자리(Attachments, H27) */}
+        <div className={styles.field}>
+          <span className={styles.label} id="gen-count-label">
+            {format("L_FIELD_COUNT")}
+          </span>
+          <div className={styles.count} role="group" aria-labelledby="gen-count-label" data-testid="count">
+            {COUNTS.map((n) => (
+              <button key={n} type="button" aria-pressed={n === count} onClick={() => setCount(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className={styles.goBar}>
+        <button type="submit" className={styles.primary} data-testid="go" disabled={!canSubmit(draft)}>
+          {format("L_GEN_SUBMIT")}
+        </button>
+        <small className={styles.hint}>{format("I_GEN_DURATION")}</small>
+      </div>
+    </form>
+  );
+}
