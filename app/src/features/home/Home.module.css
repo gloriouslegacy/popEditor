@@ -76,3 +76,111 @@
   grid-column: 2;
   color: var(--dim);
 }
+
+/* 최근 프로젝트: prototype/index.html #recent 를 손으로 옮김. 썸네일 회색 자리는 프로젝트 화면과 같다. */
+.link {
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acc-text);
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.btn {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--line);
+}
+
+.dim {
+  margin-top: var(--space-2);
+  color: var(--dim);
+}
+
+.fail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.err {
+  margin-top: var(--space-2);
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.recent {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card:hover:not(:disabled) {
+  border-color: var(--field);
+  background: var(--hover);
+}
+
+.card:disabled {
+  cursor: progress;
+}
+
+.thumb {
+  display: block;
+  height: 168px;
+  border-radius: 3px 3px 0 0;
+  background: var(--bg);
+}
+
+.info {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.info > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info b {
+  font-weight: var(--font-weight-bold);
+}
+
+.info small {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}

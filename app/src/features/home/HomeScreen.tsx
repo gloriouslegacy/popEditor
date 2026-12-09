@@ -2,6 +2,7 @@ import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import styles from "./Home.module.css";
+import { RecentProjects } from "./RecentProjects";
 
 /** 작업 흐름 4단계. id 는 누르면 갈 화면이자 아이콘 이름. */
 const STEPS = [
@@ -11,7 +12,7 @@ const STEPS = [
   { id: "export", label: "L_SCREEN_EXPORT", note: "I_HOME_STEP_EXPORT" },
 ] as const;
 
-/** 홈 화면(명세 공통 "홈"). 최근 프로젝트는 F10 화면과 함께 작업 흐름 아래에 붙는다. */
+/** 홈 화면(명세 공통 "홈"): 새 시안 만들기 · 작업 흐름 · 최근 프로젝트. */
 export function HomeScreen({ title, navigate }: ScreenProps) {
   return (
     <div className={styles.screen}>
@@ -35,6 +36,7 @@ export function HomeScreen({ title, navigate }: ScreenProps) {
           ))}
         </ol>
       </section>
+      <RecentProjects navigate={navigate} />
     </div>
   );
 }

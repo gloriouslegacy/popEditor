@@ -51,6 +51,8 @@
   "I_HOME_STEP_GENERATE": "요청을 적고 AI가 만든 시안을 비교합니다.",
   "I_HOME_STEP_EDITOR": "AI 대화나 직접 편집으로 고칩니다.",
   "I_HOME_STEP_EXPORT": "PNG, JPG, PDF, .ai 파일로 내보냅니다.",
+  "L_HOME_RECENT": "최근 프로젝트",
+  "I_HOME_RECENT_EMPTY": "새 시안을 만들면 여기에 최근 프로젝트가 표시됩니다.",
   "L_UPDATE_NOW": "지금 재시작",
   "L_UPDATE_LATER": "나중에",
   "L_NAV": "화면 이동",

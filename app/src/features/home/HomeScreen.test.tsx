@@ -1,13 +1,36 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { projects, type ListItem, type Opened } from "../../ipc";
+import type { Preset, ProjectMeta } from "../../domain";
 import { HomeScreen } from "./index";
+
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  projects: { list: vi.fn(), open: vi.fn() },
+}));
+
+const listMock = vi.mocked(projects.list);
+const openMock = vi.mocked(projects.open);
 
 function renderHome() {
   const navigate = vi.fn();
   render(<HomeScreen title="홈" navigate={navigate} />);
   return navigate;
 }
+
+const meta = (id: string, name: string, updatedAt: string): ProjectMeta =>
+  ({ v: 1, id, name, updatedAt, createdAt: updatedAt, preset: { name: `${name} 프리셋` } as Preset }) as ProjectMeta;
+const item = (n: number): ListItem => {
+  const id = String(n).repeat(16);
+  return { id, meta: meta(id, `프로젝트 ${n}`, `2026-12-0${9 - n}T10:0${n}:00+09:00`) };
+};
+const broken = (n: number): ListItem => ({ id: String(n).repeat(16), meta: null });
+
+beforeEach(() => {
+  listMock.mockReset().mockResolvedValue([]);
+  openMock.mockReset();
+});
 
 describe("HomeScreen", () => {
   it("새 시안 만들기 → 시안 생성", async () => {
@@ -22,5 +45,68 @@ describe("HomeScreen", () => {
     ["프리셋 고르기", "시안 생성", "편집", "출력"].forEach((name, i) => expect(steps[i]).toHaveAccessibleName(new RegExp(`^${name} `)));
     for (const step of steps) await userEvent.click(step);
     expect(navigate.mock.calls).toEqual([["presets"], ["generate"], ["editor"], ["export"]]);
+  });
+
+  it("모든 프로젝트 보기 → 프로젝트", async () => {
+    const navigate = renderHome();
+    await userEvent.click(screen.getByRole("button", { name: "모든 프로젝트 보기" }));
+    expect(navigate.mock.calls).toEqual([["projects"]]);
+  });
+
+  it("목록 읽기 실패 → 문구와 다시 불러오기", async () => {
+    listMock.mockReset().mockRejectedValueOnce({ code: "E_FILE_READ", message: "", params: {} }).mockResolvedValueOnce([item(1)]);
+    renderHome();
+    expect(await screen.findByRole("alert")).toHaveTextContent("프로젝트 목록을 불러오지 못했습니다.");
+    await userEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
+    expect(await screen.findByTestId(`recent-${item(1).id}`)).toBeInTheDocument();
+  });
+});
+
+describe("T10.7 홈 최근 프로젝트", () => {
+  it("손상을 뺀 앞 3개를 백엔드 순서대로 이름·프리셋 이름·수정 시각과 함께 보인다", async () => {
+    listMock.mockResolvedValue([item(1), broken(7), item(2), item(3), item(4), broken(8)]);
+    renderHome();
+    const cards = within(await screen.findByTestId("recent")).getAllByRole("button");
+    expect(cards.map((c) => c.dataset.testid)).toEqual([1, 2, 3].map((n) => `recent-${item(n).id}`));
+    expect(cards[0]).toHaveTextContent("프로젝트 1");
+    expect(cards[0]).toHaveTextContent("프로젝트 1 프리셋");
+    expect(cards[0]).toHaveTextContent("2026-12-08 10:01 수정");
+    expect(screen.queryByText("열 수 없음")).not.toBeInTheDocument();
+    expect(openMock).not.toHaveBeenCalled();
+  });
+
+  it("보일 프로젝트가 0개(손상만)면 안내 한 줄", async () => {
+    listMock.mockResolvedValue([broken(7)]);
+    renderHome();
+    expect(await screen.findByText("새 시안을 만들면 여기에 최근 프로젝트가 표시됩니다.")).toBeInTheDocument();
+    expect(screen.queryByTestId("recent")).not.toBeInTheDocument();
+  });
+
+  it("누르면 열어 확인한 뒤 편집 화면으로", async () => {
+    listMock.mockResolvedValue([item(1)]);
+    openMock.mockResolvedValue({ meta: item(1).meta } as Opened);
+    const navigate = renderHome();
+    await userEvent.click(await screen.findByTestId(`recent-${item(1).id}`));
+    expect(openMock).toHaveBeenCalledWith(item(1).id);
+    await waitFor(() => expect(navigate.mock.calls).toEqual([["editor", item(1).id]]));
+  });
+
+  it("열다가 손상(E_FILE_BROKEN)이면 홈에 머물고 프로젝트 이름이 든 E_FILE_BROKEN", async () => {
+    listMock.mockResolvedValue([item(1)]);
+    openMock.mockRejectedValue({ code: "E_FILE_BROKEN", message: "", params: { file: "project.json" } });
+    const navigate = renderHome();
+    await userEvent.click(await screen.findByTestId(`recent-${item(1).id}`));
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_FILE_BROKEN: 프로젝트 1: 파일을 읽을 수 없습니다");
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId(`recent-${item(1).id}`)).toBeEnabled();
+  });
+
+  it("열다가 없음(null)이어도 홈에 머물고 E_FILE_BROKEN", async () => {
+    listMock.mockResolvedValue([item(2)]);
+    openMock.mockResolvedValue(null);
+    const navigate = renderHome();
+    await userEvent.click(await screen.findByTestId(`recent-${item(2).id}`));
+    expect(await screen.findByRole("alert")).toHaveTextContent("E_FILE_BROKEN: 프로젝트 2: 파일을 읽을 수 없습니다");
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
