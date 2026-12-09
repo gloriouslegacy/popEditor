@@ -45,6 +45,11 @@ export default defineConfig(
     ),
   },
   {
+    // render.md R1: 의존 features → canvas → domain. 레이아웃·이미지 주소는 인자로 받는다.
+    files: ["src/canvas/**/*.{ts,tsx}"],
+    rules: restrict(TAURI, deny("(^|/)(ipc|features|shell)(/|$)", "canvas 는 ipc·features·shell 을 import 하지 않는다(R1).")),
+  },
+  {
     files: ["src/ipc/**/*.{ts,tsx}"],
     rules: restrict(
       deny("^react(-dom)?(/|$)", "ipc 는 react 를 import 하지 않는다(D2)."),
