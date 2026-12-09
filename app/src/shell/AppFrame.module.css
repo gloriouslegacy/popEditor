@@ -4,7 +4,7 @@
     "notice notice" auto
     "side main" 1fr
     "status status" var(--statusbar-height)
-    / var(--sidebar-width) 1fr;
+    / auto 1fr;
   height: 100%;
   overflow: hidden;
 }

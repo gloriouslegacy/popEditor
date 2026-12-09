@@ -11,7 +11,6 @@ export interface Screen {
   labelKey: string;
   /** labelKey 를 format 으로 읽은 표시 문구(읽을 때마다 카탈로그 조회). */
   readonly label: string;
-  icon: string;
   /** 사이드바 위 그룹(main) 또는 아래 그룹(bottom, 등록표 끝에 둔다). */
   group: "main" | "bottom";
   component: ComponentType<{ title: string }>;
@@ -20,13 +19,13 @@ export interface Screen {
 /** 화면 등록표(명세 공통 "앱 창"). 새 화면 = feature 폴더 + 여기 1줄. 아직 없는 화면은 Placeholder. */
 export const SCREENS: readonly Screen[] = (
   [
-    { id: "home", labelKey: "L_SCREEN_HOME", icon: "⌂", group: "main", component: Placeholder },
-    { id: "projects", labelKey: "L_SCREEN_PROJECTS", icon: "▦", group: "main", component: Placeholder },
-    { id: "presets", labelKey: "L_SCREEN_PRESETS", icon: "☰", group: "main", component: PresetsScreen },
-    { id: "generate", labelKey: "L_SCREEN_GENERATE", icon: "✦", group: "main", component: Placeholder },
-    { id: "editor", labelKey: "L_SCREEN_EDITOR", icon: "✎", group: "main", component: Placeholder },
-    { id: "export", labelKey: "L_SCREEN_EXPORT", icon: "⇪", group: "main", component: Placeholder },
-    { id: "settings", labelKey: "L_SCREEN_SETTINGS", icon: "⚙︎", group: "bottom", component: Placeholder },
+    { id: "home", labelKey: "L_SCREEN_HOME", group: "main", component: Placeholder },
+    { id: "projects", labelKey: "L_SCREEN_PROJECTS", group: "main", component: Placeholder },
+    { id: "presets", labelKey: "L_SCREEN_PRESETS", group: "main", component: PresetsScreen },
+    { id: "generate", labelKey: "L_SCREEN_GENERATE", group: "main", component: Placeholder },
+    { id: "editor", labelKey: "L_SCREEN_EDITOR", group: "main", component: Placeholder },
+    { id: "export", labelKey: "L_SCREEN_EXPORT", group: "main", component: Placeholder },
+    { id: "settings", labelKey: "L_SCREEN_SETTINGS", group: "bottom", component: Placeholder },
   ] as const
 ).map((s) => ({
   ...s,

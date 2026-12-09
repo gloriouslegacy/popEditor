@@ -1,3 +1,4 @@
+/* overflow 를 주지 않는다 — 접힌 메뉴의 이름이 오른쪽 밖으로 뜬다. */
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -6,46 +7,65 @@
   box-sizing: border-box;
   height: 100%;
   padding: var(--space-2);
-  overflow-y: auto;
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
 
+.min {
+  width: var(--sidebar-width-min);
+}
+
 .item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius);
   background: none;
-  color: var(--dim);
-  font: inherit;
-  text-align: left;
+  color: var(--text);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.item:hover,
-.item[aria-current="page"] {
-  color: var(--text);
+.item:hover {
   background: var(--hover);
 }
 
 .item[aria-current="page"] {
-  box-shadow: inset 3px 0 0 var(--acc);
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
 }
 
-.item:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: -2px;
+.toggle {
+  margin-bottom: var(--space-1);
+  color: var(--dim);
 }
 
 .end {
   margin-top: auto;
 }
 
-.icon {
-  width: var(--icon-width);
-  text-align: center;
+/* 접힌 메뉴의 이름: 투명하게만 숨겨 접근성 이름은 남긴다. z-index 를 주면 설정 모달 위로 올라온다. */
+.min .name {
+  position: absolute;
+  left: calc(100% + var(--space-3));
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.min .item:hover .name,
+.min .item:focus-visible .name {
+  opacity: 1;
 }
