@@ -2,6 +2,7 @@
 // mod.rs 가 `#[cfg(windows)]` 로 고른다. 시그니처·설명은 mod.rs.
 // 비밀은 로그·오류 메시지에 넣지 않는다(오류는 OS 코드만, 로그는 대상 이름만).
 
+use super::CredStatus;
 use std::io;
 use windows_sys::Win32::Foundation::ERROR_NOT_FOUND;
 use windows_sys::Win32::Security::Credentials::{
@@ -107,6 +108,18 @@ pub(super) fn cred_delete(target: &str) -> io::Result<()> {
     }
     log::debug!(target: "platform", "credential deleted target={target:?}");
     Ok(())
+}
+
+pub(super) fn cred_status(target: &str) -> io::Result<CredStatus> {
+    Ok(match cred_read(target)? {
+        Some(_) => CredStatus::Readable,
+        None => CredStatus::Missing,
+    })
+}
+
+/// 로그인한 사용자에게 늘 열려 있어 할 일이 없다.
+pub(super) fn cred_unlock() -> io::Result<bool> {
+    Ok(true)
 }
 
 #[cfg(test)]

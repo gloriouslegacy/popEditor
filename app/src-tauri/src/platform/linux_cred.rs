@@ -2,13 +2,14 @@
 // 기본 컬렉션이 없으면 만들지 않고 실패한다(메모리뿐인 session 컬렉션·파일로 넘어가지 않음).
 // 비밀은 로그·오류 메시지에 넣지 않는다(오류는 종류와 D-Bus 오류 이름만, 로그는 대상 이름만).
 
+use super::CredStatus;
 use dbus_secret_service::{EncryptionType, Error, SecretService};
 use std::collections::HashMap;
 use std::io;
 
-/// 저장할 때 OS 잠금 해제 창을 기다리는 상한(초).
-const WRITE_PROMPT_SECS: u64 = 30;
-/// 읽기·삭제는 잠금 해제 창을 띄우지 않고 실패한다.
+/// 저장·잠금 풀기 때 OS 잠금 해제 창을 기다리는 상한(초).
+const PROMPT_SECS: u64 = 30;
+/// 읽기·삭제·상태 조회는 잠금 해제 창을 띄우지 않는다.
 const NO_PROMPT: u64 = 0;
 
 /// 항목을 찾는 속성. 바꾸면 이미 저장한 키를 찾지 못한다.
@@ -45,7 +46,7 @@ fn io_error(e: Error) -> io::Error {
 
 pub(super) fn cred_write(target: &str, secret: &str) -> io::Result<()> {
     let write = || {
-        let service = connect(WRITE_PROMPT_SECS)?;
+        let service = connect(PROMPT_SECS)?;
         let collection = service.get_default_collection()?;
         collection.ensure_unlocked()?;
         let label = format!("popEditor {target}");
@@ -92,11 +93,47 @@ pub(super) fn cred_delete(target: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// 비밀은 읽지 않는다. 잠긴 키링도 항목 검색은 된다(gnome-keyring 실측, KWallet 은 확인 전).
+pub(super) fn cred_status(target: &str) -> io::Result<CredStatus> {
+    let find = || -> Result<CredStatus, Error> {
+        let service = connect(NO_PROMPT)?;
+        let collection = service.get_default_collection()?;
+        let items = collection.search_items(attributes(target))?;
+        Ok(match items.first() {
+            None => CredStatus::Missing,
+            Some(item) if item.is_locked()? => CredStatus::Locked,
+            Some(_) => CredStatus::Readable,
+        })
+    };
+    let status = match find().map_err(io_error) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => CredStatus::Missing,
+        found => found?,
+    };
+    log::debug!(target: "platform", "credential status target={target:?} status={status:?}");
+    Ok(status)
+}
+
+pub(super) fn cred_unlock() -> io::Result<bool> {
+    let start = std::time::Instant::now();
+    let unlock = || {
+        connect(PROMPT_SECS)?
+            .get_default_collection()?
+            .ensure_unlocked()
+    };
+    let unlocked = match unlock() {
+        Ok(()) => true,
+        Err(Error::Prompt) => false,
+        Err(e) => return Err(io_error(e)),
+    };
+    log::info!(target: "platform", "credential store unlock unlocked={unlocked} elapsed_ms={}", start.elapsed().as_millis());
+    Ok(unlocked)
+}
+
 /// 실제 gnome-keyring 왕복. 개발자의 키링을 건드리지 않게, 테스트 실행 파일이 자기 자신을 임시 폴더·새 세션 버스
 /// 안에서 다시 실행하고(`isolated_role`) 키링 호출은 그 안에서만 한다.
 #[cfg(test)]
 mod tests {
-    use super::{cred_delete, cred_read, cred_write};
+    use super::{cred_delete, cred_read, cred_status, cred_unlock, cred_write, CredStatus};
     use std::io::ErrorKind::{NotFound, PermissionDenied};
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -104,6 +141,7 @@ mod tests {
 
     const ROLE: &str = "POPEDITOR_TEST_KEYRING_ROLE";
     const KEY: &str = "popeditor-test:k";
+    const OTHER: &str = "popeditor-test:other";
     const SECRET: &str = "sk-second-value";
     const UNLOCKED: &str = "printf testpw | gnome-keyring-daemon --unlock --components=secrets";
     const LOCKED: &str = "gnome-keyring-daemon --start --components=secrets";
@@ -190,6 +228,14 @@ mod tests {
         }
     }
 
+    /// 저장한 항목(KEY)의 상태가 `key` 이고 없는 항목은 늘 없음이며, 조회는 창을 기다리지 않는다.
+    fn assert_status(key: CredStatus) {
+        let start = Instant::now();
+        assert_eq!(cred_status(KEY).expect("status"), key);
+        assert_eq!(cred_status(OTHER).expect("status"), CredStatus::Missing);
+        assert!(start.elapsed() < Duration::from_secs(5), "no prompt wait");
+    }
+
     #[test]
     #[ignore = "아래 두 테스트가 격리된 세션 안에서만 실행한다(혼자 돌리면 아무것도 안 함)"]
     fn isolated_role() {
@@ -198,16 +244,29 @@ mod tests {
                 cred_write(KEY, "sk-first").expect("write");
                 assert_eq!(cred_read(KEY).expect("read").as_deref(), Some("sk-first"));
                 cred_write(KEY, SECRET).expect("overwrite");
-                assert_eq!(cred_read("popeditor-test:other").expect("read"), None);
+                assert_eq!(cred_read(OTHER).expect("read"), None);
+                assert_status(CredStatus::Readable);
             }
-            Ok("locked") => assert_all_fail(PermissionDenied),
+            Ok("locked") => {
+                assert_status(CredStatus::Locked);
+                assert!(!cred_unlock().expect("no window = refused"));
+                assert_status(CredStatus::Locked);
+                assert_all_fail(PermissionDenied);
+            }
             Ok("delete") => {
+                assert!(cred_unlock().expect("already open"));
+                assert_status(CredStatus::Readable);
                 assert_eq!(cred_read(KEY).expect("read").as_deref(), Some(SECRET));
                 cred_delete(KEY).expect("delete");
                 assert_eq!(cred_read(KEY).expect("read"), None);
+                assert_status(CredStatus::Missing);
                 cred_delete(KEY).expect("delete missing is ok");
             }
-            Ok("missing") => assert_all_fail(NotFound),
+            Ok("missing") => {
+                assert_status(CredStatus::Missing);
+                assert_eq!(cred_unlock().expect_err("no keyring").kind(), NotFound);
+                assert_all_fail(NotFound);
+            }
             _ => {}
         }
     }

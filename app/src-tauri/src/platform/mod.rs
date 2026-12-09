@@ -97,19 +97,82 @@ pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
             ));
         }
     }
+    #[cfg(test)]
+    if !cred_unlock()? {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
     cred_imp::cred_write(target, secret)
 }
 
 /// `target` 의 비밀. 없으면 `Ok(None)`.
 pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
     check_cred_target(target)?;
+    #[cfg(test)]
+    check_test_lock(target)?;
     cred_imp::cred_read(target)
 }
 
 /// `target` 을 지운다. 없어도 `Ok`.
 pub(crate) fn cred_delete(target: &str) -> std::io::Result<()> {
     check_cred_target(target)?;
+    #[cfg(test)]
+    check_test_lock(target)?;
     cred_imp::cred_delete(target)
+}
+
+/// 저장한 비밀의 상태. `Locked` 는 Linux 에서만, `Readable` 은 Linux·Windows 에서만 나온다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) enum CredStatus {
+    Missing,
+    Readable,
+    Locked,
+}
+
+/// `target` 의 상태(잠금 해제 창을 띄우지 않음). 키 저장소 자체가 없으면 `Missing`, 그 밖의 실패는 오류.
+#[allow(dead_code)] // N1b 에서 사용(ai·settings)
+pub(crate) fn cred_status(target: &str) -> std::io::Result<CredStatus> {
+    check_cred_target(target)?;
+    let status = cred_imp::cred_status(target)?;
+    #[cfg(test)]
+    if status == CredStatus::Readable && TEST_LOCK.get().is_some() {
+        return Ok(CredStatus::Locked);
+    }
+    Ok(status)
+}
+
+/// 키 저장소 잠금을 푼다(Linux 는 잠겨 있으면 잠금 해제 창을 최대 30초 기다림, 그 밖은 할 일 없이 `Ok(true)`).
+/// 열려 있으면 `Ok(true)`, 사용자가 거절하거나 시간이 지나면 `Ok(false)`, 키링 없음(NotFound) 등 그 밖의 실패는 오류.
+#[allow(dead_code)] // N1b 에서 사용(ai·settings)
+pub(crate) fn cred_unlock() -> std::io::Result<bool> {
+    #[cfg(test)]
+    match TEST_LOCK.get() {
+        Some(false) => return Ok(false),
+        _ => TEST_LOCK.set(None),
+    }
+    cred_imp::cred_unlock()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// 테스트용 잠김 흉내. None 열림, Some(창의 답) 잠김. 스레드 단위라 병렬 테스트끼리 간섭하지 않는다.
+    static TEST_LOCK: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// 테스트용(모든 OS 공통): 이 스레드에서 본 키 저장소를 잠근다. 이후 `cred_unlock`·`cred_write` 가 띄우는 창은
+/// `accept` 로 답하고, true 면 그때 풀린다. `accept` 를 true 로 다시 잠가 두면 창이 떴는지도 알 수 있다(떴으면 풀림).
+#[cfg(test)]
+pub(crate) fn cred_test_lock(accept: bool) {
+    TEST_LOCK.set(Some(accept));
+}
+
+/// 잠긴 실제 키링과 같게: 저장한 항목의 읽기·삭제는 PermissionDenied, 없는 항목은 통과.
+#[cfg(test)]
+fn check_test_lock(target: &str) -> std::io::Result<()> {
+    match cred_status(target)? {
+        CredStatus::Locked => Err(std::io::ErrorKind::PermissionDenied.into()),
+        _ => Ok(()),
+    }
 }
 
 /// 테스트용 실패 주입 대상(정확히 같은 target 만, 한 번씩). target 단위라 병렬 테스트끼리 간섭하지 않는다.
@@ -155,17 +218,49 @@ pub(crate) fn spawn_fake_cli(cmd: &mut Command) -> std::io::Result<Child> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cred_delete, cred_read, cred_write};
-    use std::io::ErrorKind::InvalidInput;
+    use super::{
+        cred_delete, cred_read, cred_status, cred_test_lock, cred_unlock, cred_write, CredStatus,
+    };
+    use std::io::ErrorKind::{InvalidInput, PermissionDenied};
 
     fn assert_rejected(target: &str) {
         let kinds = [
             cred_write(target, "sk-x").map(drop),
             cred_read(target).map(drop),
             cred_delete(target),
+            cred_status(target).map(drop),
         ]
         .map(|r| r.expect_err("rejected").kind());
-        assert_eq!(kinds, [InvalidInput; 3], "{target:?}");
+        assert_eq!(kinds, [InvalidInput; 4], "{target:?}");
+    }
+
+    #[test]
+    fn cred_test_lock_acts_like_locked_keyring() {
+        let (t, other) = ("popeditor-test:lock", "popeditor-test:lock-missing");
+        let status = |t| cred_status(t).expect("status");
+        assert_eq!(status(t), CredStatus::Missing);
+        cred_write(t, "sk-x").expect("write");
+        assert_eq!(status(t), CredStatus::Readable);
+
+        cred_test_lock(false);
+        assert_eq!(status(other), CredStatus::Missing);
+        assert_eq!(cred_read(other).expect("read missing"), None);
+        assert!(!cred_unlock().expect("unlock refused"));
+        let kinds = [
+            cred_read(t).map(drop),
+            cred_delete(t),
+            cred_write(t, "sk-y"),
+        ]
+        .map(|r| r.expect_err("locked").kind());
+        assert_eq!(kinds, [PermissionDenied; 3]);
+        assert_eq!(status(t), CredStatus::Locked);
+
+        cred_test_lock(true);
+        assert_eq!(status(t), CredStatus::Locked, "status never prompts");
+        assert!(cred_unlock().expect("unlock"));
+        assert_eq!(status(t), CredStatus::Readable);
+        assert_eq!(cred_read(t).expect("read").as_deref(), Some("sk-x"));
+        cred_delete(t).expect("delete");
     }
 
     #[test]

@@ -63,6 +63,7 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
 /// 테스트용 자격 증명 대역(프로세스 메모리 맵). `cargo test` 가 개발자의 실제 키링을 건드리지 않게 한다.
 #[cfg(test)]
 pub(super) mod cred {
+    use crate::platform::CredStatus;
     use std::collections::HashMap;
 
     static CREDS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
@@ -88,11 +89,32 @@ pub(super) mod cred {
         creds().remove(target);
         Ok(())
     }
+
+    pub(crate) fn cred_status(target: &str) -> std::io::Result<CredStatus> {
+        Ok(match creds().contains_key(target) {
+            true => CredStatus::Readable,
+            false => CredStatus::Missing,
+        })
+    }
+
+    pub(crate) fn cred_unlock() -> std::io::Result<bool> {
+        Ok(true)
+    }
 }
 
-/// Linux 밖(Mac 등)은 키 저장소가 없다: 저장한 척하지 않고 모두 Unsupported.
+/// Linux 밖(Mac 등)은 키 저장소가 없다: 저장한 척하지 않고 저장·읽기·삭제는 Unsupported, 상태는 항상 없음.
 #[cfg(not(any(test, target_os = "linux")))]
 pub(super) mod cred {
+    use crate::platform::CredStatus;
+
+    pub(crate) fn cred_status(_target: &str) -> std::io::Result<CredStatus> {
+        Ok(CredStatus::Missing)
+    }
+
+    pub(crate) fn cred_unlock() -> std::io::Result<bool> {
+        Ok(true)
+    }
+
     pub(crate) fn cred_write(_target: &str, _secret: &str) -> std::io::Result<()> {
         Err(std::io::ErrorKind::Unsupported.into())
     }
