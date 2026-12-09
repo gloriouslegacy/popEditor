@@ -26,6 +26,9 @@ export type ListItem = { id: string; meta: ProjectMeta | null };
 /** 목록: 수정 시각 최신 순, 손상은 맨 뒤. project.json 만 읽는다(시안 없음). */
 export const list = (): Promise<ListItem[]> => call<ListItem[]>("projects_list");
 
+/** 열기(메타·시안). 없는 id 는 null, 손상은 E_FILE_BROKEN. */
+export const open = (id: string): Promise<Opened | null> => call<Opened | null>("projects_open", { id });
+
 /** 삭제(확인창 뒤). 그 프로젝트 폴더만 지운다. 없는 id 도 성공. */
 export const remove = (id: string): Promise<null> => call<null>("projects_delete", { id });
 

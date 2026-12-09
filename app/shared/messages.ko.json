@@ -258,5 +258,17 @@
   "L_PROJECT_NAME_HINT": "1~{max}자",
   "L_PROJECT_DELETE_TITLE": "프로젝트 삭제",
   "I_PROJECT_DELETE": "프로젝트를 삭제합니다.",
-  "I_PROJECT_DELETE_KEEP": "내보낸 파일은 지우지 않습니다."
+  "I_PROJECT_DELETE_KEEP": "내보낸 파일은 지우지 않습니다.",
+  "L_EDITOR_PRESET": "{name}, {w}×{h}",
+  "I_EDITOR_LOADING": "프로젝트를 여는 중입니다.",
+  "I_EDITOR_OPEN_FAILED": "프로젝트를 열지 못했습니다. 프로젝트 목록에서 다시 열어 주세요.",
+  "L_EDITOR_THIS_PROJECT": "이 프로젝트",
+  "L_EDITOR_REAPPLY": "최신 프리셋 다시 적용",
+  "I_EDITOR_REAPPLY_CONFIRM": "프리셋 '{name}'의 최신 값을 이 프로젝트에 적용합니다.",
+  "L_APPLY": "적용",
+  "I_EDITOR_PRESET_GONE": "원래 프리셋이 삭제되어 다시 적용할 수 없습니다.",
+  "I_EDITOR_REAPPLIED": "최신 프리셋 값을 적용했습니다.",
+  "L_EDITOR_SAVE_TEMPLATE": "내 템플릿으로 저장",
+  "L_TEMPLATE_NAME": "템플릿 이름",
+  "I_EDITOR_TEMPLATE_SAVED": "'{name}' 템플릿을 저장했습니다."
 }
