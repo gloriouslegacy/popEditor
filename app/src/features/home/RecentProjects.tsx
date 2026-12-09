@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { log, projects, toAppError, type AppError, type ListItem } from "../../ipc";
 import type { ProjectMeta } from "../../domain";
 import { format, formatError } from "../../ui/messages";
@@ -42,6 +42,14 @@ export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
   const { items, error, reload } = useRecent();
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
+  // 여는 중에 다른 화면으로 가면 늦은 응답으로 navigate·setState 하지 않는다.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const open = ({ id, meta }: Recent) => {
     setOpening(true);
     setOpenError(null);
@@ -49,12 +57,14 @@ export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
     projects
       .open(id)
       .then((opened) => {
+        if (!mounted.current) return;
         if (opened) return navigate("editor", id);
         setOpenError(broken);
         setOpening(false);
       })
       .catch((e: unknown) => {
         const err = toError(e);
+        if (!mounted.current) return;
         setOpenError(err.code === "E_FILE_BROKEN" ? broken : formatError(err));
         setOpening(false);
       });

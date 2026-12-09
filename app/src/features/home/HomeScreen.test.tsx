@@ -91,6 +91,19 @@ describe("T10.7 홈 최근 프로젝트", () => {
     await waitFor(() => expect(navigate.mock.calls).toEqual([["editor", item(1).id]]));
   });
 
+  it("여는 중에 다른 화면으로 가면(언마운트) 늦은 응답으로 편집 화면에 가지 않는다", async () => {
+    listMock.mockResolvedValue([item(1)]);
+    let resolve!: (v: Opened) => void;
+    openMock.mockReturnValue(new Promise<Opened>((r) => (resolve = r)));
+    const navigate = vi.fn();
+    const { unmount } = render(<HomeScreen title="홈" navigate={navigate} />);
+    await userEvent.click(await screen.findByTestId(`recent-${item(1).id}`));
+    unmount();
+    resolve({ meta: item(1).meta } as Opened);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("열다가 손상(E_FILE_BROKEN)이면 홈에 머물고 프로젝트 이름이 든 E_FILE_BROKEN", async () => {
     listMock.mockResolvedValue([item(1)]);
     openMock.mockRejectedValue({ code: "E_FILE_BROKEN", message: "", params: { file: "project.json" } });
