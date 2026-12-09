@@ -2,272 +2,379 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>popEditor 목업 — 홈</title>
+<title>popEditor - 홈</title>
 <!--
-  버리는 GUI 목업(요구사항 1단계 승인용). 제품 코드 아님.
-  화면: 홈 + S12 AI 제공자 설정 모달(3종). 상태·우선순위는 localStorage 'pe_ai' = { order, inst, login, plan, auth, key } 에 저장해 다른 화면 배지와 공유한다.
-  login 값: ok 됨 · exp 만료 · no 안 됨 · err 확인 실패. plan 값: 무료 · 유료 · 알 수 없음. auth: acct 계정 로그인 · key API 키. key: 끝 4자리만(전체 키는 두지 않음).
-  배지 점: 초록 사용 가능 · 노랑 로그인됨+무료 계정 · 빨강 만료/확인 실패/키 없음 · 회색 미설치/로그인 안 됨. 모두 가짜 데이터(C10 실측 전).
+  버리는 GUI 목업. 홈 화면 + AI 제공자 설정 창(#settings). 모두 가짜 데이터.
+  AI 상태는 localStorage 'pe_ai' = { order, inst, login, plan, auth, key, lock } 에 저장해 모든 화면의 상태줄과 공유한다.
+  login: ok 됨 · exp 만료 · no 안 됨 · err 확인 실패. plan: 무료 · 유료 · 알 수 없음. auth: acct 계정 로그인 · key API 키. key: 끝 4자리만(전체 키는 두지 않음).
+  lock: 암호 저장소가 잠겨 읽을 수 없는 키의 끝 4자리. 잠긴 동안 key 를 비워 두어 껍데기의 aiReady 가 그대로 '사용 불가'로 본다.
 -->
 <style>
-  :root { --bg:#14161b; --panel:#1d2027; --line:#2c303a; --text:#e6e8ee; --dim:#9aa1b1; --acc:#4f8cff; --ok:#38c172; --warn:#f0b429; --bad:#ef5350; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  .badge { font-size:12px; padding:4px 10px !important; border:1px solid var(--line); cursor:pointer; color:var(--text) !important; }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:4px; }
-  main { max-width:1280px; margin:0 auto; padding:28px 20px; }
-  .btn { background:#2a2f3a; color:var(--text); border:1px solid var(--line); padding:7px 14px; border-radius:6px; cursor:pointer; font:inherit; }
-  .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
-  .btn:disabled { opacity:.45; cursor:not-allowed; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
-  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#2a2f3a; color:var(--dim); }
-  input, select, textarea { background:#111318; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 9px; font:inherit; }
-
-  h1 { margin:0 0 6px; font-size:26px; }
-  .lead { color:var(--dim); margin:0 0 28px; }
-  .flow { display:flex; align-items:stretch; gap:10px; margin-bottom:32px; }
-  .flow .step { flex:1; text-decoration:none; color:var(--text); }
-  .flow .step:hover { border-color:var(--acc); }
-  .flow .step b { display:block; font-size:16px; margin:6px 0 4px; }
-  .flow .step p { margin:0; color:var(--dim); font-size:13px; }
-  .flow .arrow { align-self:center; color:var(--dim); font-size:20px; }
-  table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); }
-  th { color:var(--dim); font-weight:500; font-size:12px; }
-  td a { color:var(--acc); }
-  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; }
-  .modal-bg.show { display:flex; }
-  .modal { width:920px; max-height:92vh; overflow-y:auto; }
-  .modal h2 { margin:0 0 4px; font-size:18px; }
-  .modal td { vertical-align:top; font-size:13px; }
-  .modal td small { color:var(--dim); display:block; }
-  .modal .btn.sm { padding:2px 8px; font-size:12px; }
-  .guide { display:none; margin-top:6px; background:#111318; border-radius:6px; padding:6px 8px; font:12px/1.5 ui-monospace,monospace; color:var(--dim); }
-  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; }
-  .hint { color:var(--dim); font-size:12px; margin-top:6px; }
-  /* F1 데모: 업데이트 알림줄 · 상태줄 실패 문구 · E_DATA_DIR 메시지 상자(OS 기본 대화상자 흉내) · 데모 상태 선택 */
-  #updateBar { grid-area:notice; padding:6px 14px; background:#1a2a44; border-bottom:1px solid #2b4a7a; font-size:13px; }
-  #updateBar .btn { padding:2px 10px; font-size:12px; margin-left:6px; }
-  #updateFail { color:var(--warn); }
-  .msgbox { width:460px; background:#fff; color:#1b1b1b; border:1px solid #8a8a8a; box-shadow:0 10px 30px rgba(0,0,0,.5); font:12px/1.5 "Segoe UI",system-ui,sans-serif; }
-  .msgbox .tb { display:flex; justify-content:space-between; align-items:center; padding-left:12px; }
-  .msgbox .tb span { width:46px; height:30px; display:flex; align-items:center; justify-content:center; }
-  .msgbox .body { display:flex; gap:14px; align-items:center; padding:12px 20px 24px; }
-  .msgbox .ico { flex:none; width:32px; height:32px; border-radius:50%; background:#c42b1c; color:#fff; display:flex; align-items:center; justify-content:center; font-size:16px; }
-  .msgbox .foot { padding:12px; background:#f0f0f0; border-top:1px solid #dfdfdf; text-align:right; }
-  .msgbox button { min-width:88px; padding:4px 12px; border:1px solid #005fb8; border-radius:4px; background:#005fb8; color:#fff; font:inherit; cursor:pointer; }
-  #demoBox { position:fixed; right:12px; top:8px; z-index:5; padding:6px 8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; font-size:12px; color:var(--dim); }
-  #demoBox select { padding:2px 4px; font-size:12px; }
   /* shell:start */
-  /* 앱 창 껍데기(모든 화면 같은 블록): 회색 바탕 가운데 창 · Windows 11 기본 제목줄 흉내 · 왼쪽 사이드바 · 아래 상태줄 */
-  body { height:100vh; display:flex; align-items:center; justify-content:center; background:#5f636b; }
-  #winFrame { width:min(1280px, 100vw); height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--bg); border:1px solid #3a3a3a; box-shadow:0 8px 32px rgba(0,0,0,.45);
-    grid-template:"title title" 32px "notice notice" auto "side main" 1fr "status status" 28px / 184px 1fr; }
-  #winFrame > main { grid-area:main; min-width:0; min-height:0; max-width:none; margin:0; overflow:auto; }
-  .titlebar { grid-area:title; display:flex; align-items:center; background:#202020; color:#fff; font:12px "Segoe UI",system-ui,sans-serif; user-select:none; }
-  .titlebar svg.app { margin:0 10px 0 12px; }
+  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·왼쪽 메뉴·상태줄). 값은 docs/design/ui.md */
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; accent-color:var(--acc); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  a { color:var(--acc-text); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.pri:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--acc-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:40px; padding:3px; cursor:pointer; }
+  input:is([type=checkbox], [type=radio]) { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; }
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
+
+  #winFrame { --side:160px; width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title title" 32px "notice notice" auto "side main" minmax(0,1fr) "status status" 29px / var(--side) minmax(0,1fr); }
+  #winFrame.min { --side:56px; }
+  #winFrame > main { grid-area:main; min-width:0; min-height:0; overflow:auto; }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
   #winTitle { flex:1; }
   .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
-  .titlebar .cap:hover { background:#2d2d2d; }
+  .titlebar .cap:hover { background:var(--raise); }
   .titlebar .cap.x:hover { background:#c42b1c; }
-  #sidebar { grid-area:side; display:flex; flex-direction:column; gap:2px; padding:8px; overflow-y:auto; background:var(--panel); border-right:1px solid var(--line); }
-  #sidebar a { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; color:var(--dim); text-decoration:none; }
-  #sidebar a:hover, #sidebar a.on { color:var(--text); background:#272b34; }
-  #sidebar a.on { box-shadow:inset 3px 0 0 var(--acc); }
-  #sidebar .ic { width:18px; text-align:center; }
-  #sidebar .end { margin-top:auto; }
-  #statusBar { grid-area:status; display:flex; align-items:center; gap:12px; padding:0 10px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); }
-  #statusLeft { flex:1; display:flex; gap:12px; }
-  #statusBar .badge { padding:1px 8px !important; border-radius:4px; text-decoration:none; }
+  #sidebar { grid-area:side; position:relative; z-index:1; display:flex; flex-direction:column; gap:4px; padding:8px; border-right:1px solid var(--line); }
+  #sidebar :is(a, button) { position:relative; display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border:0; border-radius:4px; background:none; color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  #sidebar :is(a, button):hover { background:var(--raise); }
+  #sidebar a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #sidebar #menuToggle { margin-bottom:4px; color:var(--dim); }
+  #navSettings { margin-top:auto; }
+  /* 접힌 메뉴: 이름은 마우스 올림·키보드 포커스 때 오른쪽에 뜬다. 투명하게만 숨겨 접근성 이름은 남는다 */
+  .min #sidebar .nm { position:absolute; left:calc(100% + 12px); padding:4px 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); color:var(--text); font-size:12px; line-height:16px; font-weight:400; opacity:0; pointer-events:none; }
+  .min #sidebar :is(:hover, :focus-visible) > .nm { opacity:1; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusLeft { flex:1; min-width:0; display:flex; gap:16px; overflow:hidden; }
+  #connBadge { display:flex; align-items:center; gap:16px; height:28px; color:inherit; text-decoration:none; }
+  #connBadge:hover { color:var(--text); }
+  #connBadge:focus-visible { outline-offset:-2px; }
   /* shell:end */
+
+  #updateBar { grid-area:notice; display:flex; align-items:center; gap:8px; padding:8px 16px; border-bottom:1px solid var(--line); background:var(--raise); }
+  #updateBar span { margin-right:8px; font-weight:600; }
+  #updateBar .btn { background:var(--panel); }
+  #updateFail { color:var(--warn); }
+
+  main { padding:24px; word-break:keep-all; }
+  .head { display:flex; align-items:center; justify-content:space-between; }
+  section { margin-top:24px; }
+  #flow { display:flex; gap:4px; margin:8px 0 0; padding:0 0 24px; border-bottom:1px solid var(--line); list-style:none; }
+  #flow li { flex:1; display:flex; align-items:center; gap:4px; }
+  #flow li:first-child { margin-left:-8px; }
+  #flow li > svg { color:var(--field); }
+  #flow a { flex:1; display:grid; grid-template-columns:16px 1fr; align-content:start; align-items:center; gap:4px 8px; height:100%; padding:8px; border-radius:4px; color:var(--text); text-decoration:none; }
+  #flow a:hover { background:var(--raise); }
+  #flow b { font-weight:600; }
+  #flow p { grid-column:2; color:var(--dim); }
+  #recent { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:8px; }
+  #recent a { overflow:hidden; border:1px solid var(--line); border-radius:4px; color:var(--text); text-decoration:none; }
+  #recent a:hover { border-color:var(--field); background:var(--raise); }
+  #recent .thumb { display:flex; align-items:center; justify-content:center; height:216px; background:var(--bg); }
+  #recent .art { position:relative; }
+  #recent i { position:absolute; }
+  #recent .info { display:grid; gap:4px; padding:12px; }
+  #recent .info > * { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #recent b { font-weight:600; }
+
+  #settings { width:960px; max-width:calc(100vw - 32px); max-height:calc(100vh - 32px); padding:0; word-break:keep-all; }
+  #settings > div { display:grid; gap:16px; padding:24px; }
+  #settings table { width:100%; border-collapse:collapse; }
+  #settings th { padding:0 8px 8px; font-size:12px; line-height:16px; font-weight:400; color:var(--dim); text-align:left; white-space:nowrap; }
+  #settings td { height:64px; padding:8px; border-top:1px solid var(--line); white-space:nowrap; }
+  #settings tr > :first-child { padding-left:0; }
+  #settings tr > :last-child { padding-right:0; }
+  #settings tbody tr:last-child td { border-bottom:1px solid var(--line); }
+  #settings td.more { height:auto; padding:0 0 16px; border-top:0; white-space:normal; }
+  #settings td b { display:block; font-weight:600; }
+  #settings .cell { display:flex; align-items:center; gap:8px; }
+  #settings .cell > span { flex:1; }
+  #settings .ord span { flex:none; width:12px; font-variant-numeric:tabular-nums; }
+  #settings .ord .btn { width:32px; padding:0; }
+  .more > * { display:grid; gap:4px; padding:12px; border-radius:4px; background:var(--bg); }
+  .more > * + * { margin-top:8px; }
+  .more .cell input { width:360px; }
+
+  #dataDirDlg { width:480px; padding:0; }
+  #dataDirDlg .titlebar { height:32px; padding-left:12px; }
+  #dataDirDlg .body { display:flex; align-items:center; gap:16px; padding:24px; overflow-wrap:anywhere; }
+  #dataDirDlg .body svg { width:32px; height:32px; color:var(--bad); stroke-width:1; }
+  #dataDirDlg .row { padding:0 24px 24px; }
+
+  /* 목업 조작 단추: 앱 창 바깥 여백(위 48px 또는 옆 220px)이 있을 때만 보인다 */
+  #demoBox { display:none; position:fixed; top:8px; right:8px; width:204px; align-items:center; gap:8px; white-space:nowrap; }
+  #demoBox label { color:var(--text); }
+  @media (min-width:1720px), (min-height:896px) { #demoBox { display:flex; } }
 </style>
 </head>
 <body>
 <!-- shell:start -->
-<!-- 앱 창 껍데기 위(모든 화면 같은 블록). 제목줄 이름·현재 화면 강조는 아래 껍데기 스크립트가 파일 이름으로 정한다. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<svg hidden>
+  <symbol id="i-side" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+</svg>
 <div id="winFrame">
   <div class="titlebar">
-    <svg class="app" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#4f8cff"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.6"/></svg>
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
     <span id="winTitle">popEditor</span>
     <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
     <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
     <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
   </div>
-  <nav id="sidebar">
-    <a href="index.html"><span class="ic">⌂</span><span class="nm">홈</span></a>
-    <a href="projects.html"><span class="ic">▦</span><span class="nm">프로젝트</span></a>
-    <a href="presets.html"><span class="ic">☰</span><span class="nm">프리셋</span></a>
-    <a href="generate.html"><span class="ic">✦</span><span class="nm">시안 생성</span></a>
-    <a href="editor.html"><span class="ic">✎</span><span class="nm">편집</span></a>
-    <a href="export.html"><span class="ic">⇪</span><span class="nm">출력</span></a>
-    <a href="index.html#settings" id="navSettings" class="end"><span class="ic">⚙&#xFE0E;</span><span class="nm">설정</span></a>
+  <nav id="sidebar" aria-label="화면 이동">
+    <button type="button" id="menuToggle"><svg class="ic"><use href="#i-side"/></svg><span class="nm"></span></button>
+    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg><span class="nm">홈</span></a>
+    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg><span class="nm">프로젝트</span></a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><span class="nm">프리셋</span></a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><span class="nm">시안 생성</span></a>
+    <a href="editor.html"><svg class="ic"><use href="#i-pen"/></svg><span class="nm">편집</span></a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg><span class="nm">출력</span></a>
+    <a href="index.html#settings" id="navSettings"><svg class="ic"><use href="#i-gear"/></svg><span class="nm">설정</span></a>
   </nav>
+  <script>
+    { // 현재 화면 강조와 제목은 파일 이름으로, 메뉴 접힘은 localStorage 'pe_menu'(open·min)로 정한다. 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
+      const page = location.pathname.split('/').pop() || 'index.html';
+      const cur = document.querySelector(`#sidebar a[href="${page}"]`) || document.querySelector('#sidebar a');
+      cur.setAttribute('aria-current', 'page');
+      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.querySelector('.nm').textContent;
+      const btn = document.getElementById('menuToggle');
+      const setMenu = open => {
+        document.getElementById('winFrame').classList.toggle('min', !open);
+        btn.setAttribute('aria-expanded', open);
+        btn.querySelector('.nm').textContent = open ? '메뉴 접기' : '메뉴 펼치기';
+      };
+      setMenu(localStorage.getItem('pe_menu') !== 'min');
+      btn.onclick = () => {
+        const open = btn.getAttribute('aria-expanded') === 'false';
+        localStorage.setItem('pe_menu', open ? 'open' : 'min');
+        setMenu(open);
+      };
+    }
+  </script>
 <!-- shell:end -->
 
-<!-- F1 업데이트 알림줄(제목줄 아래, 데모 상태 "업데이트 있음"일 때) -->
-<div id="updateBar" hidden>새 버전 0.2.0 — <button class="btn pri" id="updateNow">지금 재시작</button><button class="btn" id="updateLater">나중에</button></div>
-
+<svg hidden>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="m3.5 10 4.5-4.5 4.5 4.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><path d="M3.25 7.25h9.5v6.5h-9.5zM5.25 7V5a2.75 2.75 0 0 1 5.5 0v2"/></symbol>
+  <symbol id="i-error" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="m5.75 5.75 4.5 4.5M10.25 5.75l-4.5 4.5"/></symbol>
+</svg>
+<div id="updateBar" hidden><span>새 버전 0.2.0</span><button class="btn" id="updateNow">지금 재시작</button><button class="btn" id="updateLater">나중에</button></div>
 <main>
-  <h1>popEditor</h1>
-  <p class="lead">DID 화면·광고 시안을 프롬프트로 AI(Claude·ChatGPT/Codex·Gemini/Antigravity)에게 만들게 하고, 대화와 편집기로 고쳐 PNG·JPG·PDF·.ai 로 내보내는 1인용 로컬 도구. <span class="tag">1단계 목업 · 가짜 데이터</span></p>
-
-  <h3>작업 흐름</h3>
-  <div class="flow">
-    <a class="card step" href="presets.html"><span class="tag">S1</span><b>프리셋 고르기</b><p>해상도·출력·브랜드 킷·여백 규칙을 한 번 저장해 두고 고른다.</p></a>
-    <span class="arrow">→</span>
-    <a class="card step" href="generate.html"><span class="tag">S2 · S6</span><b>시안 생성</b><p>프롬프트·이미지 첨부 → 템플릿 자동 선택 → 3안 비교 후 하나 선택.</p></a>
-    <span class="arrow">→</span>
-    <a class="card step" href="editor.html"><span class="tag">S3 · S4</span><b>편집</b><p>AI 대화로 고치거나 캔버스에서 텍스트·위치·색을 직접 편집.</p></a>
-    <span class="arrow">→</span>
-    <a class="card step" href="export.html"><span class="tag">S5</span><b>출력</b><p>PNG·JPG·PDF·PDF 호환 .ai 로 내보내기 (화면용 sRGB).</p></a>
-  </div>
-
-  <h3>화면 목록</h3>
-  <div class="card">
-    <table>
-      <tr><th>화면</th><th>시나리오</th><th>내용</th></tr>
-      <tr><td><a href="index.html">홈</a></td><td>S12</td><td>흐름 안내 · 상태줄 AI 배지 클릭 → AI 제공자 3종 설치·로그인·계정 상태, 우선순위, 인증 방식(계정 로그인/API 키)</td></tr>
-      <tr><td><a href="projects.html">프로젝트</a></td><td>S2</td><td>시안 프로젝트 목록 · 열기·이름 변경·삭제 · 새 시안 만들기 · 열 수 없는 프로젝트 예시</td></tr>
-      <tr><td><a href="presets.html">프리셋</a></td><td>S1</td><td>해상도·방향 / 출력 / 브랜드 킷 / 안전 여백·배치 규칙 저장·복제·삭제</td></tr>
-      <tr><td><a href="generate.html">시안 생성</a></td><td>S2 · S6 · S13</td><td>프롬프트·첨부·템플릿 갤러리·시안 수 → 진행 단계 → 3안 비교 · 실패 안내 예시</td></tr>
-      <tr><td><a href="editor.html">편집</a></td><td>S3 · S4(기본) · S6</td><td>캔버스 선택·드래그, 속성 패널, AI 대화 수정, 내 템플릿으로 저장</td></tr>
-      <tr><td><a href="export.html">출력</a></td><td>S5</td><td>형식 선택, 프리셋 해상도·DPI·파일명 확인, 내보내기</td></tr>
-    </table>
-  </div>
-  <p class="hint">AI 는 픽셀 이미지를 만들지 않는다 — 사진·로고는 업로드, AI 는 레이아웃·문구·도형·배경(벡터) 담당 (C3).</p>
+  <!-- 이 화면 상태줄 문구: data-status 라서 껍데기 스크립트가 상태줄 왼쪽으로 옮긴다 -->
+  <span id="updateFail" data-status hidden>업데이트를 확인하지 못했습니다</span>
+  <div class="head"><h1>홈</h1><a class="btn pri" href="generate.html">새 시안 만들기</a></div>
+  <section>
+    <h2>작업 흐름</h2>
+    <ol id="flow">
+      <li><a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><b>프리셋 고르기</b><p>화면 크기와 브랜드 규칙을 고릅니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><b>시안 생성</b><p>요청을 적고 AI가 만든 시안을 비교합니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="editor.html"><svg class="ic"><use href="#i-pen"/></svg><b>편집</b><p>AI 대화나 직접 편집으로 고칩니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="export.html"><svg class="ic"><use href="#i-out"/></svg><b>출력</b><p>PNG, JPG, PDF, .ai 파일로 내보냅니다.</p></a></li>
+    </ol>
+  </section>
+  <section>
+    <div class="head"><h2>최근 프로젝트</h2><a href="projects.html">모든 프로젝트 보기</a></div>
+    <div id="recent"></div>
+  </section>
 </main>
-<!-- F1 업데이트 확인 실패 문구: data-status 라서 껍데기 스크립트가 상태줄 왼쪽으로 옮긴다 -->
-<span id="updateFail" data-status hidden>업데이트를 확인하지 못했습니다</span>
 
 <!-- shell:start -->
-<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 저장 상태, 오른쪽 AI 배지·버전) + 껍데기 스크립트 -->
+<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 화면별 문구, 오른쪽 AI 상태·버전) + 껍데기 스크립트 -->
   <footer id="statusBar">
-    <span id="statusLeft"><span>저장됨 14:02</span></span>
-    <a id="connBadge" class="badge" href="index.html#settings">AI</a>
+    <span id="statusLeft"></span>
+    <a id="connBadge" href="index.html#settings" title="AI 설정 열기"></a>
     <span>v0.1.0</span>
   </footer>
 </div>
 <script>
-  { // 현재 화면을 사이드바에서 강조하고 제목줄에 이름을 쓴다. data-status 요소는 상태줄 왼쪽으로 옮긴다
-    const page = location.pathname.split('/').pop() || 'index.html';
-    const cur = document.querySelector(`#sidebar a[href="${page}"]`) || document.querySelector('#sidebar a');
-    cur.classList.add('on');
-    document.getElementById('winTitle').textContent = 'popEditor — ' + cur.querySelector('.nm').textContent;
-    document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
-  }
-</script>
-<!-- shell:end -->
+  document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
 
-<!-- F1 E_DATA_DIR: Windows 기본 메시지 상자 흉내(실제 앱은 OS 대화상자 후 종료) -->
-<div class="modal-bg" id="dataDirDlg">
-  <div class="msgbox">
-    <div class="tb">popEditor<span>✕</span></div>
-    <div class="body"><span class="ico">✕</span><span>E_DATA_DIR: C:\Users\me\AppData\Roaming\popEditor를 만들 수 없습니다</span></div>
-    <div class="foot"><button id="dataDirOk">확인</button></div>
-  </div>
-</div>
-
-<!-- 데모 상태 선택(목업 전용, 실제 앱에는 없음) -->
-<label id="demoBox">데모 상태 <select id="demoState">
-  <option value="ok">정상</option><option value="upd">업데이트 있음</option><option value="fail">업데이트 확인 실패</option><option value="dir">데이터 폴더 실패</option>
-</select></label>
-
-<!-- S12 AI 제공자 설정 모달 -->
-<div class="modal-bg" id="settings">
-  <div class="card modal">
-    <h2>AI 제공자 설정</h2>
-    <p class="hint">앱이 이 PC 에 설치된 AI CLI 를 실행한다. 인증은 제공자별 CLI 계정 로그인이 기본이고 무료·유료 계정 모두 쓸 수 있다 — 앱은 요금제를 막지 않음(무료 계정 한도는 제공자 정책).</p>
-    <table>
-      <thead><tr><th>우선순위</th><th>제공자</th><th>설치</th><th>로그인</th><th>계정</th><th>이미지 입력</th><th>인증</th></tr></thead>
-      <tbody id="provRows"></tbody>
-    </table>
-    <p class="hint">요청마다 제공자를 고를 수 있다.<br>미지정(자동)이면 위 우선순위에서 설치·로그인된 첫 제공자를 쓴다.<br>실패해도 다른 제공자로 자동 전환하지 않는다("다른 제공자로 재시도"는 사용자가 누름).</p>
-    <div class="row">
-      <span class="hint" style="margin-right:auto">상태는 가짜 데이터 · "다시 확인" 을 누르면 다른 예시 상태로 바뀜</span>
-      <button class="btn" id="recheck">다시 확인</button>
-      <button class="btn pri" id="close">닫기</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  // 공통 AI 배지(모든 화면 같은 코드). localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
+  // AI 상태. 아래 이름은 화면 스크립트에서도 쓴다. localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
   const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
   const AI_LOGIN = { ok:'됨', exp:'만료', no:'안 됨', err:'확인 실패' };
   const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
     plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
   const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
-  const aiDot = (s, id) => !s.inst[id] ? ['#6b7280', '미설치'] : s.auth[id] === 'key' ? (s.key[id] ? ['#38c172', 'API 키'] : ['#ef5350', 'API 키 없음'])
-    : s.login[id] === 'ok' ? [s.plan[id] === '무료' ? '#f0b429' : '#38c172', `로그인됨 · ${s.plan[id]} 계정`]
-    : [s.login[id] === 'no' ? '#6b7280' : '#ef5350', `로그인 ${AI_LOGIN[s.login[id]]}`];
+  const aiDot = (s, id) => !s.inst[id] ? ['var(--field)', '미설치'] : aiReady(s, id) ? ['var(--ok)', '사용 가능'] : s.auth[id] === 'key' ? ['var(--bad)', s.lock?.[id] ? 'API 키 잠김' : 'API 키 없음']
+    : [s.login[id] === 'no' ? 'var(--field)' : 'var(--bad)', `로그인 ${AI_LOGIN[s.login[id]]}`];
   const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
   function paintBadge() {
     const s = aiLoad(), d = aiDefault(s);
-    document.getElementById('connBadge').innerHTML = `AI: ${d ? AI_NAME[d] : '없음'}` +
-      Object.keys(AI_NAME).map(id => `<i class="dot" style="background:${aiDot(s, id)[0]}" title="${AI_NAME[id]}: ${aiDot(s, id)[1]}"></i>`).join('');
+    document.getElementById('connBadge').innerHTML = `<span>AI: ${d ? AI_NAME[d] : '없음'}</span>` +
+      Object.keys(AI_NAME).map(id => `<span><i class="dot" style="background:${aiDot(s, id)[0]}"></i>${AI_NAME[id]} ${aiDot(s, id)[1]}</span>`).join('');
   }
   paintBadge();
+</script>
+<!-- shell:end -->
 
-  const AI_CMD = { claude:'claude', codex:'codex', agy:'agy' };
-  const AI_IMG = { claude:true, codex:true, agy:false }; // 가짜 기능 표(C2) — 실제 지원 여부는 C10 실측 전
-  const AI_GUIDE = { claude:'claude    # 실행 후 /login 으로 계정 로그인', codex:'codex login', agy:'agy    # 실행 후 안내대로 Google 계정 로그인 (명령 실측 전)' };
-  // "다시 확인" 때 돌아가며 보여줄 가짜 상태 예시. 세 번째는 사용 가능한 제공자가 없어 배지가 "AI: 없음"(API 키 인증을 고르지 않았을 때)
+<dialog id="settings" aria-labelledby="setTitle"><div>
+  <h2 id="setTitle">AI 제공자 설정</h2>
+  <table>
+    <thead><tr><th>우선순위</th><th>제공자</th><th>설치</th><th>로그인</th><th>계정</th><th>이미지 입력</th><th>인증 방식</th><th>API 키</th></tr></thead>
+    <tbody id="provRows"></tbody>
+  </table>
+  <p>키는 이 컴퓨터의 암호 저장소에 저장됩니다.<br>요청마다 제공자를 고를 수 있습니다.<br>미지정(자동)이면 위 우선순위에서 사용 가능한 첫 제공자를 씁니다.<br>실패해도 다른 제공자로 자동 전환하지 않습니다("다른 제공자로 재시도"는 직접 누릅니다).</p>
+  <div class="row"><button class="btn" id="recheck">다시 확인</button><button class="btn" id="close">닫기</button></div>
+</div></dialog>
+
+<!-- 데이터 폴더 실패: OS 기본 메시지 상자 흉내(실제 앱은 확인 뒤 종료) -->
+<dialog id="dataDirDlg" aria-label="popEditor">
+  <div class="titlebar">popEditor</div>
+  <div class="body"><svg class="ic"><use href="#i-error"/></svg><span>E_DATA_DIR: C:\Users\me\AppData\Roaming\popEditor를 만들 수 없습니다</span></div>
+  <div class="row"><button class="btn pri" id="dataDirOk">확인</button></div>
+</dialog>
+
+<!-- 목업 조작 단추(실제 앱에는 없음) -->
+<div id="demoBox"><label for="demoState">데모 상태</label><select id="demoState" autocomplete="off">
+  <option value="ok">정상</option><option value="upd">업데이트 있음</option><option value="fail">업데이트 확인 실패</option><option value="dir">데이터 폴더 실패</option><option value="lock">키 잠김</option>
+</select></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  // 최근 프로젝트: 프로젝트 화면 가짜 데이터의 앞 3개와 같은 값. w·h 는 프리셋 해상도(썸네일 비율)
+  $('recent').innerHTML = [
+    { name:'가을 정기세일 본관 1F', preset:'본관 1F 세로 DID', at:'2026-12-04 09:42', w:1080, h:1920, bg:'#7a1020', acc:'#f5c542' },
+    { name:'겨울 신상품 에스컬레이터', preset:'에스컬레이터 가로', at:'2026-12-03 17:15', w:1920, h:1080, bg:'#1d3557', acc:'#e9f1f7' },
+    { name:'아트리움 크리스마스', preset:'아트리움 비디오월 2×2', at:'2026-12-02 11:08', w:3840, h:2160, bg:'#14532d', acc:'#ef4444' },
+  ].map(p => {
+    const k = 184 / Math.max(p.w, p.h);
+    return `<a href="editor.html"><div class="thumb"><div class="art" style="width:${p.w * k}px;height:${p.h * k}px;background:${p.bg}">` +
+      `<i style="left:12%;top:12%;width:60%;height:9%;background:#fff"></i><i style="right:10%;top:38%;height:34%;aspect-ratio:1;border-radius:50%;background:${p.acc}"></i>` +
+      `<i style="left:12%;bottom:10%;width:76%;height:7%;background:${p.acc}"></i></div></div>` +
+      `<div class="info"><b title="${p.name}">${p.name}</b><small>${p.preset}</small><small>${p.at} 수정</small></div></a>`;
+  }).join('');
+
+  // AI 설정 창
+  const AI_IMG = { claude:true, codex:true, agy:false }; // 가짜 기능 표
+  const AI_KEY = { claude:true, codex:true, agy:false }; // agy 는 API 키 방식을 쓸 수 없다(명세)
+  const AI_GUIDE = { claude:'터미널에서 claude 를 실행한 뒤 /login 으로 계정에 로그인해 주세요.', codex:'터미널에서 codex login 을 실행해 계정에 로그인해 주세요.', agy:'터미널에서 agy 를 실행한 뒤 안내대로 Google 계정에 로그인해 주세요.' };
+  const AI_SETUP = { claude:'Claude Code 를 설치해 주세요: npm install -g @anthropic-ai/claude-code', codex:'Codex CLI 를 설치해 주세요: npm install -g @openai/codex', agy:'Antigravity CLI 를 설치해 주세요: https://antigravity.google/cli/install' };
+  // "다시 확인" 때 돌아가며 보여줄 가짜 상태. 세 번째는 계정 로그인으로 쓸 수 있는 제공자가 없다
   const SCENES = [
     { inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' }, plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' } },
     { inst:{ claude:true, codex:true, agy:false }, login:{ claude:'exp', codex:'ok', agy:'no' }, plan:{ claude:'알 수 없음', codex:'유료', agy:'알 수 없음' } },
     { inst:{ claude:true, codex:true, agy:true }, login:{ claude:'err', codex:'no', agy:'exp' }, plan:{ claude:'알 수 없음', codex:'알 수 없음', agy:'알 수 없음' } },
   ];
-  let scene = 0;
-  const bg = document.getElementById('settings'), rows = document.getElementById('provRows');
+  let scene = 0, guide = '', adding = ''; // guide·adding: 로그인 안내·키 입력칸을 펼친 제공자
+  const dlg = $('settings'), rows = $('provRows'), demo = $('demoState');
   const save = s => { localStorage.setItem('pe_ai', JSON.stringify(s)); paintBadge(); renderRows(); };
-  function renderRows() {
-    const s = aiLoad(), last = s.order.length - 1;
-    rows.innerHTML = s.order.map((id, i) => {
-      const k = s.key[id];
-      return `<tr><td>${i + 1} <button class="btn sm" data-mv="${i},-1" ${i ? '' : 'disabled'}>▲</button> <button class="btn sm" data-mv="${i},1" ${i < last ? '' : 'disabled'}>▼</button></td>` +
-        `<td><b>${AI_NAME[id]}</b><small>CLI: <code>${AI_CMD[id]}</code></small></td>` +
-        `<td>${s.inst[id] ? '설치됨' : '<span style="color:var(--dim)">미설치</span>'}</td>` +
-        `<td><i class="dot" style="background:${aiDot(s, id)[0]};margin:0 4px 0 0"></i>${AI_LOGIN[s.login[id]]}</td>` +
-        `<td>${s.plan[id]}</td><td>${AI_IMG[id] ? '지원' : '텍스트로 대체'}</td>` +
-        `<td><select id="auth_${id}" data-auth="${id}"><option value="acct">계정 로그인</option><option value="key" ${k ? '' : 'disabled'} ${s.auth[id] === 'key' ? 'selected' : ''}>API 키</option></select>` +
-        ` <button class="btn sm" data-guide="${id}">로그인 안내</button><div class="guide" id="g_${id}">$ ${AI_GUIDE[id]}</div>` +
-        (k ? `<div style="margin-top:6px">API 키 <code>••••••••${k}</code> <button class="btn sm" id="keyDel_${id}" data-del="${id}">키 삭제</button></div>`
-          : `<div style="margin-top:6px;display:flex;gap:4px"><input type="password" id="key_${id}" placeholder="${AI_NAME[id]} API 키" style="flex:1"><button class="btn sm" data-save="${id}">저장</button></div>`) +
-        `<small>키는 Windows 자격 증명 관리자에 저장됩니다</small></td></tr>`;
-    }).join('');
+
+  function keyCell(s, id) {
+    if (!AI_KEY[id]) return '<span>지원 안 함</span>';
+    if (s.lock?.[id]) return `<svg class="ic"><use href="#i-lock"/></svg><span>잠김</span><button class="btn" id="unlock_${id}" data-act="unlock">잠금 풀기</button>`;
+    if (s.key[id]) return `<span>••••${s.key[id]}</span><button class="btn" id="keyDel_${id}" data-act="del">키 삭제</button>`;
+    return `<span>없음</span><button class="btn" id="keyAdd_${id}" data-act="add" aria-expanded="${adding === id}">API 키 등록</button>`;
   }
-  rows.onchange = e => { const id = e.target.dataset.auth, s = aiLoad(); if (id) { s.auth[id] = e.target.value; save(s); } };
-  rows.onclick = e => {
-    const b = e.target.closest('button'), s = aiLoad();
-    if (!b) return;
-    if (b.dataset.guide) { const g = document.getElementById('g_' + b.dataset.guide); g.style.display = g.style.display === 'block' ? 'none' : 'block'; return; }
-    if (b.dataset.del) { s.key[b.dataset.del] = ''; s.auth[b.dataset.del] = 'acct'; save(s); return; } // 키가 없으면 API 키 인증을 쓸 수 없음
-    if (b.dataset.save) {
-      const v = document.getElementById('key_' + b.dataset.save).value.trim();
-      if (v) { s.key[b.dataset.save] = v.slice(-4); save(s); } // 목업: 끝 4자리만 남기고 전체 키는 어디에도 두지 않음
-      return;
+  function moreRow(s, id) { // 행 아래에 펼치는 칸: 설치 안내(미설치면 늘), 로그인 안내, 키 입력
+    const html = (s.inst[id] ? '' : `<p>${AI_SETUP[id]}</p>`) + (guide === id ? `<p>${AI_GUIDE[id]}</p>` : '') +
+      (adding === id ? `<form novalidate><label for="key_${id}">${AI_NAME[id]} API 키</label><div class="cell"><input type="password" id="key_${id}" autocomplete="off" aria-describedby="keyErr">` +
+        '<button class="btn pri">저장</button><button class="btn" type="button" data-act="cancel">취소</button></div><p class="err" id="keyErr" role="alert"></p></form>' : '');
+    return html && `<tr data-id="${id}"><td class="more" colspan="8">${html}</td></tr>`;
+  }
+  function renderRows() {
+    const s = aiLoad(), last = s.order.length - 1, focus = document.activeElement.id;
+    rows.innerHTML = s.order.map((id, i) => `<tr data-id="${id}">` +
+      `<td><div class="cell ord"><span>${i + 1}</span><button class="btn" id="up_${id}" data-act="up" aria-label="${AI_NAME[id]} 위로" title="위로" ${i ? '' : 'disabled'}><svg class="ic"><use href="#i-up"/></svg></button>` +
+        `<button class="btn" id="down_${id}" data-act="down" aria-label="${AI_NAME[id]} 아래로" title="아래로" ${i < last ? '' : 'disabled'}><svg class="ic"><use href="#i-down"/></svg></button></div></td>` +
+      `<td><b>${AI_NAME[id]}</b><small><i class="dot" style="background:${aiDot(s, id)[0]}"></i>${aiReady(s, id) ? '사용 가능' : '사용 불가'}</small></td>` +
+      `<td>${s.inst[id] ? '설치됨' : '미설치'}</td>` +
+      `<td><div class="cell"><span>${AI_LOGIN[s.login[id]]}</span><button class="btn" id="guide_${id}" data-act="guide" aria-expanded="${guide === id}" aria-label="${AI_NAME[id]} 로그인 안내" title="로그인 안내">안내</button></div></td>` +
+      `<td>${s.plan[id]}</td><td>${AI_IMG[id] ? '지원' : '텍스트로 대체'}</td>` +
+      `<td><select id="auth_${id}" aria-label="${AI_NAME[id]} 인증 방식"><option value="acct">계정 로그인</option><option value="key" ${AI_KEY[id] && (s.key[id] || s.lock?.[id]) ? '' : 'disabled'} ${s.auth[id] === 'key' ? 'selected' : ''}>API 키</option></select></td>` +
+      `<td><div class="cell">${keyCell(s, id)}</div></td></tr>` + moreRow(s, id)).join('');
+    $(focus)?.focus(); // 표를 다시 그려도 누르던 단추에 키보드 포커스를 남긴다
+  }
+  function setLock(on) { // 암호 저장소 하나가 잠기는 것이라 저장된 키가 모두 함께 잠기고 함께 풀린다
+    const s = aiLoad();
+    if (on === !!s.lock) return;
+    if (on) {
+      s.key.codex ||= '7f3a'; s.auth.codex = 'key'; // API 키 방식인 행이 하나는 보이게
+      s.lock = s.key; s.key = { claude:'', codex:'', agy:'' };
+    } else {
+      for (const id in s.lock) s.key[id] ||= s.lock[id];
+      delete s.lock;
     }
-    const [i, d] = b.dataset.mv.split(',').map(Number);
+    save(s);
+  }
+  function move(s, id, d) {
+    const i = s.order.indexOf(id);
     [s.order[i], s.order[i + d]] = [s.order[i + d], s.order[i]];
     save(s);
+  }
+  const ACT = {
+    up: (s, id) => move(s, id, -1),
+    down: (s, id) => move(s, id, 1),
+    guide: (s, id) => { guide = guide === id ? '' : id; renderRows(); },
+    add: (s, id) => { adding = adding === id ? '' : id; renderRows(); $('key_' + id)?.focus(); },
+    cancel: (s, id) => { adding = ''; renderRows(); $('keyAdd_' + id).focus(); },
+    del: (s, id) => { s.key[id] = ''; s.auth[id] = 'acct'; save(s); $('keyAdd_' + id).focus(); }, // 키가 없으면 API 키 인증을 쓸 수 없음
+    unlock: (s, id) => { setLock(false); demo.value = 'ok'; $('keyDel_' + id).focus(); },
   };
-  function openSettings() { renderRows(); bg.classList.add('show'); }
-  document.getElementById('connBadge').onclick = e => { e.preventDefault(); openSettings(); };
-  document.getElementById('recheck').onclick = () => { scene = (scene + 1) % SCENES.length; save({ ...aiLoad(), ...SCENES[scene] }); };
-  document.getElementById('close').onclick = () => bg.classList.remove('show');
-  bg.onclick = e => { if (e.target === bg) bg.classList.remove('show'); };
+  rows.onclick = e => {
+    const b = e.target.closest('[data-act]');
+    if (b) ACT[b.dataset.act](aiLoad(), b.closest('tr').dataset.id);
+  };
+  rows.onchange = e => {
+    if (!e.target.matches('select')) return;
+    const s = aiLoad(); s.auth[e.target.closest('tr').dataset.id] = e.target.value; save(s);
+  };
+  rows.onsubmit = e => {
+    e.preventDefault();
+    const s = aiLoad(), id = adding, input = $('key_' + id), v = input.value.trim();
+    if (!/^\S{1,512}$/u.test(v)) { $('keyErr').textContent = 'API 키 형식이 올바르지 않습니다 (1~512자, 공백 없이)'; input.focus(); return; }
+    s.key[id] = v.length > 4 ? v.slice(-4) : '••••'; // 끝 4자리만 남기고 4자 이하면 전부 가린다. 전체 키는 어디에도 두지 않음
+    adding = ''; save(s); $('keyDel_' + id).focus();
+  };
+  function openSettings() { guide = adding = ''; renderRows(); if (!dlg.open) dlg.showModal(); }
+  $('connBadge').onclick = $('navSettings').onclick = e => { e.preventDefault(); openSettings(); }; // 같은 화면이라 해시만 바뀌므로 직접 연다
+  $('recheck').onclick = () => { scene = (scene + 1) % SCENES.length; save({ ...aiLoad(), ...SCENES[scene] }); };
+  $('close').onclick = () => dlg.close();
+  dlg.onmousedown = e => { if (e.target === dlg) dlg.close(); }; // 창 바깥을 누르면 닫힘
   if (location.hash === '#settings') openSettings();
-  document.getElementById('navSettings').onclick = e => { e.preventDefault(); openSettings(); }; // 같은 화면이라 해시만 바뀌므로 직접 연다
 
-  // F1 데모 상태(가짜). "지금 재시작"은 모양만(목업에서는 동작 없음)
-  const updateBar = document.getElementById('updateBar'), dataDirDlg = document.getElementById('dataDirDlg'), demo = document.getElementById('demoState');
+  // 데모 상태(가짜). "지금 재시작"은 모양만(목업에서는 동작 없음)
+  demo.value = aiLoad().lock ? 'lock' : 'ok';
   demo.onchange = () => {
-    updateBar.hidden = demo.value !== 'upd';
-    document.getElementById('updateFail').hidden = demo.value !== 'fail';
-    dataDirDlg.classList.toggle('show', demo.value === 'dir');
+    $('updateBar').hidden = demo.value !== 'upd';
+    $('updateFail').hidden = demo.value !== 'fail';
+    setLock(demo.value === 'lock');
+    if (demo.value === 'dir') $('dataDirDlg').showModal();
+    if (demo.value === 'lock') openSettings();
   };
-  document.getElementById('updateLater').onclick = () => { updateBar.hidden = true; };
-  document.getElementById('dataDirOk').onclick = () => dataDirDlg.classList.remove('show');
+  $('updateLater').onclick = () => { $('updateBar').hidden = true; demo.value = 'ok'; };
+  $('dataDirOk').onclick = () => $('dataDirDlg').close();
+  $('dataDirDlg').onclose = () => { demo.value = 'ok'; };
 </script>
 </body>
 </html>

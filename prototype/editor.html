@@ -233,7 +233,7 @@
   const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
     plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
   const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
-  const aiDot = (s, id) => !s.inst[id] ? ['var(--field)', '미설치'] : aiReady(s, id) ? ['var(--ok)', '사용 가능'] : s.auth[id] === 'key' ? ['var(--bad)', 'API 키 없음']
+  const aiDot = (s, id) => !s.inst[id] ? ['var(--field)', '미설치'] : aiReady(s, id) ? ['var(--ok)', '사용 가능'] : s.auth[id] === 'key' ? ['var(--bad)', s.lock?.[id] ? 'API 키 잠김' : 'API 키 없음']
     : [s.login[id] === 'no' ? 'var(--field)' : 'var(--bad)', `로그인 ${AI_LOGIN[s.login[id]]}`];
   const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
   function paintBadge() {
