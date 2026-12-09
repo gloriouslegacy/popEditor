@@ -11,6 +11,7 @@ mod redact;
 mod settings;
 mod smoke;
 mod storage;
+mod templates;
 mod update;
 
 use std::borrow::Cow;
@@ -58,6 +59,9 @@ pub fn run() {
             settings::settings_delete_key,
             settings::settings_unlock_keys,
             smoke::smoke_ready,
+            templates::templates_list,
+            templates::templates_save,
+            templates::templates_delete,
             update::update_check,
             update::update_install
         ])
@@ -79,6 +83,7 @@ pub fn run() {
             }
             app.manage(fonts::FontStore::new(&dir));
             app.manage(presets::PresetStore::new(&dir));
+            app.manage(templates::TemplateStore::new(&dir));
             app.manage(settings::SettingsStore::load(&dir));
             app.manage(ai::StatusCache::new());
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
