@@ -1,5 +1,6 @@
 // jobs: AI 작업 조율(spec F5·F6). select 제공자·pick 템플릿 배정·prompt 요청 문서·generate 생성 흐름·
-// commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
+// attempts 재요청 루프·commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
+mod attempts;
 mod commands;
 mod events;
 mod generate;

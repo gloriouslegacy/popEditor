@@ -1,33 +1,28 @@
 // jobs generate: 시안 생성 흐름(spec F5·F6, s4-structure §3). 선택 → 배정 → 프롬프트 → Run → 정규화(from_ai → apply_brand
-// → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청 → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
-use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
-use std::{collections::BTreeMap, path::PathBuf, time::Instant};
+// → conform → validate_design → 경고, normalize.rs) → 형식 오류 1회 재요청(attempts) → 일부 성공 M/N. 작업의 종단: 시도마다 `jobs:` 한 줄(D6-1).
+use std::sync::{atomic::AtomicBool, Arc};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use popeditor_core::{AssetInfo, Design, DesignWarning, Preset, Template};
 
+use super::attempts::{attempts, Call};
 use super::prompt::{self, PromptInput, PromptTooLarge};
 use super::select::{Providers, AUTO};
 use super::Cause;
 use crate::ai::model::{self, ModelChoice};
-use crate::ai::run::{self as ai_run, Attachment, ImageExt, RunError, RunInput, DEADLINE};
-use crate::ai::{self, AuthKind, RunErrorKind};
+use crate::ai::run::{Attachment, ImageExt, RunError, RunInput, DEADLINE};
+use crate::ai::{self, AuthKind};
 use crate::error::{AppError, ErrorCode};
 use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
-
-/// 첫 요청 + 형식 오류 재요청 1회(spec F6).
-const ATTEMPTS: u32 = 2;
-/// 형식 오류 때 DEBUG(ai_wire)로 남기는 응답 앞부분 상한(바이트).
-const WIRE_LOG_MAX: usize = 2 * 1024;
+// generate_*_tests 가 `super::*` 로 쓰는 이름(재요청 루프가 attempts 로 옮겨 본문에서는 안 씀).
+#[cfg(test)]
+use {crate::ai::run as ai_run, crate::ai::RunErrorKind, std::sync::atomic::Ordering};
 
 /// CLI 실행 한 번. 실제는 `ai::run::run`, 테스트는 대역 클로저(s4-structure §4).
 pub(crate) trait Run: Fn(&RunInput) -> Result<String, RunError> {}
 impl<F: Fn(&RunInput) -> Result<String, RunError>> Run for F {}
-
-/// 시도 로그 한 줄(레벨·class·성공 시안 수·나머지 칸).
-type Log<'a> = &'a dyn Fn(log::Level, &str, usize, &dyn std::fmt::Display);
-type Once = Result<Generated, Result<String, Failure>>;
 
 /// 첨부 하나: 자산 키(`from_ai` 의 첨부 번호 → 키)·원래 파일 정보(프롬프트)·임시 폴더 원본(작업 폴더로 복사).
 pub(crate) struct Attached {
@@ -130,7 +125,20 @@ pub(crate) fn generate(
         }
     };
     notify(Progress::Started(plan.provider));
-    attempts(&req, &plan, run, notify)
+    let (provider, n) = (plan.provider, plan.slots.len());
+    let zero = format!("designs=0/{n}");
+    let call = Call {
+        input: &plan.input,
+        provider,
+        name: plan.name,
+        zero: &zero,
+    };
+    attempts(&call, run, notify, &|payload| {
+        let (designs, fixes) =
+            normalize(payload, &plan, &req).map_err(|BadResponse(s, r)| (s, r))?;
+        let tally = format!("designs={}/{n}", designs.len());
+        Ok((Generated { provider, designs }, tally, fixes))
+    })
 }
 
 /// 실행 전 판정과 입력 조립. 자동 + API 키 재시도는 거부한다(다른 제공자로 가면 "그 제공자만 API 키로"를 못 지킴).
@@ -206,74 +214,6 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         image_as_text: !image_input && !req.attachments.is_empty(),
         input,
     })
-}
-
-/// 형식 오류면 같은 입력으로 한 번 더 묻는다. 재요청 앞에서도 취소 플래그를 본다.
-fn attempts(
-    req: &Request,
-    plan: &Plan,
-    run: &dyn Run,
-    notify: &mut dyn FnMut(Progress),
-) -> Result<Generated, Failure> {
-    let (provider, n) = (plan.provider, plan.slots.len());
-    let mut attempt = 1;
-    loop {
-        let start = Instant::now();
-        let log = |level: log::Level, class: &str, m: usize, rest: &dyn std::fmt::Display| {
-            log::log!(target: "jobs", level, "provider={provider} attempt={attempt} class={class} ms={} designs={m}/{n} {rest}", start.elapsed().as_millis());
-        };
-        let wire = match once(req, plan, run, &log) {
-            Ok(done) => return Ok(done),
-            Err(Err(failure)) => return Err(failure),
-            Err(Ok(wire)) => wire,
-        };
-        if attempt == ATTEMPTS {
-            let error = AppError::new(ErrorCode::BadResponse, &[("provider", plan.name)]);
-            log(error.level(), "E_BAD_RESPONSE", 0, &wire);
-            let error = error.with_cause(wire);
-            return Err(Failure::Failed(provider, Cause::BadResponse, error));
-        }
-        log(log::Level::Warn, "E_BAD_RESPONSE", 0, &wire);
-        if req.cancel.load(Ordering::SeqCst) {
-            let error = AppError::new(ErrorCode::Cancelled, &[]);
-            log(error.level(), "E_CANCELLED", 0, &"before retry");
-            return Err(Failure::Failed(provider, Cause::Cancelled, error));
-        }
-        notify(Progress::Retrying);
-        attempt += 1;
-    }
-}
-
-/// 실행 한 번과 정규화. 형식 오류는 `Err(Ok(로그 칸))` 으로 돌려 재요청을 맡기고, 그 밖의 실패는 여기서 남긴다.
-fn once(req: &Request, plan: &Plan, run: &dyn Run, log: Log) -> Once {
-    let provider = plan.provider;
-    let (BadResponse(stage, reason), bytes) = match run(&plan.input) {
-        Ok(payload) => match normalize(&payload, plan, req) {
-            Ok((designs, fixes)) => {
-                log(log::Level::Info, "ok", designs.len(), &fixes);
-                return Ok(Generated { provider, designs });
-            }
-            Err(bad) => {
-                let head = &payload[..payload.floor_char_boundary(WIRE_LOG_MAX)];
-                log::debug!(target: "ai_wire", "provider={provider} response={head:?}");
-                (bad, payload.len())
-            }
-        },
-        Err(e) if e.cause == ai_run::Cause::Cli(RunErrorKind::BadEnvelope) => {
-            (BadResponse("envelope", e.why.unwrap_or_default()), 0)
-        }
-        Err(e) => {
-            let class = e.cause.code().as_str();
-            let error = e.app_error().with_cause(e.why.as_deref().unwrap_or("-"));
-            log(error.level(), class, 0, &error.for_log());
-            // NoProvider(모르는 id)는 실행 전 판정과 같은 거부로 둔다.
-            return Err(Err(match Cause::from_run(&e.cause) {
-                Some(cause) => Failure::Failed(provider, cause, error),
-                None => Failure::Refused(error),
-            }));
-        }
-    };
-    Err(Ok(format!("stage={stage} reason={reason:?} bytes={bytes}")))
 }
 
 /// shortcut: 요청 문서 크기 전용 코드가 없어(error.rs 350줄) 가장 가까운 E_RANGE(KiB)로 둔다, 코드 표를 나누면 전용 코드로.
