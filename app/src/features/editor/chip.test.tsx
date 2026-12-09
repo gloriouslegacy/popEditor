@@ -64,7 +64,7 @@ function renderPane(over: Partial<Props> = {}) {
     onOpenSettings: vi.fn(),
     ...over,
   };
-  return render(<ChatPane {...props} />);
+  return { props, view: render(<ChatPane {...props} />) };
 }
 
 /** 실제 useEditJob 에 이은 대화 칸(ChatColumn 과 같은 연결) — jobs.edit 요청을 본다. */
@@ -187,6 +187,30 @@ describe("모델 칩 팝업", () => {
     renderPane({ busy: true });
     expect(chip()).toBeDisabled();
   });
+
+  it("열린 채 작업 중이 되면 닫히고, 작업이 끝나도 다시 열리지 않는다", async () => {
+    const { props, view } = renderPane();
+    await userEvent.click(chip());
+    view.rerender(<ChatPane {...props} busy />);
+    expect(dialog()).toBeNull();
+    view.rerender(<ChatPane {...props} busy={false} />);
+    expect(dialog()).toBeNull();
+    expect(chip()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("칩에 포커스가 있어도 Esc → 닫힘", async () => {
+    renderPane();
+    await userEvent.click(chip());
+    chip().focus();
+    await userEvent.keyboard("{Escape}");
+    expect(dialog()).toBeNull();
+    expect(chip()).toHaveFocus();
+  });
+
+  it("칩 접근성 이름 = 팝업 이름 + 칩 글자", () => {
+    renderPane();
+    expect(chip()).toHaveAccessibleName("AI 제공자·모델 선택: Claude · sonnet");
+  });
 });
 
 describe("모델 칩 → jobs.edit choice", () => {
@@ -224,5 +248,29 @@ describe("모델 칩 → jobs.edit choice", () => {
     await typeAndSend("가격 강조");
     expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex" });
     expect(editMock.mock.lastCall![0]).not.toHaveProperty("choice");
+  });
+
+  it("개요 갱신으로 기본 제공자가 바뀌면 고친 모델은 버리고 choice 없음", async () => {
+    const onSend = vi.fn();
+    const { props, view } = renderPane({ text: "가격 강조", onSend });
+    await userEvent.click(chip());
+    await userEvent.selectOptions(pick("model"), "opus");
+    await userEvent.keyboard("{Escape}");
+    expect(chip()).toHaveTextContent("Claude · opus");
+    view.rerender(<ChatPane {...props} overview={{ ...OV, defaultProvider: "codex" }} />);
+    expect(chip()).toHaveTextContent("ChatGPT/Codex · CLI 기본값");
+    await userEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("가격 강조", "codex", null);
+  });
+});
+
+describe("예시 요청 → jobs.edit", () => {
+  it("누르면 입력칸을 채우고(있던 글은 덮어씀) 포커스만, 보내지 않음", async () => {
+    render(<Wired />);
+    await userEvent.type(screen.getByLabelText("수정 요청"), "이전 글");
+    await userEvent.click(screen.getByRole("button", { name: "가격을 눈에 띄게 강조" }));
+    expect(screen.getByLabelText("수정 요청")).toHaveValue("가격을 눈에 띄게 강조");
+    expect(screen.getByLabelText("수정 요청")).toHaveFocus();
+    expect(editMock).not.toHaveBeenCalled();
   });
 });

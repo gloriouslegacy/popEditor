@@ -27,11 +27,13 @@ export function ModelChip({ overview, provider, choice, onProvider, onChoice, di
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
-  const shown = open && !disabled;
+  // 열린 채 작업이 시작되면 닫는다(작업이 끝나도 다시 열리지 않게).
+  if (open && disabled) setOpen(false);
   const pending = !overview || overview.badge === "checking";
   const row = overview?.rows.find((r) => r.id === provider) ?? null;
   const model = (choice ?? row?.choice)?.model ?? format("L_AI_MODEL_DEFAULT");
   const label = row ? format("L_EDIT_CHIP", { provider: row.displayName, model }) : format(pending ? "L_AI_BADGE_CHECKING" : "L_AI_BADGE_NONE");
+  const dialogName = format("L_EDIT_CHIP_DIALOG");
 
   // 포커스가 팝업 안이거나 갈 곳이 없을 때만 칩으로 돌린다(바깥 입력칸을 눌렀으면 그대로).
   const close = useCallback(() => {
@@ -41,17 +43,25 @@ export function ModelChip({ overview, provider, choice, onProvider, onChoice, di
   }, []);
 
   useEffect(() => {
-    if (!shown) return;
+    if (!open) return;
     wrap.current?.querySelector<HTMLElement>("[role=dialog] select")?.focus();
     const onDoc = (e: MouseEvent) => {
       if (!wrap.current?.contains(e.target as Node)) close();
     };
     document.addEventListener("click", onDoc);
     return () => document.removeEventListener("click", onDoc);
-  }, [shown, close]);
+  }, [open, close]);
 
   return (
-    <div ref={wrap}>
+    // Esc 는 칩·팝업 어디에 포커스가 있어도 닫는다.
+    <div
+      ref={wrap}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation();
+        close();
+      }}
+    >
       <button
         ref={chip}
         type="button"
@@ -59,27 +69,20 @@ export function ModelChip({ overview, provider, choice, onProvider, onChoice, di
         className={styles.chip}
         disabled={disabled}
         aria-haspopup="dialog"
-        aria-expanded={shown}
-        aria-controls={shown ? "edit-model-pop" : undefined}
+        aria-label={`${dialogName}: ${label}`}
+        aria-expanded={open}
+        aria-controls={open ? "edit-model-pop" : undefined}
         aria-describedby={describedBy}
-        onClick={() => (shown ? close() : setOpen(true))}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         {label}
       </button>
-      {shown && (
-        <div
-          id="edit-model-pop"
-          role="dialog"
-          aria-label={format("L_EDIT_CHIP_DIALOG")}
-          className={styles.pop}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            close();
-          }}
-        >
+      {open && (
+        <div id="edit-model-pop" role="dialog" aria-label={dialogName} className={styles.pop}>
           <ProviderField overview={overview} value={provider} error={null} onChange={(id) => id && onProvider(id)} allowAuto={false} />
-          <ModelEffortField row={row} pending={pending} value={choice} onChange={onChoice} />
+          <div className={styles.popModel}>
+            <ModelEffortField row={row} pending={pending} value={choice} onChange={onChoice} />
+          </div>
         </div>
       )}
     </div>

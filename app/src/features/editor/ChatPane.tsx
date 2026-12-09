@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { limits as L, type ChatEntry } from "../../domain";
 import type { AiOverview, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
@@ -9,6 +9,9 @@ import { ModelChip } from "./ModelChip";
 import styles from "./Chat.module.css";
 
 type FailProps = ComponentProps<typeof FailPanel>;
+
+/** 빈 대화의 예시 요청(F7 입력 2026-12-10) — 누르면 입력칸에 채우기만 한다. */
+const EXAMPLES = ["L_EDIT_EX_TITLE", "L_EDIT_EX_PRICE", "L_EDIT_EX_CONTRAST", "L_EDIT_EX_LOGO"];
 
 /** 기본 제공자(F7 입력): 마지막 사용 제공자가 지금 사용 가능하면 그것, 아니면 F2 기본 제공자(없으면 null). */
 function initialProvider(ov: AiOverview | null, last: string | null): string | null {
@@ -58,10 +61,12 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-type ComposerProps = Pick<Props, "overview" | "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings">;
+type ComposerProps = Pick<Props, "overview" | "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings"> & {
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+};
 
 /** 수정 요청 입력(F7): 입력칸 + 안쪽 제공자·모델 칩 + 제공자 오류·설정 열기 + 보내기. */
-function Composer(p: ComposerProps) {
+function Composer({ inputRef, ...p }: ComposerProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const provider = picked ?? initialProvider(p.overview, p.lastProvider);
   // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자가 바뀌면 버린다(F5 와 같음).
@@ -86,6 +91,7 @@ function Composer(p: ComposerProps) {
       </label>
       <div className={styles.box}>
         <textarea
+          ref={inputRef}
           id="edit-chat"
           data-testid="chat"
           className={styles.input}
@@ -132,6 +138,7 @@ function Composer(p: ComposerProps) {
 /** 편집기 AI 대화 칸(F7): 이미지 안내·기록·진행/실패·수정 요청 입력. */
 export function ChatPane(p: Props) {
   const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   // 새 기록이 붙으면 맨 아래로.
   useEffect(() => {
     const el = log.current;
@@ -148,7 +155,29 @@ export function ChatPane(p: Props) {
         </p>
       )}
       <div ref={log} className={styles.msgs} data-testid="msgs" role="log" tabIndex={0} aria-labelledby="edit-chat-title">
-        {p.entries.length === 0 && <p className={styles.empty}>{format("I_EDIT_CHAT_EMPTY")}</p>}
+        {p.entries.length === 0 && (
+          <>
+            <p id="edit-chat-empty" className={styles.empty}>
+              {format("I_EDIT_CHAT_EMPTY")}
+            </p>
+            <div role="group" aria-labelledby="edit-chat-empty" className={styles.examples}>
+              {EXAMPLES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`${styles.btn} ${styles.example}`}
+                  disabled={p.busy}
+                  onClick={() => {
+                    p.onText(format(key));
+                    input.current?.focus();
+                  }}
+                >
+                  {format(key)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {p.entries.map((e, i) => (
           <div key={`${e.at}-${i}`} className={styles.turn}>
             <p className={styles.me}>{e.user}</p>
@@ -165,7 +194,7 @@ export function ChatPane(p: Props) {
           </div>
         )
       )}
-      <Composer {...p} />
+      <Composer {...p} inputRef={input} />
     </section>
   );
 }

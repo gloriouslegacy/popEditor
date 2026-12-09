@@ -260,6 +260,30 @@ describe("ChatPane 기록 (T7.1·T7.3·T7.11 화면)", () => {
     expect(within(screen.getByTestId("msgs")).getByText("어디를 고칠까요?")).toBeInTheDocument();
   });
 
+  it("빈 기록 → 안내 아래 예시 요청 버튼, 기록이 있으면 숨김", () => {
+    const { props, view } = renderPane();
+    const group = within(screen.getByTestId("msgs")).getByRole("group", { name: "어디를 고칠까요?" });
+    const names = within(group).getAllByRole("button").map((b) => b.textContent);
+    expect(names).toEqual(["제목을 더 크게", "가격을 눈에 띄게 강조", "배경과 글자 대비 높이기", "로고를 오른쪽 위로"]);
+    view.rerender(<ChatPane {...props} entries={ENTRIES} />);
+    expect(screen.queryByRole("group", { name: "어디를 고칠까요?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "제목을 더 크게" })).toBeNull();
+  });
+
+  it("예시 요청 → 입력칸에 채우고 포커스, 보내지 않음", async () => {
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    await userEvent.click(screen.getByRole("button", { name: "로고를 오른쪽 위로" }));
+    expect(screen.getByLabelText("수정 요청")).toHaveValue("로고를 오른쪽 위로");
+    expect(screen.getByLabelText("수정 요청")).toHaveFocus();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("작업 중 → 예시 요청 버튼 끔", () => {
+    renderPane({ busy: true });
+    expect(screen.getByRole("button", { name: "제목을 더 크게" })).toBeDisabled();
+  });
+
   it("기록 영역은 키보드로 포커스 가능, 이름은 대화 칸 제목", () => {
     renderPane({ entries: ENTRIES });
     const log = screen.getByRole("log", { name: "AI 대화" });

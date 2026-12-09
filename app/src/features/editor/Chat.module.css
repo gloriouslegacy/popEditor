@@ -41,6 +41,21 @@
   overflow-wrap: anywhere;
 }
 
+/* 빈 대화의 예시 요청: 안내 아래 왼쪽 정렬로 쌓고, 좁은 칸에서는 글을 줄바꿈한다. */
+.examples {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.example {
+  height: auto;
+  min-height: var(--control-height);
+  padding-block: var(--space-1);
+  text-align: left;
+  white-space: normal;
+}
+
 .turn {
   display: flex;
   flex-direction: column;
@@ -182,8 +197,8 @@
   background: var(--hover);
 }
 
-/* 좁은 대화 칸(256)에서 모델 이름이 잘리지 않게 generate ModelEffortField 의 두 칸(마지막 div)을 위아래로. 대화 칸 밖은 잘려 넓힐 수 없다. */
-.pop > div:last-child {
+/* 좁은 대화 칸(256)에서 모델 이름이 잘리지 않게 generate ModelEffortField 의 두 칸을 위아래로. 대화 칸 밖은 잘려 넓힐 수 없다. */
+.popModel > div {
   grid-template-columns: minmax(0, 1fr);
 }
 
