@@ -55,7 +55,7 @@
 ### L3 치명 대화상자와 로그 폴더 실패 — 지금
 - `fatal_dialog`: `gtk` 0.19 의 MessageDialog 를 직접 띄운다. tauri 가 이미 쓰는 크레이트라 새로 드는 것이 없다(MIT) [실측]. 포기하는 것: tauri 가 gtk 버전을 올리면 함께 올려야 한다.
 - 대안 `zenity` 실행: 코드는 비슷하지만 없는 배포판이 있다 → 기각.
-- B2: 로그 플러그인을 setup 안에서 붙이고, 실패하면 로그 폴더 경로로 `abort_data_dir` 를 부른다(대화상자 후 1, 스모크는 2). 등록 순서 규칙은 single-instance → updater → (setup) log 로 바뀐다. setup 전 로그는 남지 않는다.
+- B2: 로그 플러그인을 setup 안에서 붙이고, 실패하면 로그 폴더 경로로 `abort_data_dir` 를 부른다(대화상자 후 1, 스모크는 2). 등록 순서는 single-instance → (setup) log → updater. tauri 가 설정의 창을 setup 전에 만들며 데이터 폴더를 만들다 실패하므로, 메인 창은 `create:false` 로 두고 setup 끝에서 만든다. setup 전 로그는 남지 않는다.
 
 ### L4 데이터 폴더 — 코드 변경 없음
 - 데이터 `$XDG_DATA_HOME/<식별자>`(보통 `~/.local/share/io.github.gloriouslegacy.popeditor`), 로그는 그 안 `logs/` [실측]. 로그를 밖으로 빼지 않는다(Tauri 기본 유지). `logs` 는 데이터 하위 폴더 이름으로 쓰지 않는다.

@@ -17,9 +17,9 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 
 use tauri::http::{header, Request, Response, StatusCode};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 
-use error::AppError;
+use error::{AppError, ErrorCode};
 use smoke::Smoke;
 use update::UpdateState;
 
@@ -37,8 +37,6 @@ pub fn run() {
             focus_main_window(app);
             smoke::on_second_instance(app);
         }))
-        .plugin(logging::plugin())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
         .invoke_handler(tauri::generate_handler![
             app_version,
@@ -64,10 +62,15 @@ pub fn run() {
             update::update_install
         ])
         .setup(|app| {
+            // 로그 폴더 실패도 E_DATA_DIR 로 끝내려고 log 를 여기서 붙인다(updater 는 순서를 지키려고 그 뒤).
+            let log_ready = app.handle().plugin(logging::plugin());
             log::info!("boot start version={}", app.package_info().version);
             app.manage(Smoke::from_env(smoke_auto_update));
             let smoke = app.state::<Option<Smoke>>();
             let smoke = smoke.as_ref();
+            log_ready.unwrap_or_else(|e| abort_data_dir(&log_dir_error(app.handle(), &e), smoke));
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
             app.manage(UpdateState::new(smoke.and_then(Smoke::update_url_override)));
             let dir = storage::init(app.handle(), smoke.and_then(Smoke::data_dir_override))
                 .unwrap_or_else(|err| abort_data_dir(&err, smoke));
@@ -87,10 +90,23 @@ pub fn run() {
                 handle.state::<ai::StatusCache>().refresh();
             });
             app.manage(DataDir(dir));
+            // 설정의 창은 `create: false`: tauri 가 setup 전에 만들면 막힌 폴더에서 패닉하고, 치명 대화상자 뒤에 빈 창이 보인다.
+            let main = &app.config().app.windows[0];
+            WebviewWindowBuilder::from_config(app.handle(), main)?.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// 로그 폴더를 쓸 수 없음 = E_DATA_DIR(F1 예외). 로거가 없어 기록은 남지 않고 대화상자·표식만 나간다.
+fn log_dir_error(app: &AppHandle, err: &tauri::Error) -> AppError {
+    let path = app.path().app_log_dir().map_or_else(
+        |_| app.config().identifier.clone(),
+        |dir| dir.display().to_string(),
+    );
+    AppError::new(ErrorCode::DataDir, &[("path", &path)])
+        .with_cause(format_args!("log init err={err}"))
 }
 
 /// 데이터 폴더 실패 종료. 일반 모드는 대화상자 + 1, 스모크 모드는 표식(E_DATA_DIR) + 2(R8).
