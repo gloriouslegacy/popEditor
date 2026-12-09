@@ -133,7 +133,6 @@ pub(crate) enum CredStatus {
 }
 
 /// `target` 의 상태(잠금 해제 창을 띄우지 않음). 키 저장소 자체가 없으면 `Missing`, 그 밖의 실패는 오류.
-#[allow(dead_code)] // N1b 에서 사용(ai·settings)
 pub(crate) fn cred_status(target: &str) -> std::io::Result<CredStatus> {
     check_cred_target(target)?;
     let status = cred_imp::cred_status(target)?;
@@ -146,7 +145,6 @@ pub(crate) fn cred_status(target: &str) -> std::io::Result<CredStatus> {
 
 /// 키 저장소 잠금을 푼다(Linux 는 잠겨 있으면 잠금 해제 창을 최대 30초 기다림, 그 밖은 할 일 없이 `Ok(true)`).
 /// 열려 있으면 `Ok(true)`, 사용자가 거절하거나 시간이 지나면 `Ok(false)`, 키링 없음(NotFound) 등 그 밖의 실패는 오류.
-#[allow(dead_code)] // N1b 에서 사용(ai·settings)
 pub(crate) fn cred_unlock() -> std::io::Result<bool> {
     #[cfg(test)]
     match TEST_LOCK.get() {

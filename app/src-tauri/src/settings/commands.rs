@@ -1,4 +1,4 @@
-// settings 명령: `settings_*` 6개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
+// settings 명령: `settings_*` 7개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
 // 키 원문은 DTO 타입에 칸이 없다(DTO 는 dto.rs, 끝 4자리만). 로그에는 키를 넣지 않는다.
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -23,10 +23,16 @@ trait KeyStore {
     fn save(&self, id: &str, key: &str) -> Result<(), AppError>;
     fn last4(&self, id: &str) -> Result<Option<String>, AppError>;
     fn delete(&self, id: &str) -> Result<(), AppError>;
-    /// 기본 구현은 잠김이 없는 저장소용(메모리 대역).
+    /// 아래 기본 구현은 잠김이 없는 저장소용(메모리 대역).
     fn status(&self, id: &str) -> Result<KeyState, AppError> {
         let key = self.last4(id)?;
         Ok(key.map_or(KeyState::Missing, |_| KeyState::Readable))
+    }
+    fn any_locked(&self) -> bool {
+        false
+    }
+    fn unlock(&self) -> Result<(), AppError> {
+        Ok(())
     }
 }
 
@@ -48,6 +54,14 @@ impl KeyStore for OsKeys {
     fn status(&self, id: &str) -> Result<KeyState, AppError> {
         keys::status(id)
     }
+
+    fn any_locked(&self) -> bool {
+        keys::any_locked()
+    }
+
+    fn unlock(&self) -> Result<(), AppError> {
+        keys::unlock()
+    }
 }
 
 /// 상태 확인 경계. 실제는 `StatusCache`(CLI 실행), 테스트는 대역(CLI 를 띄우지 않게).
@@ -61,7 +75,9 @@ impl Status for StatusCache {
         StatusCache::snapshot(self)
     }
 
+    /// 시작 때 잠금 해제 창이 떠 있으면 닫힐 때까지 기다린 뒤 확인한다(그동안 배지 확인 중).
     fn refresh(&self) -> Vec<StatusRow> {
+        keys::start_once();
         StatusCache::refresh(self)
     }
 }
@@ -131,6 +147,12 @@ pub(crate) async fn settings_delete_key(app: AppHandle, id: String) -> Overview 
         delete_key(c, &id)
     })
     .await
+}
+
+/// 잠금 풀기(사용자가 누를 때만). 거절·30초 초과는 잠김 그대로인 화면 값, 그 밖의 실패는 E_KEYSTORE.
+#[tauri::command]
+pub(crate) async fn settings_unlock_keys(app: AppHandle) -> Overview {
+    blocking(app, "unlock_keys", Level::Info, String::new(), unlock_keys).await
 }
 
 /// 블로킹 스레드에서 상태를 꺼내 실행한다(확인 대기·파일·자격 증명 I/O 가 async 런타임을 막지 않게).
@@ -212,24 +234,42 @@ fn set_auth(c: &Ctx, id: &str, mode: &str) -> Overview {
     current(c)
 }
 
+/// 저장한 키가 잠겨 있으면 거부한다. 저장한 키가 없으면 저장소가 잠겨 있어도 통과(저장이 창을 띄움).
 fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
     check_id(id)?;
     if key.len() > MAX_KEY_BYTES {
         return Err(format_error("apiKey", KEY_EXAMPLE));
     }
     let _serial = serial();
+    reject_locked(c)?;
     c.keys.save(id, key)?;
     current(c)
 }
 
 /// 인증 방식 되돌리기(쓰기 실패 E_SAVE, 키 그대로)를 먼저, 그다음 키 삭제(실패 E_KEYSTORE, 키 남음+계정 로그인).
+/// 저장한 키가 잠겨 있으면 인증 방식도 건드리지 않고 거부한다.
 fn delete_key(c: &Ctx, id: &str) -> Overview {
     check_id(id)?;
     let _serial = serial();
+    reject_locked(c)?;
     if c.store.get().auth.get(id) == Some(&AuthMode::ApiKey) {
         c.store.set_auth(id, AuthMode::Account)?;
     }
     c.keys.delete(id)?;
+    current(c)
+}
+
+/// 잠긴 동안 키 저장·삭제는 창을 띄우지 않고 E_KEYSTORE(spec F2).
+fn reject_locked(c: &Ctx) -> Result<(), AppError> {
+    if c.keys.any_locked() {
+        return Err(AppError::new(ErrorCode::Keystore, &[]).with_cause("stored keys are locked"));
+    }
+    Ok(())
+}
+
+/// 키·인증 방식을 바꾸지 않아 `KEY_AUTH` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
+fn unlock_keys(c: &Ctx) -> Overview {
+    c.keys.unlock()?;
     current(c)
 }
 
@@ -253,10 +293,7 @@ fn shown_key(c: &Ctx, id: &str) -> (KeyState, Option<String>) {
 
 fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
-    let (states, last4): (Vec<_>, Vec<_>) = ai::PROVIDERS
-        .iter()
-        .map(|p| shown_key(c, p.spec().id))
-        .unzip();
+    let shown = ai::PROVIDERS.map(|p| shown_key(c, p.spec().id));
     let kinds: BTreeMap<String, AuthKind> = prefs
         .auth
         .iter()
@@ -264,16 +301,17 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         .collect();
     let states = ai::PROVIDERS
         .iter()
-        .zip(states)
-        .map(|(p, state)| (p.spec().id.to_owned(), state))
+        .zip(&shown)
+        .map(|(p, (state, _))| (p.spec().id.to_owned(), *state))
         .collect();
     let ov = ai::overview(rows, &prefs.order, &kinds, &states);
     let rows_dto = ai::PROVIDERS
         .iter()
-        .zip(last4)
-        .map(|(p, key_last4)| {
+        .zip(shown)
+        .map(|(p, (key, key_last4))| {
             let s = p.spec();
             let status = rows.and_then(|r| r.iter().find(|r| r.id == s.id));
+            let usable = status.map(|r| ai::usable(r, kinds.get(s.id).copied(), Some(key)));
             let dot = ov.dots.iter().find(|(id, _)| *id == s.id);
             ProviderRowDto {
                 id: s.id,
@@ -285,6 +323,8 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
                 auth: prefs.auth.get(s.id).copied().unwrap_or_default(),
                 key_supported: s.key_env.is_some(),
                 key_last4,
+                key_locked: key == KeyState::Locked,
+                unusable_reason: usable.and_then(Result::err).map(|why| why.code()),
                 dot: dot.map_or("gray", |(_, d)| dot_str(*d)),
             }
         })

@@ -272,6 +272,83 @@ fn keystore_failure_is_e_keystore_and_auth_kept() {
     assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
 }
 
+/// (키 잠김, 끝 4자리, 사용 불가 이유, 점).
+fn key_view<'a>(ov: &'a AiOverview, id: &str) -> (bool, Option<&'a str>, Option<&'a str>, &'a str) {
+    let r = row(ov, id);
+    (
+        r.key_locked,
+        r.key_last4.as_deref(),
+        r.unusable_reason,
+        r.dot,
+    )
+}
+
+/// 창 닫음 → 잠김·API 키 방식 사용 불가·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
+/// 실제 `ai::keys` 와 잠김 흉내(이 스레드만)를 쓴다.
+#[test]
+fn t2_8_closed_window_locks_keys_until_unlock_command() {
+    let _store = keys::tests::store_lock();
+    let f = Fixture::new("locked");
+    let status = FakeStatus::default();
+    let ctx = Ctx {
+        store: &f.store,
+        cache: &status,
+        keys: &OsKeys,
+    };
+    save_key(&ctx, "claude", "sk-cmd-test-10cd").expect("saved");
+    set_auth(&ctx, "claude", "apiKey").expect("api key");
+
+    crate::platform::cred_test_lock(false);
+    let locked = (true, None, Some("keyLocked"), "red");
+    for ov in [get(&ctx), unlock_keys(&ctx)] {
+        let ov = ov.expect("refusal is not an error");
+        assert_eq!(key_view(&ov, "claude"), locked);
+        assert_eq!(key_view(&ov, "codex"), (false, None, None, "green"));
+        assert_eq!(ov.default_provider, Some("codex"));
+    }
+
+    // 창이 뜨면 풀리도록 두고, 거부가 창을 띄우지 않았음을 잠김이 남은 것으로 확인한다.
+    crate::platform::cred_test_lock(true);
+    for result in [
+        save_key(&ctx, "claude", "sk-cmd-test-2222"),
+        save_key(&ctx, "codex", "sk-cmd-test-3333"),
+        delete_key(&ctx, "claude"),
+    ] {
+        let err = result.expect_err("locked");
+        assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
+    }
+    assert_eq!(f.store.get().auth["claude"], AuthMode::ApiKey, "auth kept");
+    assert_eq!(key_view(&current(&ctx).unwrap(), "claude"), locked);
+
+    let ov = unlock_keys(&ctx).expect("unlocked");
+    let open = (false, Some("10cd"), None, "green");
+    assert_eq!(key_view(&ov, "claude"), open);
+    assert_eq!(ov.default_provider, Some("claude"));
+    let ov = save_key(&ctx, "claude", "sk-cmd-test-4444").expect("save works");
+    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("4444"));
+    let ov = delete_key(&ctx, "claude").expect("delete works");
+    assert_eq!(row(&ov, "claude").key_last4, None);
+}
+
+/// 저장한 키가 없으면 잠긴 저장소라도 잠김으로 보이지 않고, 저장이 창을 띄운다(거절하면 E_KEYSTORE).
+#[test]
+fn t2_8_locked_store_without_keys_prompts_on_save() {
+    let _store = keys::tests::store_lock();
+    let f = Fixture::new("locked-empty");
+    let ctx = Ctx {
+        keys: &OsKeys,
+        ..f.ctx()
+    };
+    crate::platform::cred_test_lock(false);
+    assert!(!row(&current(&ctx).unwrap(), "claude").key_locked);
+    let err = save_key(&ctx, "claude", "sk-cmd-test-5555").expect_err("refused");
+    assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
+    crate::platform::cred_test_lock(true);
+    let ov = save_key(&ctx, "claude", "sk-cmd-test-6666").expect("accepted");
+    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("6666"));
+    delete_key(&ctx, "claude").expect("cleanup");
+}
+
 #[test]
 fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
     let f = Fixture::new("sentinel");
@@ -297,7 +374,7 @@ fn before_first_check_badge_and_rows_are_checking() {
     let first = serde_json::json!({
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
         "plan": "unknown", "imageInput": true, "auth": "account", "keySupported": true,
-        "keyLast4": null, "dot": "gray",
+        "keyLast4": null, "keyLocked": false, "unusableReason": null, "dot": "gray",
     });
     assert_eq!(ov["rows"][0], first);
     let ids: Vec<_> = (0..3).map(|i| ov["rows"][i]["id"].clone()).collect();

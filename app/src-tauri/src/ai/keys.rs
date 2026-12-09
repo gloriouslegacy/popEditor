@@ -6,6 +6,7 @@ use crate::error::{AppError, ErrorCode};
 /// 저장한 키의 상태: 없음 · 읽을 수 있음 · 잠김.
 pub(crate) use crate::platform::CredStatus as KeyState;
 use crate::{platform, redact};
+use std::sync::OnceLock;
 
 const MAX_CHARS: usize = 512;
 const LAST: usize = 4;
@@ -21,7 +22,7 @@ fn target(id: &str) -> String {
 
 #[cfg(test)]
 fn target(id: &str) -> String {
-    static PREFIX: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    static PREFIX: OnceLock<String> = OnceLock::new();
     let prefix =
         PREFIX.get_or_init(|| format!("popeditor-test-{:016x}", getrandom::u64().expect("random")));
     format!("{prefix}:{id}")
@@ -79,12 +80,16 @@ pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
 }
 
 /// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없거나 키 env 가 없는 제공자면 `Ok(None)`,
-/// 모르는 id 는 E_FORMAT.
+/// 모르는 id 는 E_FORMAT. 돌려주는 키는 redact 에 등록한다(잠긴 채 시작했다가 나중에 풀린 키도 가려지게).
 pub(crate) fn load(id: &str) -> Result<Option<String>, AppError> {
     if !storable(id)? {
         return Ok(None);
     }
-    platform::cred_read(&target(id)).map_err(|e| keystore_error("read", id, &e))
+    let key = platform::cred_read(&target(id)).map_err(|e| keystore_error("read", id, &e))?;
+    if let Some(key) = &key {
+        redact::register_secret(key);
+    }
+    Ok(key)
 }
 
 /// 저장된 키의 상태(잠금 해제 창을 띄우지 않음). 키 env 가 없는 제공자면 `Missing`, 모르는 id 는 E_FORMAT.
@@ -106,17 +111,58 @@ pub(crate) fn delete(id: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 시작 때 저장된 키를 읽어 redact 등록부에 올린다. 오류를 반환하지 않는 경로라 읽기 실패는 여기서 원인과 함께
-/// WARN 한 줄로 남기고 시작은 계속한다(그 키는 접두 패턴 가림만 받는다).
-pub(crate) fn register_all() {
+/// 저장한 키가 하나라도 잠겼는지(창을 띄우지 않음). 상태 조회 실패는 잠김으로 보지 않는다
+/// (뒤따르는 읽기·쓰기·화면 값 만들기가 원인을 남긴다).
+pub(crate) fn any_locked() -> bool {
+    PROVIDERS
+        .iter()
+        .any(|p| status(p.spec().id) == Ok(KeyState::Locked))
+}
+
+/// 시작 준비: 잠긴 키가 있으면 잠금 해제 창을 띄우고, 저장된 키를 redact 에 등록한다. 실행당 한 번만 하고,
+/// 그동안 부른 다른 스레드는 끝날 때까지 기다린다(첫 상태 확인이 창보다 먼저 끝나지 않게).
+pub(crate) fn start_once() {
+    static DONE: OnceLock<()> = OnceLock::new();
+    DONE.get_or_init(|| {
+        if let Err(e) = prompt_if_locked() {
+            log::warn!(target: "ai", "key store unlock failed at start, keys stay locked {}", e.for_log());
+        }
+        register_all();
+    });
+}
+
+/// 사용자가 누른 잠금 풀기. 풀리면 저장된 키를 redact 에 등록한다. 거절·시간 초과는 잠긴 채 `Ok`.
+pub(crate) fn unlock() -> Result<(), AppError> {
+    if prompt_if_locked()? {
+        register_all();
+    }
+    Ok(())
+}
+
+/// 잠긴 키가 있을 때만 잠금 해제 창을 띄운다. 열려 있으면 true, 거절·시간 초과면 false.
+fn prompt_if_locked() -> Result<bool, AppError> {
+    if !any_locked() {
+        return Ok(true);
+    }
+    unlock_answer(platform::cred_unlock()).map_err(|e| keystore_error("unlock", "all", &e))
+}
+
+/// PermissionDenied(풀기 요청 자체가 잠김으로 거부됨)는 사용자가 거절한 것과 같다.
+fn unlock_answer(result: std::io::Result<bool>) -> std::io::Result<bool> {
+    match result {
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Ok(false),
+        other => other,
+    }
+}
+
+/// 저장된 키를 모두 읽어 redact 등록부에 올린다(등록은 `load`). 오류를 반환하지 않는 경로라 읽기 실패는 여기서
+/// 원인과 함께 WARN 한 줄로 남기고 계속한다(그 키는 접두 패턴 가림만 받는다).
+fn register_all() {
     let mut registered = 0;
     let mut failed = Vec::new();
     for p in PROVIDERS.iter().filter(|p| p.spec().key_env.is_some()) {
         match load(p.spec().id) {
-            Ok(Some(key)) => {
-                redact::register_secret(&key);
-                registered += 1;
-            }
+            Ok(Some(_)) => registered += 1,
             Ok(None) => {}
             Err(e) => failed.push(e.for_log().to_string()),
         }
@@ -137,14 +183,14 @@ fn keystore_error(op: &str, id: &str, e: &std::io::Error) -> AppError {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    /// 키를 저장할 수 있는 실제 id 가 claude·codex 둘뿐이라 저장소를 쓰는 테스트는 이 락으로 차례로 돈다.
+    /// 키를 저장할 수 있는 실제 id 가 claude·codex 둘뿐이라 저장소를 쓰는 테스트(settings T2.8 포함)는 이 락으로 차례로 돈다.
     static STORE: Mutex<()> = Mutex::new(());
 
-    fn store_lock() -> MutexGuard<'static, ()> {
+    pub(crate) fn store_lock() -> MutexGuard<'static, ()> {
         STORE.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -284,5 +330,59 @@ mod tests {
         register_all();
         assert_eq!(redact::redact_registered(key), redact::mask(key));
         delete("codex").expect("delete");
+    }
+
+    #[test]
+    fn load_registers_key_for_masking() {
+        let _guard = store_lock();
+        let key = "popeditor-keys-test-LOAD-6b6b";
+        platform::cred_write(&target("claude"), key).expect("write");
+        assert_eq!(load("claude"), Ok(Some(key.to_owned())));
+        assert_eq!(redact::redact_registered(key), redact::mask(key));
+        delete("claude").expect("delete");
+    }
+
+    /// 시작 때 잠긴 키가 있으면 창을 띄우고 등록한다. 다시 불러도 창은 또 뜨지 않는다.
+    /// `start_once` 는 프로세스당 한 번이라 부르는 테스트는 이것 하나뿐이어야 한다.
+    #[test]
+    fn start_once_prompts_once_then_registers() {
+        let _guard = store_lock();
+        let key = "popeditor-keys-test-START-8a8a";
+        platform::cred_write(&target("codex"), key).expect("write");
+        platform::cred_test_lock(true);
+        start_once();
+        assert_eq!(status("codex"), Ok(KeyState::Readable), "window accepted");
+        assert_eq!(redact::redact_registered(key), redact::mask(key));
+        platform::cred_test_lock(true);
+        start_once();
+        assert_eq!(status("codex"), Ok(KeyState::Locked), "no second window");
+        assert_eq!(unlock(), Ok(()));
+        delete("codex").expect("delete");
+    }
+
+    /// 저장한 키가 없으면 잠긴 저장소라도 창을 띄우지 않는다(떴으면 잠김이 풀려 새 키가 Readable 로 보인다).
+    #[test]
+    fn unlock_without_stored_key_shows_no_window() {
+        let _guard = store_lock();
+        platform::cred_test_lock(true);
+        assert_eq!(unlock(), Ok(()));
+        let key = "popeditor-keys-test-NOWIN-2f2f";
+        std::thread::spawn(move || platform::cred_write(&target("claude"), key))
+            .join()
+            .expect("join")
+            .expect("write from unlocked thread");
+        assert_eq!(status("claude"), Ok(KeyState::Locked));
+        assert_eq!(unlock(), Ok(()));
+        delete("claude").expect("delete");
+    }
+
+    #[test]
+    fn permission_denied_is_refusal_and_other_errors_stay() {
+        use std::io::ErrorKind::{NotFound, PermissionDenied, TimedOut};
+        assert!(!unlock_answer(Err(PermissionDenied.into())).expect("refused"));
+        for kind in [NotFound, TimedOut] {
+            let err = unlock_answer(Err(kind.into())).expect_err("error");
+            assert_eq!(err.kind(), kind);
+        }
     }
 }

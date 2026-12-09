@@ -58,6 +58,7 @@ pub fn run() {
             settings::settings_set_auth,
             settings::settings_save_key,
             settings::settings_delete_key,
+            settings::settings_unlock_keys,
             smoke::smoke_ready,
             update::update_check,
             update::update_install
@@ -79,9 +80,10 @@ pub fn run() {
             app.manage(ai::StatusCache::new());
             presets::cleanup_logos(&app.state::<presets::PresetStore>());
             let handle = app.handle().clone();
-            // 키 등록(자격 증명 읽기)·첫 AI 상태 확인은 시작을 막지 않는다(그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
+            // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
+            // (그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
             tauri::async_runtime::spawn_blocking(move || {
-                ai::keys::register_all();
+                ai::keys::start_once();
                 handle.state::<ai::StatusCache>().refresh();
             });
             app.manage(DataDir(dir));

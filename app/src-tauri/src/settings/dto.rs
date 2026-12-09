@@ -32,6 +32,11 @@ pub(crate) struct ProviderRowDto {
     pub(super) key_supported: bool,
     /// 키 없음 = None. 4자 이하 키는 빈 문자열(전부 가림).
     pub(super) key_last4: Option<String>,
+    /// 저장한 키가 잠겨 읽을 수 없음(Linux 키링, `key_last4` 는 None). 인증 방식과 무관하다.
+    pub(super) key_locked: bool,
+    /// 사용 불가 이유 `notInstalled`|`keyMissing`|`keyLocked`|`checkFailed`|`expired`|`loggedOut`|`freePlan`.
+    /// 사용 가능하거나 첫 확인 전이면 None.
+    pub(super) unusable_reason: Option<&'static str>,
     pub(super) dot: &'static str,
 }
 
