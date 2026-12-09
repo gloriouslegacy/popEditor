@@ -69,14 +69,17 @@ error_codes! {
     Token => "E_TOKEN" ["token"] Rejected,
     Filename => "E_FILENAME" [] Rejected,
     Keystore => "E_KEYSTORE" [] Fault,
+    KeyUnlock => "E_KEY_UNLOCK" [] Fault,
     Ipc => "E_IPC" ["cmd"] Fault,
     NoProvider => "E_NO_PROVIDER" [] Fault,
+    ProviderUnusable => "E_PROVIDER_UNUSABLE" ["provider", "status"] Fault,
     CliMissing => "E_CLI_MISSING" ["provider"] Fault,
     Login => "E_LOGIN" ["provider"] Fault,
     Limit => "E_LIMIT" ["provider"] Fault,
     BadResponse => "E_BAD_RESPONSE" ["provider"] Fault,
     Timeout => "E_TIMEOUT" ["provider"] Fault,
     Key => "E_KEY" ["provider"] Fault,
+    KeyRead => "E_KEY_READ" ["provider"] Fault,
     Cli => "E_CLI" ["provider", "detail"] Fault,
     Cancelled => "E_CANCELLED" [] Rejected,
 }
@@ -149,10 +152,7 @@ impl AppError {
 
     /// 카탈로그 문구에 params 를 채운 화면 메시지. 문구가 없으면 코드 문자열(테스트가 누락을 막는다).
     pub(crate) fn message(&self) -> String {
-        let code = self.code.as_str();
-        catalog()
-            .get(code)
-            .map_or_else(|| code.to_owned(), |t| render(t, &self.params))
+        render(text(self.code.as_str()), &self.params)
     }
 }
 
@@ -181,6 +181,11 @@ fn catalog() -> &'static HashMap<String, String> {
         serde_json::from_str(CATALOG_JSON)
             .expect("shared/messages.ko.json must be a flat string map (checked by tests)")
     })
+}
+
+/// 카탈로그 문구 그대로(params 에 문구를 넣을 때도 쓴다). 없는 키면 키 문자열.
+pub(crate) fn text(key: &'static str) -> &'static str {
+    catalog().get(key).map_or(key, String::as_str)
 }
 
 /// `{name}` 을 params 값으로 한 번에 바꾼다. 값 안의 `{…}` 는 다시 바꾸지 않고, 없는 이름은 그대로 둔다.

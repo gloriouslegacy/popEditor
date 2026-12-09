@@ -3,21 +3,47 @@
 use std::collections::BTreeMap;
 
 use super::{Cause, NoProvider};
-use crate::ai::{self, keys::KeyState, AuthKind, StatusRow};
+use crate::ai::{self, keys::KeyState, AuthKind, StatusRow, Unusable};
+use crate::error::{text, AppError, ErrorCode};
 
 /// 요청의 제공자 값 중 자동(F2 기본 제공자).
 pub(crate) const AUTO: &str = "auto";
 
-/// 제공자를 정하지 못한 이유. 명령 경계에서 AppError 로 바꾼다.
+/// 제공자를 정하지 못한 이유. 명령 경계에서 `app_error` 로 바꾼다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
     /// 자동인데 사용 가능한 제공자가 없거나, 상태 행에 없는 id.
     NoProvider(NoProvider),
-    /// 직접 고른 제공자가 사용 불가(spec F5 E_PROVIDER_UNUSABLE). `reason` 은 `ai::usable` 의 이유 코드.
-    Unusable {
-        id: &'static str,
-        reason: &'static str,
-    },
+    /// 직접 고른 제공자가 사용 불가(spec F5 E_PROVIDER_UNUSABLE).
+    Unusable { id: &'static str, why: Unusable },
+}
+
+impl Refused {
+    /// 화면 오류. 사용 불가 이유는 설정 창과 같은 상태 글자(카탈로그 `L_AI_STATUS_*`)로 넣는다.
+    pub(crate) fn app_error(self) -> AppError {
+        let Self::Unusable { id, why } = self else {
+            return AppError::new(ErrorCode::NoProvider, &[]);
+        };
+        let spec = ai::PROVIDERS.iter().map(|p| p.spec()).find(|s| s.id == id);
+        let params = [
+            ("provider", spec.map_or(id, |s| s.display_name)),
+            ("status", text(status_key(why))),
+        ];
+        AppError::new(ErrorCode::ProviderUnusable, &params)
+    }
+}
+
+/// 화면 `ConnBadge.tsx` 의 이유 → 문구 키 표와 같다.
+fn status_key(why: Unusable) -> &'static str {
+    match why {
+        Unusable::NotInstalled => "L_AI_STATUS_NOT_INSTALLED",
+        Unusable::KeyMissing => "L_AI_STATUS_KEY_MISSING",
+        Unusable::KeyLocked => "L_AI_STATUS_KEY_LOCKED",
+        Unusable::CheckFailed => "L_AI_STATUS_CHECK_FAILED",
+        Unusable::Expired => "L_AI_STATUS_EXPIRED",
+        Unusable::LoggedOut => "L_AI_STATUS_LOGGED_OUT",
+        Unusable::FreePlan => "L_AI_STATUS_FREE_PLAN",
+    }
 }
 
 /// 판정 입력. `auth`·`keys` 에 없는 id 는 계정 로그인·키 없음.
@@ -30,13 +56,18 @@ pub(crate) struct Providers<'a> {
 
 impl Providers<'_> {
     /// 요청 `"auto"` → 우선순위상 첫 사용 가능(F2 기본 제공자와 같은 판정), 지정 id → 그 행만 본다(자동 전환 없음).
-    pub(crate) fn resolve(&self, requested: &str) -> Result<&'static str, Refused> {
+    /// `auth_override` 가 있으면 이 요청만 그 인증 방식으로 본다("API 키로 재시도").
+    pub(crate) fn resolve(
+        &self,
+        requested: &str,
+        auth_override: Option<AuthKind>,
+    ) -> Result<&'static str, Refused> {
         if requested != AUTO {
-            return self.check(requested);
+            return self.check(requested, auth_override);
         }
         let mut order = self.order.iter();
         order
-            .find_map(|id| self.check(id).ok())
+            .find_map(|id| self.check(id, auth_override).ok())
             .ok_or(Refused::NoProvider(NoProvider))
     }
 
@@ -45,7 +76,7 @@ impl Providers<'_> {
         self.order
             .iter()
             .filter(|id| *id != current)
-            .find_map(|id| self.check(id).ok())
+            .find_map(|id| self.check(id, None).ok())
     }
 
     /// "API 키로 재시도" 표시 = 원인 E_LOGIN·E_LIMIT ∧ 현재 인증 방식 계정 로그인 ∧ 그 제공자의 키를 읽을 수 있음.
@@ -56,15 +87,13 @@ impl Providers<'_> {
     }
 
     /// 사용 가능한 행이면 그 id(overview 와 같은 판정).
-    fn check(&self, id: &str) -> Result<&'static str, Refused> {
+    fn check(&self, id: &str, auth_override: Option<AuthKind>) -> Result<&'static str, Refused> {
         let row = self.rows.iter().find(|r| r.id == id);
         let row = row.ok_or(Refused::NoProvider(NoProvider))?;
-        match ai::usable(row, self.auth.get(id).copied(), self.keys.get(id).copied()) {
+        let auth = auth_override.or_else(|| self.auth.get(id).copied());
+        match ai::usable(row, auth, self.keys.get(id).copied()) {
             Ok(()) => Ok(row.id),
-            Err(why) => Err(Refused::Unusable {
-                id: row.id,
-                reason: why.code(),
-            }),
+            Err(why) => Err(Refused::Unusable { id: row.id, why }),
         }
     }
 }
@@ -87,8 +116,8 @@ mod tests {
 
     const NO_PROVIDER: Result<&str, Refused> = Err(Refused::NoProvider(NoProvider));
 
-    fn unusable(id: &'static str, reason: &'static str) -> Result<&'static str, Refused> {
-        Err(Refused::Unusable { id, reason })
+    fn unusable(id: &'static str, why: Unusable) -> Result<&'static str, Refused> {
+        Err(Refused::Unusable { id, why })
     }
 
     /// 판정 입력 묶음. `api` 에 든 id 는 API 키 방식, `keys` 에 없는 id 는 키 없음.
@@ -148,9 +177,9 @@ mod tests {
             row("agy", true, CheckFailed),
         ];
         let f = Fixture::new(&rows, &ORDER, &[], &[]);
-        assert_eq!(f.p().resolve(AUTO), NO_PROVIDER);
+        assert_eq!(f.p().resolve(AUTO, None), NO_PROVIDER);
         let no_rows = Fixture::new(&[], &ORDER, &[], &[]);
-        assert_eq!(no_rows.p().resolve(AUTO), NO_PROVIDER);
+        assert_eq!(no_rows.p().resolve(AUTO, None), NO_PROVIDER);
     }
 
     /// 다른 제공자(agy)를 쓸 수 있어도 직접 고른 제공자만 보고 이유를 알린다. 자동은 agy 로 간다.
@@ -158,17 +187,18 @@ mod tests {
     fn t5_11_named_unusable_provider_is_refused_with_reason() {
         use KeyState::{Locked, Missing, Readable};
         let (yes, no) = (true, false);
-        // (설치, 로그인, 계정, API 키 방식, 키) → 이유.
+        let free = "무료 계정 사용 불가";
+        // (설치, 로그인, 계정, API 키 방식, 키) → 상태 글자.
         let table = [
-            (no, LoggedOut, Plan::Unknown, no, Missing, "notInstalled"),
-            (yes, LoggedIn, Plan::Paid, yes, Missing, "keyMissing"),
-            (yes, LoggedIn, Plan::Paid, yes, Locked, "keyLocked"),
-            (yes, CheckFailed, Plan::Paid, yes, Readable, "checkFailed"),
-            (yes, Expired, Plan::Paid, no, Readable, "expired"),
-            (yes, LoggedOut, Plan::Unknown, no, Missing, "loggedOut"),
-            (yes, LoggedIn, Plan::Free, no, Readable, "freePlan"),
+            (no, LoggedOut, Plan::Unknown, no, Missing, "미설치"),
+            (yes, LoggedIn, Plan::Paid, yes, Missing, "API 키 없음"),
+            (yes, LoggedIn, Plan::Paid, yes, Locked, "API 키 잠김"),
+            (yes, CheckFailed, Plan::Paid, yes, Readable, "확인 실패"),
+            (yes, Expired, Plan::Paid, no, Readable, "로그인 만료"),
+            (yes, LoggedOut, Plan::Unknown, no, Missing, "로그인 안 됨"),
+            (yes, LoggedIn, Plan::Free, no, Readable, free),
         ];
-        for (installed, login, plan, api, key, reason) in table {
+        for (installed, login, plan, api, key, status) in table {
             let claude = StatusRow {
                 plan,
                 ..row("claude", installed, login)
@@ -176,17 +206,38 @@ mod tests {
             let rows = [claude, row("agy", true, LoggedIn)];
             let api_ids: &[&str] = if api { &["claude"] } else { &[] };
             let f = Fixture::new(&rows, &ORDER, api_ids, &[("claude", key)]);
-            assert_eq!(f.p().resolve("claude"), unusable("claude", reason));
-            assert_eq!(f.p().resolve(AUTO), Ok("agy"), "{reason}");
+            let err = f.p().resolve("claude", None).expect_err(status).app_error();
+            let want = format!("E_PROVIDER_UNUSABLE: Claude를 사용할 수 없습니다: {status}");
+            assert_eq!(err.to_string(), want);
+            assert_eq!(f.p().resolve(AUTO, None), Ok("agy"), "{status}");
+        }
+        let none = Refused::NoProvider(NoProvider).app_error();
+        assert_eq!(none, AppError::new(ErrorCode::NoProvider, &[]));
+    }
+
+    /// "API 키로 재시도": 설정이 계정 로그인이어도 그 요청만 API 키 방식으로 판정한다.
+    #[test]
+    fn t5_11_api_key_override_judges_this_request_by_key() {
+        let key = Some(AuthKind::ApiKey);
+        let rows = [row("claude", true, Expired), row("agy", true, LoggedIn)];
+        for (state, want) in [
+            (KeyState::Readable, Ok("claude")),
+            (KeyState::Locked, unusable("claude", Unusable::KeyLocked)),
+            (KeyState::Missing, unusable("claude", Unusable::KeyMissing)),
+        ] {
+            let f = Fixture::new(&rows, &ORDER, &[], &[("claude", state)]);
+            assert_eq!(f.p().resolve("claude", key), want);
+            let account = unusable("claude", Unusable::Expired);
+            assert_eq!(f.p().resolve("claude", None), account, "{state:?}");
         }
     }
 
     #[test]
     fn auto_follows_order_and_matches_overview_badge() {
         let f = f6_example();
-        assert_eq!(f.p().resolve(AUTO), Ok("codex"));
+        assert_eq!(f.p().resolve(AUTO, None), Ok("codex"));
         let reordered = Fixture::new(&f.rows, &["agy", "claude", "codex"], &[], &[]);
-        assert_eq!(reordered.p().resolve(AUTO), Ok("agy"));
+        assert_eq!(reordered.p().resolve(AUTO, None), Ok("agy"));
         // API 키 방식+키 → 로그아웃이어도 사용 가능. 키를 읽을 수 없으면 로그인돼 있어도 사용 불가.
         let rows = [row("claude", true, LoggedOut), row("codex", true, LoggedIn)];
         let key = |k| [("claude", k)];
@@ -194,22 +245,23 @@ mod tests {
         let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
         let keyless = Fixture::new(&rows, &ORDER, &["claude"], &[]);
         let locked = Fixture::new(&rows, &ORDER, &["claude"], &key(KeyState::Locked));
-        assert_eq!(keyed.p().resolve(AUTO), Ok("claude"));
-        assert_eq!(keyless.p().resolve(AUTO), Ok("codex"));
-        assert_eq!(locked.p().resolve(AUTO), Ok("codex"));
+        assert_eq!(keyed.p().resolve(AUTO, None), Ok("claude"));
+        assert_eq!(keyless.p().resolve(AUTO, None), Ok("codex"));
+        assert_eq!(locked.p().resolve(AUTO, None), Ok("codex"));
         for f in [f6_example(), reordered, keyed, keyless, locked] {
             let ov = ai::overview(Some(&f.rows), &f.order, &f.auth, &f.keys);
-            let want = f.p().resolve(AUTO).map_or(Badge::None, Badge::Provider);
-            assert_eq!(ov.badge, want);
+            let auto = f.p().resolve(AUTO, None);
+            assert_eq!(ov.badge, auto.map_or(Badge::None, Badge::Provider));
         }
     }
 
     #[test]
     fn named_provider_must_be_usable() {
         let f = f6_example();
-        assert_eq!(f.p().resolve("agy"), Ok("agy"));
-        assert_eq!(f.p().resolve("claude"), unusable("claude", "expired"));
-        assert_eq!(f.p().resolve("unknown"), NO_PROVIDER);
+        let expired = unusable("claude", Unusable::Expired);
+        assert_eq!(f.p().resolve("agy", None), Ok("agy"));
+        assert_eq!(f.p().resolve("claude", None), expired);
+        assert_eq!(f.p().resolve("unknown", None), NO_PROVIDER);
     }
 
     #[test]

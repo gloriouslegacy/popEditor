@@ -93,8 +93,32 @@ fn missing_cli_unknown_provider_and_api_key_without_stored_key() {
     std::fs::remove_dir_all(&dir).expect("cleanup");
     assert_eq!(missing, named(ErrorCode::CliMissing, "Claude"));
     assert_eq!(unknown, err(ErrorCode::NoProvider, &[]));
-    assert_eq!(no_key, named(ErrorCode::Key, "ChatGPT/Codex"));
+    assert_eq!(no_key, named(ErrorCode::KeyRead, "ChatGPT/Codex"));
     assert_eq!(ran, "", "CLI must not run without a stored key");
+}
+
+/// spec F6 표 E_KEY_READ 행: 실행 직전 키링이 잠겨 있으면 CLI 를 띄우지 않는다(실제 `keys::load` + 잠김 흉내).
+#[test]
+fn t6_1_locked_key_is_key_read_and_cli_does_not_run() {
+    let Some(dir) = write("locked", "claude", &ok("{}")) else {
+        return;
+    };
+    let _store = keys::tests::store_lock();
+    keys::save("claude", KEY).expect("saved");
+    crate::platform::cred_test_lock(true);
+    let dirs = [dir.to_path_buf()];
+    let locate = |cmd: &str| discover::find(cmd, None, &dirs);
+    let got = run_with(&input("claude", AuthKind::ApiKey), &locate, &keys::load);
+    let ran = record(&dir, "argv.log");
+    keys::unlock().expect("unlock");
+    keys::delete("claude").expect("cleanup");
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let err = got.expect_err("locked");
+    let text =
+        "E_KEY_READ: Claude API 키를 읽을 수 없습니다. 설정에서 잠금을 풀거나 키를 확인하세요";
+    assert_eq!(err.app_error().to_string(), text);
+    assert!(!format!("{err:?}").contains(KEY));
+    assert_eq!(ran, "", "CLI must not run with a locked key");
 }
 
 #[test]
@@ -190,7 +214,7 @@ fn level_is_info_only_for_cancelled() {
         (Cause::Missing, Error),
         (Cause::Timeout, Error),
         (Cause::Cancelled, Info),
-        (Cause::Keystore, Error),
+        (Cause::KeyRead, Error),
         (Cause::Cli(K::Limit), Error),
         (Cause::Cli(K::Login), Error),
         (Cause::Cli(K::Key), Error),
@@ -229,9 +253,9 @@ fn why_carries_cause_without_raw_text() {
     let io = go(&dir, &req, None);
     std::fs::remove_dir_all(&dir).expect("cleanup");
     let rows = [
-        (keystore, ErrorCode::Keystore, "os_code=1312"),
+        (keystore, ErrorCode::KeyRead, "os_code=1312"),
         (bad, ErrorCode::BadResponse, "envelope"),
-        (no_key, ErrorCode::Key, "no stored key"),
+        (no_key, ErrorCode::KeyRead, "no stored key"),
         (io, ErrorCode::Cli, "work dir prepare"),
     ];
     for (got, code, part) in rows {

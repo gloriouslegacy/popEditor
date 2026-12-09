@@ -15,7 +15,7 @@ pub(crate) mod run;
 mod status;
 mod workdir;
 
-pub(crate) use overview::{compute as overview, usable, AuthKind, Badge, Dot};
+pub(crate) use overview::{compute as overview, usable, AuthKind, Badge, Dot, Unusable};
 pub(crate) use provider::{Login, Plan, RunErrorKind, RunRequest, SCHEMA_FILE};
 use provider::{Provider, ProviderSpec};
 pub(crate) use status::{StatusCache, StatusRow};

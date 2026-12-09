@@ -75,7 +75,8 @@ pub(crate) enum Cause {
     Missing,
     Timeout,
     Cancelled,
-    Keystore,
+    /// API 키 방식인데 키를 읽을 수 없음(없음·잠김·저장소 실패).
+    KeyRead,
     Cli(RunErrorKind),
 }
 
@@ -86,7 +87,7 @@ impl Cause {
             Self::Missing => ErrorCode::CliMissing,
             Self::Timeout => ErrorCode::Timeout,
             Self::Cancelled => ErrorCode::Cancelled,
-            Self::Keystore => ErrorCode::Keystore,
+            Self::KeyRead => ErrorCode::KeyRead,
             Self::Cli(RunErrorKind::Limit) => ErrorCode::Limit,
             Self::Cli(RunErrorKind::Login) => ErrorCode::Login,
             Self::Cli(RunErrorKind::Key) => ErrorCode::Key,
@@ -123,7 +124,7 @@ impl RunError {
         let code = self.cause.code();
         let provider = ("provider", self.provider);
         match &self.cause {
-            Cause::NoProvider | Cause::Cancelled | Cause::Keystore => AppError::new(code, &[]),
+            Cause::NoProvider | Cause::Cancelled => AppError::new(code, &[]),
             Cause::Cli(RunErrorKind::Cli { detail }) => {
                 let detail = detail.as_deref().unwrap_or(UNKNOWN_DETAIL);
                 AppError::new(code, &[provider, ("detail", detail)])
@@ -198,7 +199,7 @@ fn attempt(
     }
 }
 
-/// 계정 로그인이면 빈 목록(exec 가 알려진 키 env 를 모두 지운다). API 키 방식인데 키가 없으면 E_KEY.
+/// 계정 로그인이면 빈 목록(exec 가 알려진 키 env 를 모두 지운다). API 키 방식인데 키를 읽을 수 없으면 E_KEY_READ.
 fn key_env(
     p: &dyn Provider,
     auth: AuthKind,
@@ -211,14 +212,11 @@ fn key_env(
     // 저장소 실패는 로그 없이 why 로 올려 `run finished` 가 남긴다(D6-1). 키 원문은 AppError 에 없다.
     let stored = load_key(spec.id).map_err(|e| {
         let why = e.cause().map_or_else(|| e.to_string(), str::to_owned);
-        (Cause::Keystore, Some(format!("keystore {why}")))
+        (Cause::KeyRead, Some(format!("keystore {why}")))
     })?;
     match (spec.key_env, stored) {
         (Some(env), Some(key)) => Ok(vec![(env.to_owned(), key)]),
-        _ => Err((
-            Cause::Cli(RunErrorKind::Key),
-            Some("no stored key".to_owned()),
-        )),
+        _ => Err((Cause::KeyRead, Some("no stored key".to_owned()))),
     }
 }
 
