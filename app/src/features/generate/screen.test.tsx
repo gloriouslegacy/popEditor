@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design } from "../../domain";
-import { AppError, fonts, log, presets, templates, type TemplateItem } from "../../ipc";
+import { AppError, fonts, jobs, log, presets, templates, type TemplateItem } from "../../ipc";
 import { GenerateScreen } from "./index";
 import { useLayoutDeps } from "./useLayoutDeps";
 
@@ -12,6 +12,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
   presets: { list: vi.fn() },
   templates: { list: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn() },
+  jobs: { generate: vi.fn(), cancel: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
@@ -70,15 +71,19 @@ describe("생성 화면 템플릿 갤러리", () => {
   });
 
   it("고른 템플릿이 만들기 요청에 들어가고, 자동이면 null", async () => {
+    vi.mocked(jobs.generate).mockResolvedValue({ jobId: "j1", unsubscribe: vi.fn() });
+    vi.mocked(jobs.cancel).mockResolvedValue(null);
     await renderScreen();
     await userEvent.type(screen.getByLabelText("프롬프트"), "봄 세일");
     const go = screen.getByRole("button", { name: "시안 만들기" });
+    const sent = () => vi.mocked(jobs.generate).mock.lastCall!;
     await userEvent.click(go);
-    expect(log.info).toHaveBeenLastCalledWith("generate submit count=3 template=auto");
+    expect(sent()[0]).toEqual({ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], templateId: null, provider: "auto" });
+    act(() => sent()[1]({ type: "cancelled" }));
     await userEvent.click(screen.getByRole("button", { name: "신상품 가로" }));
     expect(screen.getByTestId("autoT")).not.toBeChecked();
     await userEvent.click(go);
-    expect(log.info).toHaveBeenLastCalledWith("generate submit count=3 template=builtin-new-landscape");
+    expect(sent()[0]).toMatchObject({ templateId: "builtin-new-landscape", provider: "auto" });
   });
 
   it("템플릿 목록을 못 읽으면 안내하고 폼은 그대로 쓴다", async () => {

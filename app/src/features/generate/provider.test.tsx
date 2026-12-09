@@ -58,6 +58,8 @@ const NO_PROVIDER = "E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습�
 const CODEX_UNUSABLE = "E_PROVIDER_UNUSABLE: ChatGPT/Codex를 사용할 수 없습니다: 로그인 만료";
 const AGY_UNUSABLE = "E_PROVIDER_UNUSABLE: Gemini/Antigravity를 사용할 수 없습니다: 로그인 안 됨";
 
+const openSettings = vi.fn();
+const settingsButton = () => screen.queryByRole("button", { name: "설정 열기" });
 const provider = () => screen.getByLabelText("제공자");
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 const option = (name: string) => screen.getByRole<HTMLOptionElement>("option", { name });
@@ -71,13 +73,14 @@ async function renderForm(overview: AiOverview, onSubmit = vi.fn()) {
   const { loadAiOverview } = await import("../settings");
   const { GenerateForm } = await import("./GenerateForm");
   await loadAiOverview();
-  render(<GenerateForm title="시안 생성" presetList={[PRESET]} presetError={null} onSubmit={onSubmit} />);
+  render(<GenerateForm title="시안 생성" presetList={[PRESET]} presetError={null} onSubmit={onSubmit} onOpenSettings={openSettings} />);
   await userEvent.type(screen.getByLabelText("프롬프트"), "봄 세일");
   return onSubmit;
 }
 
 beforeEach(() => {
   m.get.mockReset();
+  openSettings.mockReset();
 });
 
 describe("제공자 선택(F5 입력)", () => {
@@ -102,15 +105,18 @@ describe("제공자 선택(F5 입력)", () => {
     expect(option("Claude").disabled).toBe(false);
     expect(option("ChatGPT/Codex").disabled).toBe(false);
     expect(alerts()).toEqual([]);
+    expect(settingsButton()).toBeNull();
     expect(go()).toBeEnabled();
   });
 
-  it("T5.7 사용 가능한 제공자가 없으면 칸 아래 E_NO_PROVIDER, 만들기 비활성", async () => {
+  it("T5.7 사용 가능한 제공자가 없으면 칸 아래 E_NO_PROVIDER + 설정 열기, 만들기 비활성", async () => {
     await renderForm(NONE);
     expect(option("자동").selected).toBe(true);
     expect(alerts()).toEqual([NO_PROVIDER]);
     expect(provider()).toHaveAttribute("aria-invalid", "true");
     expect(go()).toBeDisabled();
+    await userEvent.click(settingsButton()!);
+    expect(openSettings).toHaveBeenCalledTimes(1);
   });
 
   it("T5.11 고른 제공자가 사용 불가면 E_PROVIDER_UNUSABLE, 만들기 비활성(자동으로 바꾸지 않음)", async () => {
@@ -120,8 +126,11 @@ describe("제공자 선택(F5 입력)", () => {
     expect(provider()).toHaveValue("agy");
     expect(alerts()).toEqual([AGY_UNUSABLE]);
     expect(go()).toBeDisabled();
+    await userEvent.click(settingsButton()!);
+    expect(openSettings).toHaveBeenCalledTimes(1);
     await userEvent.selectOptions(provider(), "");
     expect(alerts()).toEqual([]);
+    expect(settingsButton()).toBeNull();
     await userEvent.click(go());
     expect(onSubmit.mock.calls[0][0].provider).toBeNull();
   });

@@ -169,3 +169,112 @@
 .empty {
   color: var(--dim);
 }
+
+/* 진행 중 폼 잠금 틀(fieldset disabled). 모양 없이 폼 칸을 그대로 채운다. */
+.lock {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* 읽어 주기만 하는 줄(화면에서는 감춤). */
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 진행·실패 묶음(prototype #progress·#fail). */
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.head > h2 {
+  flex: 1;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--acc-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar > i {
+    transition: width 0.4s;
+  }
+}
+
+.failTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--bad);
+}
+
+.failMsg {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.btn {
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 칸 오류 + 그 옆 버튼(제공자 칸의 설정 열기). */
+.errRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

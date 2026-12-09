@@ -16,6 +16,8 @@ interface Props {
   /** 사용자가 프리셋 칸에서 고른 id(목록에 없을 때 첫 항목으로 돌리는 규칙은 부르는 쪽도 같다). */
   onPresetChange?: (presetId: string) => void;
   onSubmit: (input: GenerateInput) => void;
+  /** 제공자 칸 오류 옆 설정 열기(F5). */
+  onOpenSettings?: () => void;
 }
 
 type PresetProps = Pick<Props, "presetList" | "presetError"> & { value: string | null; onChange: (id: string) => void };
@@ -52,13 +54,60 @@ function PresetField({ presetList, presetError, value, onChange }: PresetProps) 
   );
 }
 
+/** 프롬프트(필수). 처음 열었을 때 빈 칸에 오류를 띄우지 않고, 한 번 입력하거나 떠나면 바로 보인다. */
+function PromptField({ value, onChange }: { value: string; onChange: (prompt: string) => void }) {
+  const [touched, setTouched] = useState(false);
+  const err = touched ? promptError(value) : null;
+  return (
+    <div className={`${styles.field} ${styles.grow}`}>
+      <label className={styles.label} htmlFor="gen-prompt">
+        {format("L_FIELD_PROMPT")}
+      </label>
+      <textarea
+        id="gen-prompt"
+        data-testid="prompt"
+        className={`${styles.input} ${styles.prompt}`}
+        value={value}
+        aria-invalid={err ? true : undefined}
+        aria-describedby={err ? "gen-prompt-err" : undefined}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setTouched(true);
+        }}
+        onBlur={() => setTouched(true)}
+      />
+      {err && (
+        <p id="gen-prompt-err" className={styles.err} role="alert">
+          {err}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 시안 수 1~4 버튼 묶음. */
+function CountField({ value, onChange }: { value: number; onChange: (count: number) => void }) {
+  return (
+    <div className={styles.field}>
+      <span className={styles.label} id="gen-count-label">
+        {format("L_FIELD_COUNT")}
+      </span>
+      <div className={styles.count} role="group" aria-labelledby="gen-count-label" data-testid="count">
+        {COUNTS.map((n) => (
+          <button key={n} type="button" aria-pressed={n === value} onClick={() => onChange(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자와 늘 보이는 아래 만들기 버튼. */
-export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit }: Props) {
+export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(DEFAULT_COUNT);
-  // 처음 열었을 때 빈 프롬프트에 오류를 띄우지 않는다. 한 번 입력하거나 떠나면 바로 보인다.
-  const [touched, setTouched] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
   const [attaching, setAttaching] = useState(false);
@@ -69,7 +118,6 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
   const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
   const draft = { presetId, prompt, count, attachments: attachmentKeys(files), provider };
-  const promptErr = touched ? promptError(prompt) : null;
   const providerErr = providerError(overview, provider);
   const ready = canSubmit(draft) && !attaching && !providerErr;
 
@@ -96,43 +144,10 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
             onPresetChange?.(id);
           }}
         />
-        <div className={`${styles.field} ${styles.grow}`}>
-          <label className={styles.label} htmlFor="gen-prompt">
-            {format("L_FIELD_PROMPT")}
-          </label>
-          <textarea
-            id="gen-prompt"
-            data-testid="prompt"
-            className={`${styles.input} ${styles.prompt}`}
-            value={prompt}
-            aria-invalid={promptErr ? true : undefined}
-            aria-describedby={promptErr ? "gen-prompt-err" : undefined}
-            onChange={(e) => {
-              setPrompt(e.target.value);
-              setTouched(true);
-            }}
-            onBlur={() => setTouched(true)}
-          />
-          {promptErr && (
-            <p id="gen-prompt-err" className={styles.err} role="alert">
-              {promptErr}
-            </p>
-          )}
-        </div>
+        <PromptField value={prompt} onChange={setPrompt} />
         <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />
-        <div className={styles.field}>
-          <span className={styles.label} id="gen-count-label">
-            {format("L_FIELD_COUNT")}
-          </span>
-          <div className={styles.count} role="group" aria-labelledby="gen-count-label" data-testid="count">
-            {COUNTS.map((n) => (
-              <button key={n} type="button" aria-pressed={n === count} onClick={() => setCount(n)}>
-                {n}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ProviderField overview={overview} value={provider} error={providerErr} onChange={setProvider} />
+        <CountField value={count} onChange={setCount} />
+        <ProviderField overview={overview} value={provider} error={providerErr} onChange={setProvider} onOpenSettings={onOpenSettings} />
       </div>
       <div className={styles.goBar}>
         <button type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
