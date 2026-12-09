@@ -1,18 +1,14 @@
 // fonts::layout: 명령 `fonts_layout` — 화면이 보낸 텍스트 묶음을 render::layout 으로 줄바꿈한다(render.md R1·R5,
 // 명세 F8·F9 T9.8). 편집기와 출력이 같은 함수로 줄을 나눈다. 폰트는 FontStore(내장 + 업로드), 없는 폰트는 render 의 대체 순서.
-use std::sync::OnceLock;
 use std::time::Instant;
 
 use popeditor_render::{layout, FontSet, LayoutError, TextInput, TextLayout};
-use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use super::cache::FontBytes;
 use super::{builtin, FontStore};
 use crate::error::{AppError, ErrorCode};
 
-/// 컴파일 때 넣는다(파일 I/O 아님). 화면도 같은 파일을 읽는다.
-const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
 /// render.md R4: 한 호출이 이보다 오래 걸릴 때만 성공 로그(Debug).
 const SLOW_MS: u128 = 16;
 
@@ -60,48 +56,39 @@ fn layout_all(store: &FontStore, texts: &[TextInput]) -> Result<Vec<TextLayout>,
 
 /// 개수 > elementsMax = E_TOO_MANY, 글자 수 > textMaxChars·글자 크기·상자 폭이 limits 밖 = E_RANGE.
 fn check(texts: &[TextInput]) -> Result<(), AppError> {
-    let max = limit("elementsMax");
-    if texts.len() as u64 > max {
-        let n = max.to_string();
+    let l = popeditor_core::limits::get();
+    if texts.len() > l.elements_max {
+        let n = l.elements_max.to_string();
         return Err(AppError::new(
             ErrorCode::TooMany,
             &[("field", "texts"), ("n", &n)],
         ));
     }
-    let chars = limit("textMaxChars");
-    let within =
-        |v: f32, min: &str, max: &str| (limit(min) as f32..=limit(max) as f32).contains(&v);
+    let size = (l.text_size_min_px, l.text_size_max_px);
+    let width = (l.element_size_min_px, l.element_size_max_px);
+    let within = |v: f32, (min, max): (u32, u32)| (min as f32..=max as f32).contains(&v);
     for t in texts {
-        if t.content.chars().count() as u64 > chars {
-            let max = chars.to_string();
+        if t.content.chars().count() > l.text_max_chars {
+            let max = l.text_max_chars.to_string();
             let params = [("field", "content"), ("min", "0"), ("max", &max)];
             return Err(AppError::new(ErrorCode::Range, &params));
         }
-        if !within(t.size, "textSizeMinPx", "textSizeMaxPx") {
-            return Err(range("size", "textSizeMinPx", "textSizeMaxPx"));
+        if !within(t.size, size) {
+            return Err(range("size", size));
         }
-        if !within(t.width, "elementSizeMinPx", "elementSizeMaxPx") {
-            return Err(range("width", "elementSizeMinPx", "elementSizeMaxPx"));
+        if !within(t.width, width) {
+            return Err(range("width", width));
         }
     }
     Ok(())
 }
 
-fn range(field: &str, min: &str, max: &str) -> AppError {
-    let (min, max) = (limit(min).to_string(), limit(max).to_string());
+fn range(field: &str, (min, max): (u32, u32)) -> AppError {
+    let (min, max) = (min.to_string(), max.to_string());
     AppError::new(
         ErrorCode::Range,
         &[("field", field), ("min", &min), ("max", &max)],
     )
-}
-
-fn limit(key: &str) -> u64 {
-    static LIMITS: OnceLock<Value> = OnceLock::new();
-    let limits = LIMITS
-        .get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"));
-    limits[key]
-        .as_u64()
-        .expect("limits.json key is a non-negative integer")
 }
 
 /// 내장 전부(대체 순서용) + 요청 패밀리의 업로드 굵기 전부(가장 가까운 굵기용). 파일이 없는 업로드분은 빠져 대체된다.

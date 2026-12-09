@@ -5,7 +5,6 @@ mod logos;
 mod store;
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 use std::time::Instant;
 
 use log::Level;
@@ -23,31 +22,6 @@ use crate::error::{AppError, ErrorCode};
 pub(crate) use logos::*; // presets_add_logo(+ tauri 명령 매크로)·cleanup_logos
 pub(crate) use store::PresetStore;
 
-/// 수치 한계 단일 원천(E_RANGE·E_TOO_MANY 의 params 용). 화면·core 도 같은 파일을 읽는다.
-const LIMITS_JSON: &str = include_str!("../../../shared/limits.json");
-/// E_RANGE params 의 limits.json 키(min, max). 안전 여백은 변 길이에서 계산한다.
-const RANGE_KEYS: &[(&str, (&str, &str))] = &[
-    ("name", ("presetNameMinChars", "presetNameMaxChars")),
-    ("w", ("presetSizeMinPx", "presetSizeMaxPx")),
-    ("h", ("presetSizeMinPx", "presetSizeMaxPx")),
-    ("grid.cols", ("gridMin", "gridMax")),
-    ("grid.rows", ("gridMin", "gridMax")),
-    ("dpi", ("dpiMin", "dpiMax")),
-    (
-        "fileNamePattern",
-        ("fileNamePatternMinChars", "fileNamePatternMaxChars"),
-    ),
-    (
-        "brand.requiredTexts",
-        ("requiredTextMinChars", "requiredTextMaxChars"),
-    ),
-];
-/// E_TOO_MANY params `n` 의 limits.json 키.
-const TOO_MANY_KEYS: &[(&str, &str)] = &[
-    ("brand.logos", "brandLogosMax"),
-    ("brand.colors", "brandColorsMax"),
-    ("brand.requiredTexts", "requiredTextsMax"),
-];
 /// 경고 키(문구는 화면 카탈로그). params 는 문자열 맵.
 const W_TILE_UNEVEN: &str = "W_TILE_UNEVEN";
 const W_PDF_PAGE_TOO_LARGE: &str = "W_PDF_PAGE_TOO_LARGE";
@@ -301,21 +275,11 @@ fn range(field: &str, p: &Preset) -> (String, String) {
         _ => None,
     };
     if let Some(side) = side {
-        let pct = limits()["safeMarginMaxPercentOfSide"]
-            .as_u64()
-            .expect("limits.json safeMarginMaxPercentOfSide is a number");
-        return ("0".to_owned(), (u64::from(side) * pct / 100).to_string());
+        let pct = popeditor_core::limits::get().safe_margin_max_percent_of_side;
+        let max = u64::from(side) * u64::from(pct) / 100;
+        return ("0".to_owned(), max.to_string());
     }
     input::key_range(field)
-}
-
-fn limits() -> &'static Value {
-    static LIMITS: OnceLock<Value> = OnceLock::new();
-    LIMITS.get_or_init(|| serde_json::from_str(LIMITS_JSON).expect("embedded limits.json parses"))
-}
-
-fn limit(key: &str) -> String {
-    limits()[key].to_string()
 }
 
 fn ext(out: OutputFormat) -> &'static str {

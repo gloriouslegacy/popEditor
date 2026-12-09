@@ -1,8 +1,8 @@
 // presets::input: 화면 입력 Value 사전 검사(from_value 전 배열 개수·문자열 바이트 상한)와
 // E_TOO_MANY·E_RANGE params, 화면 입력에서 온 문자열의 params·로그용 정리.
+use popeditor_core::limits;
 use serde_json::Value;
 
-use super::{limit, limits, RANGE_KEYS, TOO_MANY_KEYS};
 use crate::error::{AppError, ErrorCode};
 
 /// 사전 검사 대상 배열 칸(JSON 경로).
@@ -13,7 +13,7 @@ const COUNTED: [&str; 4] = [
     "outputs",
 ];
 /// shortcut: limits.json 에 outputs 상한이 없어 출력 형식 종류 수(PNG·JPG·PDF·ai)를 코드에 둔다 — limits.json 에 키가 생기면 그것으로.
-const OUTPUTS_MAX: u64 = 4;
+const OUTPUTS_MAX: usize = 4;
 /// 문자열 칸 하나의 바이트 상한(글자 수 검사 전에 거르는 크기 한도).
 const MAX_STR_BYTES: usize = 4096;
 /// E_TOKEN params 의 토큰 이름 상한(char).
@@ -28,7 +28,7 @@ const NAME_MAX_CHARS: usize = 255;
 pub(super) fn check(v: &Value) -> Result<(), AppError> {
     let array = |field: &str| at(v, field).and_then(Value::as_array);
     for field in COUNTED {
-        let len = array(field).map_or(0, Vec::len) as u64;
+        let len = array(field).map_or(0, Vec::len);
         if max_count(field).is_some_and(|max| len > max) {
             return Err(too_many(field));
         }
@@ -58,11 +58,21 @@ pub(super) fn too_many(field: &str) -> AppError {
     AppError::new(ErrorCode::TooMany, &[("field", field), ("n", &n)])
 }
 
-/// limits.json 의 (min, max) — 글자 수·수치 칸. 키가 없는 칸은 빈 값.
+/// limits 의 (min, max) — 글자 수·수치 칸. 한계가 없는 칸은 빈 값. 안전 여백은 mod 가 변 길이에서 계산한다.
 pub(super) fn key_range(field: &str) -> (String, String) {
-    let keys = RANGE_KEYS.iter().find(|(k, _)| *k == field);
-    keys.map(|(_, (min, max))| (limit(min), limit(max)))
-        .unwrap_or_default()
+    fn pair(min: impl ToString, max: impl ToString) -> (String, String) {
+        (min.to_string(), max.to_string())
+    }
+    let l = limits::get();
+    match field {
+        "name" => pair(l.preset_name_min_chars, l.preset_name_max_chars),
+        "w" | "h" => pair(l.preset_size_min_px, l.preset_size_max_px),
+        "grid.cols" | "grid.rows" => pair(l.grid_min, l.grid_max),
+        "dpi" => pair(l.dpi_min, l.dpi_max),
+        "fileNamePattern" => pair(l.file_name_pattern_min_chars, l.file_name_pattern_max_chars),
+        "brand.requiredTexts" => pair(l.required_text_min_chars, l.required_text_max_chars),
+        _ => Default::default(),
+    }
 }
 
 /// E_TOKEN params 용 토큰 이름: 숨은 문자 → `?`, 20자까지(fonts 의 이름 정리와 같은 규칙).
@@ -87,12 +97,16 @@ pub(super) fn clip(s: &str) -> String {
     s.chars().take(LOG_MAX_CHARS).collect()
 }
 
-fn max_count(field: &str) -> Option<u64> {
-    if field == "outputs" {
-        return Some(OUTPUTS_MAX);
+/// 배열 칸의 개수 상한(E_TOO_MANY params `n`).
+fn max_count(field: &str) -> Option<usize> {
+    let l = limits::get();
+    match field {
+        "outputs" => Some(OUTPUTS_MAX),
+        "brand.logos" => Some(l.brand_logos_max),
+        "brand.colors" => Some(l.brand_colors_max),
+        "brand.requiredTexts" => Some(l.required_texts_max),
+        _ => None,
     }
-    let key = TOO_MANY_KEYS.iter().find(|(k, _)| *k == field)?.1;
-    limits()[key].as_u64()
 }
 
 /// `a.b` 경로의 값.

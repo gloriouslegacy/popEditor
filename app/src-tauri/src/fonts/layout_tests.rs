@@ -70,7 +70,7 @@ fn t9_8_batch_matches_layout_golden_fixtures() {
 
 #[test]
 fn count_over_elements_max_is_e_too_many() {
-    let max = limit("elementsMax") as usize;
+    let max = popeditor_core::limits::get().elements_max;
     let mut texts = vec![text("가"); max];
     assert_eq!(layout_all(&empty_store(), &texts).map(|l| l.len()), Ok(max));
     texts.push(text("가"));
@@ -81,7 +81,7 @@ fn count_over_elements_max_is_e_too_many() {
 
 #[test]
 fn content_over_text_max_chars_is_e_range() {
-    let max = limit("textMaxChars") as usize;
+    let max = popeditor_core::limits::get().text_max_chars;
     let ok = text(&"가".repeat(max));
     assert!(layout_all(&empty_store(), &[ok]).is_ok());
     let long = text(&"가".repeat(max + 1));

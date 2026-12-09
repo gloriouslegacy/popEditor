@@ -90,6 +90,11 @@ pub fn run() {
             let smoke = app.state::<Option<Smoke>>();
             let smoke = smoke.as_ref();
             log_ready.unwrap_or_else(|e| abort_data_dir(&log_dir_error(app.handle(), &e), smoke));
+            // 내장 limits.json 이 core Limits 와 맞는지 한 번(이후 limits::get() 이 패닉하지 않음). 정상 빌드는 core 테스트가 보장.
+            if let Err(e) = popeditor_core::limits::check_all() {
+                log::error!("boot abort limits check failed err={e}");
+                return Err(e.into());
+            }
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             app.manage(UpdateState::new(smoke.and_then(Smoke::update_url_override)));
