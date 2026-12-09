@@ -11,18 +11,19 @@
 
 | 파일 | 역할 |
 |---|---|
-| GenerateScreen.tsx | 왼쪽 폼(352px, 진행 중 `fieldset disabled`) + 오른쪽 상태 줄·진행/실패 패널·템플릿 갤러리. 요청 = 폼 값 + templateId + provider(자동이면 "auto"). 진행 전환 때 포커스(취소 → 실패 첫 버튼 → 시안 만들기) |
-| GenerateForm.tsx · generateDraft.ts | PromptField·CountField·ProviderField·Attachments 조립, `onPresetChange`·`onOpenSettings`·`goRef`. 제출 `{presetId, prompt, count, attachments, provider(null=자동)}`. 프롬프트 trim 후 코드포인트 1~2000, 시안 수 1~4(기본 3) |
+| GenerateScreen.tsx | 왼쪽 폼(352px, 진행 중 `fieldset disabled`) + 오른쪽 JobArea·템플릿 갤러리 조립 |
+| JobArea.tsx | `useGenerateRun`(작업·마지막 보낸 요청·제출·'시안 만들기' 포커스 복귀) + 상태 줄·진행/실패/결과 묶음. 요청 = 폼 값 + templateId + provider(자동이면 "auto") |
+| GenerateForm.tsx · generateDraft.ts | PromptField·CountField·ProviderField·Attachments 조립, `onPresetChange`·`onOpenSettings`·`goRef`. `onSubmit(input, attached)` — input `{presetId, prompt, count, attachments, provider(null=자동)}`, attached = 첨부 {key,name,mime,w,h}. 프롬프트 trim 후 코드포인트 1~2000, 시안 수 1~4(기본 3) |
 | ProviderField.tsx | 자동(기본 제공자 이름)·제공자 목록, 사용 불가는 "이름 (상태)" 비활성. 확인 끝난 뒤 E_NO_PROVIDER·E_PROVIDER_UNUSABLE 칸 오류 + 설정 열기, 만들기 막음 |
 | Attachments.tsx | 파일 추가·끌어 놓기, 형식·개수 즉시 거부(크기는 ipc), 하나씩 가져오기, E_FILE_BROKEN 빼고 진행/취소, 참고만 PDF 안내, live 영역 상시, 언마운트·도중 떠남 → clearTmp |
 | TemplateGallery.tsx | 기본/내 템플릿 방향별 묶음, 프리셋과 방향 다름(정사각 프리셋은 없음), 자동 선택(끄면 프리셋 방향 첫 템플릿), 썸네일 placeholders |
-| useLayoutDeps.ts | 썸네일·결과 카드 공용 `{fetch, fontUrlOf, fontVersion}`, 목록 전엔 null |
-| useGenerateJob.ts · ProgressPanel.tsx · FailPanel.tsx | 대기→진행→결과/실패/대기(취소). 종단 이벤트·언마운트 때 구독 해제, 진행 중 떠나면 jobs.cancel. 진행: 제공자·경과 초·막대(60초 기준)·재요청 안내·취소(작업 ID 전엔 비활성). 실패 버튼: 다시 시도(방금 요청, authOverride 뺌)·다른 제공자로(retryOther)·API 키로(retryKey)·설정 열기(E_CLI_MISSING·E_KEY·E_KEY_READ·E_NO_PROVIDER·E_PROVIDER_UNUSABLE) |
-| ResultGallery.tsx · VariantCard.tsx | (H29) 시안 N 카드·선택 → projects.create → editor. 지금은 "시안 N개를 만들었습니다." 줄만 |
+| useLayoutDeps.ts | 썸네일·결과 카드 공용 `{fetch, fontUrlOf, fontVersion}`, 목록 전엔 null(그동안 결과는 상태 줄) |
+| useGenerateJob.ts · ProgressPanel.tsx · FailPanel.tsx | 대기→진행→결과/실패/대기(취소). 종단 이벤트·언마운트 때 구독 해제, 진행 중 떠나면 jobs.cancel. 진행: 제공자·경과 초·막대(60초 기준)·재요청 안내·취소(작업 ID 전엔 비활성). 실패 버튼: 다시 시도(방금 요청, authOverride 뺌)·다른 제공자로(retryOther)·API 키로(retryKey)·설정 열기(E_CLI_MISSING·E_KEY·E_KEY_READ·E_NO_PROVIDER·E_PROVIDER_UNUSABLE). 포커스: 진행 → 취소, 실패 → 첫 버튼, 결과 → 첫 카드, 취소 → 시안 만들기 |
+| ResultGallery.tsx · VariantCard.tsx · ResultGallery.module.css | 성공 카드 N장·"N개 중 M개" 문구, 카드: 미리보기·이름·템플릿·제공자·경고 배지 3종(대체 폰트는 레이아웃 fallback)·이미지 설명 전달. 이미지 주소: 프리셋 로고 preset, 그 밖 tmp. 선택 → projects.create(잠금 한 번) → navigate("editor", id), 실패는 오류·재선택 |
 
 규칙
 - 수치 한계는 domain `limits` 만. 문구는 `ui/messages` 카탈로그(임시 상수 금지), 오류는 `formatError`
-- 테스트는 늘 있는 live 영역 때문에 전역 `getByRole("alert")` 대신 내용·범위로 찾는다
+- 테스트는 늘 있는 live 영역 때문에 전역 `getByRole("alert")` 대신 내용·범위로 찾는다. live 줄은 비어도 `display:none` 금지(`.vh`)
 - 명세 F 에 없는 컨트롤은 목업에 있어도 만들지 않는다(목업의 프리셋 관리·AI 설정 링크 안 만듦)
 
-테스트: `npm test -- features/generate` (Vitest, ipc 모의) — T5.2·T5.3·T5.7·T5.11·T4.1·T4.4·T6.1·T6.5~T6.7(화면)
+테스트: `npm test -- features/generate` (Vitest, ipc 모의) — T5.1~T5.7·T5.11·T4.1·T4.4·T6.1·T6.5~T6.7(화면)
