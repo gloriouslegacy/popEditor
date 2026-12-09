@@ -1,5 +1,6 @@
 // jobs generate 모델·강도 테스트(generate.rs 의 `mod model_tests`, spec F5 입력 모델·추론 강도·T5.12 백엔드 부분):
-// 실행 대상 제공자의 설정값이 RunInput 으로 가고, 요청 choice 는 그 제공자 카탈로그로 검사해 이번 요청만 덮는다.
+// 실행 대상 제공자의 설정값이 RunInput 으로 가고, 요청 choice 는 실행 대상이 choice.provider 일 때만
+// 그 카탈로그로 검사해 이번 요청만 덮는다(다르면 버리고 설정값).
 use super::tests::{designs, preset, request, Env};
 use super::*;
 use crate::ai::model::Effort;
@@ -23,6 +24,14 @@ fn go(env: &Env, req: Request) -> (Result<Generated, Failure>, Vec<(String, Mode
     };
     let result = generate(req, &env.p(), &run, &mut |_| {});
     (result, seen.into_inner())
+}
+
+fn pick(provider: &str, model: Option<&str>, effort: Option<&str>) -> ChoiceRequest {
+    ChoiceRequest {
+        provider: provider.to_owned(),
+        model: model.map(str::to_owned),
+        effort: effort.map(str::to_owned),
+    }
 }
 
 fn format_error(field: &str, example: &str) -> Option<Failure> {
@@ -50,10 +59,7 @@ fn settings_choice_of_the_named_provider_goes_to_run() {
 #[test]
 fn request_choice_overrides_settings_for_that_request_only() {
     let (p, env) = (preset(), Env::new(Login::LoggedIn));
-    let pick = ChoiceRequest {
-        model: Some("claude-haiku-5-5".to_owned()),
-        effort: Some("max".to_owned()),
-    };
+    let pick = pick("claude", Some("claude-haiku-5-5"), Some("max"));
     let named = |choice| Request {
         provider: "claude",
         choices: settings(),
@@ -86,10 +92,7 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
         (None, None, format_error("effort", "low")),
     ];
     for (model, effort, want) in cases {
-        let pick = ChoiceRequest {
-            model: model.map(str::to_owned),
-            effort: effort.map(str::to_owned),
-        };
+        let pick = pick("claude", model, effort);
         let req = Request {
             provider: "claude",
             choice: Some(&pick),
@@ -101,7 +104,7 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
     }
 }
 
-/// 자동: claude 로그인 만료로 codex 가 실행 대상이면 codex 의 설정값, 요청 choice 도 codex 카탈로그로 검사한다.
+/// 자동: claude 로그인 만료로 codex 가 실행 대상이면 codex 의 설정값. 화면이 claude 값을 보여 준 choice 는 버린다.
 #[test]
 fn auto_uses_the_values_of_the_provider_that_actually_runs() {
     let (p, env) = (preset(), Env::new(Login::Expired));
@@ -117,11 +120,49 @@ fn auto_uses_the_values_of_the_provider_that_actually_runs() {
         effort: None,
     };
     assert_eq!(seen, [("codex".to_owned(), none)]);
-    let claude_only = ChoiceRequest {
-        model: Some("claude-sonnet-5-5".to_owned()),
-        effort: None,
+    let shown_claude = pick("claude", Some("claude-sonnet-5-5"), Some("max"));
+    let (result, seen) = go(&env, auto(Some(&shown_claude)));
+    assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
+    assert_eq!(seen, [("codex".to_owned(), none)]);
+}
+
+/// 자동이 화면 표시 제공자(claude)로 판정되면 choice 를 적용하고, 그 카탈로그 밖이면 E_FORMAT.
+#[test]
+fn auto_applies_choice_when_runner_matches_the_shown_provider() {
+    let (p, env) = (preset(), Env::new(Login::LoggedIn));
+    let auto = |choice| Request {
+        choices: settings(),
+        choice,
+        ..request(&p)
     };
-    let (result, seen) = go(&env, auto(Some(&claude_only)));
+    let shown = pick("claude", Some("claude-haiku-5-5"), Some("low"));
+    let (result, seen) = go(&env, auto(Some(&shown)));
+    assert_eq!(result.ok().map(|g| g.provider), Some("claude"));
+    let want = ModelChoice {
+        model: Some("claude-haiku-5-5"),
+        effort: Some(Effort::Low),
+    };
+    assert_eq!(seen, [("claude".to_owned(), want)]);
+    let outside = pick("claude", Some("claude-x"), Some("low"));
+    let (result, seen) = go(&env, auto(Some(&outside)));
     assert_eq!(result.err(), format_error("model", "CLI 기본값"));
-    assert!(seen.is_empty());
+    assert!(seen.is_empty(), "CLI must not run");
+}
+
+/// choice.provider 가 모르는 id 면 실행 대상과 상관없이 E_FORMAT(실행 안 함).
+#[test]
+fn unknown_choice_provider_is_format_error() {
+    let (p, env) = (preset(), Env::new(Login::LoggedIn));
+    let unknown = pick("gemini", None, None);
+    for provider in [AUTO, "claude"] {
+        let req = Request {
+            provider,
+            choice: Some(&unknown),
+            ..request(&p)
+        };
+        let (result, seen) = go(&env, req);
+        let want = format_error("provider", "claude");
+        assert_eq!(result.err(), want, "{provider}");
+        assert!(seen.is_empty(), "CLI must not run");
+    }
 }

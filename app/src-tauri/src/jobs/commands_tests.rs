@@ -287,12 +287,12 @@ fn settings_model_and_effort_reach_cli_argv() {
         ["--model", "claude-opus-5-5", "--effort", "xhigh", "-p"]
     );
     let body = json!({ "presetId": "p", "prompt": "x", "count": 1, "provider": "auto",
-        "choice": { "model": null, "effort": "low" } });
+        "choice": { "provider": "claude", "model": null, "effort": "low" } });
     let parsed: GenerateRequest = serde_json::from_value(body).unwrap();
     let choice = parsed.choice.expect("choice");
     assert_eq!(
-        (choice.model, choice.effort.as_deref()),
-        (None, Some("low"))
+        (&*choice.provider, choice.model, choice.effort.as_deref()),
+        ("claude", None, Some("low"))
     );
 }
 

@@ -39,9 +39,12 @@ pub(crate) struct Attached {
     pub ext: ImageExt,
 }
 
-/// 요청의 모델·추론 강도(이번 요청만, 화면 `choice`). null = CLI 기본값·지정 안 함. 실행 대상의 카탈로그로 검사한다.
+/// 요청의 모델·추론 강도(이번 요청만, 화면 `choice`). `provider` = 화면이 값을 보여 준 제공자 id(모르는 id = E_FORMAT).
+/// 실행 대상이 그 제공자면 그 카탈로그로 검사(model null = CLI 기본값, 강도를 지원하면 effort 필수, 아니면 null 만),
+/// 다르면 버리고 실행 대상의 설정값(spec F5).
 #[derive(Deserialize)]
 pub(crate) struct ChoiceRequest {
+    pub provider: String,
     pub model: Option<String>,
     pub effort: Option<String>,
 }
@@ -62,7 +65,7 @@ pub(crate) struct Request<'a> {
     pub auth_override: Option<AuthKind>,
     /// 설정의 제공자별 모델·강도(`Prefs::choice`). 칸이 없는 제공자는 기본값.
     pub choices: BTreeMap<String, ModelChoice>,
-    /// 있으면 설정 대신 이 값(목록 밖·미지원 = E_FORMAT, 실행 안 함). 설정은 바꾸지 않는다.
+    /// 실행 대상이 `choice.provider` 면 설정 대신 이 값(목록 밖·미지원 = E_FORMAT, 실행 안 함). 설정은 바꾸지 않는다.
     pub choice: Option<&'a ChoiceRequest>,
     /// 템플릿 배정과 요소 ID 의 난수.
     pub seed: u64,
@@ -144,17 +147,28 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     if req.provider == AUTO && req.auth_override.is_some() {
         return Err(AppError::new(ErrorCode::Required, &[("field", "provider")]));
     }
+    let spec_of = |id: &str| ai::PROVIDERS.iter().map(|p| p.spec()).find(|s| s.id == id);
+    if req.choice.is_some_and(|c| spec_of(&c.provider).is_none()) {
+        let params = [("field", "provider"), ("example", "claude")];
+        return Err(AppError::new(ErrorCode::Format, &params));
+    }
     let resolved = providers.resolve(req.provider, req.auth_override);
     let provider = resolved.map_err(|r| r.app_error())?;
     let auth = req.auth_override.or(providers.auth.get(provider).copied());
-    // 실행 대상(자동이면 판정 결과)의 값: 요청 choice 는 그 제공자 카탈로그로 검사, 없으면 그 제공자의 설정값.
+    // 실행 대상(자동이면 판정 결과)이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
     let choice = match req.choice {
-        Some(c) => model::validate(provider, c.model.as_deref(), c.effort.as_deref())?,
-        None => (req.choices.get(provider).copied())
-            .unwrap_or_else(|| model::normalize(provider, None, None)),
+        Some(c) if c.provider == provider => {
+            model::validate(provider, c.model.as_deref(), c.effort.as_deref())?
+        }
+        other => {
+            if other.is_some() {
+                log::info!(target: "jobs", "choice ignored: runner differs from shown provider, provider={provider} uses settings");
+            }
+            (req.choices.get(provider).copied())
+                .unwrap_or_else(|| model::normalize(provider, None, None))
+        }
     };
-    let mut specs = ai::PROVIDERS.iter().map(|p| p.spec());
-    let spec = specs.find(|s| s.id == provider);
+    let spec = spec_of(provider);
     let image_input = spec.is_some_and(|s| s.image_input);
     let (used, slots) = assign(req)?;
     let templates = slots.iter().map(|&i| (&*used[i].id, &used[i].design));
