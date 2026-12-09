@@ -1,6 +1,5 @@
 // platform(Windows 외): mod.rs 가 `#[cfg(not(windows))]` 로 고르는 구현. 시그니처·설명은 mod.rs.
 
-use std::collections::HashMap;
 use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
@@ -61,30 +60,50 @@ pub(super) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     child.wait().map(drop)
 }
 
-/// 자격 증명 대역: 개발·테스트 전용, 프로세스 메모리 맵이라 재시작하면 사라짐 —
-/// 비Windows 배포 대상이 생기면 Unsupported 로 바꿀 것. 실제 저장소는 Windows 판(windows_cred.rs)만 있다.
-static CREDS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
-    std::sync::LazyLock::new(Default::default);
+/// 테스트용 자격 증명 대역(프로세스 메모리 맵). `cargo test` 가 개발자의 실제 키링을 건드리지 않게 한다.
+#[cfg(test)]
+pub(super) mod cred {
+    use std::collections::HashMap;
 
-/// 락이 오염돼도 계속 쓴다: 맵 연산은 한 번에 끝나 반쯤 바뀐 상태가 없다.
-fn creds() -> std::sync::MutexGuard<'static, HashMap<String, String>> {
-    CREDS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    static CREDS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, String>>> =
+        std::sync::LazyLock::new(Default::default);
+
+    /// 락이 오염돼도 계속 쓴다: 맵 연산은 한 번에 끝나 반쯤 바뀐 상태가 없다.
+    fn creds() -> std::sync::MutexGuard<'static, HashMap<String, String>> {
+        CREDS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
+        creds().insert(target.to_owned(), secret.to_owned());
+        Ok(())
+    }
+
+    pub(crate) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
+        Ok(creds().get(target).cloned())
+    }
+
+    pub(crate) fn cred_delete(target: &str) -> std::io::Result<()> {
+        creds().remove(target);
+        Ok(())
+    }
 }
 
-pub(super) fn cred_write(target: &str, secret: &str) -> std::io::Result<()> {
-    creds().insert(target.to_owned(), secret.to_owned());
-    Ok(())
-}
+/// Linux 밖(Mac 등)은 키 저장소가 없다: 저장한 척하지 않고 모두 Unsupported.
+#[cfg(not(any(test, target_os = "linux")))]
+pub(super) mod cred {
+    pub(crate) fn cred_write(_target: &str, _secret: &str) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
 
-pub(super) fn cred_read(target: &str) -> std::io::Result<Option<String>> {
-    Ok(creds().get(target).cloned())
-}
+    pub(crate) fn cred_read(_target: &str) -> std::io::Result<Option<String>> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
 
-pub(super) fn cred_delete(target: &str) -> std::io::Result<()> {
-    creds().remove(target);
-    Ok(())
+    pub(crate) fn cred_delete(_target: &str) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
 }
 
 #[cfg(test)]

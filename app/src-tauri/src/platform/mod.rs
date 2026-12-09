@@ -1,10 +1,13 @@
 // platform: OS 차이(baseline D3·D4). OS 분기(`#[cfg]`)는 이 모듈 안에만 둔다.
-// 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs·windows_cred.rs, 그 밖 → other.rs).
+// 이 파일은 시그니처와 구현 파일 선택만 둔다(Windows → windows.rs·windows_cred.rs, 그 밖 → other.rs,
+// Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Child, Command};
 
+#[cfg(target_os = "linux")]
+mod linux_cred;
 #[cfg(not(windows))]
 mod other;
 #[cfg(windows)]
@@ -12,10 +15,12 @@ mod windows;
 #[cfg(windows)]
 mod windows_cred;
 
+#[cfg(all(target_os = "linux", not(test)))]
+use linux_cred as cred_imp;
 #[cfg(not(windows))]
 use other as imp;
-#[cfg(not(windows))]
-use other as cred_imp;
+#[cfg(all(not(windows), any(test, not(target_os = "linux"))))]
+use other::cred as cred_imp;
 #[cfg(windows)]
 use windows as imp;
 #[cfg(windows)]
@@ -48,7 +53,8 @@ pub(crate) fn kill_tree(child: &mut Child) -> std::io::Result<()> {
     imp::kill_tree(child)
 }
 
-// 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), 그 밖은 프로세스 메모리 대역.
+// 자격 증명: Windows 는 자격 증명 관리자(일반 자격 증명, 이 PC 에 유지), Linux 는 시스템 키링 기본 컬렉션(저장만
+// 잠금 해제 창을 최대 30초 기다림, 읽기·삭제는 잠겨 있으면 창 없이 실패), 그 밖은 Unsupported.
 // `target` 은 `popeditor` 로 시작해야 한다(다른 앱 항목을 덮거나 지우지 못하게). 예: `popeditor:claude`.
 // 오류에는 OS 코드만 담고 비밀은 넣지 않는다.
 
