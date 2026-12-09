@@ -149,7 +149,8 @@ pub(super) fn reapply(
         meta.preset = preset;
         Ok(())
     })?;
-    // 성공 뒤 undo.json 지움(F7-2 ②). 실패 = WARN, 다음 열기 때 canvas 불일치로 "없음"(F7-4).
+    // 성공 뒤 undo.json 지움(F7-2 ②). 실패 = WARN, w·h 가 바뀐 경우에만 다음 열기 때 canvas 불일치로 "없음"(F7-4).
+    // shortcut: 락이 풀린 사이 record_edit 가 쓴 새 undo 도 지워질 수 있다, 화면이 AI 수정 중 재적용을 막지 않게 되면 다시 본다.
     if saved.is_some() {
         if let Err(e) = store.remove_undo(&store.lock(), id) {
             log::warn!(target: "projects", "undo not removed after reapply id={:?} {}", id6(id), e.for_log());

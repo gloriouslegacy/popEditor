@@ -10,8 +10,8 @@ use popeditor_core::{refit, Design, Preset, ProjectMeta};
 use serde::Serialize;
 
 use super::store_fs::{
-    broken, io_error, is_real_dir, is_valid_id, read_file, rel_dir, remove_path, summarize,
-    write_json,
+    broken, design_max, io_error, is_real_dir, is_valid_id, read_file, rel_dir, remove_path,
+    summarize, write_json,
 };
 use crate::error::{AppError, ErrorCode};
 use crate::storage::{id, tmp, AssetKey};
@@ -25,8 +25,8 @@ const PRESETS_DIR: &str = "presets";
 /// 생성 중·삭제 중 폴더 접두어. 목록은 id 형식이 아닌 이름을 무시하고, 시작 때 [`ProjectStore::clean_staging`] 이 지운다.
 const STAGING_PREFIX: &str = ".new-";
 const TRASH_PREFIX: &str = ".del-";
-/// 이보다 큰 project.json 은 읽지 않고 손상 취급.
-const MAX_META_BYTES: u64 = 1 << 20;
+/// 이보다 큰 project.json 은 읽지 않고 손상 취급(쓰기도 이 상한).
+pub(super) const MAX_META_BYTES: u64 = 1 << 20;
 
 /// 프로젝트 저장소(데이터 폴더 기준). 메모리 사본 없이 매번 파일을 읽는다.
 pub(crate) struct ProjectStore {
@@ -121,8 +121,8 @@ impl ProjectStore {
                 tmp::copy_asset(&from, &assets, key)?;
             }
         }
-        write_json(staging, &meta.id, DESIGN_FILE, design)?;
-        write_json(staging, &meta.id, META_FILE, meta)
+        write_json(staging, &meta.id, DESIGN_FILE, design, design_max())?;
+        write_json(staging, &meta.id, META_FILE, meta, MAX_META_BYTES)
     }
 
     /// 프로젝트 폴더마다 project.json 만 읽는다(id 순). 읽기 실패·새 v·id 불일치 → broken, 한 줄 WARN.
@@ -179,8 +179,7 @@ impl ProjectStore {
             return Ok(None);
         };
         let path = self.path(id).join(DESIGN_FILE);
-        let max = popeditor_core::limits::get().design_file_max_bytes as u64;
-        let design = self.read_or_gone(id, DESIGN_FILE, || read_file(&path, max))?;
+        let design = self.read_or_gone(id, DESIGN_FILE, || read_file(&path, design_max()))?;
         Ok(design.map(|design| Opened { meta, design }))
     }
 
@@ -204,7 +203,7 @@ impl ProjectStore {
         log::warn!(target: "projects", "canvas differs from preset copy, refit and rewrite id={id} canvas={}x{} preset={}x{}", c.w, c.h, p.w, p.h);
         let design = refit(opened.design, p.w, p.h);
         check(&design, &opened.meta.preset)?;
-        write_json(&self.path(id), id, DESIGN_FILE, &design)?;
+        write_json(&self.path(id), id, DESIGN_FILE, &design, design_max())?;
         Ok(Some(Opened { design, ..opened }))
     }
 
@@ -222,9 +221,9 @@ impl ProjectStore {
             return Ok(None);
         };
         edit(&mut meta)?;
-        write_json(&self.path(id), id, DESIGN_FILE, design)?;
+        write_json(&self.path(id), id, DESIGN_FILE, design, design_max())?;
         meta.updated_at = now.to_owned();
-        write_json(&self.path(id), id, META_FILE, &meta)?;
+        write_json(&self.path(id), id, META_FILE, &meta, MAX_META_BYTES)?;
         log::debug!(target: "projects", "design saved id={id}");
         Ok(Some(meta))
     }
@@ -242,7 +241,7 @@ impl ProjectStore {
         };
         meta.name = name.to_owned();
         meta.updated_at = now.to_owned();
-        write_json(&self.path(id), id, META_FILE, &meta)?;
+        write_json(&self.path(id), id, META_FILE, &meta, MAX_META_BYTES)?;
         log::info!(target: "projects", "project renamed id={id}");
         Ok(Some(meta))
     }

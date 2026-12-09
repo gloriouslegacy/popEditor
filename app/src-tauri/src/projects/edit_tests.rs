@@ -291,9 +291,14 @@ fn direct_calls_are_validated_and_write_nothing() {
         assert_eq!(err, format_error("code", "E_TIMEOUT"), "{code}");
     }
     let long = "a".repeat(PROVIDER_MAX_CHARS + 1);
+    let long_id = "a".repeat(PROVIDER_ID_MAX_CHARS + 1);
     for (pid, name) in [
         ("", "Claude"),
         (" ", "Claude"),
+        ("Claude", "Claude"),
+        ("claude_1", "Claude"),
+        ("claude ", "Claude"),
+        (long_id.as_str(), "Claude"),
         ("claude", ""),
         (long.as_str(), "Claude"),
         ("claude", long.as_str()),
@@ -316,9 +321,66 @@ fn direct_calls_are_validated_and_write_nothing() {
     assert!(!dir.join("undo.json").exists());
     assert_eq!(file(&dir, "design.json"), json_of(&design()));
     assert_eq!(stamp(&store, &id), (None, CREATED.into()));
-    // 경계값: 정확히 최대 글자 수는 통과.
+    // 경계값: 정확히 최대 글자 수·형식 안 최대 길이 제공자 id 는 통과.
     rec(&store, &id, with_user(&"가".repeat(max)), T1).unwrap();
+    let id_max = "a-1".repeat(PROVIDER_ID_MAX_CHARS)[..PROVIDER_ID_MAX_CHARS].to_owned();
+    let m = rec(&store, &id, ok(&design(), &design(), &id_max), T1).unwrap();
+    assert_eq!(m.last_provider, Some(id_max));
+    assert_eq!(chat(&store, &id).len(), 2);
+}
+
+/// design.json 상한을 넘기는 시안: basic + path d 최대 길이 요소 450개.
+fn huge() -> Design {
+    let mut v = json_of(&design());
+    let d = format!(
+        "M0 0{}",
+        " L1 1".repeat((limits::get().path_d_max_chars - 4) / 5)
+    );
+    let els = v["elements"].as_array_mut().unwrap();
+    for i in 0..450 {
+        els.push(json!({ "id": format!("{i:08x}"), "kind": "shape", "geom": "path", "x": 0, "y": 0,
+                         "w": 10, "h": 10, "rotation": 0.0, "d": d, "fill": "#FFCC00", "stroke": null }));
+    }
+    serde_json::from_value(v).unwrap()
+}
+
+/// 쓰기 전 상한: after(design.json)·before(undo.json)·자동 저장이 읽기 상한을 넘으면 E_FILE_SIZE, 아무것도 안 바뀜.
+#[test]
+fn oversized_design_or_undo_is_rejected_and_writes_nothing() {
+    let (_tmp, store, id, dir) = setup("oversized");
+    rec(&store, &id, ok(&design(), &moved(120), "claude"), T1).unwrap();
+    let bytes = || ["design.json", "undo.json"].map(|f| fs::read(dir.join(f)).unwrap());
+    let before = bytes();
+    let size = |file: &str, max: usize| {
+        let (file, limit) = (format!("projects/{id}/{file}"), (max >> 20).to_string());
+        AppError::new(ErrorCode::FileSize, &[("file", &file), ("limit", &limit)])
+    };
+    let l = limits::get();
+    let err = rec(&store, &id, ok(&moved(120), &huge(), "codex"), T2).unwrap_err();
+    assert_eq!(err, size("design.json", l.design_file_max_bytes));
+    let err = rec(&store, &id, ok(&huge(), &moved(120), "codex"), T2).unwrap_err();
+    assert_eq!(err, size("undo.json", l.chat_file_max_bytes));
+    let err = store.save_design(&id, &huge(), T2, |_| Ok(())).unwrap_err();
+    assert_eq!(err, size("design.json", l.design_file_max_bytes));
+    assert_eq!(bytes(), before);
     assert_eq!(chat(&store, &id).len(), 1);
+    assert_eq!(stamp(&store, &id), (Some("claude".into()), T1.into()));
+}
+
+/// 상한 경계: 직렬화 길이가 정확히 max 면 쓰고, max+1 이면 E_FILE_SIZE·파일 그대로.
+#[test]
+fn write_json_allows_exactly_max_bytes() {
+    let (_tmp, _store, id, dir) = setup("exact_max");
+    let fits = json!({ "a": "x" });
+    let max = serde_json::to_vec_pretty(&fits).unwrap().len() as u64;
+    write_json(&dir, &id, "t.json", &fits, max).unwrap();
+    let err = write_json(&dir, &id, "t.json", &json!({ "a": "xy" }), max).unwrap_err();
+    let file_rel = format!("projects/{id}/t.json");
+    assert_eq!(
+        err,
+        AppError::new(ErrorCode::FileSize, &[("file", &file_rel), ("limit", "0")])
+    );
+    assert_eq!(file(&dir, "t.json"), fits);
 }
 
 /// T7.2: 되돌리기 = before 정확 복원(그 뒤 직접 편집도 되돌림, 새 Store 로 다시 열어도), undo 지움·canUndo=false·updatedAt.

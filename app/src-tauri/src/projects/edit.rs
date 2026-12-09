@@ -10,15 +10,17 @@ use tauri::AppHandle;
 
 use super::commands::{blocking, check_design, format_error, found, id6, now};
 use super::history::{Appended, History};
-use super::store::ProjectStore;
-use super::store_fs::write_json;
+use super::store::{ProjectStore, MAX_META_BYTES};
+use super::store_fs::{design_max, to_json, write_json};
 use crate::error::{AppError, ErrorCode};
 
 /// store.rs 와 같은 파일 이름(그쪽 상수는 비공개).
 const DESIGN_FILE: &str = "design.json";
 const META_FILE: &str = "project.json";
-/// provider id·name 상한(char) — create.rs `FIELD_MAX_CHARS` 와 같은 값(F7-1 "기존 짧은 필드 상한").
+/// provider name 상한(char) — create.rs `FIELD_MAX_CHARS` 와 같은 값(F7-1 "기존 짧은 필드 상한").
 const PROVIDER_MAX_CHARS: usize = 255;
+/// provider id(lastProvider 로 저장) 상한 — 형식은 ai 제공자 id(`claude`·`codex`·`agy`)처럼 소문자·숫자·`-`.
+const PROVIDER_ID_MAX_CHARS: usize = 32;
 
 /// 화면이 보내는 기록 한 건(`{result, user, provider, before?, after?, summary?, code?, message?}`).
 #[derive(Deserialize)]
@@ -115,6 +117,7 @@ pub(crate) async fn projects_undo(app: AppHandle, id: String) -> Result<Option<D
 
 /// 검사(문장·코드·제공자 → before/after) 뒤 F7-4 순서: 변경 ≥1 이면 ① undo(before) ② design(after),
 /// 늘 ③ chat, 성공이면 ④ project(`lastProvider`, 변경 ≥1 때만 `updatedAt`). ①② 실패 = E_SAVE, ③④ 실패 = WARN 후 성공.
+/// ①② 가 읽기 상한을 넘으면 E_FILE_SIZE, ① 전에 ② 크기도 확인해 아무것도 쓰지 않는다.
 fn record_edit(
     store: &ProjectStore,
     id: &str,
@@ -133,8 +136,9 @@ fn record_edit(
             check_design(&after, &meta.preset)?;
             let changed = serde_json::to_value(&before).ok() != serde_json::to_value(&after).ok();
             if changed {
+                to_json(id, DESIGN_FILE, &after, design_max())?;
                 store.write_undo(&guard, id, now, before)?;
-                write_json(&store.path(id), id, DESIGN_FILE, &after)?;
+                write_json(&store.path(id), id, DESIGN_FILE, &after, design_max())?;
             }
             Some(changed)
         }
@@ -152,7 +156,7 @@ fn record_edit(
         if changed {
             meta.updated_at = now.to_owned();
         }
-        if let Err(e) = write_json(&store.path(id), id, META_FILE, &meta) {
+        if let Err(e) = write_json(&store.path(id), id, META_FILE, &meta, MAX_META_BYTES) {
             log::warn!(target: "projects", "edit meta not saved, last provider kept project={} {}", id6(id), e.for_log());
             (meta.last_provider, meta.updated_at) = prev;
         }
@@ -185,14 +189,18 @@ fn into_entry(
     Ok((entry, designs))
 }
 
-/// 제공자 id·name 1~255자(E_FORMAT provider) → 문장 trim 1~`editMessageMaxChars`(E_RANGE user) → 실패 코드 형식(E_FORMAT code).
+/// 제공자 id 소문자·숫자·`-` 1~32자, name 1~255자(E_FORMAT provider) → 문장 trim 1~`editMessageMaxChars`(E_RANGE user)
+/// → 실패 코드 형식(E_FORMAT code).
 fn check_entry(e: &ChatEntry) -> Result<(), AppError> {
     let p = &e.provider;
-    let bad = |s: &String| s.trim().is_empty() || s.chars().count() > PROVIDER_MAX_CHARS;
-    if bad(&p.id) || bad(&p.name) {
-        return Err(
-            format_error("provider", "claude").with_cause("provider id or name empty or too long")
-        );
+    let id_ok = (1..=PROVIDER_ID_MAX_CHARS).contains(&p.id.len())
+        && p.id
+            .bytes()
+            .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-'));
+    let name_ok = !p.name.trim().is_empty() && p.name.chars().count() <= PROVIDER_MAX_CHARS;
+    if !id_ok || !name_ok {
+        return Err(format_error("provider", "claude")
+            .with_cause("provider id not in format or name empty or too long"));
     }
     match validate_chat_entry(e).first() {
         None => Ok(()),
@@ -215,12 +223,12 @@ fn undo(store: &ProjectStore, id: &str, now: &str) -> Result<Option<Design>, App
     let Some(undo) = store.read_undo(id, &meta.preset) else {
         return Err(format_error("undo", "undo.json").with_cause("no valid undo"));
     };
-    write_json(&store.path(id), id, DESIGN_FILE, &undo.design)?;
+    write_json(&store.path(id), id, DESIGN_FILE, &undo.design, design_max())?;
     if let Err(e) = store.remove_undo(&guard, id) {
         log::warn!(target: "projects", "undo not removed, same design on retry project={} {}", id6(id), e.for_log());
     }
     meta.updated_at = now.to_owned();
-    if let Err(e) = write_json(&store.path(id), id, META_FILE, &meta) {
+    if let Err(e) = write_json(&store.path(id), id, META_FILE, &meta, MAX_META_BYTES) {
         log::warn!(target: "projects", "undo meta not saved, updatedAt kept project={} {}", id6(id), e.for_log());
     }
     Ok(Some(undo.design))

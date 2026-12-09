@@ -99,7 +99,7 @@ impl ProjectStore {
             v: current_v::<ChatFile>(),
             entries,
         };
-        write_json(&dir, id, CHAT_FILE, &chat)?;
+        write_json(&dir, id, CHAT_FILE, &chat, chat_max())?;
         log::debug!(target: "projects", "chat written project={} entries={n} dropped={dropped}", short(id));
         Ok(Some(Appended {
             entries: n,
@@ -107,7 +107,7 @@ impl ProjectStore {
         }))
     }
 
-    /// 적용 직전 시안을 undo.json 에 덮어쓴다(1단계). 실패 = E_SAVE.
+    /// 적용 직전 시안을 undo.json 에 덮어쓴다(1단계). 읽기 상한 초과 = E_FILE_SIZE(안 씀), 쓰기 실패 = E_SAVE.
     pub(super) fn write_undo(
         &self,
         _lock: &MutexGuard<'_, ()>,
@@ -120,7 +120,7 @@ impl ProjectStore {
             at: at.to_owned(),
             design,
         };
-        write_json(&self.path(id), id, UNDO_FILE, &undo)
+        write_json(&self.path(id), id, UNDO_FILE, &undo, chat_max())
     }
 
     /// 되돌릴 시안. 없음 = None(로그 없음). 손상·새 v·canvas ≠ preset·`validate_design` 실패 = None + WARN
@@ -189,14 +189,18 @@ fn read<T: Format>(path: &Path) -> Result<T, Unread> {
     if fs::symlink_metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
         return Err(Unread::Missing);
     }
-    let max = popeditor_core::limits::get().chat_file_max_bytes as u64;
-    let json = read_json(path, max).map_err(Unread::Broken)?;
+    let json = read_json(path, chat_max()).map_err(Unread::Broken)?;
     // shortcut: 변환 단계(STEPS)가 아직 없어 migrated_from 은 늘 None — 첫 단계 도입 때 chat 의 .v<n>.bak 보관 추가(F6).
     match migrate::read::<T>(json) {
         Ok(loaded) => Ok(loaded.value),
         Err(MigrateError::Newer { v }) => Err(Unread::Newer(v)),
         Err(e) => Err(Unread::Broken(format_reason(&e))),
     }
+}
+
+/// chat.json·undo.json 읽기·쓰기 상한(limits `chatFileMaxBytes`).
+fn chat_max() -> u64 {
+    limits::get().chat_file_max_bytes as u64
 }
 
 /// 쓰는 형식 버전 = 변환 단계 수 + 1(migrate 규칙).

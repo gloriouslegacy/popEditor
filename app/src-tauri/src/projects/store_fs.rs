@@ -39,14 +39,42 @@ pub(super) fn io_error(what: &str, rel_path: &str, e: &io::Error) -> AppError {
         .with_cause(format_args!("{what} kind={:?} err={e}", e.kind()))
 }
 
-/// `folder/<file>` 를 원자적으로 쓴다. 오류 경로는 최종 위치(`projects/<id>/<file>`) 기준.
+/// design.json 읽기·쓰기 상한(limits `designFileMaxBytes`).
+pub(super) fn design_max() -> u64 {
+    popeditor_core::limits::get().design_file_max_bytes as u64
+}
+
+/// 저장할 JSON 바이트. `max`(그 파일의 읽기 상한)를 넘으면 E_FILE_SIZE — 다음 열기에서 읽기 거부될 파일은 쓰지 않는다.
+pub(super) fn to_json(
+    id: &str,
+    file: &str,
+    value: &impl Serialize,
+    max: u64,
+) -> Result<Vec<u8>, AppError> {
+    let bytes = serde_json::to_vec_pretty(value).expect("stored formats always serialize to JSON");
+    if bytes.len() as u64 > max {
+        let limit = (max >> 20).to_string();
+        let err = AppError::new(
+            ErrorCode::FileSize,
+            &[("file", &rel(id, file)), ("limit", &limit)],
+        );
+        return Err(err.with_cause(format_args!(
+            "project write over max bytes={} max={max}",
+            bytes.len()
+        )));
+    }
+    Ok(bytes)
+}
+
+/// [`to_json`] → `folder/<file>` 원자적 쓰기. 오류 경로는 최종 위치(`projects/<id>/<file>`) 기준.
 pub(super) fn write_json(
     folder: &Path,
     id: &str,
     file: &str,
     value: &impl Serialize,
+    max: u64,
 ) -> Result<(), AppError> {
-    let bytes = serde_json::to_vec_pretty(value).expect("stored formats always serialize to JSON");
+    let bytes = to_json(id, file, value, max)?;
     storage::write_atomic(&folder.join(file), &bytes)
         .map_err(|e| io_error("project write failed", &rel(id, file), &e))
 }
