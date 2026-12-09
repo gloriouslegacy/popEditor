@@ -23,9 +23,21 @@ impl Format for Template {
     const STEPS: &'static [Step] = &[];
 }
 
-/// 저장 전 정규화(F3): 이름 앞뒤 공백 제거.
+/// 저장 전 정규화(F3): 이름 앞뒤 공백 제거, 시안 색 HEX 대문자(F2).
 pub fn normalize_template(t: &mut Template) {
     t.name = t.name.trim().to_string();
+    t.design.canvas.background.make_ascii_uppercase();
+    for el in &mut t.design.elements {
+        match &mut el.kind {
+            ElementKind::Text(t) => t.color.make_ascii_uppercase(),
+            ElementKind::Image(_) => {}
+            ElementKind::Shape(s) => {
+                let stroke = s.stroke.iter_mut().map(|k| &mut k.color);
+                let colors = s.fill.iter_mut().chain(stroke);
+                colors.for_each(|c| c.make_ascii_uppercase());
+            }
+        }
+    }
 }
 
 /// 시안으로 내 템플릿을 만든다(F4): 텍스트는 role 별 자리표시 문구, 이미지는 `src: null`, 배치·스타일·도형은 그대로.
@@ -38,7 +50,7 @@ pub fn from_design(id: String, name: String, mut design: Design) -> Template {
         }
     }
     Template {
-        v: 1,
+        v: Template::STEPS.len() as u32 + 1,
         id,
         name,
         design,
@@ -119,11 +131,21 @@ mod tests {
     }
 
     #[test]
-    fn normalize_trims_name() {
-        let mut t: Template = serde_json::from_value(basic()).unwrap();
-        t.name = "  봄세일 세로 v2 ".into();
+    fn normalize_trims_name_and_uppercases_colors() {
+        let json = |name: &str, c: &str| {
+            json!({ "v": 1, "id": "a0b1c2d3e4f50617", "name": name, "design": { "v": 1,
+                "canvas": { "w": 100, "h": 100, "background": c },
+                "elements": [
+                    { "id": "00000001", "kind": "text", "x": 0, "y": 0, "w": 9, "h": 9, "rotation": 0.0,
+                        "text": "abc", "size": 10, "color": c, "align": "left", "lineHeight": 1.5,
+                        "font": { "family": "Pretendard", "weight": 400 } },
+                    { "id": "00000002", "kind": "shape", "x": 0, "y": 0, "w": 9, "h": 9, "rotation": 0.0,
+                        "geom": "ellipse", "fill": c, "stroke": { "color": c, "width": 1 } },
+                ] } })
+        };
+        let mut t: Template = serde_json::from_value(json("  봄 v2 ", "#abCdef")).unwrap();
         normalize_template(&mut t);
-        assert_eq!(t.name, "봄세일 세로 v2");
+        assert_eq!(serde_json::to_value(t).unwrap(), json("봄 v2", "#ABCDEF"));
     }
 
     #[test]

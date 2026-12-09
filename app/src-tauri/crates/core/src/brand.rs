@@ -3,8 +3,10 @@
 use crate::design::{Design, Element, ElementKind, Fit, FontRef, ImageProps, Role};
 use crate::{LogoAnchor, Preset};
 
-/// 고정 위치 로고 상자(정사각, contain) 한 변 = 캔버스 짧은 변의 %.
-const LOGO_PERCENT_OF_SHORT_SIDE: u32 = 15;
+/// 고정 위치 로고 상자(contain): 폭 = 캔버스 짧은 변의 1/4, 높이 = 폭의 0.35배(spec F5).
+/// 프리셋 미리보기(`Preview.tsx` 의 `logoRect`)와 같은 값·같은 f64 반올림이어야 한다.
+const LOGO_SHORT_SIDE_DIVISOR: f64 = 4.0;
+const LOGO_HEIGHT_RATIO: f64 = 0.35;
 
 /// 제목은 제목 폰트, 나머지 텍스트는 본문 폰트. 브랜드 로고 이미지는 role 을 logo 로 맞춘다.
 /// 로고 고정 위치가 있으면 AI 가 놓은 브랜드 로고를 모두 빼고 첫 로고 하나만 그 위치 맨 위에 놓는다.
@@ -27,7 +29,7 @@ pub fn apply_brand(mut design: Design, preset: &Preset) -> Design {
             _ => {}
         }
     }
-    if let (Some(key), Some((x, y, side))) = (brand.logos.first(), anchored_box(preset)) {
+    if let (Some(key), Some((x, y, w, h))) = (brand.logos.first(), anchored_box(preset)) {
         design
             .elements
             .retain(|e| !matches!(&e.kind, ElementKind::Image(i) if is_brand_logo(i, preset)));
@@ -36,8 +38,8 @@ pub fn apply_brand(mut design: Design, preset: &Preset) -> Design {
             role: Some(Role::Logo),
             x,
             y,
-            w: side,
-            h: side,
+            w,
+            h,
             rotation: 0.0,
             kind: logo_image(key),
         };
@@ -67,33 +69,32 @@ pub(crate) fn free_id(elements: &[Element]) -> String {
     format!("{n:08x}")
 }
 
-/// 안전 여백 안쪽에 붙인 로고 상자 (x, y, 한 변). 안쪽이 좁으면 거기에 맞추고, 안쪽이 없어도 1px 은 둔다. none 이면 None.
-fn anchored_box(p: &Preset) -> Option<(i32, i32, u32)> {
+/// 안전 여백 안쪽에 붙인 로고 상자 (x, y, w, h). 안쪽이 좁으면 거기에 맞추고, 안쪽이 없어도 1px 은 둔다. none 이면 None.
+fn anchored_box(p: &Preset) -> Option<(i32, i32, u32, u32)> {
     use LogoAnchor::{Bc, Bl, Br, None as Free, Tl, Tr};
     let m = &p.safe_margin;
     let inner_w = p.w.saturating_sub(m.left + m.right);
     let inner_h = p.h.saturating_sub(m.top + m.bottom);
-    let side = (p.w.min(p.h) * LOGO_PERCENT_OF_SHORT_SIDE / 100)
-        .min(inner_w)
-        .min(inner_h)
-        .max(1);
+    let fit = |v: f64, inner: u32| (v.round() as u32).min(inner).max(1);
+    let w = fit(f64::from(p.w.min(p.h)) / LOGO_SHORT_SIDE_DIVISOR, inner_w);
+    let h = fit(f64::from(w) * LOGO_HEIGHT_RATIO, inner_h);
     let x = match p.logo_anchor {
         Free => return None,
         Tl | Bl => m.left,
-        Tr | Br => m.left + inner_w.saturating_sub(side),
-        Bc => m.left + inner_w.saturating_sub(side) / 2,
+        Tr | Br => m.left + inner_w.saturating_sub(w),
+        Bc => m.left + inner_w.saturating_sub(w) / 2,
     };
     let y = match p.logo_anchor {
         Tl | Tr => m.top,
-        _ => m.top + inner_h.saturating_sub(side),
+        _ => m.top + inner_h.saturating_sub(h),
     };
-    Some((x as i32, y as i32, side))
+    Some((x as i32, y as i32, w, h))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{design_warnings, validate_design};
+    use crate::{design_warnings, validate_design, SafeMargin};
     use serde_json::{json, Value};
 
     fn key(c: &str) -> String {
@@ -150,13 +151,13 @@ mod tests {
 
     #[test]
     fn t5_9_first_logo_goes_to_anchor_inside_safe_margin() {
-        // 한 변 162 = 1080 의 15%. 안전 영역 x 40~1060, y 100~1870.
+        // 폭 270 = 1080 의 25%, 높이 95 = 270 × 0.35 반올림. 안전 영역 x 40~1060, y 100~1870.
         for (anchor, x, y) in [
             ("tl", 40, 100),
-            ("tr", 898, 100),
-            ("bl", 40, 1708),
-            ("br", 898, 1708),
-            ("bc", 469, 1708),
+            ("tr", 790, 100),
+            ("bl", 40, 1775),
+            ("br", 790, 1775),
+            ("bc", 415, 1775),
         ] {
             let p = preset(anchor, &[key("b"), key("c")]);
             // 첨부(a)는 role 이 logo 여도 남고, AI 가 놓은 브랜드 로고 둘은 빠진다.
@@ -169,7 +170,7 @@ mod tests {
             assert_eq!(got.len(), 2, "{anchor}");
             assert_eq!(got[0]["src"], json!(key("a")));
             let want = json!({ "id": "00000001", "kind": "image", "role": "logo", "x": x, "y": y,
-                "w": 162, "h": 162, "rotation": 0.0, "src": key("b"), "fit": "contain" });
+                "w": 270, "h": 95, "rotation": 0.0, "src": key("b"), "fit": "contain" });
             assert_eq!(got[1], want, "{anchor}");
             let design = json!({ "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#FFFFFF" },
                 "elements": [got[1]] });
@@ -190,11 +191,21 @@ mod tests {
 
     #[test]
     fn t5_9_logo_shrinks_to_narrow_safe_area() {
-        for (left, right, x, side) in [(500, 520, 500, 60), (540, 540, 540, 1)] {
+        // (안전 여백 [위, 아래, 왼쪽, 오른쪽], 로고 [x, y, w, h]). 높이는 줄어든 폭의 0.35배, 안쪽이 없으면 1px.
+        for ([top, bottom, left, right], want) in [
+            ([100, 50, 500, 520], [500, 100, 60, 21]),
+            ([960, 920, 0, 0], [810, 960, 270, 40]),
+            ([960, 960, 540, 540], [540, 960, 1, 1]),
+        ] {
             let mut p = preset("tr", &[key("b")]);
-            (p.safe_margin.left, p.safe_margin.right) = (left, right);
+            p.safe_margin = SafeMargin {
+                top,
+                bottom,
+                left,
+                right,
+            };
             let got = run(json!([]), &p);
-            assert_eq!((&got[0]["x"], &got[0]["w"]), (&json!(x), &json!(side)));
+            assert_eq!(["x", "y", "w", "h"].map(|k| &got[0][k]), want);
         }
     }
 }

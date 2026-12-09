@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(validate_design(&out, &p), vec![]);
         let logo = out.elements.last().unwrap();
         assert_eq!((out.elements.len(), dropped), (2, 0));
-        assert_eq!((logo.x, logo.y, logo.w), (918, 1758, 162));
+        assert_eq!((logo.x, logo.y, logo.w, logo.h), (810, 1825, 270, 95));
     }
 
     #[test]

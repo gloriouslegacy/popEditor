@@ -17,10 +17,13 @@ pub(super) fn is_builtin(id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use popeditor_core::{normalize_template, ElementKind};
+    use popeditor_core::{
+        apply_brand, conform, fit_to, normalize_template, validate_design, ElementKind, LogoAnchor,
+        Role,
+    };
 
     use super::*;
-    use crate::templates::check;
+    use crate::templates::{check, frame};
 
     /// 내장 폰트(fonts::builtin)의 패밀리·굵기.
     const FONTS: [(&str, u16); 6] = [
@@ -65,6 +68,41 @@ mod tests {
                     ElementKind::Image(i) => assert_eq!(i.src, None, "{name} {}", el.id),
                     ElementKind::Shape(_) => {}
                 }
+            }
+        }
+    }
+
+    /// AI 가 템플릿 자리를 그대로 채운 시안(사진 자리는 첨부, 로고 자리는 빈 채)이 생성 흐름을 통과한다.
+    #[test]
+    fn t5_9_all_survive_fit_brand_conform_and_validate() {
+        let key = |c: &str| format!("{}.png", c.repeat(64));
+        let fitted = |i: usize, w, h| fit_to(all().remove(i).design, w, h);
+        for (i, t) in all().into_iter().enumerate() {
+            for (w, h) in [(1080, 1920), (1920, 1080), (1000, 1000), (16, 16384)] {
+                let mut preset = frame(&t);
+                (preset.w, preset.h) = (w, h);
+                preset.brand.logos = vec![key("b")];
+                preset.logo_anchor = LogoAnchor::Br;
+                let mut design = fitted(i, w, h);
+                for el in &mut design.elements {
+                    match &mut el.kind {
+                        ElementKind::Image(x) if !matches!(el.role, Some(Role::Logo)) => {
+                            x.src = Some(key("a"));
+                        }
+                        _ => {}
+                    }
+                }
+                let (name, count) = (format!("{} {w}x{h}", t.name), design.elements.len());
+                let (out, dropped) =
+                    conform(apply_brand(design, &preset), &fitted(i, w, h), &preset)
+                        .unwrap_or_else(|e| panic!("{name}: {e}"));
+                assert_eq!(validate_design(&out, &preset), vec![], "{name}");
+                // 빈 로고 자리 하나가 빠지고 고정 위치 로고 하나가 맨 위에 온다.
+                assert_eq!((out.elements.len(), dropped), (count, 1), "{name}");
+                let logo = out.elements.last().unwrap();
+                let end = (logo.x + logo.w as i32, logo.y + logo.h as i32);
+                assert_eq!(end, (w as i32, h as i32), "{name}");
+                assert!(matches!(&logo.kind, ElementKind::Image(x) if x.src == Some(key("b"))));
             }
         }
     }

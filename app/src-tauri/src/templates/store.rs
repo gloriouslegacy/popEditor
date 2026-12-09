@@ -6,9 +6,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use popeditor_core::migrate::{self, Format};
+use popeditor_core::migrate;
 use popeditor_core::{
-    normalize_template, validate_preset_name_unique, Design, ElementKind, Role, Template,
+    from_design, normalize_template, validate_preset_name_unique, Design, Template,
 };
 use serde_json::Value;
 
@@ -155,14 +155,8 @@ pub(super) fn save(
     name: String,
     design: Value,
 ) -> Result<Template, AppError> {
-    let mut t = Template {
-        v: Template::STEPS.len() as u32 + 1,
-        id: String::new(),
-        name,
-        design: parse_design(design)?,
-    };
+    let mut t = from_design(String::new(), name, parse_design(design)?);
     normalize_template(&mut t);
-    blank(&mut t.design);
     check(&t)?;
     let _guard = store.lock();
     check_unique(&store.all()?, &t.name)?;
@@ -179,39 +173,6 @@ fn parse_design(design: Value) -> Result<Design, AppError> {
     }
     let loaded = migrate::read::<Design>(design).map_err(design_error)?;
     Ok(loaded.value)
-}
-
-/// 시안 → 템플릿(F4): 텍스트는 role 별 자리표시 문구, 이미지는 자리만, 도형·배치·스타일은 그대로. 색은 대문자(F2).
-/// shortcut: core `from_design` 이 아직 없어 여기 둔다, H5 가 만들면 그것으로 바꾼다.
-fn blank(design: &mut Design) {
-    design.canvas.background.make_ascii_uppercase();
-    for el in &mut design.elements {
-        match &mut el.kind {
-            ElementKind::Text(t) => {
-                t.text = placeholder(el.role.as_ref()).to_owned();
-                t.color.make_ascii_uppercase();
-            }
-            ElementKind::Image(i) => i.src = None,
-            ElementKind::Shape(s) => {
-                let stroke = s.stroke.iter_mut().map(|k| &mut k.color);
-                s.fill
-                    .iter_mut()
-                    .chain(stroke)
-                    .for_each(|c| c.make_ascii_uppercase());
-            }
-        }
-    }
-}
-
-fn placeholder(role: Option<&Role>) -> &'static str {
-    match role {
-        Some(Role::Title) => "제목",
-        Some(Role::Subtitle) => "부제목",
-        Some(Role::Body) => "본문",
-        Some(Role::Price) => "가격",
-        Some(Role::Required) => "필수 문구",
-        Some(Role::Logo | Role::Product | Role::Background | Role::Deco) | None => "텍스트",
-    }
 }
 
 /// 이름 중복(F4): 내 템플릿 + 기본, 앞뒤 공백을 빼고 대소문자 무시. 판정은 core.
