@@ -286,5 +286,20 @@
   "L_TEMPLATE_NAME": "템플릿 이름",
   "I_EDITOR_TEMPLATE_SAVED": "'{name}' 템플릿을 저장했습니다.",
   "I_AUTOSAVE_SAVING": "저장 중",
-  "I_AUTOSAVE_SAVED": "자동 저장됨 {time}"
+  "I_AUTOSAVE_SAVED": "자동 저장됨 {time}",
+  "L_FIELD_X": "X",
+  "L_FIELD_Y": "Y",
+  "L_FIELD_SIZE": "글자 크기",
+  "L_FIELD_TEXT": "텍스트",
+  "L_FIELD_COLOR": "색",
+  "L_FIELD_COLOR_PICK": "색 고르기",
+  "L_FIELD_FONT": "폰트",
+  "L_FIELD_AI_NOTE": "AI에 전할 설명",
+  "L_PROPS": "속성",
+  "I_PROPS_EMPTY": "고칠 요소를 선택해 주세요.",
+  "L_LAYERS": "요소",
+  "I_LAYERS_EMPTY": "요소가 없습니다.",
+  "L_KIND_IMAGE": "이미지",
+  "L_KIND_SHAPE": "도형",
+  "L_SAFE_OUT": "안전 여백 밖"
 }
