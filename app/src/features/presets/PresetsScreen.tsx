@@ -2,18 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { log, presets, toAppError } from "../../ipc";
 import { formatError } from "../../ui/messages";
 import { PresetForm } from "./PresetForm";
-import { PresetList } from "./PresetList";
+import { PresetActions, PresetList } from "./PresetList";
+import form from "./PresetForm.module.css";
 import styles from "./PresetList.module.css";
 
-/** 프리셋 관리 화면(F3): 목록 ↔ 편집 자리. 선택 null = 없음, "" = 새 프리셋(save 의 빈 id 규칙과 같음). */
-export function PresetsScreen({ title }: { title: string }) {
+/** 목록·선택과 요청(읽기·복제·삭제). 선택 null = 없음, "" = 새 프리셋(save 의 빈 id 규칙과 같음). */
+function usePresets() {
   const [items, setItems] = useState<presets.PresetSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 요청(목록 읽기·복제·삭제) 중 true: 버튼을 막아 같은 요청이 겹치지 않게 한다.
   const [busy, setBusy] = useState(true);
-  // 폼 저장 중 true: 목록 조작(선택·추가·복제·삭제)을 막아 저장과 겹치지 않게 한다.
-  const [saving, setSaving] = useState(false);
 
   const reload = useCallback(
     () =>
@@ -61,26 +60,58 @@ export function PresetsScreen({ title }: { title: string }) {
     );
   const saved = (id: string) => run(() => reload().then(() => setSelected(id)));
 
+  return { items, selected, setSelected, error, busy, fail, duplicate, remove, saved };
+}
+
+/** 프리셋 관리 화면(F3): 왼쪽 목록, 오른쪽 편집 폼과 늘 보이는 아래 버튼 줄. */
+export function PresetsScreen({ title }: { title: string }) {
+  const { items, selected, setSelected, error, busy, fail, duplicate, remove, saved } = usePresets();
+  // 폼 저장 중 true: 목록 조작(선택·추가·복제·삭제)을 막아 저장과 겹치지 않게 한다.
+  const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const select = (id: string) => {
+    setConfirming(false);
+    setSelected(id);
+  };
+
+  const alert = error && (
+    <p className={styles.error} role="alert">
+      {error}
+    </p>
+  );
+  const actions = (
+    <PresetActions
+      current={items?.find((p) => p.id === selected)}
+      busy={busy || saving}
+      confirming={confirming}
+      onConfirm={setConfirming}
+      onDuplicate={duplicate}
+      onRemove={remove}
+    />
+  );
   return (
     <div className={styles.wrap}>
-      <PresetList
-        title={title}
-        items={items}
-        selected={selected}
-        busy={busy || saving}
-        onSelect={setSelected}
-        onAdd={() => setSelected("")}
-        onDuplicate={duplicate}
-        onRemove={remove}
-      />
+      <PresetList title={title} items={items} selected={selected} busy={busy || saving} onSelect={select} />
       <section className={styles.panel}>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        {selected !== null && (
-          <PresetForm key={selected} id={selected} onSaved={saved} onError={fail} onSaving={setSaving} disabled={busy} />
+        {selected === null ? (
+          <>
+            {alert}
+            <div className={form.foot}>{actions}</div>
+          </>
+        ) : (
+          <PresetForm
+            id={selected}
+            onSaved={saved}
+            onError={fail}
+            onSaving={setSaving}
+            disabled={busy}
+            actions={
+              <>
+                {alert}
+                {actions}
+              </>
+            }
+          />
         )}
       </section>
     </div>

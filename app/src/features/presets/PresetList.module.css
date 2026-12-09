@@ -1,91 +1,136 @@
-/* 모양은 prototype/presets.html .wrap·.list 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/presets.html #listPane·#foot 을 손으로 옮김(D2), 값은 tokens.css 변수. */
 .wrap {
   display: grid;
-  grid-template-columns: 280px 1fr;
-  gap: var(--space-4);
+  grid-template: minmax(0, 1fr) / 256px minmax(0, 1fr);
   height: 100%;
-  padding: var(--space-4);
-  box-sizing: border-box;
+  background: var(--panel);
 }
 
 .list,
 .panel {
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.list {
+  border-right: 1px solid var(--line);
 }
 
 .head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
-.title {
-  margin: 0;
-  font-size: var(--font-size);
+.items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .item {
   display: block;
   width: 100%;
-  margin-bottom: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  height: 52px;
+  padding: 0 var(--space-4);
+  border: 0;
   background: none;
   color: var(--text);
-  font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.item:focus-visible {
+  outline-offset: -2px;
 }
 
 .item:hover {
   background: var(--hover);
 }
 
-.sel {
-  border-color: var(--acc);
+.item[aria-pressed="true"] {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--acc-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  display: none;
+}
+
+.size {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
 }
 
 .note {
-  margin: 0;
+  padding: 0 var(--space-4);
   color: var(--dim);
 }
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
+.btn {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.btn {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--line);
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius);
   background: var(--hover);
   color: var(--text);
-  font: inherit;
-  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
-.danger {
-  border-color: var(--bad);
-  color: var(--bad);
+.btn:hover:not(:disabled) {
+  background: var(--line);
 }
 
 .btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  opacity: 0.5;
+  cursor: default;
 }
 
+.danger {
+  color: var(--bad);
+}
+
+/* 왼쪽 끝 글자 버튼: 글자가 폼 왼쪽 선에 맞게 안쪽 여백만큼 당긴다. */
+.del {
+  margin: 0 auto 0 calc(-1 * var(--space-3));
+  background: none;
+}
+
+.del:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.ask {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 버튼 줄(flex-wrap) 안에서는 한 줄을 다 써 버튼 위에 놓인다. 선택이 없으면 빈 편집 자리 위쪽에. */
 .error {
-  margin: 0 0 var(--space-3);
-  color: var(--warn);
+  flex: 0 0 100%;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.panel > .error {
+  flex: none;
+  padding: var(--space-4) var(--space-5);
 }
