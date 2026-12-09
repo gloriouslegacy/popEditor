@@ -16,8 +16,8 @@ use crate::{
 };
 
 const BACKGROUND: &str = "#FFFFFF";
-const TEXT_COLOR: &str = "#000000";
-const SHAPE_COLOR: &str = "#CCCCCC";
+pub(crate) const TEXT_COLOR: &str = "#000000";
+pub(crate) const SHAPE_COLOR: &str = "#CCCCCC";
 
 /// 고쳐 받은 개수. 호출부(jobs)가 로그 한 줄로 남긴다.
 #[derive(Debug, Default, PartialEq)]
@@ -44,11 +44,7 @@ pub fn from_ai(
     if draft.elements.len() > design_limits().elements_max {
         return Err(WireError::TooManyElements);
     }
-    let mut n = Normalizer {
-        preset,
-        attachments,
-        fixes: AiFixes::default(),
-    };
+    let mut n = Normalizer::new(preset, attachments);
     let background = n.color(&draft.background, BACKGROUND);
     let mut elements = Vec::new();
     let mut id = id_seed;
@@ -75,15 +71,24 @@ pub fn from_ai(
     Ok((design, n.fixes))
 }
 
-struct Normalizer<'a> {
+/// 와이어 값 → 시안 값 변환과 고친 개수. F7 수정(apply_ops)도 같은 규칙으로 쓴다.
+pub(crate) struct Normalizer<'a> {
     preset: &'a Preset,
     attachments: &'a [String],
-    fixes: AiFixes,
+    pub(crate) fixes: AiFixes,
 }
 
-impl Normalizer<'_> {
+impl<'a> Normalizer<'a> {
+    pub(crate) fn new(preset: &'a Preset, attachments: &'a [String]) -> Self {
+        Self {
+            preset,
+            attachments,
+            fixes: AiFixes::default(),
+        }
+    }
+
     /// None = 버릴 요소.
-    fn element(&mut self, wire: &WireElement, id: String) -> Option<Element> {
+    pub(crate) fn element(&mut self, wire: &WireElement, id: String) -> Option<Element> {
         let (frame, kind) = match wire {
             WireElement::Text(t) => (&t.frame, ElementKind::Text(self.text(t))),
             WireElement::Image(i) => (&i.frame, ElementKind::Image(self.image(i)?)),
@@ -91,13 +96,11 @@ impl Normalizer<'_> {
             WireElement::Unknown => return None,
         };
         let WireFrame { x, y, w, h, .. } = *frame;
-        let l = design_limits();
-        let (pos_min, pos_max) = (l.element_pos_min_px, l.element_pos_max_px);
         Some(Element {
             id,
             role: known(&frame.role),
-            x: self.clamp(x, pos_min.into(), pos_max.into()) as i32,
-            y: self.clamp(y, pos_min.into(), pos_max.into()) as i32,
+            x: self.position(x),
+            y: self.position(y),
             w: self.length(w),
             h: self.length(h),
             rotation: rotation(frame.rotation.as_f64().unwrap_or(0.0)),
@@ -106,25 +109,40 @@ impl Normalizer<'_> {
     }
 
     fn text(&mut self, t: &WireText) -> TextProps {
-        let l = design_limits();
-        let text: String = t.text.chars().take(l.text_max_chars).collect();
-        self.fixes.truncated += usize::from(text.len() < t.text.len());
-        // 배수라 반올림하지 않는다. 없거나 숫자가 아니면 기본값.
+        // 없거나 숫자가 아니면 기본값.
         let line_height = t.line_height.as_f64().unwrap_or_else(default_line_height);
-        let (lh_min, lh_max) = (l.line_height_min, l.line_height_max);
-        self.fixes.clamped += usize::from(!(lh_min..=lh_max).contains(&line_height));
         let font = &self.preset.brand.body_font;
         TextProps {
-            text,
+            text: self.text_chars(&t.text),
             font: FontRef {
                 family: font.family.clone(),
                 weight: font.weight,
             },
-            size: self.clamp(t.size, l.text_size_min_px.into(), l.text_size_max_px.into()) as u32,
+            size: self.text_size(t.size),
             color: self.color(&t.color, TEXT_COLOR),
             align: known(&t.align).unwrap_or(Align::Left),
-            line_height: line_height.clamp(lh_min, lh_max),
+            line_height: self.line_height(line_height),
         }
+    }
+
+    /// `textMaxChars` 글자까지 자른다.
+    pub(crate) fn text_chars(&mut self, s: &str) -> String {
+        let text: String = s.chars().take(design_limits().text_max_chars).collect();
+        self.fixes.truncated += usize::from(text.len() < s.len());
+        text
+    }
+
+    pub(crate) fn text_size(&mut self, v: f64) -> u32 {
+        let l = design_limits();
+        self.clamp(v, l.text_size_min_px.into(), l.text_size_max_px.into()) as u32
+    }
+
+    /// 배수라 반올림하지 않고 범위로만 고친다.
+    pub(crate) fn line_height(&mut self, v: f64) -> f64 {
+        let l = design_limits();
+        let (min, max) = (l.line_height_min, l.line_height_max);
+        self.fixes.clamped += usize::from(!(min..=max).contains(&v));
+        v.clamp(min, max)
     }
 
     /// 첨부·로고 번호(1부터)를 자산 키로 바꾼다. 번호가 없거나 범위 밖이면 None.
@@ -143,23 +161,13 @@ impl Normalizer<'_> {
     }
 
     fn shape(&mut self, s: &WireShape) -> Option<ShapeProps> {
-        let l = design_limits();
         let geom = match s.geom.as_str() {
             "rect" => Geom::Rect {
-                radius: self.clamp(
-                    s.radius.as_f64().unwrap_or(0.0),
-                    0.0,
-                    l.element_size_max_px.into(),
-                ) as u32,
+                radius: self.radius(s.radius.as_f64().unwrap_or(0.0)),
             },
             "ellipse" => Geom::Ellipse,
             "line" => Geom::Line,
-            "path" => Geom::Path {
-                d: s.d
-                    .as_str()
-                    .filter(|d| d.chars().count() <= l.path_d_max_chars && is_path_charset(d))?
-                    .to_string(),
-            },
+            "path" => Geom::Path { d: path_d(&s.d)? },
             _ => return None,
         };
         let fill = (!s.fill.is_null()).then(|| self.color(&s.fill, SHAPE_COLOR));
@@ -177,15 +185,27 @@ impl Normalizer<'_> {
         v.clamp(min, max)
     }
 
+    /// 요소 위치 범위의 px 좌표.
+    pub(crate) fn position(&mut self, v: f64) -> i32 {
+        let l = design_limits();
+        let (min, max) = (l.element_pos_min_px, l.element_pos_max_px);
+        self.clamp(v, min.into(), max.into()) as i32
+    }
+
+    /// 사각형 모서리 반지름: 0 ~ 요소 크기 상한.
+    pub(crate) fn radius(&mut self, v: f64) -> u32 {
+        self.clamp(v, 0.0, design_limits().element_size_max_px.into()) as u32
+    }
+
     /// 요소 크기 범위의 px 길이. 선 굵기도 같은 범위를 쓴다.
-    fn length(&mut self, v: f64) -> u32 {
+    pub(crate) fn length(&mut self, v: f64) -> u32 {
         let l = design_limits();
         let (min, max) = (l.element_size_min_px, l.element_size_max_px);
         self.clamp(v, min.into(), max.into()) as u32
     }
 
     /// `#RRGGBB` 대문자. 형식이 틀리거나 없으면 기본색.
-    fn color(&mut self, v: &Value, default: &str) -> String {
+    pub(crate) fn color(&mut self, v: &Value, default: &str) -> String {
         match v.as_str().filter(|c| is_hex_color(c)) {
             Some(c) => c.to_ascii_uppercase(),
             None => {
@@ -197,12 +217,19 @@ impl Normalizer<'_> {
 }
 
 /// 아는 enum 값이면 그 값, null·모르는 값이면 None.
-fn known<'a, T: Deserialize<'a>>(v: &'a Value) -> Option<T> {
+pub(crate) fn known<'a, T: Deserialize<'a>>(v: &'a Value) -> Option<T> {
     T::deserialize(v).ok()
 }
 
+/// path `d` 문자열이 길이(`pathDMaxChars`)·허용 글자 안이면 그 값, 아니면 None.
+pub(crate) fn path_d(v: &Value) -> Option<String> {
+    let max = design_limits().path_d_max_chars;
+    let d = v.as_str()?;
+    (d.chars().count() <= max && is_path_charset(d)).then(|| d.to_string())
+}
+
 /// F2 회전: [0, 360), 소수 2자리.
-fn rotation(deg: f64) -> f64 {
+pub(crate) fn rotation(deg: f64) -> f64 {
     let full = design_limits().element_rotation_max_deg;
     let r = (deg.rem_euclid(full) * 100.0).round() / 100.0;
     // 반올림이 360 을 만들 수 있다. + 0.0 은 -0 을 0 으로 바꾼다.
@@ -214,265 +241,5 @@ fn rotation(deg: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ai_wire::{extract_json, parse_wire};
-    use crate::validate_design;
-    use serde_json::json;
-
-    const FENCED: &str = include_str!("../../../../shared/fixtures/ai-wire/fenced.txt");
-
-    fn key(c: &str) -> String {
-        format!("{}.png", c.repeat(64))
-    }
-
-    fn preset() -> Preset {
-        serde_json::from_value(json!({
-            "v": 1, "id": "0123456789abcdef", "name": "본관 1F 세로", "w": 1080, "h": 1920,
-            "grid": { "cols": 1, "rows": 1 }, "outputs": ["png"], "dpi": 72,
-            "colorSpace": "srgb", "fileNamePattern": "{project}_{preset}_{n}",
-            "brand": { "logos": [key("b")], "colors": [],
-                "titleFont": { "family": "Pretendard", "weight": 700 },
-                "bodyFont": { "family": "Pretendard", "weight": 400 },
-                "requiredTexts": [], "requiredTextPlacement": "bottomMargin" },
-            "safeMargin": { "top": 0, "bottom": 0, "left": 0, "right": 0 },
-            "logoAnchor": "none"
-        }))
-        .unwrap()
-    }
-
-    /// 첨부 1개·로고 1개로 정규화한다. 성공한 시안은 항상 `validate_design` 을 통과해야 한다.
-    fn run(elements: Value) -> Result<(Value, AiFixes), WireError> {
-        let draft =
-            serde_json::from_value(json!({ "background": "#FFFFFF", "elements": elements }));
-        let (design, fixes) = from_ai(&draft.unwrap(), &preset(), &[key("a")], u32::MAX)?;
-        assert_eq!(validate_design(&design, &preset()), vec![]);
-        Ok((serde_json::to_value(design).unwrap(), fixes))
-    }
-
-    /// 기본 요소에 `props` 를 덮어쓴다.
-    fn el(kind: &str, props: Value) -> Value {
-        let mut e = json!({ "kind": kind, "x": 1, "y": 2, "w": 3, "h": 4,
-            "text": "봄", "size": 10, "color": "#111111", "geom": "rect", "attachment": 1 });
-        let map = e.as_object_mut().unwrap();
-        map.extend(props.as_object().unwrap().clone());
-        e
-    }
-
-    fn fixes(dropped: usize, clamped: usize, recolored: usize, truncated: usize) -> AiFixes {
-        AiFixes {
-            dropped,
-            clamped,
-            recolored,
-            truncated,
-        }
-    }
-
-    #[test]
-    fn fenced_fixture_becomes_valid_design_without_fixes() {
-        let wire = extract_json(FENCED).and_then(parse_wire).unwrap();
-        let (design, got) = from_ai(&wire.designs[0], &preset(), &[key("a")], 0xa1b2c3d4).unwrap();
-        assert_eq!(validate_design(&design, &preset()), vec![]);
-        assert_eq!(got, AiFixes::default());
-        let d = serde_json::to_value(design).unwrap();
-        assert_eq!(
-            d["canvas"],
-            json!({ "w": 1080, "h": 1920, "background": "#FFF4E6" })
-        );
-        assert_eq!(d["elements"][0]["src"], json!(key("a")));
-        assert_eq!(
-            d["elements"][1]["stroke"],
-            json!({ "color": "#111111", "width": 4 })
-        );
-        assert_eq!(
-            d["elements"][2],
-            json!({ "id": "a1b2c3d6", "kind": "text", "role": "title", "x": 90, "y": 1200, "w": 900,
-                "h": 120, "rotation": 0.0, "text": "봄 시즌 {세일} 30%",
-                "font": { "family": "Pretendard", "weight": 400 }, "size": 96, "color": "#111111",
-                "align": "center", "lineHeight": 1.25 })
-        );
-        assert_eq!(d["elements"][3]["src"], json!(key("b")));
-    }
-
-    #[test]
-    fn values_are_fixed_by_policy() {
-        let long = "가".repeat(501);
-        for (kind, field, given, want, fix) in [
-            ("text", "x", json!(-1e300), json!(-16384), fixes(0, 1, 0, 0)),
-            ("text", "y", json!(32769), json!(32768), fixes(0, 1, 0, 0)),
-            ("text", "x", json!(89.5), json!(90), fixes(0, 0, 0, 0)),
-            ("text", "w", json!(0), json!(1), fixes(0, 1, 0, 0)),
-            ("text", "h", json!(1e300), json!(32768), fixes(0, 1, 0, 0)),
-            ("text", "size", json!(2001), json!(2000), fixes(0, 1, 0, 0)),
-            ("text", "size", json!(0), json!(1), fixes(0, 1, 0, 0)),
-            ("shape", "radius", json!(-5), json!(0), fixes(0, 1, 0, 0)),
-            (
-                "text",
-                "lineHeight",
-                json!(0.79),
-                json!(0.8),
-                fixes(0, 1, 0, 0),
-            ),
-            (
-                "text",
-                "lineHeight",
-                json!(3.01),
-                json!(3.0),
-                fixes(0, 1, 0, 0),
-            ),
-            (
-                "text",
-                "lineHeight",
-                json!(1.55),
-                json!(1.55),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "lineHeight",
-                json!("1.5"),
-                json!(1.25),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "rotation",
-                json!(-15),
-                json!(345.0),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "rotation",
-                json!(359.999),
-                json!(0.0),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "color",
-                json!("#abcdef"),
-                json!("#ABCDEF"),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "color",
-                json!("red"),
-                json!("#000000"),
-                fixes(0, 0, 1, 0),
-            ),
-            (
-                "text",
-                "color",
-                json!(null),
-                json!("#000000"),
-                fixes(0, 0, 1, 0),
-            ),
-            (
-                "shape",
-                "fill",
-                json!("#abc"),
-                json!("#CCCCCC"),
-                fixes(0, 0, 1, 0),
-            ),
-            ("shape", "fill", json!(null), json!(null), fixes(0, 0, 0, 0)),
-            (
-                "shape",
-                "stroke",
-                json!(7),
-                json!({ "color": "#CCCCCC", "width": 1 }),
-                fixes(0, 0, 1, 0),
-            ),
-            (
-                "text",
-                "text",
-                json!(long),
-                json!("가".repeat(500)),
-                fixes(0, 0, 0, 1),
-            ),
-            (
-                "text",
-                "align",
-                json!("justify"),
-                json!("left"),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "text",
-                "role",
-                json!("hero"),
-                json!(null),
-                fixes(0, 0, 0, 0),
-            ),
-            (
-                "image",
-                "fit",
-                json!("zoom"),
-                json!("cover"),
-                fixes(0, 0, 0, 0),
-            ),
-        ] {
-            let (d, got) = run(json!([el(kind, json!({ field: given }))])).unwrap();
-            assert_eq!(d["elements"][0][field], want, "{field} {given}");
-            assert_eq!(got, fix, "{field} {given}");
-        }
-    }
-
-    /// 버릴 요소 하나뿐이면 시안 실패, 다른 요소가 있으면 그 요소만 버린다.
-    #[test]
-    fn unusable_elements_are_dropped_and_empty_design_fails() {
-        for bad in [
-            el("video", json!({})),
-            el("image", json!({ "attachment": 0 })),
-            el("image", json!({ "attachment": 2 })),
-            el("image", json!({ "attachment": -1 })),
-            el("image", json!({ "attachment": "1" })),
-            el("image", json!({ "attachment": null })),
-            el("image", json!({ "attachment": null, "logo": 2 })),
-            el("shape", json!({ "geom": "star" })),
-            el("shape", json!({ "geom": "path" })),
-            el("shape", json!({ "geom": "path", "d": "M".repeat(10001) })),
-            el("shape", json!({ "geom": "path", "d": "M0 0\"/><script>" })),
-        ] {
-            let alone = run(json!([bad])).map(|_| ());
-            assert_eq!(alone, Err(WireError::NoElements), "{bad}");
-            let (d, got) = run(json!([bad, el("text", json!({}))])).unwrap();
-            assert_eq!(d["elements"].as_array().unwrap().len(), 1, "{bad}");
-            assert_eq!(got, fixes(1, 0, 0, 0), "{bad}");
-        }
-        assert_eq!(run(json!([])).map(|_| ()), Err(WireError::NoElements));
-        assert_eq!(WireError::NoElements.stage(), "normalize");
-    }
-
-    /// AI 는 설명을 못 쓴다(F7-3): 와이어에 `aiNote` 가 와도 첨부·로고 이미지에 없다.
-    #[test]
-    fn ai_images_have_no_ai_note() {
-        let note = json!({ "aiNote": "AI 가 쓴 설명" });
-        let logo = el(
-            "image",
-            json!({ "attachment": null, "logo": 1, "aiNote": "x" }),
-        );
-        let (d, _) = run(json!([el("image", note), logo])).unwrap();
-        for e in d["elements"].as_array().unwrap() {
-            assert_eq!(e.get("aiNote"), None, "{e}");
-        }
-    }
-
-    #[test]
-    fn element_count_limit() {
-        let many = |n: usize| run(Value::from(vec![el("text", json!({})); n])).map(|_| ());
-        assert_eq!(many(500), Ok(()));
-        assert_eq!(many(501), Err(WireError::TooManyElements));
-        assert_eq!(WireError::TooManyElements.stage(), "normalize");
-    }
-
-    #[test]
-    fn bad_background_becomes_white() {
-        let draft = json!({ "background": "blue", "elements": [el("text", json!({}))] });
-        let draft = serde_json::from_value(draft).unwrap();
-        let (design, got) = from_ai(&draft, &preset(), &[], 0).unwrap();
-        assert_eq!(design.canvas.background, "#FFFFFF");
-        assert_eq!(got, fixes(0, 0, 1, 0));
-    }
-}
+#[path = "from_ai_tests.rs"]
+mod tests;

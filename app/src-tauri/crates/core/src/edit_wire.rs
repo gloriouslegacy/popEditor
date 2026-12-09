@@ -69,7 +69,7 @@ pub struct WireSet {
 /// 새 요소. 모양은 생성 응답의 요소와 같다. `above` 는 그 위에 놓을 요소 id(null 이면 맨 위).
 #[derive(Deserialize)]
 pub struct WireAdd {
-    pub element: Box<WireElement>,
+    pub(crate) element: Box<WireElement>,
     #[serde(default)]
     pub above: Option<String>,
 }

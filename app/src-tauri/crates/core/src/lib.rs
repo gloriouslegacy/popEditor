@@ -1,6 +1,7 @@
 //! popEditor 저장 형식·도메인 규칙(design-format.md F1~F6). tauri·파일·시계·난수에 의존하지 않는다.
 
 mod ai_wire;
+mod apply_ops;
 pub mod asset_key;
 mod brand;
 mod conform;
@@ -20,6 +21,7 @@ mod validate_design;
 mod warnings;
 
 pub use ai_wire::{extract_json, parse_wire, WireDesign, WireDesigns, WireError};
+pub use apply_ops::{apply_ops, OpsApplied};
 pub use brand::apply_brand;
 pub use conform::{conform, layout_differs, ConformError};
 pub use design::{
