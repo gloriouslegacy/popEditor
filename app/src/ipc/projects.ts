@@ -1,6 +1,4 @@
-import type { Design, Preset } from "../domain";
-import type { AssetInfo } from "../domain/gen/AssetInfo";
-import type { ProjectMeta } from "../domain/gen/ProjectMeta";
+import type { AssetInfo, Design, Preset, ProjectMeta } from "../domain";
 import { call } from "./invoke";
 
 /** 첨부 하나(백엔드 `Attachment`): tmp 자산 키 + 원래 파일 정보를 펼친 것. */

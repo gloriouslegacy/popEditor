@@ -7,10 +7,10 @@
 - `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·setAuth·saveKey·removeKey, 반환 `AiOverview`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply, 없는 id 는 null) · `jobs`(generate → `{jobId, unsubscribe}`·cancel) · `assets`(import·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `log`
 - `invoke.ts`: `call(cmd, args?, options?)`·`AppError`·`toAppError(e, cmd)`·`log.{error,warn,info}` 본체(로컬 파일을 import 하지 않음 — 순환 방지). options 는 Tauri `InvokeOptions`(headers). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
 - `assets.ts`: `assetUrl(area, key)` — 명령이 아닌 URL 헬퍼. Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지 — `/` 가 %2F 로 404). 키는 해시 키 형식, `builtin-fonts` 만 안전한 파일 이름. 밖이면 E_FORMAT throw. `import`(예약어라 내부 이름 importFile)·`clearTmp`
-- `jobs.ts`: Channel 핸들러를 invoke 전에 단다. `unsubscribe` 는 핸들러를 비울 뿐 작업은 계속(멈춤은 `cancel`). JobEvent 타입은 백엔드 serde 모양을 손으로 옮김
+- `jobs.ts`: Channel 핸들러를 invoke 전에 단다. `unsubscribe` 는 핸들러를 비울 뿐 작업은 계속(멈춤은 `cancel`). JobEvent 타입은 백엔드 serde 모양을 손으로 옮김(경고는 domain `DesignWarning` 별칭)
 - 실패는 `AppError { code, message, params }` 로 throw. AppError 형태가 아닌 값은 `toAppError` 가 `E_IPC`(params `{cmd}`)로 — 이 변환은 여기 한 곳만
 - `AppError.message` 는 진단용(`<명령> <코드>`). 화면 문구는 `ui/messages.formatError` 가 카탈로그로 만든다
-- ipc 전용 DTO 타입은 각 묶음 파일에 백엔드 serde 모양 그대로 손으로. 저장 형식 타입은 `domain`(gen). 레이아웃 타입은 canvas/svg.ts 와 두 벌 — domain 으로 모을 예정
+- ipc 전용 DTO 타입(요청·응답 묶음, `fonts.TextInput` 등)은 각 묶음 파일에 백엔드 serde 모양 그대로 손으로. 저장 형식·레이아웃 타입은 `domain` 에서(gen 직접 import 금지, `../domain` 으로만)
 
 규칙
 - 명령 이름 = 백엔드 `<모듈>_<동사>` 그대로. 파일 1개 = 백엔드 모듈 1개. 함수는 묶음 안 동사(삭제는 `remove`)

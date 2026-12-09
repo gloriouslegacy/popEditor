@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
-import type { Design, Element } from "../domain";
-import { imageAttrs, shapeNode, textLines, transformOf, type TextLayout } from "./svg";
+import type { Design, Element, TextLayout } from "../domain";
+import { imageAttrs, shapeNode, textLines, transformOf } from "./svg";
 
 /** 텍스트 요소 id → 레이아웃(`fonts_layout` 결과). 아직 없는 요소의 글자는 그리지 않는다. */
 export type Layouts = Readonly<Partial<Record<string, TextLayout>>>;

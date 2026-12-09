@@ -1,4 +1,4 @@
-import type { Align, FontRef } from "../domain";
+import type { Align, TextLayout } from "../domain";
 import { AppError, call, log } from "./invoke";
 
 // shortcut: 폰트 크기 한계를 여기 둠, limits.json 에 바이트 한계가 생기면 그쪽으로 옮긴다.
@@ -34,13 +34,6 @@ export const remove = (family: string, weight: number): Promise<null> => call<nu
 
 /** 레이아웃 입력 한 요소(render `TextInput`, 요소 좌표계 px). `lineHeight` 는 size 배수. */
 export type TextInput = { content: string; family: string; weight: number; size: number; lineHeight: number; width: number; align: Align };
-
-/** render `TextLayout` 응답(serde camelCase). 범위는 content 의 UTF-8 바이트 위치, `fallback` = 대체 글꼴로 그린 글자 있음. */
-export type ByteRange = { start: number; end: number };
-export type LayoutGlyph = { id: number; cluster: number; xAdvance: number; xOffset: number; yOffset: number };
-export type LayoutRun = { font: FontRef; textRange: ByteRange; width: number; glyphs: LayoutGlyph[] };
-export type LayoutLine = { textRange: ByteRange; x: number; baselineY: number; width: number; runs: LayoutRun[] };
-export type TextLayout = { lines: LayoutLine[]; contentHeight: number; fallback: boolean };
 
 /** 텍스트 요소 묶음 → 같은 순서의 줄바꿈 결과(F8·F9, 편집기와 출력이 같은 함수). 하나라도 거부되면 전체가 AppError. */
 export const layout = (texts: TextInput[]): Promise<TextLayout[]> => call<TextLayout[]>("fonts_layout", { texts });

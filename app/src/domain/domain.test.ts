@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import basic from "../../shared/fixtures/design/v1/basic.json";
 import { limits, type Design, type Element } from ".";
 
-// Rust 가 읽는 키 — app/src-tauri/crates/core/src/validate.rs `struct Limits`·validate_design.rs `struct DesignLimits` 필드(serde camelCase).
-// Rust 쪽 필드를 바꾸면 여기도 함께 바꾼다.
+// Rust 가 읽는 키 — app/src-tauri/crates/core/src/validate.rs `struct Limits`·validate_design.rs `struct DesignLimits` 필드(serde camelCase)
+// 와 앱 크레이트(jobs·assets·projects)가 키 이름으로 읽는 값. Rust 쪽을 바꾸면 여기도 함께 바꾼다.
 const RUST_LIMIT_KEYS = [
   "presetNameMinChars",
   "presetNameMaxChars",
@@ -37,7 +37,6 @@ const RUST_LIMIT_KEYS = [
   "lineHeightMin",
   "lineHeightMax",
   "pathDMaxChars",
-  // 앱 크레이트(jobs·assets·projects) 상수를 옮길 키 — 아직 Rust 가 읽지 않는다.
   "promptMaxChars",
   "attachmentsMax",
   "designsMin",

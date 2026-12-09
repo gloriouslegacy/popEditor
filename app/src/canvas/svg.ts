@@ -1,14 +1,6 @@
 // canvas/svg: 요소 → SVG 속성 순수 함수(render.md R1). 그리기 규칙은 여기만, DesignView 는 JSX 로 옮기기만 한다.
 import type { SVGAttributes } from "react";
-import type { Element, Fit, FontRef, ImageProps, ShapeProps } from "../domain";
-
-/** 백엔드 `fonts_layout` 응답 요소(render::layout `TextLayout`, serde camelCase). 범위는 content 의 UTF-8 바이트 위치. */
-export type ByteRange = { start: number; end: number };
-export type LayoutGlyph = { id: number; cluster: number; xAdvance: number; xOffset: number; yOffset: number };
-export type LayoutRun = { font: FontRef; textRange: ByteRange; width: number; glyphs: LayoutGlyph[] };
-/** 요소 좌표계(px). x 는 정렬 반영, baselineY 는 기준선. */
-export type LayoutLine = { textRange: ByteRange; x: number; baselineY: number; width: number; runs: LayoutRun[] };
-export type TextLayout = { lines: LayoutLine[]; contentHeight: number; fallback: boolean };
+import type { Element, Fit, ImageProps, ShapeProps, TextLayout } from "../domain";
 
 type Box = Pick<Element, "x" | "y" | "w" | "h" | "rotation">;
 

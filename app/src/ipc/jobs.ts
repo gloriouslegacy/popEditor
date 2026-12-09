@@ -1,5 +1,5 @@
 import { Channel } from "@tauri-apps/api/core";
-import type { Design, Preset } from "../domain";
+import type { Design, DesignWarning, Preset } from "../domain";
 import { call } from "./invoke";
 
 /** 생성 요청(백엔드 `GenerateRequest`). `provider` = `"auto"` 또는 제공자 id, `authOverride` 는 "API 키로 재시도"(그 요청만). */
@@ -17,8 +17,8 @@ export type GenerateRequest = {
 /** 제공자 id·표시 이름. */
 export type ProviderRef = { id: string; name: string };
 
-/** 시안 경고(백엔드 `DesignWarning`). */
-export type VariantWarning = { kind: "requiredMissing"; text: string } | { kind: "safeMargin"; id: string };
+/** 시안 경고 = 생성물 `DesignWarning`. */
+export type VariantWarning = DesignWarning;
 
 /** `done` 의 시안 한 칸. `imageAsText` = 제공자가 이미지 입력을 못 받아 첨부를 글로 전함. */
 export type Variant = { design: Design; templateId: string; templateName: string; warnings: VariantWarning[]; imageAsText: boolean };
