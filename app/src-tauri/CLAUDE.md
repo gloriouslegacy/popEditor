@@ -4,17 +4,17 @@
 설계: docs/design/baseline.md D3~D6·D6-1(실패 로그) · docs/design/release.md R2~R8 · docs/design/design-format.md · docs/design/render.md · docs/design/ai-cli.md · docs/nav-drafts/linux-release.md(Linux) · docs/nav-drafts/s4-structure.md(단계 4)
 
 공개 진입점
-- 명령: `update_check`·`update_install` · `smoke_ready` · `fonts_list`·`fonts_upload`·`fonts_delete`·`fonts_layout` · `presets_list`·`presets_get`·`presets_save`·`presets_duplicate`·`presets_delete`·`presets_validate`·`presets_add_logo` · `settings_get`·`settings_recheck`·`settings_set_order`·`settings_set_auth`·`settings_save_key`·`settings_delete_key`·`settings_unlock_keys` · `templates_list`·`templates_save`·`templates_delete` · `assets_import`·`assets_clear_tmp` · `jobs_generate`(작업 ID, Channel 이벤트)·`jobs_cancel` · `projects_create`·`projects_save_design`·`projects_rename`·`projects_reapply` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속)
+- 명령: `update_check`·`update_install` · `smoke_ready` · `fonts_list`·`fonts_upload`·`fonts_delete`·`fonts_layout` · `presets_list`·`presets_get`·`presets_save`·`presets_duplicate`·`presets_delete`·`presets_validate`·`presets_add_logo` · `settings_get`·`settings_recheck`·`settings_set_order`·`settings_set_auth`·`settings_save_key`·`settings_delete_key`·`settings_unlock_keys` · `templates_list`·`templates_save`·`templates_delete` · `assets_import`·`assets_clear_tmp` · `jobs_generate`(작업 ID, Channel 이벤트)·`jobs_cancel` · `projects_create`·`projects_save_design`·`projects_rename`·`projects_reapply`·`projects_list`·`projects_open`·`projects_delete` (이름 `<모듈>_<동사>`, 반환 `Result<T, AppError>`) · `app_version`(boot 소속)
 - `main` 첫 줄: 인자가 정확히 `--popeditor-pdf-draw` 하나면 숨은 PDF 그리기 모드(assets `pdf_child_main`)로 끝나고, single-instance·Tauri 는 그 뒤
 - URI 스킴 `popasset://<영역>/<키>`(boot 등록, builtin-fonts → fonts, 그 밖 → storage::resolve). Windows 는 `http://popasset.localhost/<영역>/<키>`. 형식 밖 404·본문 없음
-- boot setup: log → updater → 데이터 폴더 → 상태(FontStore·PresetStore·SettingsStore·StatusCache·TemplateStore·TmpAssets·JobStore·ProjectStore) manage → tmp 비우기·참조 없는 로고 정리·프로젝트 `.new-*` 정리 1회 → 백그라운드(`ai::keys::start_once` → 첫 상태 확인) → 끝에서 메인 창 생성(`create:false`). `RunEvent::Exit` 에서 tmp 비우기
+- boot setup: log → updater → 데이터 폴더 → 상태(FontStore·PresetStore·SettingsStore·StatusCache·TemplateStore·TmpAssets·JobStore·ProjectStore) manage → tmp 비우기·참조 없는 로고 정리·프로젝트 `.new-*`·`.del-*` 정리 1회 → 백그라운드(`ai::keys::start_once` → 첫 상태 확인) → 끝에서 메인 창 생성(`create:false`). `RunEvent::Exit` 에서 tmp 비우기
 - `tauri.conf.json`(식별자 `io.github.gloriouslegacy.popeditor`, NSIS currentUser, updater, CSP: self·popasset·ipc만, `unsafe-*` 금지) · `Cargo.toml`(버전 원천, rust-version 1.92) · `resources/fonts/`(내장 폰트 6종 + OFL) · `resources/templates/builtin.json`(기본 10종)
 
 의존
 - 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음. 앱 직접 의존 추가분: sha2·getrandom·imagesize(헤더 크기만)·hayro·pdfium-render(동적 로드만, 정적 링크·내려받기 기능 끔)·platform 만 쓰는 windows-sys·libc(Unix), dbus-secret-service·gtk(Linux)
 - 안쪽 → 바깥 금지: error·redact 는 크레이트 안 모듈을 import 안 함(error 는 바깥 log 만), storage·update 는 smoke·fonts·presets 를 모름(boot 가 값·fn 포인터·상태 전달). smoke → error·storage. settings → (ai, storage), ai 는 storage·tauri 모름. jobs → ai·settings(읽기)·presets·templates·assets. projects → storage·core 만
 - 다른 모듈은 `mod.rs` 의 `pub(crate)` 항목만(예외: assets `pdf_child_main` 은 `pub`). 기능 모듈끼리 가로 의존은 baseline D3 표에 있는 것만
-- OS 분기는 `platform` 안 `#[cfg]` 로만(windows.rs·windows_cred.rs·other.rs(Unix 공통)·linux.rs·linux_cred.rs, 다른 모듈에 `cfg(windows)`·`cfg(target_os)` 금지)
+- OS 분기는 `platform` 안 `#[cfg]` 로만(windows.rs·windows_cred.rs·other.rs(Unix 공통)·linux.rs·linux_cred.rs, 다른 모듈에 `cfg(windows)`·`cfg(target_os)` 금지 — 테스트 본문의 unix 전용 검사는 예외)
 
 규칙
 - 플러그인 등록 순서: single-instance 첫 번째 → (setup 안) log → updater. capabilities 에 updater 권한을 넣지 않는다
