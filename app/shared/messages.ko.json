@@ -301,5 +301,14 @@
   "I_LAYERS_EMPTY": "요소가 없습니다.",
   "L_KIND_IMAGE": "이미지",
   "L_KIND_SHAPE": "도형",
-  "L_SAFE_OUT": "안전 여백 밖"
+  "L_SAFE_OUT": "안전 여백 밖",
+  "L_EDIT_CHAT": "AI 대화",
+  "I_EDIT_CHAT_EMPTY": "어디를 고칠까요?",
+  "I_EDIT_IMG_NOTE": "이미지는 설명 글로 바꿔 전달됩니다.",
+  "L_FIELD_EDIT_MESSAGE": "수정 요청",
+  "L_EDIT_SEND": "보내기",
+  "L_EDIT_WORKING": "AI가 고치는 중입니다.",
+  "L_EDIT_REPLY": "{provider}: {text}",
+  "L_EDIT_REPLY_FAILED": "{provider}: {code}: {message}",
+  "L_EDIT_NOT_APPLIED": "적용 안 함"
 }
