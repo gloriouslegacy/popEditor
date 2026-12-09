@@ -132,7 +132,7 @@ describe("목록·제출", () => {
     expect(screen.getByRole("button", { name: "파일 추가" })).toHaveFocus();
     await user.type(screen.getByLabelText("프롬프트"), "가을 세일");
     await user.click(go());
-    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")] }]]);
+    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: null }]]);
   });
 
   it("PDF 참고만(key null)은 안내하고 제출 키에 넣지 않는다", async () => {

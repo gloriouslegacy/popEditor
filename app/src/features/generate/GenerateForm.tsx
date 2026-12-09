@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { presets } from "../../ipc";
 import { format } from "../../ui/messages";
+import { useAiOverview } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
-import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, toInput, type GenerateInput } from "./generateDraft";
+import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
+import { ProviderField } from "./ProviderField";
 import styles from "./Generate.module.css";
 
 interface Props {
@@ -50,7 +52,7 @@ function PresetField({ presetList, presetError, value, onChange }: PresetProps) 
   );
 }
 
-/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·시안 수와 늘 보이는 아래 만들기 버튼. */
+/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자와 늘 보이는 아래 만들기 버튼. */
 export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -60,12 +62,16 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   const [files, setFiles] = useState<Attachment[]>([]);
   // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
   const [attaching, setAttaching] = useState(false);
+  // null = 자동. 고른 제공자가 나중에 사용 불가가 돼도 자동으로 바꾸지 않는다(F5).
+  const [provider, setProvider] = useState<string | null>(null);
+  const { overview } = useAiOverview();
 
   // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
   const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
-  const draft = { presetId, prompt, count, attachments: attachmentKeys(files) };
+  const draft = { presetId, prompt, count, attachments: attachmentKeys(files), provider };
   const promptErr = touched ? promptError(prompt) : null;
-  const ready = canSubmit(draft) && !attaching;
+  const providerErr = providerError(overview, provider);
+  const ready = canSubmit(draft) && !attaching && !providerErr;
 
   const submit = () => {
     if (presetId !== null && ready) onSubmit(toInput({ ...draft, presetId }));
@@ -126,6 +132,7 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
             ))}
           </div>
         </div>
+        <ProviderField overview={overview} value={provider} error={providerErr} onChange={setProvider} />
       </div>
       <div className={styles.goBar}>
         <button type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
