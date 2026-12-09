@@ -55,8 +55,8 @@ presets/assets/<sha256>.<ext>          로고(presets, 참조 없는 파일은 �
 templates/<id>.json                    내 템플릿(templates). 기본 10종은 앱 내장 데이터(`builtin-*` ID)
 projects/<id>/project.json             메타·프리셋 복사본·자산 목록(projects)
 projects/<id>/design.json              Design(자동 저장 대상, S7 스냅샷 단위)
-projects/<id>/chat.json                대화 기록(F7, 추가만)
-projects/<id>/undo.json                AI 수정 직전 Design 1개(F7)
+projects/<id>/chat.json                대화 기록(F7, 항목 추가와 상한 버림만 — 내용은 아래 F7 절)
+projects/<id>/undo.json                AI 수정 직전 Design 1개(F7 — 아래 F7 절)
 projects/<id>/assets/<sha256>.<ext>    첨부·로고 복사본
 fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 폰트는 앱 내장
 ```
@@ -103,8 +103,105 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 - 앱이 아는 것보다 큰 `v` → 그 파일만 F10 "열 수 없음"(새 오류 코드 없음, 로그 `newer format v=<n>`). 손상과 같은 격리 경로.
 - 옛 v 를 읽어 처음 다시 쓰기 전에 `<파일>.v<옛 v>.bak` 1회 보관(D5 롤백 대비). 옛 형식 읽기 제거는 두 번째 다음 릴리스 이후, 그 v 의 fixture 는 지우지 않는다.
 - `meta.json formatVersion` 은 폴더 배치(파일 위치) 변경에만 올린다. 파일 내용 변경은 각 파일 `v` 로.
-- path `d` 는 상자 기준 px 좌표 그대로 둔다. 상자를 균일 비율로 바꾸는 refit(F10 재적용)은 d 숫자도 같은 비율로 바꾼다(호 명령의 각·플래그 제외). 편집기(F8) 비균일 크기 변경 때의 d 처리는 단계 5 착수 때 정한다(2026-12-05 메인 결정)
+- path `d` 는 상자 기준 px 좌표 그대로 둔다. 상자를 균일 비율로 바꾸는 refit(F10 재적용)은 d 숫자도 같은 비율로 바꾼다(호 명령의 각·플래그 제외). 편집기(F8) 비균일 크기 변경 때는 d 를 바꾸지 않고 상자(w·h)만 바뀐다 — F7 AI 수정의 `set` w·h 도 같은 규칙(2026-12-09 사용자 확정, 이전: 2026-12-05 "단계 5 착수 때 정한다")
 - 다른 형식을 품은 파일(Template 의 design, ProjectMeta 의 preset 복사본): 품은 형식의 `v` 가 올라가면 품는 파일의 `v` 도 올리고 그 변환 단계에서 안의 값을 함께 바꾼다. 안의 `v` 는 따로 읽지 않는다(2026-12-05 메인 결정).
+
+### F7 대화 기록·되돌리기·이미지 설명 — 단계 5. **되돌리기 어려움(저장 데이터 형식)**
+상태: 확정(2026-12-09 사용자 승인 — architect 초안, 경계 거부 미기록·변경 0개 그대로·문구 500자·chat 4MiB 반영) · 근거: spec F7·F8(2026-12-09 1·2차 갱신)·F10, 사용자 확정 2026-12-09(되돌리기 파일 보관·실패·취소·적용 안 함도 기록·재적용 때 되돌리기 지움·이미지는 설명 글·path W·H 는 상자만·자르지 않음), 메인 결정 M1~M6(nav-drafts/s5-structure.md §7). 소유 = projects(D5), 타입·순수 규칙 = core, 시계 = projects 명령 경계(D4).
+
+#### F7-1 chat.json
+```json
+{ "v": 1,
+  "entries": [
+    { "at": "2026-12-09T22:10:03+09:00", "user": "제목 더 크게, 가격은 빨간색",
+      "provider": { "id": "claude", "name": "Claude" },
+      "result": "ok", "summary": "제목 72→96px, 가격 색 #E60012" },
+    { "at": "2026-12-09T22:14:40+09:00", "user": "배경을 더 밝게",
+      "provider": { "id": "codex", "name": "Codex" },
+      "result": "failed", "code": "E_TIMEOUT", "message": "Codex 응답이 180초 안에 오지 않았습니다" },
+    { "at": "…", "user": "로고 오른쪽으로", "provider": { "id": "claude", "name": "Claude" },
+      "result": "failed", "code": "E_CANCELLED", "message": "취소했습니다" },
+    { "at": "…", "user": "가격 더 크게", "provider": { "id": "claude", "name": "Claude" },
+      "result": "notApplied" } ] }
+```
+- 항목 1개 = 주고받기 1회(사용자 문장 + 결과) = 화면 2줄. 배열 순서 = 시간 순. 상한은 **줄 단위**(spec F7 가정 "사용자·AI 각 1줄") limits `chatLinesMax`(500, 메인 결정 M4) — 항목마다 2줄이므로 항목은 최대 250개, 넘으면 배열 앞(오래된 것)부터 항목째 버린다(짝이 갈라지지 않음). 버림은 core 순수 함수(`push_entry(entries, entry, max_lines)`)
+- `result` 태그 3종: `ok`(+`summary`) · `failed`(+`code`·`message`, 취소도 여기 — `code:"E_CANCELLED"`) · `notApplied`(덮어쓰기 확인 "아니오", 추가 필드 없음). 화면 표시는 사용자 줄 = `user`, AI 줄 = `<provider.name>: <summary>` · `<provider.name>: <code>: <message>` · `<provider.name>: 적용 안 함`(문구는 messages). 합친 표시 문자열은 저장하지 않는다
+- `summary` = 화면이 core `summarize_diff` 결과로 만든 문자열(변경 5개 + `외 <n>건`, 0개면 `변경 없음` — M2·M3). `message` = 그때 화면에 보인 F6 표 문구(E_CLI 원문 첫 줄은 이미 키 가림). 둘 다 limits `chatReplyMaxChars`(500 [제안]) 넘으면 잘라 `…`
+- 검증(저장 때): `user` trim 1~`editMessageMaxChars`(1000) · `code` = `E_` + 대문자·`_` · `provider.id`·`name` 은 projects 의 기존 짧은 필드 상한 · `at` RFC3339 로컬 오프셋(F3 규칙). 실패 = E_RANGE·E_FORMAT, 그 항목만 안 씀
+- **기록하는 것**(2026-12-09 사용자 확정): 성공(`edited`, 변경 0개면 `변경 없음`) · 실패(`failed` 이벤트) · 취소(버튼·편집 화면 이탈 모두, `E_CANCELLED`) · 덮어쓰기 "아니오"(`notApplied`). **안 하는 것**: 작업이 시작되지 않은 경계 거부(빈 문장·E_RANGE·E_FORMAT·E_TOO_MANY·E_NO_PROVIDER·E_PROVIDER_UNUSABLE — 열린 질문 F7-Q2, 권장 = 안 함)
+- 편집 화면 이탈 취소는 화면이 사라진 뒤 기록된다 — 화면 작업 훅의 정리 단계가 `jobs_cancel` 과 `projects_record_edit(failed E_CANCELLED)` 를 기다리지 않고 보낸다. 앱 종료로 끊긴 작업은 기록되지 않을 수 있다(허용)
+- 파일 읽기 상한 = projects 상수 4MiB [제안](store.rs `MAX_DESIGN_BYTES` 와 같은 자리, limits 아님). 계산: 항목당 최대 1500자 × 이스케이프 6바이트 + 필드 ≈ 9.3KB × 250 ≈ 2.4MB
+- 새 `result` 종류를 더하면 새 enum 값 = `v` 올림(F6)
+
+#### F7-2 undo.json
+```json
+{ "v": 1, "at": "2026-12-09T22:10:03+09:00", "design": { "v": 1, "canvas": {…}, "elements": [ … ] } }
+```
+- 내용: 마지막 AI 수정의 **적용 직전** 시안 1개. 덮어쓰기 "예"면 수정 중 직접 편집까지 포함한 시안(M1). 파일이라 편집 화면을 떠나거나 앱을 다시 켜도 남는다(2026-12-09 사용자 확정, T7.2)
+- **쓰는 때**: AI 결과 적용(변경 1개 이상) — 이전 것을 덮어쓴다(1단계)
+- **그대로 두는 때**: 변경 0개 성공(M3, spec F7 가정)·실패·취소·덮어쓰기 "아니오"(spec F7 사용자 확정)·직접 편집·자동 저장
+- **지우는 때**: ① 되돌리기 성공(design.json 쓴 뒤) ② 프리셋 재적용(F10) 성공 뒤 — canvas 크기가 달라 불변식(F3)이 깨지므로(spec F7 2026-12-09 사용자 확정 "재적용 → 되돌리기 지움·버튼 끔", AI 수정 중엔 재적용 버튼 끔) ③ 프로젝트 삭제(폴더째, 기존) ④ 읽기 실패·`design.canvas ≠ project.preset` 은 "없음"으로 보고 다음 AI 적용 때 덮어쓴다(열기는 읽기만 — 열 때 지우지 않음)
+- `canUndo` = 파일이 있고 migrate·`validate_design(design, project.preset)` 통과. 화면은 AI 작업 중 되돌리기를 끈다(M6)
+- Design 을 품으므로 Design `v` 가 오르면 undo `v` 도 함께 올린다(F6 품은 형식 규칙). 옛 v 의 `.v<n>.bak` 은 **남기지 않는다**(F6 예외 — 일회성 상태, 다음 적용 때 덮어씀)
+- 도입 조건: 2단계 S7 전체 히스토리가 들어오면 undo.json 은 스냅샷 1개로 옮기거나 버린다(그때 이 절 갱신)
+
+#### F7-3 이미지 요소 `aiNote`(편집기 칸 이름 `AI에 전할 설명`)
+- `ImageProps` 의 선택 필드 `aiNote`(문자열). JSON 에서는 `kind` flatten 때문에 요소 객체 바로 아래에 놓인다: `{ "id":"…", "kind":"image", "role":"product", …, "src":"<키>", "fit":"cover", "aiNote":"빨간 운동화 정면, 흰 배경" }`
+- 길이 0~limits `imageNoteMaxChars`(300, 메인 결정) 글자. 글자 = 유니코드 코드 포인트(Rust `chars().count()`, TS `[...s].length` — `textMaxChars` 와 같은 단위, UTF-16 `length` 금지). 화면이 앞뒤 공백을 지우고 비면 필드를 없앤다(`skip_serializing_if`, ts-rs `#[ts(optional)]` → `aiNote?: string`)
+- 검증: 넘으면 화면 즉시 E_RANGE + 이전 값(F8), 저장 때 `validate_design` 이 E_RANGE(권위)
+- **쓰는 곳**: F7 수정 프롬프트(이미지 요소 줄에 설명, 비었으면 역할·크기만 — 파일·경로·자산 키·원래 파일 이름 없음, T7.7) · 편집기 속성 칸·마우스 올림 툴팁(editor HTML 오버레이)
+- **안 쓰는 곳**: render·출력(PNG·JPG·PDF·.ai 의 본문·메타데이터·alt 모두, T8.6) · canvas `DesignView` SVG(`<title>` 금지) · 썸네일 · 로그(길이만)
+- **AI 는 못 바꾼다**: F7 `set` 의 `aiNote` 는 모르는 props 와 같이 무시, `add` 로 생긴 이미지·F5 생성(`from_ai`·`brand`)은 필드 없음
+- 템플릿 저장(`from_design`)은 지운다(`src` 를 비우는 것과 같은 이유 — 특정 사진 설명). `refit`·`fit_to`·재적용·되돌리기는 보존
+- **`v` 를 올리지 않는다**(F6 "기본값이 있는 선택 필드 추가"). Template·undo 도 그대로. 포기하는 것: 이 필드를 모르는 옛 앱이 다시 저장하면 설명이 조용히 사라진다(design.rs 주석 "모르는 필드는 무시, 다시 쓸 때 사라짐"). 배포된 앱이 아직 없어(태그 0개 [실측]) 실제 손실 경로는 없다
+- 공유 fixture `design/v1/image-note.json` 추가(기존 v1 fixture 는 그대로)
+
+#### F7-4 쓰기 순서 — projects 프로젝트 lock 안, 파일마다 storage 원자적 쓰기
+| 동작 | 순서 | 중간에 끊기거나 쓰기 실패 |
+|---|---|---|
+| AI 성공(변경 ≥1) | ① undo.json(before) ② design.json(after) ③ chat.json(+항목, 상한 버림) ④ project.json(`lastProvider`·`updatedAt`) | ①·② 실패 = E_SAVE 반환, 화면은 결과를 적용하지 않고 적용 전 시안을 미저장으로 두어 자동 저장 재시도(F10 30초)에 맡김. ①만 되고 끊김 = undo == 화면 시안이라 되돌려도 그대로(무해). ③·④ 실패 = 성공 반환 + WARN(기록 1개·마지막 제공자 누락만) |
+| AI 성공(변경 0) | ③ chat.json · ④ project.json(`lastProvider` 만, `updatedAt` 불변) | WARN 만 |
+| AI 실패·취소·덮어쓰기 "아니오" | ③ chat.json 만(`lastProvider` 갱신 안 함 — spec "성공 때만") | WARN 만(실패 화면·입력칸 복귀는 이미 됨) |
+| 되돌리기 | undo.json 읽기·검증 → design.json → undo.json 지움 → project.json `updatedAt` | design 쓰기 실패 = E_SAVE, 아무것도 안 바뀜. 지움 실패 = WARN, 다시 되돌려도 같은 시안(멱등) |
+| 프리셋 재적용 | 기존 순서 뒤 undo.json 지움 | 지움 실패 = WARN, 다음 열기 때 canvas 불일치로 "없음"(F7-2 ④) |
+- 화면 줄 세우기: 위 명령은 `useAutosave.run(action)` 안에서 — 진행 중 저장이 끝나길 기다리고 대기 변경은 버린다(before 가 더 새 값). 자동 저장과 엇갈려 옛 시안이 나중에 쓰이는 일을 막는다
+- 명령 1개: `projects_record_edit(id, {user, provider:{id,name}, result})`, `result` = `{ok:{before, after, summary}}` | `{failed:{code, message}}` | `"notApplied"`. 시각 `at` 은 명령이 붙인다. 명령 직접 호출도 F7-1 검증을 그대로 받는다(spec F7 무결성)
+- path 상자: w·h 가 경로보다 작아도 자르지 않는다(spec F8 2026-12-09 사용자 확정) — 저장 형식은 그대로(d 는 상자 기준 좌표, 상자 밖 좌표 허용). 화면 DesignView·출력 모두 clip 을 두지 않는다. 선택 테두리는 상자 기준
+
+#### F7-5 손상·새 형식
+| 파일 | 상황 | 처리 |
+|---|---|---|
+| chat.json | 없음 | 빈 기록(정상, 로그 없음) |
+| chat.json | 크기 초과·JSON·타입 오류·`v` 없음 | 빈 기록으로 열기 진행(프로젝트 "열 수 없음" 아님) + WARN. 다음 기록 때 `chat.json.bad` 로 rename(있으면 덮음) 뒤 새 파일 |
+| chat.json | 앱보다 큰 `v` | 빈 기록 표시 + WARN `newer format`, **기록 쓰기 건너뜀**(새 앱 데이터 보호) |
+| chat.json | 옛 `v` | migrate, 처음 다시 쓸 때 `.v<n>.bak`(F6) |
+| undo.json | 없음·손상·큰 `v`·canvas 불일치 | `canUndo=false` + WARN(없음은 로그 없음), 다음 AI 적용 때 덮어씀 |
+- 새 오류 코드 없음. 로그: `projects: chat unreadable project=<앞 6자> reason=<…>` · `projects: undo ignored project=<6자> reason=<broken|newer|canvas>` · 기록 쓰기 `projects: edit recorded project=<6자> result=<ok|failed> entries=<n> dropped=<n>`. 문장·설명 원문은 로그에 넣지 않는다(길이만)
+
+#### F7-6 결정과 대안
+| 결정 | 채택 | 대안 | 이유 · 포기하는 것 |
+|---|---|---|---|
+| 기록 단위 | 주고받기 1회 = 항목 1개, 상한은 줄 수(항목 × 2)로 셈 | 줄 하나 = 항목 하나 `{role:"user"|"ai", text}` | spec 가정(줄 단위 500)을 지키면서 버림 때 문장·결과 짝이 갈라지지 않고, 결과 종류를 구조로 둔다. 포기: 2단계에 AI 가 여러 줄로 답하면 항목 모양을 바꿔야 함(v 올림) |
+| 취소 표현 | `failed` + `code:"E_CANCELLED"` | 별도 `result:"cancelled"` | spec 표시가 실패와 같은 `<제공자>: <코드>: <문구>` 이고 F6 표에 E_CANCELLED 가 코드로 있다. 종류 1개 적음. 포기: 취소만 거르려면 code 를 봐야 함 |
+| 결과 저장 | 표시 문자열(`summary`·`message`) + `code` | 변경 목록(`DesignChange[]`) 저장 후 표시 때 문구 생성 | 구조 저장은 문구가 바뀌면 옛 기록도 다시 그리지만, DesignChange 가 저장 형식이 되어 변경 종류 추가마다 v 를 올려야 한다(되돌리기 어려움 증가). 포기: 문구를 바꿔도 옛 기록은 옛 문구 |
+| 제공자 | `{id, name}` 함께 | `id` 만, 표시 때 이름 조회 | 제공자 목록이 바뀌어도(V3) 옛 기록 이름이 남는다. 포기: 이름을 바꿔도 옛 기록은 옛 이름 |
+| 쓰기 방식 | 파일 전체 원자적 다시 쓰기 | JSON Lines 덧붙이기 | 원자적 쓰기 규칙(프로젝트 규칙)·상한 버림과 맞음. 포기: 매 기록 수 MB 쓰기 가능 [추정 250항목 1~2MB, F10 2초 안] |
+| 상한 위치 | limits `chatLinesMax`·`chatReplyMaxChars`·`imageNoteMaxChars` | 코드 상수 | 명세 수치는 limits 단일 원천(core 규칙). 파일 바이트 상한은 I/O 상한이라 projects 상수(기존 관례) |
+| undo 보관 | 파일 | 화면 메모리 | 사용자 확정 2026-12-09(재시작 뒤 유지) |
+| 재적용 때 undo | 지움 | before 도 refit 해 보관 | canvas 불변식이 단순. 포기: 재적용 직후 직전 AI 수정 되돌리기 불가 |
+| undo `.bak` | 남기지 않음(F6 예외) | F6 대로 `.v<n>.bak` | 일회성 상태라 롤백 가치 없음 |
+| 쓰기 순서 | undo → design → chat → project | design 먼저 | undo 먼저면 끊겨도 "되돌리면 그대로"(무해). design 먼저면 끊길 때 옛 undo 가 남아 엉뚱한 시안으로 되돌린다(유해) |
+| 실패 기록 경로 | `projects_record_edit` 하나에 `result` 태그 | 명령 2개(`record_edit`·`append_chat`) | 명령 표면 1개, 쓰기 규칙 한 곳 |
+| chat 손상 | 빈 기록 + `.bad` | 프로젝트 "열 수 없음" | 기록은 부가 데이터, 시안 열기를 막지 않는다. 포기: 손상 기록은 앱에서 볼 수 없음(`.bad` 1개만 보관) |
+| 설명 필드 이름 | `aiNote` | `note`·`alt`·`description` | AI 전용·출력 미포함임이 이름에 드러나고, 나중의 출력 alt 와 섞이지 않는다 |
+| 설명 자리 | `ImageProps` | `Element` 공통 | 명세는 이미지만. JSON 위치가 같아(flatten) 나중에 공통으로 옮겨도 형식 불변 |
+| 설명 `v` | 안 올림 | v2 로 올림 | F6 규칙. 올리면 모든 시안·템플릿 변환 단계·`.bak` 이 생긴다 |
+
+#### F7-7 열린 질문(메인·사용자 결정 전)
+- ~~F7-Q1 취소 기록~~ — 해소: 기록함(2026-12-09 사용자 확정, `failed`+`E_CANCELLED`)
+- ~~F7-Q2~~ 해소: 기록 안 함(2026-12-09 사용자 확정) — 작업 전 경계 거부(E_NO_PROVIDER·E_PROVIDER_UNUSABLE·E_TOO_MANY·E_RANGE·E_FORMAT)를 기록할지 — 권장: 안 함(제공자가 실행되지 않음, 화면 메시지만). spec 은 "실패도 기록"만 적어 경계 거부가 포함되는지 불분명
+- ~~F7-Q3~~ 해소: 권장대로(2026-12-09 사용자 확정) — 변경 0개 결과 + 수정 중 직접 편집 — 권장: 적용하지 않음(적용하면 직접 편집이 지워짐), 덮어쓰기 확인 없음, 기록 `변경 없음`, undo 그대로
+- ~~F7-Q4~~ 해소: 메인 결정 2026-12-09 — `chatReplyMaxChars` 500·chat 파일 4MiB 값 — 권장값 그대로(실측 없음 [추정])
 
 ## 근거
 
@@ -132,3 +229,4 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 - 의존: core 는 serde·serde_json(+dev ts-rs)만. tauri·파일·시계·난수 import 금지(난수·시각은 인자).
 - 새 오류 코드 없음. F10 "열 수 없음" 경로에 "새 형식" 사유 추가(로그만).
 - 줄 수: core 파일당 350 — design.rs(타입)·validate.rs·ai_wire.rs·migrate.rs·preset.rs·filename.rs 로 처음부터 나눈다.
+- F7 절(단계 5, 확정 2026-12-09): core `history.rs`(ChatFile·ChatEntry·UndoFile·`push_entry`)·design.rs `aiNote` · projects(기록·되돌리기 명령) · jobs(수정 프롬프트의 설명 전달) · limits 새 키 5개(`editMessageMaxChars`·`chatLinesMax`·`chatReplyMaxChars`·`imageNoteMaxChars`·`editOpsMax`). 발주 분할은 nav-drafts/s5-structure.md §4.
