@@ -24,6 +24,13 @@ type Loaded = { opened: Opened } | { error: string } | null;
 export function useProject(id: string) {
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [gone, setGone] = useState<boolean | null>(null);
+  // id 가 바뀌면 이전 시안을 바로 내린다 — 새 열기 결과 전까지 옛 시안이 새 id 로 편집·저장되지 않게.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
+    setLoaded(null);
+    setGone(null);
+  }
   useEffect(() => {
     let live = true;
     projects
@@ -44,7 +51,7 @@ export function useProject(id: string) {
       live = false;
     };
   }, [id]);
-  // 열기·재적용 결과는 백엔드가 이미 저장했으므로 넘기지 않는다. 시안을 바꾸는 편집(F8)이 생기면 그 변경을 넘긴다.
-  useAutosave(id);
-  return { loaded, setLoaded, gone, setGone };
+  // 열기·재적용 결과는 백엔드가 이미 저장했으므로 넘기지 않는다. 편집(F8) 변경은 useEditor 가 넘긴다.
+  const autosave = useAutosave(id);
+  return { loaded, setLoaded, gone, setGone, autosave };
 }

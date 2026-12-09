@@ -3,13 +3,24 @@ import type { ProjectMeta } from "../../domain";
 import { log, presets, projects, type Opened } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { Modal } from "../../ui/Modal";
+import type { Autosave } from "./useAutosave";
 import { brokenText, toError } from "./useProject";
 import styles from "./Editor.module.css";
 
-type ReapplyProps = { id: string; meta: ProjectMeta; onDone: (o: Opened) => void; onGone: () => void; onClose: () => void };
+type ReapplyProps = {
+  id: string;
+  meta: ProjectMeta;
+  run: Autosave["run"];
+  onDone: (o: Opened) => void;
+  onGone: () => void;
+  onClose: () => void;
+};
 
-/** 최신 프리셋 다시 적용 확인창(F10 #reapplyPreset). 확인 뒤 presets.get → projects.reapply, 실패는 적용 버튼 근처에. */
-export function ReapplyDialog({ id, meta, onDone, onGone, onClose }: ReapplyProps) {
+/**
+ * 최신 프리셋 다시 적용 확인창(F10 #reapplyPreset). 확인 뒤 presets.get → projects.reapply, 실패는 적용 버튼 근처에.
+ * 흐름은 autosave.run 안에서 — 진행 중 저장을 기다리고 대기 변경·재시도를 버려 옛 편집본이 재적용 결과를 덮지 않게.
+ */
+export function ReapplyDialog({ id, meta, run, onDone, onGone, onClose }: ReapplyProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fail = (text: string) => {
@@ -19,17 +30,16 @@ export function ReapplyDialog({ id, meta, onDone, onGone, onClose }: ReapplyProp
   const confirm = () => {
     setBusy(true);
     setError(null);
-    presets
-      .get(meta.presetSourceId)
-      .then((latest) => {
+    run(() =>
+      presets.get(meta.presetSourceId).then((latest) => {
         if (!latest) return onGone();
         return projects.reapply(id, latest).then((result) => {
           if (result) return onDone(result);
           log.warn("editor projects_reapply E_FILE_BROKEN missing=true");
           fail(brokenText(meta.name));
         });
-      })
-      .catch((e: unknown) => fail(formatError(toError(e))));
+      }),
+    ).catch((e: unknown) => fail(formatError(toError(e))));
   };
   return (
     <Modal title={format("L_EDITOR_REAPPLY")} onClose={busy ? () => {} : onClose} testId="reapplyDlg">

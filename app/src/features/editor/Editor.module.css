@@ -1,4 +1,4 @@
-/* 모양은 prototype/editor.html #bar·#stage·#dlg 를 손으로 옮김(D2), 값은 tokens.css 변수. 편집 도구·대화 패널은 다음 단계. */
+/* 모양은 prototype/editor.html #bar·#stage·#dlg 를 손으로 옮김(D2), 값은 tokens.css 변수. 대화 패널은 다음 단계. */
 .screen {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -94,14 +94,36 @@
   display: none;
 }
 
+/* 3단 배치(#left·#stage·#propsPane): 패널 폭은 목업 그대로 256·240. */
+.work {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr) 240px;
+  min-height: 0;
+}
+
+.left,
+.right {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.left {
+  border-right: 1px solid var(--line);
+}
+
+.right {
+  border-left: 1px solid var(--line);
+}
+
+/* 안쪽 여백은 useFitScale 의 STAGE_PAD(24 × 2)와 같아야 한다. */
 .stage {
+  display: grid;
+  place-items: center;
   min-width: 0;
   min-height: 0;
   padding: var(--space-5);
-}
-
-.stage svg {
-  display: block;
+  overflow: hidden;
+  background: var(--bg);
 }
 
 .fail {

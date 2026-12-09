@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
@@ -6,10 +6,11 @@ import type { Design, Preset, ProjectMeta } from "../../domain";
 import { fonts, log, presets, projects, templates, type Opened } from "../../ipc";
 import { EditorScreen } from "./index";
 import { templateNameError } from "./SaveTemplateDialog";
+import { MAX_WAIT_MS, RETRY_MS } from "./useAutosave";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
-  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn() },
+  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn() },
   presets: { list: vi.fn(), get: vi.fn() },
   templates: { save: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn() },
@@ -18,7 +19,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
 
 const ID = "aaaaaaaaaaaaaaaa";
 const DESIGN = basic as Design;
-const PRESET = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920 } as Preset;
+const PRESET = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, safeMargin: { top: 50, bottom: 50, left: 50, right: 50 } } as Preset;
 const META = { v: 1, id: ID, name: "가을 정기세일", presetSourceId: "p1", preset: PRESET } as ProjectMeta;
 const OPENED: Opened = { meta: META, design: DESIGN };
 const SUMMARY: presets.PresetSummary[] = [{ id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" }];
@@ -32,9 +33,19 @@ const saveMock = vi.mocked(templates.save);
 const renderEditor = () => render(<EditorScreen title="편집" projectId={ID} navigate={vi.fn()} />);
 const loaded = () => screen.findByRole("heading", { name: "가을 정기세일" });
 
+beforeAll(() => {
+  // jsdom 에 ResizeObserver 가 없다(알림 없음 → 배율은 처음 값 1).
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   openMock.mockResolvedValue(OPENED);
+  vi.mocked(projects.saveDesign).mockResolvedValue(META);
   vi.mocked(projects.list).mockResolvedValue([{ id: ID, meta: META }]);
   vi.mocked(presets.list).mockResolvedValue(SUMMARY);
   vi.mocked(presets.get).mockResolvedValue({ ...PRESET, w: 1920, h: 1080 });
@@ -191,5 +202,141 @@ describe("T4.2 내 템플릿 저장(화면)", () => {
   it("templateNameError: 40자까지 통과", () => {
     expect(templateNameError(" " + "가".repeat(40) + " ")).toBeNull();
     expect(templateNameError("가".repeat(41))?.code).toBe("E_RANGE");
+  });
+});
+
+describe("F8 편집기 조립(T8.1·T8.4·T8.6 저장·T10.1)", () => {
+  const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+  const layers = () => screen.getByRole("heading", { name: "요소" }).parentElement!;
+  const pickLayer = (name: string, nth = 0) => user.click(within(layers()).getAllByRole("button", { name })[nth]);
+  const retype = async (name: string, value: string) => {
+    await user.clear(box(name));
+    await user.type(box(name), value);
+    await user.tab();
+  };
+  const lastSaved = () => vi.mocked(projects.saveDesign).mock.lastCall;
+
+  it("속성 편집 → 캔버스 반영 → 1초 안에 saveDesign 에 같은 값(aiNote 포함)", async () => {
+    renderEditor();
+    await loaded();
+    await pickLayer("봄 시즌 세일");
+    await retype("텍스트", "봄맞이 세일");
+    await retype("X", "120");
+    await pickLayer("이미지", 1);
+    await retype("AI에 전할 설명", "매장 정면 사진");
+    const t0 = Date.now();
+    const hit = within(screen.getByTestId("canvas")).getByRole("button", { name: "봄맞이 세일" });
+    expect(hit.style.left).toBe("120px");
+    const expected = structuredClone(DESIGN);
+    Object.assign(expected.elements[2], { text: "봄맞이 세일", x: 120 });
+    Object.assign(expected.elements[0], { aiNote: "매장 정면 사진" });
+    await waitFor(() => expect(lastSaved()).toEqual([ID, expected]), { timeout: 1000 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("텍스트가 상자를 넘치면 h 를 내용 높이로 늘려 저장", async () => {
+    vi.mocked(fonts.layout).mockImplementation(async (texts) =>
+      texts.map((t) => ({ lines: [], contentHeight: t.content.includes("\n") ? 250.4 : 0, fallback: false })),
+    );
+    renderEditor();
+    await loaded();
+    await pickLayer("봄 시즌 세일");
+    await retype("텍스트", "봄{Enter}넘치는 세일");
+    await waitFor(() => expect(box("높이")).toHaveValue("251"));
+    await waitFor(() => expect(lastSaved()?.[1].elements[2]).toMatchObject({ text: "봄\n넘치는 세일", h: 251 }));
+  });
+
+  it("열기만으로는 저장하지 않는다", async () => {
+    renderEditor();
+    await loaded();
+    await new Promise((r) => setTimeout(r, MAX_WAIT_MS + 100));
+    expect(projects.saveDesign).not.toHaveBeenCalled();
+  });
+
+  it("레이어를 누르면 속성 패널이 그 요소, 캔버스에 선택 테두리", async () => {
+    renderEditor();
+    await loaded();
+    expect(screen.getByText("고칠 요소를 선택해 주세요.")).toBeInTheDocument();
+    await pickLayer("29,900원");
+    expect(box("텍스트")).toHaveValue("29,900원");
+    expect(box("X")).toHaveValue("-20");
+    expect(within(layers()).getByRole("button", { name: "29,900원" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("selection")).toBeInTheDocument();
+  });
+
+  it("배경은 캔버스 누르기 자리가 없고 레이어 목록으로 선택한다", async () => {
+    const bg = { id: "bg000001", kind: "shape", role: "background", geom: "rect", x: 0, y: 0, w: 1080, h: 1920, rotation: 0, fill: "#EEEEEE", stroke: null, radius: 0 };
+    openMock.mockResolvedValue({ meta: META, design: { ...DESIGN, elements: [bg, DESIGN.elements[2]] } as Design });
+    renderEditor();
+    await loaded();
+    expect(within(screen.getByTestId("canvas")).queryByRole("button", { name: "도형" })).not.toBeInTheDocument();
+    await pickLayer("도형");
+    expect(box("너비")).toHaveValue("1080");
+    expect(box("색")).toHaveValue("#EEEEEE");
+    expect(screen.getByTestId("selection")).toBeInTheDocument();
+  });
+});
+
+describe("F10 재적용·프로젝트 바뀜과 자동 저장", () => {
+  const saves = () => vi.mocked(projects.saveDesign).mock;
+  const editText = async (u = user) => {
+    const layers = screen.getByRole("heading", { name: "요소" }).parentElement!;
+    await u.click(within(layers).getByRole("button", { name: "봄 시즌 세일" }));
+    await u.clear(screen.getByLabelText("텍스트"));
+    await u.type(screen.getByLabelText("텍스트"), "봄맞이 세일");
+    await u.tab();
+  };
+  const reapply = async (u = user) => {
+    await waitFor(() => expect(screen.getByTestId("reapplyPreset")).toBeEnabled());
+    await u.click(screen.getByTestId("reapplyPreset"));
+    await u.click(screen.getByRole("button", { name: "적용" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("최신 프리셋 값을 적용했습니다."));
+  };
+
+  beforeEach(() => {
+    reapplyMock.mockResolvedValue({ meta: META, design: structuredClone(DESIGN) });
+  });
+
+  it("편집 직후(저장 대기 중) 재적용하면 그 뒤 옛 편집본을 저장하지 않는다", async () => {
+    renderEditor();
+    await loaded();
+    await editText();
+    await reapply();
+    await new Promise((r) => setTimeout(r, MAX_WAIT_MS + 100));
+    const at = reapplyMock.mock.invocationCallOrder[0];
+    expect(saves().invocationCallOrder.filter((o) => o > at)).toEqual([]);
+  });
+
+  it("저장 실패(E_SAVE) 뒤 재적용하면 30초 재시도가 재적용 결과를 덮지 않는다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      vi.mocked(projects.saveDesign).mockRejectedValueOnce(appErr("E_SAVE", { path: "design.json" }));
+      renderEditor();
+      await loaded();
+      await editText(u);
+      await waitFor(() => expect(projects.saveDesign).toHaveBeenCalledTimes(1));
+      await reapply(u);
+      await vi.advanceTimersByTimeAsync(RETRY_MS + MAX_WAIT_MS);
+      expect(projects.saveDesign).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("프로젝트가 바뀌면 옛 시안을 내리고, 옛 편집본은 이전 id 로만 저장한다", async () => {
+    const ID2 = "bbbbbbbbbbbbbbbb";
+    let resolve2!: (o: Opened) => void;
+    openMock.mockImplementation((id) => (id === ID ? Promise.resolve(OPENED) : new Promise((r) => (resolve2 = r))));
+    const { rerender } = renderEditor();
+    await loaded();
+    await editText();
+    rerender(<EditorScreen title="편집" projectId={ID2} navigate={vi.fn()} />);
+    expect(screen.queryByRole("heading", { name: "가을 정기세일" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("텍스트")).not.toBeInTheDocument();
+    resolve2({ meta: { ...META, id: ID2, name: "겨울 세일" }, design: DESIGN });
+    expect(await screen.findByRole("heading", { name: "겨울 세일" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, MAX_WAIT_MS + 100));
+    expect(saves().calls.map(([id]) => id)).toEqual([ID]);
   });
 });
