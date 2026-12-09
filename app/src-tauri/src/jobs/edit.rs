@@ -95,6 +95,7 @@ pub(crate) fn edit(
     checked.map_err(|why| {
         let params = [("field", "design"), ("example", "Design")];
         let e = AppError::new(ErrorCode::Format, &params).with_cause(why);
+        // 앞의 class=ok 는 응답 해석 성공(시도 줄), 이 줄이 결과 검증 거부의 종단이다.
         log::log!(target: "jobs", e.level(), "edit provider={provider} class=refused {ZERO} {}", e.for_log());
         Failure::Refused(e)
     })

@@ -383,3 +383,7 @@ fn boundary_rejects_prompt_attachments_and_auth_override_without_taking_slot() {
     let job = accept(&store, &key_retry, &no_tmp).expect("apiKey accepted");
     assert_eq!(job.auth_override, Some(AuthKind::ApiKey));
 }
+
+/// `jobs_edit` 테스트(위 대역·도우미를 그대로 쓴다).
+#[path = "commands_edit_tests.rs"]
+mod edit;

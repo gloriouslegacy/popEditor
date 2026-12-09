@@ -1,0 +1,226 @@
+// jobs_edit 명령 테스트(commands_tests.rs 의 `mod edit`): 경계 검사(T7.8·F7 무결성)·가짜 CLI 이벤트 순서·사용 불가·
+// authOverride·취소(T7.6)·생성과 같은 자리(E_TOO_MANY). 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
+use super::*;
+
+const NOTE: &str = include_str!("../../../shared/fixtures/design/v1/image-note.json");
+const TITLE: &str = "a1b2c3d4";
+
+/// 이미지(설명 있음)·로고·제목 3개 시안, 제목 선택, claude 지정.
+fn edit_request() -> EditJobRequest {
+    EditJobRequest {
+        project_id: "abcdef0123456789".to_owned(),
+        preset: preset(),
+        design: serde_json::from_str(NOTE).unwrap(),
+        message: "  제목을 더 크게  ".to_owned(),
+        selected: Some(TITLE.to_owned()),
+        provider: "claude".to_owned(),
+        auth_override: None,
+    }
+}
+
+fn provider_inputs() -> ProviderInputs {
+    let i = inputs();
+    let (rows, order, auth, keys, choices) = (i.rows, i.order, i.auth, i.keys, i.choices);
+    ProviderInputs {
+        rows,
+        order,
+        auth,
+        keys,
+        choices,
+    }
+}
+
+/// 수정 작업 한 번을 끝까지 돌리고 이벤트를 JSON 으로 모은다.
+fn go_edit(store: &JobStore, req: &EditJobRequest, p: ProviderInputs, run: &dyn Run) -> Vec<Value> {
+    let job = accept_edit(store, req).expect("accepted");
+    let mut events = Vec::new();
+    run_edit(store, job, req, p, run, &mut |e| {
+        events.push(serde_json::to_value(e).unwrap())
+    });
+    events
+}
+
+/// 제목 글을 바꾸는 ops 한 개.
+fn ops() -> Value {
+    let set = json!({ "op": "set", "id": TITLE, "props": { "text": "봄 세일" },
+        "element": null, "above": null });
+    json!({ "ops": [set] })
+}
+
+/// T7.8·F7 무결성: 문장 0(공백만)·1001 → E_REQUIRED·E_RANGE, 1·1000(코드포인트) 통과. 없는 선택 id·깨진 시안·auto·
+/// 형식 밖 제공자·authOverride 형식 → E_FORMAT, 생성 중이면 E_TOO_MANY. 거부는 자리를 잡지 않는다(작업·CLI 없음).
+#[test]
+fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
+    use ErrorCode as E;
+    let with = |f: &dyn Fn(&mut EditJobRequest)| {
+        let mut r = edit_request();
+        f(&mut r);
+        r
+    };
+    let format =
+        |field, example| AppError::new(E::Format, &[("field", field), ("example", example)]);
+    let range = [("field", "message"), ("min", "1"), ("max", "1000")];
+    let required = AppError::new(E::Required, &[("field", "message")]);
+    let rows = [
+        (with(&|r| r.message = " \n\t ".into()), required),
+        (
+            with(&|r| r.message = "가".repeat(1001)),
+            AppError::new(E::Range, &range),
+        ),
+        (
+            with(&|r| r.selected = Some("ffffffff".into())),
+            format("selected", "a1b2c3d4"),
+        ),
+        (
+            with(&|r| r.design.canvas.w = 1000),
+            format("design", "Design"),
+        ),
+        (
+            with(&|r| r.provider = "auto".into()),
+            format("provider", "claude"),
+        ),
+        (
+            with(&|r| r.provider = "c".repeat(300)),
+            format("provider", "claude"),
+        ),
+        (
+            with(&|r| r.auth_override = Some("account".into())),
+            format("authOverride", "apiKey"),
+        ),
+    ];
+    let store = JobStore::new();
+    for (req, want) in rows {
+        assert_eq!(accept_edit(&store, &req).map(|j| j.slot.id), Err(want));
+    }
+    for message in ["가".to_owned(), "😀".repeat(1000)] {
+        let job = accept_edit(&store, &with(&|r| r.message = format!(" {message}\n")));
+        let job = job.expect("accepted, slot still free");
+        assert_eq!((job.message, job.auth_override), (message, None));
+        store.end(&job.slot.id);
+    }
+    let key = accept_edit(&store, &with(&|r| r.auth_override = Some("apiKey".into())));
+    let key = key.expect("apiKey accepted");
+    assert_eq!(key.auth_override, Some(AuthKind::ApiKey));
+    store.end(&key.slot.id);
+    let generating = accept(&store, &request(), &no_tmp).expect("generate running");
+    let busy = AppError::new(E::TooMany, &[("field", "job"), ("n", "1")]);
+    assert_eq!(
+        accept_edit(&store, &edit_request()).map(|j| j.slot.id),
+        Err(busy)
+    );
+    store.end(&generating.id);
+}
+
+/// 가짜 CLI(실제 ai::run 경로): 형식 오류 → 재요청 → started → retrying → edited. 문장은 trim 되어 stdin 에만(argv 없음).
+#[test]
+fn t7_edit_events_are_started_retrying_edited_in_order() {
+    let reply = fake_dir("edit-order").join("reply.json");
+    let action = format!("cat '{}'", reply.display());
+    let Some(dir) = write("edit-order", "claude", &action) else {
+        return;
+    };
+    let calls = Cell::new(0);
+    let run = |input: &RunInput| {
+        calls.set(calls.get() + 1);
+        let body = match calls.get() {
+            1 => json!({ "result": "not json" }),
+            _ => json!({ "structured_output": ops() }),
+        };
+        std::fs::write(&reply, body.to_string()).unwrap();
+        run_in(&dir, input)
+    };
+    let (store, req) = (JobStore::new(), edit_request());
+    let events = go_edit(&store, &req, provider_inputs(), &run);
+    let read = |f| std::fs::read_to_string(dir.join(f)).unwrap_or_default();
+    let (stdin, argv) = (read("stdin.log"), read("argv.log"));
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let kinds = kinds(&events);
+    assert_eq!(kinds, ["started", "retrying", "edited"], "{events:?}");
+    let edited = &events[2];
+    assert_eq!(
+        edited["provider"],
+        json!({ "id": "claude", "name": "Claude" })
+    );
+    assert_eq!(edited["skipped"], 0);
+    assert!(
+        !edited["changes"].as_array().unwrap().is_empty(),
+        "{edited}"
+    );
+    assert!(
+        stdin.contains("제목을 더 크게") && !stdin.contains("크게  "),
+        "trimmed"
+    );
+    assert!(!argv.contains("제목을"), "message not in argv");
+    assert!(accept_edit(&store, &req).is_ok(), "slot freed after edited");
+}
+
+/// F7(F6 표): 고른 제공자가 사용 불가면 CLI 없이 failed E_PROVIDER_UNUSABLE 하나. authOverride "apiKey" 는 그 요청만
+/// 키 방식으로 판정·실행한다(Run 대역 — 실제 키링 안 씀).
+#[test]
+fn t7_unusable_provider_fails_without_cli_and_api_key_override_runs_with_key() {
+    let expired = || {
+        let mut p = provider_inputs();
+        p.rows[0].login = Login::Expired;
+        p
+    };
+    let seen = Cell::new(None);
+    let run = |input: &RunInput| {
+        seen.set(Some(input.auth));
+        Ok(ops().to_string())
+    };
+    let store = JobStore::new();
+    let events = go_edit(&store, &edit_request(), expired(), &run);
+    assert_eq!(kinds(&events), ["failed"], "{events:?}");
+    assert_eq!(events[0]["error"]["code"], "E_PROVIDER_UNUSABLE");
+    assert_eq!(seen.get(), None, "CLI not run");
+    let mut req = edit_request();
+    req.auth_override = Some("apiKey".into());
+    let events = go_edit(&store, &req, expired(), &run);
+    assert_eq!(kinds(&events), ["started", "edited"], "{events:?}");
+    assert_eq!(seen.get(), Some(AuthKind::ApiKey));
+}
+
+/// T7.6 백엔드: 수정 중 jobs_cancel → 1초 안 cancelled, CLI·손자 프로세스가 남지 않는다. 수정 중 생성 요청은 E_TOO_MANY.
+#[test]
+fn t7_6_edit_cancel_kills_tree_and_generate_is_refused_while_editing() {
+    let pids = fake_dir("edit-cancel");
+    let (child, grandchild) = (pids.join("child.pid"), pids.join("grandchild.pid"));
+    let action = format!("echo $$ > '{}'\n{}", child.display(), tree(&grandchild));
+    let Some(dir) = write("edit-cancel", "claude", &action) else {
+        return;
+    };
+    let (store, req) = (JobStore::new(), edit_request());
+    let job = accept_edit(&store, &req).expect("accepted");
+    let id = job.slot.id.clone();
+    let (tx, rx) = mpsc::channel();
+    let (second, cancelled_at) = std::thread::scope(|s| {
+        let worker = s.spawn(|| {
+            let run = |input: &RunInput| run_in(&dir, input);
+            run_edit(&store, job, &req, provider_inputs(), &run, &mut |e| {
+                tx.send(serde_json::to_value(e).unwrap()).unwrap()
+            });
+        });
+        let start = Instant::now();
+        while read_pid(&grandchild).is_none() && start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let second = accept(&store, &request(), &no_tmp).map(|j| j.id);
+        assert!(store.cancel(&id), "running edit found");
+        let cancelled_at = Instant::now();
+        worker.join().expect("worker");
+        (second, cancelled_at.elapsed())
+    });
+    let events: Vec<Value> = rx.try_iter().collect();
+    let pids = [read_pid(&child), read_pid(&grandchild)].map(|p| p.expect("pid written"));
+    let gone = (0..50).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        pids.iter().all(|&p| !alive(p))
+    });
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    let busy = AppError::new(ErrorCode::TooMany, &[("field", "job"), ("n", "1")]);
+    assert_eq!(second, Err(busy));
+    assert_eq!(kinds(&events), ["started", "cancelled"], "{events:?}");
+    assert!(cancelled_at < Duration::from_secs(1), "{cancelled_at:?}");
+    assert!(gone, "processes left {pids:?}");
+    assert!(!store.cancel(&id), "slot freed after cancel");
+}

@@ -52,10 +52,6 @@ pub(crate) enum JobEvent {
         designs: Vec<Variant>,
     },
     /// AI 대화 수정 결과(spec F7). `skipped` > 0 이면 화면이 `일부 변경을 적용하지 못했습니다`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 보낼 이벤트")
-    )]
     Edited {
         provider: ProviderRef,
         design: Design,
@@ -105,10 +101,6 @@ impl JobEvent {
     }
 
     /// 수정 결과 → 마지막 이벤트. 실패·취소·재시도 버튼은 생성과 같은 규칙(spec F7 "F6 표와 같은 코드·버튼").
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 부를 변환")
-    )]
     pub(crate) fn edited(
         result: Result<Edited, Failure>,
         providers: &Providers,

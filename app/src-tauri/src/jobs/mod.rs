@@ -2,10 +2,6 @@
 // edit 수정 흐름·edit_prompt 수정 요청 문서·attempts 재요청 루프·commands 명령·events 진행 이벤트, 진행 중 작업 자리 JobStore.
 mod attempts;
 mod commands;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "명령 jobs_edit(단계 5 P10)이 부를 수정 흐름")
-)]
 mod edit;
 mod edit_prompt;
 mod events;
@@ -21,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::error::{AppError, ErrorCode};
-pub(crate) use commands::*; // jobs_generate·jobs_cancel(+ tauri 명령 매크로)
+pub(crate) use commands::*; // jobs_generate·jobs_edit·jobs_cancel(+ tauri 명령 매크로)
 
 type Current = Option<(String, Arc<AtomicBool>)>;
 
