@@ -15,7 +15,7 @@ export function EditProgress({ sec, onCancel }: Props) {
   useEffect(() => cancelBtn.current?.focus(), []);
   return (
     <div className={styles.progress} data-testid="edit-progress">
-      <span>{format("L_EDIT_WORKING")}</span>
+      <span role="status">{format("L_EDIT_WORKING")}</span>
       <span className={styles.time}>{format("L_GEN_ELAPSED", { sec })}</span>
       <button ref={cancelBtn} type="button" className={styles.btn} onClick={onCancel}>
         {format("L_CANCEL")}

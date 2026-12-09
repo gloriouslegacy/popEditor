@@ -310,5 +310,7 @@
   "L_EDIT_WORKING": "AI가 고치는 중입니다.",
   "L_EDIT_REPLY": "{provider}: {text}",
   "L_EDIT_REPLY_FAILED": "{provider}: {code}: {message}",
-  "L_EDIT_NOT_APPLIED": "적용 안 함"
+  "L_EDIT_NOT_APPLIED": "적용 안 함",
+  "L_EDIT_FAIL_TITLE": "수정하지 못했습니다",
+  "I_EDIT_KEPT": "입력한 수정 요청은 그대로 있습니다."
 }

@@ -166,6 +166,22 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
     expect(screen.getByLabelText("수정 요청")).toHaveValue("배경을 더 밝게");
   });
 
+  it("실패 묶음은 수정용 제목·안내, 생성 문구 없음", () => {
+    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null, retryKey: false };
+    renderPane({ fail });
+    const panel = within(screen.getByTestId("fail"));
+    expect(panel.getByRole("heading", { name: "수정하지 못했습니다" })).toBeInTheDocument();
+    expect(panel.getByText("입력한 수정 요청은 그대로 있습니다.")).toBeInTheDocument();
+    expect(panel.queryByText("시안을 만들지 못했습니다")).toBeNull();
+    expect(panel.queryByText("입력한 내용과 첨부 파일은 그대로 있습니다.")).toBeNull();
+  });
+
+  it("진행 문구는 status 역할, 경과 초 줄은 아님", () => {
+    renderPane({ busy: true, elapsed: 3 });
+    const status = within(screen.getByTestId("edit-progress")).getByRole("status");
+    expect(status).toHaveTextContent(/^AI가 고치는 중입니다\.$/);
+  });
+
   it("작업 중이면 실패 묶음 대신 진행", () => {
     const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null, retryKey: false };
     renderPane({ fail, busy: true });
@@ -238,6 +254,14 @@ describe("ChatPane 기록 (T7.1·T7.3·T7.11 화면)", () => {
   it("빈 기록 → 안내 한 줄", () => {
     renderPane();
     expect(within(screen.getByTestId("msgs")).getByText("어디를 고칠까요?")).toBeInTheDocument();
+  });
+
+  it("기록 영역은 키보드로 포커스 가능, 이름은 대화 칸 제목", () => {
+    renderPane({ entries: ENTRIES });
+    const log = screen.getByRole("log", { name: "AI 대화" });
+    expect(log).toHaveAttribute("tabindex", "0");
+    log.focus();
+    expect(log).toHaveFocus();
   });
 
   it("성공·실패·취소·적용 안 함 줄", () => {

@@ -84,7 +84,7 @@ export function ChatPane(p: Props) {
           {format("I_EDIT_IMG_NOTE")}
         </p>
       )}
-      <div ref={log} className={styles.msgs} data-testid="msgs" role="log">
+      <div ref={log} className={styles.msgs} data-testid="msgs" role="log" tabIndex={0} aria-labelledby="edit-chat-title">
         {p.entries.length === 0 && <p className={styles.empty}>{format("I_EDIT_CHAT_EMPTY")}</p>}
         {p.entries.map((e, i) => (
           <div key={`${e.at}-${i}`} className={styles.turn}>
@@ -98,7 +98,7 @@ export function ChatPane(p: Props) {
       ) : (
         p.fail && (
           <div className={styles.fail}>
-            <FailPanel state={p.fail} onRetry={p.onRetry} onOpenSettings={p.onOpenSettings} />
+            <FailPanel state={p.fail} onRetry={p.onRetry} onOpenSettings={p.onOpenSettings} title="L_EDIT_FAIL_TITLE" hint="I_EDIT_KEPT" />
           </div>
         )
       )}

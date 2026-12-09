@@ -13,10 +13,13 @@ interface Props {
   state: FailedState;
   onRetry: (kind: RetryKind) => void;
   onOpenSettings: () => void;
+  /** 제목·안내 문구 키(편집기 대화 칸은 수정용 키를 넘긴다). */
+  title?: string;
+  hint?: string;
 }
 
 /** 실패(F6 원인표·F5 예외): 메시지와 버튼. 다른 제공자·API 키 재시도는 백엔드가 준 대상·조건대로만 보인다. */
-export function FailPanel({ state, onRetry, onOpenSettings }: Props) {
+export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_TITLE", hint = "I_GEN_KEPT" }: Props) {
   const { code } = state.error;
   const toSettings = SETTINGS_CODES.includes(code);
   const root = useRef<HTMLElement>(null);
@@ -29,10 +32,10 @@ export function FailPanel({ state, onRetry, onOpenSettings }: Props) {
     <section ref={root} className={styles.panel} data-testid="fail" role="alert" tabIndex={-1}>
       <h2 className={styles.failTitle}>
         <Icon name="warning" />
-        {format("L_GEN_FAIL_TITLE")}
+        {format(title)}
       </h2>
       <p className={styles.failMsg}>{formatError(state.error)}</p>
-      <p className={styles.hint}>{format("I_GEN_KEPT")}</p>
+      <p className={styles.hint}>{format(hint)}</p>
       <div className={styles.acts}>
         {!NO_RETRY_CODES.includes(code) && (
           <button type="button" className={styles.btn} onClick={() => onRetry("same")}>
