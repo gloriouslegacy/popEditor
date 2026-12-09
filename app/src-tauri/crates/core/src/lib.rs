@@ -7,6 +7,7 @@ mod conform;
 mod design;
 pub mod filename;
 mod from_ai;
+mod history;
 pub mod limits;
 pub mod migrate;
 mod preset;
@@ -25,6 +26,10 @@ pub use design::{
     Stroke, TextProps,
 };
 pub use from_ai::{from_ai, AiFixes};
+pub use history::{
+    normalize_chat_entry, push_entry, undo_canvas_differs, validate_chat_entry, ChatEntry,
+    ChatFile, ChatProvider, ChatResult, UndoFile,
+};
 pub use preset::{
     copy_name, normalize_preset, Brand, ColorSpace, Grid, LogoAnchor, OutputFormat, Preset,
     RequiredTextPlacement, SafeMargin,
@@ -93,6 +98,10 @@ mod ts_gen {
         sync::<ProjectMeta>(s);
         sync::<AssetInfo>(s);
         sync::<DesignWarning>(s);
+        sync::<ChatFile>(s);
+        sync::<ChatEntry>(s);
+        sync::<ChatProvider>(s);
+        sync::<ChatResult>(s);
         assert!(
             stale.is_empty(),
             "TS 생성물을 갱신했다 — 커밋하라: {stale:?}"

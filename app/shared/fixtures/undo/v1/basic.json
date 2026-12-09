@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "at": "2026-12-09T22:10:03+09:00",
+  "design": {
+    "v": 1,
+    "canvas": { "w": 1080, "h": 1920, "background": "#FFFFFF" },
+    "elements": [
+      {
+        "id": "a1b2c3d4", "kind": "text", "role": "title",
+        "x": 90, "y": 200, "w": 900, "h": 120, "rotation": 0.0,
+        "text": "봄 시즌 세일", "font": { "family": "Pretendard", "weight": 700 },
+        "size": 72, "color": "#111111", "align": "center", "lineHeight": 1.25
+      },
+      {
+        "id": "c0ffee01", "kind": "text", "role": "price",
+        "x": 90, "y": 1400, "w": 500, "h": 100, "rotation": 0.0,
+        "text": "29,900원", "font": { "family": "Pretendard", "weight": 400 },
+        "size": 64, "color": "#111111", "align": "left", "lineHeight": 1.5
+      }
+    ]
+  }
+}

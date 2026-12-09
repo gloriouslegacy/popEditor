@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "entries": [
+    {
+      "at": "2026-12-09T22:10:03+09:00", "user": "제목 더 크게, 가격은 빨간색",
+      "provider": { "id": "claude", "name": "Claude" },
+      "result": "ok", "summary": "제목 72→96px, 가격 색 #E60012"
+    },
+    {
+      "at": "2026-12-09T22:14:40+09:00", "user": "배경을 더 밝게",
+      "provider": { "id": "codex", "name": "Codex" },
+      "result": "failed", "code": "E_TIMEOUT", "message": "Codex 응답이 180초 안에 오지 않았습니다"
+    },
+    {
+      "at": "2026-12-09T22:16:12+09:00", "user": "로고 오른쪽으로",
+      "provider": { "id": "claude", "name": "Claude" },
+      "result": "failed", "code": "E_CANCELLED", "message": "취소했습니다"
+    },
+    {
+      "at": "2026-12-09T22:18:55+09:00", "user": "가격 더 크게",
+      "provider": { "id": "claude", "name": "Claude" },
+      "result": "notApplied"
+    }
+  ]
+}
