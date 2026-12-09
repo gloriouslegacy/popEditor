@@ -32,6 +32,7 @@ function useEditor(id: string) {
       setDesign(d);
       change(d);
     },
+    run: change.run,
   };
 }
 
@@ -170,5 +171,92 @@ describe("T10.2 자동 저장", () => {
     act(() => result.current(v(1)));
     await tick(300);
     expect(saveMock).toHaveBeenCalledExactlyOnceWith(ID, v(1));
+  });
+});
+
+const OTHER = "bbbbbbbbbbbbbbbb";
+/** 직접 끝내는 저장 응답 하나를 다음 호출에 건다. */
+function holdSave() {
+  const h = {} as { ok: (m: ProjectMeta) => void; fail: (e: unknown) => void };
+  saveMock.mockReturnValueOnce(new Promise((ok, fail) => Object.assign(h, { ok, fail })));
+  return h;
+}
+
+describe("늦은 응답 · run", () => {
+  it("이전 프로젝트의 늦은 성공은 새 프로젝트 상태를 덮지 않는다", async () => {
+    const old = holdSave();
+    saveMock.mockRejectedValueOnce(E_SAVE);
+    const { result, rerender } = mount();
+    showStatus();
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    rerender({ pid: OTHER });
+    act(() => result.current.edit(v(2)));
+    await tick(300);
+    expect(saveMock).toHaveBeenLastCalledWith(OTHER, v(2));
+    expect(screen.getByText(/^E_SAVE: 저장하지 못했습니다/)).toBeInTheDocument();
+    await act(async () => old.ok(META));
+    expect(screen.getByText(/^E_SAVE: 저장하지 못했습니다/)).toBeInTheDocument();
+    expect(screen.queryByText(/^자동 저장됨/)).toBeNull();
+  });
+
+  it("이전 프로젝트의 늦은 실패는 새 프로젝트 오류로 보이지 않고 ERROR 한 줄, 재시도 없음", async () => {
+    const old = holdSave();
+    const { result, rerender } = mount();
+    showStatus();
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    rerender({ pid: OTHER });
+    act(() => result.current.edit(v(2)));
+    await tick(300);
+    expect(screen.getByText(/^자동 저장됨/)).toBeInTheDocument();
+    await act(async () => old.fail(E_SAVE));
+    expect(screen.queryByText(/E_SAVE/)).toBeNull();
+    expect(screen.getByText(/^자동 저장됨/)).toBeInTheDocument();
+    expect(log.error).toHaveBeenCalledOnce();
+    await tick(120_000);
+    expect(saveMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("run 은 진행 중 저장이 끝난 뒤 action 을 실행하고 그 결과를 돌려준다", async () => {
+    const save = holdSave();
+    const { result } = mount();
+    const action = vi.fn(() => "applied");
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    let done!: Promise<string>;
+    act(() => void (done = result.current.run(action)));
+    await tick(2000);
+    expect(action).not.toHaveBeenCalled();
+    await act(async () => save.ok(META));
+    expect(action).toHaveBeenCalledOnce();
+    await expect(done).resolves.toBe("applied");
+    expect(saveMock).toHaveBeenCalledOnce();
+  });
+
+  it("run 은 대기 중이던 변경을 버리고, action 안의 변경은 끝난 뒤 저장한다", async () => {
+    const save = holdSave();
+    const { result } = mount();
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    act(() => result.current.edit(v(2)));
+    act(() => void result.current.run(() => result.current.edit(v(3))));
+    await act(async () => save.ok(META));
+    await tick(300);
+    expect(saveMock).toHaveBeenCalledTimes(2);
+    expect(saveMock).toHaveBeenLastCalledWith(ID, v(3));
+    expect(saveMock).not.toHaveBeenCalledWith(ID, v(2));
+    await tick(120_000);
+    expect(saveMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("저장 중이 아니면 run 은 바로 action 을 실행하고 대기 변경은 저장하지 않는다", async () => {
+    const { result } = mount();
+    const action = vi.fn();
+    act(() => result.current.edit(v(1)));
+    await act(() => result.current.run(action));
+    expect(action).toHaveBeenCalledOnce();
+    await tick(120_000);
+    expect(saveMock).not.toHaveBeenCalled();
   });
 });

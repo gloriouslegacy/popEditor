@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Design } from "../../domain";
 import { AppError, log, projects, toAppError } from "../../ipc";
 import { format } from "../../ui/messages";
@@ -52,71 +52,113 @@ async function saveOnce(id: string, design: Design): Promise<void> {
   throw new AppError("E_FILE_BROKEN", "projects_save_design E_FILE_BROKEN", { file: format("L_EDITOR_THIS_PROJECT") });
 }
 
+// 가장 최근에 만든 saver 의 세대. 상태 저장소에는 이 세대의 saver 만 쓴다(이전 프로젝트의 늦은 응답 무시).
+let generation = 0;
+
 /**
  * 프로젝트 하나의 자동 저장기. 변경은 300ms 묶고 maxWait 1초, 저장 중 변경은 끝난 뒤 최신 값으로 한 번 더,
  * 실패하면 최신 값으로 30초마다 재시도. dispose 는 타이머를 지우고 남은 변경(실패분 포함)을 한 번만 보낸다(재시도 없음).
  */
-function createSaver(id: string) {
-  let pending: Design | undefined;
-  let saving = false;
-  let disposed = false;
-  let debounce: ReturnType<typeof setTimeout> | undefined;
-  let maxWait: ReturnType<typeof setTimeout> | undefined;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  const clearAll = () => [debounce, maxWait, retry].forEach(clearTimeout);
+class Saver {
+  private readonly gen = ++generation;
+  private readonly id: string;
+  private pending: Design | undefined;
+  private saving = false;
+  private disposed = false;
+  /** 진행 중인 run 수. 0 보다 크면 새 저장을 시작하지 않는다. */
+  private held = 0;
+  /** 마지막 저장의 결과 처리까지 끝나면 풀리는 약속(거부되지 않음). */
+  private inflight: Promise<void> | undefined;
+  private debounce: ReturnType<typeof setTimeout> | undefined;
+  private maxWait: ReturnType<typeof setTimeout> | undefined;
+  private retry: ReturnType<typeof setTimeout> | undefined;
 
-  const flush = () => {
-    clearAll();
-    debounce = maxWait = retry = undefined;
-    if (saving || pending === undefined) return;
-    const design = pending;
-    pending = undefined;
-    saving = true;
-    set({ status: "saving" });
-    saveOnce(id, design).then(
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  private show(next: SaveState): void {
+    if (this.gen === generation) set(next);
+  }
+
+  private readonly flush = (): void => {
+    [this.debounce, this.maxWait, this.retry].forEach(clearTimeout);
+    this.debounce = this.maxWait = this.retry = undefined;
+    if (this.saving || this.held > 0 || this.pending === undefined) return;
+    const design = this.pending;
+    this.pending = undefined;
+    this.saving = true;
+    this.show({ status: "saving" });
+    this.inflight = saveOnce(this.id, design).then(
       () => {
-        saving = false;
-        set({ status: "saved", savedAt: hhmm(new Date()) });
-        if (pending !== undefined) flush();
+        this.saving = false;
+        this.show({ status: "saved", savedAt: hhmm(new Date()) });
+        if (this.pending !== undefined) this.flush();
       },
       (e: unknown) => {
-        saving = false;
-        pending ??= design;
-        set({ status: "error", error: asAppError(e) });
-        if (disposed) log.error("editor autosave E_SAVE unsaved=true");
-        else retry = setTimeout(flush, RETRY_MS);
+        this.saving = false;
+        this.pending ??= design;
+        this.show({ status: "error", error: asAppError(e) });
+        if (this.disposed) log.error("editor autosave E_SAVE unsaved=true");
+        else this.retry = setTimeout(this.flush, RETRY_MS);
       },
     );
   };
 
-  return {
-    change(design: Design) {
-      if (disposed) return;
-      pending = design;
-      if (saving) return;
-      clearTimeout(retry);
-      clearTimeout(debounce);
-      debounce = setTimeout(flush, DEBOUNCE_MS);
-      maxWait ??= setTimeout(flush, MAX_WAIT_MS);
-    },
-    dispose() {
-      disposed = true;
-      flush();
-    },
-  };
+  change(design: Design): void {
+    if (this.disposed) return;
+    this.pending = design;
+    if (this.saving) return;
+    clearTimeout(this.retry);
+    clearTimeout(this.debounce);
+    this.debounce = setTimeout(this.flush, DEBOUNCE_MS);
+    this.maxWait ??= setTimeout(this.flush, MAX_WAIT_MS);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.flush();
+  }
+
+  /** 진행 중 저장(성공·실패)이 끝난 뒤 대기 변경·재시도를 버리고 action 실행. action 중 변경은 끝난 뒤 바로 저장. */
+  async run<T>(action: () => T | Promise<T>): Promise<T> {
+    this.held++;
+    try {
+      await this.inflight;
+      this.pending = undefined;
+      this.flush();
+      return await action();
+    } finally {
+      this.held--;
+      this.flush();
+    }
+  }
 }
+
+/** useAutosave 반환: 바뀐 시안을 넘기는 함수 + `run(action)`(F7 결과 적용·되돌리기를 자동 저장과 엇갈리지 않게). */
+export type Autosave = ((design: Design) => void) & { run<T>(action: () => T | Promise<T>): Promise<T> };
 
 /**
  * 열린 프로젝트의 자동 저장(F10). 돌려준 함수에 바뀐 시안을 넘긴다 — 편집 내용은 부르는 쪽 state 에 그대로 남는다.
  * 백엔드가 이미 저장한 값(열기·재적용 결과)은 넘기지 않는다. 언마운트·프로젝트가 바뀌면 타이머를 정리한다.
  */
-export function useAutosave(projectId: string): (design: Design) => void {
-  const saver = useRef<ReturnType<typeof createSaver> | null>(null);
+export function useAutosave(projectId: string): Autosave {
+  const [handle] = useState(createHandle);
   useEffect(() => {
-    const s = createSaver(projectId);
-    saver.current = s;
+    const s = new Saver(projectId);
+    handle.attach(s);
     set({ status: "idle" });
     return () => s.dispose();
-  }, [projectId]);
-  return useCallback((design: Design) => saver.current?.change(design), []);
+  }, [projectId, handle]);
+  return handle.autosave;
+}
+
+/** 화면 수명 동안 바뀌지 않는 Autosave 와, effect 가 지금 saver 를 끼우는 attach. */
+function createHandle() {
+  let saver: Saver | null = null;
+  const autosave: Autosave = Object.assign((design: Design) => saver?.change(design), {
+    // saver 는 첫 effect 에서 생긴다 — run 은 이벤트 처리에서만 부른다.
+    run: <T>(action: () => T | Promise<T>) => saver!.run(action),
+  });
+  return { autosave, attach: (s: Saver) => void (saver = s) };
 }
