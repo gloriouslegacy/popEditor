@@ -137,7 +137,7 @@
 | # | 시점 | 완료 기준 | 파일 |
 |---|---|---|---|
 | N1 | 지금 | 실제 키링 왕복 `#[ignore]` 테스트 통과, 키링 없는 세션에서는 저장 실패(L1, T2.7). 첫 단계에서 잠긴 gnome-keyring 의 키 유무 확인 | `platform/{mod,other,linux_cred}.rs`, `Cargo.toml`, `Cargo.lock` |
-| N1b | 지금, N1 뒤(5개 넘으면 나눔) | 잠김 상태·사용 불가 판정·`잠금 풀기` 명령·E_KEY_READ·무료 계정 초록 점(T2.1·T2.8 백엔드) | `platform`, `ai/{overview,run}.rs`, `settings/commands.rs`, `jobs/select.rs`, `lib.rs` |
+| N1b | 지금, N1 뒤(5개 넘으면 나눔) | 잠김 상태·사용 불가 판정·`잠금 풀기` 명령·E_KEY_READ·무료 계정 점 색(Codex·Gemini 초록, Claude 빨강·사용 불가)(T2.1·T2.8 백엔드). platform 부분 완료 | `platform`, `ai/{overview,run}.rs`, `settings/commands.rs`, `jobs/select.rs`, `lib.rs` |
 | N1c | 새 디자인을 앱에 적용할 때 | `잠김`·`잠금 풀기` 화면(T2.8 화면) | `features/settings` |
 | N2 | 지금, N1 뒤 | 가짜 `APPDIR` 환경에서 띄운 자식에 그 경로가 없음(단위 테스트, L2) | `platform/{mod,other,linux}.rs` |
 | N3 | 지금, N2 뒤 | Xvfb 에서 치명 대화상자가 뜨고 닫으면 반환(L3) | `platform/{mod,other,linux}.rs`, `Cargo.toml`, `Cargo.lock` |

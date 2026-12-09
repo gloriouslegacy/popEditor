@@ -56,6 +56,20 @@
 - 한도 소진 문구: codex `you’ve hit your usage limit`(U+2019), agy `you have exhausted your quota on this model`, claude 는 `rate_limit_event`, API 크레딧은 `credit balance is too low`
 - API 키: 앱 전용 환경변수에서 읽어 실행 env 에만 `ANTHROPIC_API_KEY` 로 넣는다. 명령줄 인자로는 넘기지 않는다
 
+## 무료 계정 (2026-12-09 공식 문서 확인, 실제 무료 계정 실행은 안 함)
+| 제공자 | 무료 계정으로 CLI | 근거 |
+|---|---|---|
+| Claude | 불가 | code.claude.com/docs/en/setup "The free claude.ai plan does not include Claude Code access" |
+| Codex | 문서끼리 다름 [모름] | help.openai.com 11369540 은 Free·Go 포함. learn.chatgpt.com/docs/pricing 은 Free 에 desktop app 만, CLI 는 Plus 부터 적음 |
+| Antigravity | 가능, 한도는 주 단위 갱신 | antigravity.google/pricing $0 플랜에 CLI 포함 |
+
+- Claude 이용 조건(code.claude.com/docs/en/legal-and-compliance): 다른 개발자가 사용자를 대신해 Free·Pro·Max·Ultra 계정 자격으로 요청을 보내는 것은 허용하지 않고, 제품 개발자는 API 키를 쓰라고 한다. 사용자가 수정 안 된 Claude Code 에 자기 구독으로 로그인하는 것은 막지 않는다고도 한다. 앱은 사용자가 직접 설치·로그인한 CLI 를 수정 없이 실행하고 자격 증명을 읽거나 저장하지 않는다. 어느 쪽에 드는지 애매함을 알린 뒤 지금 구조(계정 로그인 기본)로 출시하기로 함(2026-12-09 사용자 확정)
+
+## 추가 후보 (2026-12-09 공식 문서 확인, 호출은 안 함)
+- **Grok — v0.1.0 다음 버전에 추가(사용자 확정)**: `grok -p <프롬프트> --output-format json`, 인증은 브라우저 로그인 또는 `XAI_API_KEY`, Windows PowerShell·Linux glibc 2.28 이상(docs.x.ai/build). `--always-approve` 는 쓰지 않는다. 상태 조회 명령·이미지 전달·무료 계정 범위·로그인된 출력 [모름]
+- DeepSeek(추가 안 함): `deepseek-flash` 가 이미지·JSON 지원, 100만 토큰당 입력 $0.15~0.30·출력 $0.60~1.20. 서버 중국, 처리방침상 입력을 학습에 쓸 수 있음(거부 설정 있음). 전용 CLI 를 찾지 못했고, Claude Code 를 다른 회사 모델로 돌리는 방식은 Anthropic 이 지원하지 않음(code.claude.com/docs/en/llm-gateway)
+- OpenRouter·GLM·Kimi·Qwen·Mistral(추가 안 함): HTTP API 직접 연결이 필요해 "CLI 실행만" 규칙을 바꿔야 함
+
 ## 단계 4 구현에서 정한 것 (2026-12-05, 메인 결정)
 - 오류 분류 문구(ai/claude·codex·agy.rs `classify`): codex 인증은 넓은 `401` 대신 실측 문구 `401 Unauthorized` 로 좁힌다(다른 숫자 오탐 방지). claude 한도는 `rate_limit`·`usage limit`·`credit balance is too low` 만(`limit reached` 는 `context limit reached` 오분류로 뺌)
 - codex 실행에 `--skip-git-repo-check`(작업 폴더가 git 저장소가 아님) [추정 — 샌드박스 유지 여부 단계 7 확인]
