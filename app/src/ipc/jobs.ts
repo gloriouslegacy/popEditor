@@ -1,8 +1,14 @@
 import { Channel } from "@tauri-apps/api/core";
 import type { Design, DesignWarning, Preset } from "../domain";
 import { call } from "./invoke";
+import type { Effort } from "./settings";
 
-/** 생성 요청(백엔드 `GenerateRequest`). `provider` = `"auto"` 또는 제공자 id, `authOverride` 는 "API 키로 재시도"(그 요청만). */
+/** 이번 요청만의 모델·추론 강도(F5). `provider` = 화면에 보인 실행 대상 — 실제 실행 대상과 다르면 백엔드가 버리고 설정값을 쓴다.
+ * 강도를 지원하는 제공자는 effort 필수(null 이면 E_FORMAT). */
+export type GenerateChoice = { provider: string; model: string | null; effort: Effort | null };
+
+/** 생성 요청(백엔드 `GenerateRequest`). `provider` = `"auto"` 또는 제공자 id, `authOverride` 는 "API 키로 재시도"(그 요청만).
+ * `choice` 가 없으면 실행 대상의 설정값. */
 export type GenerateRequest = {
   presetId: string;
   prompt: string;
@@ -12,6 +18,7 @@ export type GenerateRequest = {
   count: number;
   provider: string;
   authOverride?: "apiKey";
+  choice?: GenerateChoice | null;
 };
 
 /** 제공자 id·표시 이름. */

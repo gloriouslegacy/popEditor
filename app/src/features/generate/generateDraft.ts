@@ -1,5 +1,5 @@
 import { limits as L } from "../../domain";
-import type { settings } from "../../ipc";
+import type { jobs, settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { statusKey } from "../settings";
 
@@ -12,8 +12,8 @@ export const COUNTS = Array.from({ length: L.designsMax - L.designsMin + 1 }, (_
 /** 입력 중 요청. presetId null = 고를 프리셋 없음. provider null = 자동(F2 기본 제공자). */
 export type GenerateDraft = { presetId: string | null; prompt: string; count: number; attachments: string[]; provider: string | null };
 
-/** 만들기 버튼이 넘기는 요청(프롬프트는 앞뒤 공백을 뺀 값, attachments 는 tmp 자산 키, provider null = 자동). */
-export type GenerateInput = { presetId: string; prompt: string; count: number; attachments: string[]; provider: string | null };
+/** 만들기 버튼이 넘기는 요청(프롬프트는 앞뒤 공백을 뺀 값, attachments 는 tmp 자산 키, provider null = 자동, choice 없음 = 실행 대상 설정값). */
+export type GenerateInput = { presetId: string; prompt: string; count: number; attachments: string[]; provider: string | null; choice?: jobs.GenerateChoice };
 
 /** 프롬프트 즉시 검사 — 백엔드 jobs accept 와 같은 규칙(앞뒤 공백 뺀 글자 수 1~promptMaxChars). */
 export function promptError(prompt: string): string | null {

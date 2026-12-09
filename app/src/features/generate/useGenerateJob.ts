@@ -82,10 +82,11 @@ function run(request: GenerateRequest, me: Live, live: { current: Live | null },
   );
 }
 
-/** 실패 화면 버튼이 보낼 요청: 방금 요청(API 키 일회 전환은 뺌) / 다른 제공자(API 키 방식 아님) / 실패한 제공자를 그 요청만 API 키로(F6, 설정은 안 바꿈). */
+/** 실패 화면 버튼이 보낼 요청: 방금 요청(API 키 일회 전환은 뺌) / 다른 제공자(API 키 방식 아님, 모델·강도는 그 제공자 설정값) / 실패한 제공자를 그 요청만 API 키로(F6, 설정은 안 바꿈).
+ * 다른 제공자 말고는 이번 요청의 모델·강도(choice)를 유지한다. */
 function retryRequest(req: GenerateRequest, s: FailedState, kind: RetryKind): GenerateRequest | null {
   if (kind === "same") return { ...req, authOverride: undefined };
-  if (kind === "other") return s.retryOther && { ...req, provider: s.retryOther.id, authOverride: undefined };
+  if (kind === "other") return s.retryOther && { ...req, provider: s.retryOther.id, authOverride: undefined, choice: undefined };
   return s.provider && { ...req, provider: s.provider.id, authOverride: "apiKey" };
 }
 

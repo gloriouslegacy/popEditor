@@ -1,9 +1,10 @@
 import { useState, type Ref } from "react";
-import type { presets, ProjectAttachment } from "../../ipc";
+import type { jobs, presets, ProjectAttachment } from "../../ipc";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
 import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
+import { ModelEffortField } from "./ModelEffortField";
 import { ProviderField } from "./ProviderField";
 import styles from "./Generate.module.css";
 
@@ -106,7 +107,7 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
   );
 }
 
-/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자와 늘 보이는 아래 만들기 버튼. */
+/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자·모델·강도와 늘 보이는 아래 만들기 버튼. */
 export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, goRef }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
@@ -117,6 +118,11 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   // null = 자동. 고른 제공자가 나중에 사용 불가가 돼도 자동으로 바꾸지 않는다(F5).
   const [provider, setProvider] = useState<string | null>(null);
   const { overview } = useAiOverview();
+  // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자를 바꾸거나 자동 대상이 바뀌면 버린다(F5).
+  const [choice, setChoice] = useState<jobs.GenerateChoice | null>(null);
+  const pending = !overview || overview.badge === "checking";
+  const targetId = provider ?? overview?.defaultProvider ?? null;
+  if (choice && choice.provider !== targetId) setChoice(null);
 
   // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
   const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
@@ -126,7 +132,7 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
 
   const submit = () => {
     const attached = files.flatMap(({ key, name, mime, w, h }) => (key ? [{ key, name, mime, w, h }] : []));
-    if (presetId !== null && ready) onSubmit(toInput({ ...draft, presetId }), attached);
+    if (presetId !== null && ready) onSubmit({ ...toInput({ ...draft, presetId }), ...(choice && { choice }) }, attached);
   };
 
   return (
@@ -151,7 +157,22 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
         <PromptField value={prompt} onChange={setPrompt} />
         <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />
         <CountField value={count} onChange={setCount} />
-        <ProviderField overview={overview} value={provider} error={providerErr} onChange={setProvider} onOpenSettings={onOpenSettings} />
+        <ProviderField
+          overview={overview}
+          value={provider}
+          error={providerErr}
+          onChange={(p) => {
+            setProvider(p);
+            setChoice(null);
+          }}
+          onOpenSettings={onOpenSettings}
+        />
+        <ModelEffortField
+          row={overview?.rows.find((r) => r.id === targetId) ?? null}
+          pending={pending}
+          value={choice}
+          onChange={setChoice}
+        />
       </div>
       <div className={styles.goBar}>
         <button ref={goRef} type="submit" className={styles.primary} data-testid="go" disabled={!ready}>

@@ -34,6 +34,13 @@
   min-width: 0;
 }
 
+/* 모델·강도 두 칸을 한 줄에(모델 이름이 더 길다). */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-2);
+}
+
 /* 프롬프트 칸은 남는 높이를 240 까지 채운다. */
 .form > .grow {
   flex: 1 0 auto;
