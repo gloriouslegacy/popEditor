@@ -71,6 +71,7 @@ pub fn run() {
             settings::settings_recheck,
             settings::settings_set_order,
             settings::settings_set_auth,
+            settings::settings_set_model,
             settings::settings_save_key,
             settings::settings_delete_key,
             settings::settings_unlock_keys,

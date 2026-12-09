@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
+use super::model::ModelChoice;
 use super::overview::AuthKind;
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
@@ -73,6 +74,18 @@ impl Provider for Claude {
         let env = serde_json::from_str::<Value>(out.stdout.trim()).ok();
         classify_failure(out, auth, env.as_ref().and_then(reported), &PHRASES)
     }
+}
+
+/// `--model <전체 ID>`·`--effort <값>`(help 실측 2.1.340). None 이면 그 인자를 넣지 않는다(CLI 기본값·지정 안 함).
+pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
+    let model = choice.model.map(|m| ["--model", m]);
+    let effort = choice.effort.map(|e| ["--effort", e.as_str()]);
+    model
+        .into_iter()
+        .chain(effort)
+        .flatten()
+        .map(OsString::from)
+        .collect()
 }
 
 // `Not logged in` 은 실측, 나머지는 [추정 — 단계 7](ai-cli.md 참고 문구).

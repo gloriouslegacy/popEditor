@@ -1,0 +1,245 @@
+// ai model: 제공자별 고정 모델·추론 강도 카탈로그와 선택값 검사·정규화(spec F2 가정 "모델·추론 강도 전달(2026-12-09)").
+// argv 로 가는 값이라 카탈로그 안 값(&'static str)과 열거형만 통과한다(자유 문자열 금지). CLI 인자 모양은 제공자 파일.
+use std::ffi::OsString;
+
+use serde::Serialize;
+
+use crate::error::{AppError, ErrorCode};
+
+/// 추론 강도. 화면 `낮음`·`보통`·`높음`·`매우 높음`·`최대` = CLI 값 low·medium·high·xhigh·max.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Effort {
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+}
+
+const ALL_EFFORTS: [Effort; 5] = [
+    Effort::Low,
+    Effort::Medium,
+    Effort::High,
+    Effort::Xhigh,
+    Effort::Max,
+];
+
+impl Effort {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Xhigh => "xhigh",
+            Self::Max => "max",
+        }
+    }
+}
+
+/// 한 제공자의 고정 목록. `models` 에 `CLI 기본값`(None)은 넣지 않는다. `efforts` 가 비면 강도 지원 안 함.
+pub(crate) struct Catalog {
+    pub models: &'static [&'static str],
+    pub efforts: &'static [Effort],
+}
+
+// claude: 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수 있음), 강도 5단계(help 실측 2.1.340).
+static CLAUDE: Catalog = Catalog {
+    models: &["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+    efforts: &ALL_EFFORTS,
+};
+
+// codex·agy: 인자 실측 전이라 `CLI 기본값` 만·강도 지원 안 함(메인 결정 2026-12-09).
+static NONE: Catalog = Catalog {
+    models: &[],
+    efforts: &[],
+};
+
+pub(crate) fn catalog(id: &str) -> &'static Catalog {
+    match id {
+        "claude" => &CLAUDE,
+        _ => &NONE,
+    }
+}
+
+/// 실행에 쓸 선택값. model None = CLI 기본값(모델 인자 없음), effort None = 지정 안 함(강도 인자 없음).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ModelChoice {
+    pub model: Option<&'static str>,
+    pub effort: Option<Effort>,
+}
+
+/// 저장 경계 검사: 목록 밖 모델, 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
+pub(crate) fn validate(
+    id: &str,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Result<ModelChoice, AppError> {
+    let cat = catalog(id);
+    let format = |field, example| {
+        AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
+    };
+    let model = match model {
+        None => None,
+        Some(m) => Some(find_model(cat, m).ok_or_else(|| format("model", "CLI 기본값"))?),
+    };
+    let effort = match effort {
+        None if cat.efforts.is_empty() => None,
+        e => {
+            let example = if cat.efforts.is_empty() {
+                "null"
+            } else {
+                "low"
+            };
+            Some(
+                e.and_then(|e| find_effort(cat, e))
+                    .ok_or_else(|| format("effort", example))?,
+            )
+        }
+    };
+    Ok(ModelChoice { model, effort })
+}
+
+/// 읽기 정규화(오류 없음): 목록 밖 모델은 CLI 기본값, 비었거나 지원하지 않는 강도는 기본(지원하면 낮음, 아니면 None).
+pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> ModelChoice {
+    let cat = catalog(id);
+    let default = cat.efforts.contains(&Effort::Low).then_some(Effort::Low);
+    ModelChoice {
+        model: model.and_then(|m| find_model(cat, m)),
+        effort: effort.and_then(|e| find_effort(cat, e)).or(default),
+    }
+}
+
+fn find_model(cat: &Catalog, m: &str) -> Option<&'static str> {
+    cat.models.iter().copied().find(|&x| x == m)
+}
+
+fn find_effort(cat: &Catalog, e: &str) -> Option<Effort> {
+    cat.efforts.iter().copied().find(|x| x.as_str() == e)
+}
+
+/// 그 제공자의 모델·강도 CLI 인자. 선택값을 인자로 받아 호출자(jobs)가 요청마다 덮어쓸 수 있다.
+#[cfg_attr(not(test), allow(dead_code))] // F5 jobs 연결(다음 발주)에서 사용
+pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
+    match id {
+        "claude" => super::claude::model_args(choice),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strs(args: Vec<OsString>) -> Vec<String> {
+        args.into_iter().map(|a| a.into_string().unwrap()).collect()
+    }
+
+    /// T2.9: CLI 기본값이면 모델 인자 없음, 지원 안 함이면 강도 인자 없음.
+    #[test]
+    fn args_only_for_set_values() {
+        let pick = |model, effort| ModelChoice { model, effort };
+        let sonnet_high = pick(Some("claude-sonnet-5-5"), Some(Effort::High));
+        let want = ["--model", "claude-sonnet-5-5", "--effort", "high"];
+        assert_eq!(strs(args("claude", &sonnet_high)), want);
+        assert_eq!(
+            strs(args("claude", &pick(None, Some(Effort::Low)))),
+            ["--effort", "low"]
+        );
+        let opus = pick(Some("claude-opus-5-5"), None);
+        assert_eq!(strs(args("claude", &opus)), ["--model", "claude-opus-5-5"]);
+        assert!(args("claude", &pick(None, None)).is_empty());
+        for id in ["codex", "agy"] {
+            assert!(args(id, &normalize(id, None, None)).is_empty(), "{id}");
+            assert!(args(id, &sonnet_high).is_empty(), "{id}");
+        }
+    }
+
+    #[test]
+    fn efforts_map_to_cli_values() {
+        let got: Vec<_> = ALL_EFFORTS.iter().map(|e| e.as_str()).collect();
+        assert_eq!(got, ["low", "medium", "high", "xhigh", "max"]);
+        let json = serde_json::to_string(&ALL_EFFORTS).unwrap();
+        assert_eq!(json, r#"["low","medium","high","xhigh","max"]"#);
+    }
+
+    /// 목록 밖·미지원 값은 기본으로(오류 없음). 빈 값도 기본: claude 는 낮음, codex·agy 는 지정 안 함.
+    #[test]
+    fn normalize_falls_back_to_defaults() {
+        let low = Some(Effort::Low);
+        let n = normalize;
+        assert_eq!(
+            n("claude", None, None),
+            ModelChoice {
+                model: None,
+                effort: low
+            }
+        );
+        let kept = n("claude", Some("claude-haiku-5-5"), Some("max"));
+        assert_eq!(
+            (kept.model, kept.effort),
+            (Some("claude-haiku-5-5"), Some(Effort::Max))
+        );
+        let odd = n("claude", Some("claude-x"), Some("ultra"));
+        assert_eq!(
+            odd,
+            ModelChoice {
+                model: None,
+                effort: low
+            }
+        );
+        let none = ModelChoice {
+            model: None,
+            effort: None,
+        };
+        assert_eq!(n("codex", Some("claude-sonnet-5-5"), Some("high")), none);
+        assert_eq!(n("agy", None, Some("low")), none);
+    }
+
+    #[test]
+    fn validate_rejects_outside_catalog() {
+        let ok = validate("claude", Some("claude-sonnet-5-5"), Some("xhigh")).unwrap();
+        assert_eq!(
+            (ok.model, ok.effort),
+            (Some("claude-sonnet-5-5"), Some(Effort::Xhigh))
+        );
+        assert_eq!(validate("claude", None, Some("low")).unwrap().model, None);
+        assert_eq!(
+            validate("codex", None, None).unwrap(),
+            normalize("codex", None, None)
+        );
+        let err = |field, example| {
+            Err(AppError::new(
+                ErrorCode::Format,
+                &[("field", field), ("example", example)],
+            ))
+        };
+        let model_err = err("model", "CLI 기본값");
+        assert_eq!(validate("claude", Some("claude-x"), Some("low")), model_err);
+        assert_eq!(validate("claude", Some("sonnet"), Some("low")), model_err);
+        assert_eq!(validate("claude", Some("-p"), Some("low")), model_err);
+        assert_eq!(
+            validate("claude", None, Some("ultra")),
+            err("effort", "low")
+        );
+        assert_eq!(validate("claude", None, Some("LOW")), err("effort", "low"));
+        assert_eq!(validate("claude", None, None), err("effort", "low"));
+        let codex_model = validate("codex", Some("claude-sonnet-5-5"), None);
+        assert_eq!(codex_model, model_err);
+        assert_eq!(validate("agy", None, Some("low")), err("effort", "null"));
+    }
+
+    #[test]
+    fn catalogs_per_provider() {
+        let claude = catalog("claude");
+        let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+        assert_eq!(
+            (claude.models, claude.efforts),
+            (&models[..], &ALL_EFFORTS[..])
+        );
+        for id in ["codex", "agy"] {
+            let c = catalog(id);
+            assert!(c.models.is_empty() && c.efforts.is_empty(), "{id}");
+        }
+    }
+}

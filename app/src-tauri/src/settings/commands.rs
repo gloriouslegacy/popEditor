@@ -326,6 +326,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
                 key_locked: key == KeyState::Locked,
                 unusable_reason: usable.and_then(Result::err).map(|why| why.code()),
                 dot: dot.map_or("gray", |(_, d)| dot_str(*d)),
+                choice: dto::choice_dto(s.id, &prefs),
             }
         })
         .collect();
@@ -344,6 +345,8 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
 
 #[path = "dto.rs"]
 mod dto;
+#[path = "model_commands.rs"]
+pub(super) mod model_commands;
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]

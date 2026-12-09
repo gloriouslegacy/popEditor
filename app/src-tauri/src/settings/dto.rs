@@ -2,8 +2,9 @@
 // 키 원문은 DTO 타입에 칸이 없다(끝 4자리만).
 use serde::Serialize;
 
+use crate::ai::model::{self, Effort};
 use crate::ai::{AuthKind, Dot, Login, Plan};
-use crate::settings::AuthMode;
+use crate::settings::{AuthMode, Prefs};
 
 /// 설정 창 전체. 첫 확인 전이면 rows 의 login `checking`·dot `gray`, badge `checking`.
 #[derive(Debug, Serialize)]
@@ -38,6 +39,28 @@ pub(crate) struct ProviderRowDto {
     /// 사용 가능하거나 첫 확인 전이면 None.
     pub(super) unusable_reason: Option<&'static str>,
     pub(super) dot: &'static str,
+    pub(super) choice: ChoiceDto,
+}
+
+/// 모델·추론 강도 칸: 현재 값과 고를 수 있는 목록. model null = `CLI 기본값`(목록 `models` 에는 없음, 화면이 맨 위에 붙임),
+/// effort `low`|`medium`|`high`|`xhigh`|`max`, null = 지원 안 함(`efforts` 가 빔).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChoiceDto {
+    pub(super) model: Option<&'static str>,
+    pub(super) effort: Option<Effort>,
+    pub(super) models: &'static [&'static str],
+    pub(super) efforts: &'static [Effort],
+}
+
+pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
+    let (now, cat) = (prefs.choice(id), model::catalog(id));
+    ChoiceDto {
+        model: now.model,
+        effort: now.effort,
+        models: cat.models,
+        efforts: cat.efforts,
+    }
 }
 
 pub(super) fn auth_kind(m: AuthMode) -> AuthKind {

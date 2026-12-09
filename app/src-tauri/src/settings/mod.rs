@@ -3,6 +3,7 @@
 mod commands;
 mod store;
 
+pub(crate) use commands::model_commands::*;
 pub(crate) use commands::*; // settings_* 명령(+ tauri 명령 매크로)
 
 use std::collections::BTreeMap;
@@ -11,6 +12,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::ai::model::{self, ModelChoice};
 use crate::error::{AppError, ErrorCode};
 
 /// 외부 입력 사전 검사 상한: 우선순위 길이.
@@ -33,6 +35,26 @@ pub(crate) struct Prefs {
     pub(crate) order: Vec<String>,
     #[serde(default)]
     pub(crate) auth: BTreeMap<String, AuthMode>,
+    /// 제공자별 모델·추론 강도. 칸이 없는 옛 파일(formatVersion 1 그대로)도 정규화가 기본으로 채운다.
+    #[serde(default)]
+    pub(crate) models: BTreeMap<String, ModelPref>,
+}
+
+/// 파일의 제공자 한 칸 `{"model":..,"effort":..}`(null = CLI 기본값·지정 안 함). 문자열 그대로 읽어 손상으로 보지 않고,
+/// 정규화가 목록 밖·미지원 값을 기본으로 바꾼다.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ModelPref {
+    pub(crate) model: Option<String>,
+    pub(crate) effort: Option<String>,
+}
+
+impl Prefs {
+    /// 실행·화면에 쓸 그 제공자의 선택값(카탈로그 안 값만).
+    pub(crate) fn choice(&self, id: &str) -> ModelChoice {
+        let pref = self.models.get(id);
+        let model = pref.and_then(|p| p.model.as_deref());
+        model::normalize(id, model, pref.and_then(|p| p.effort.as_deref()))
+    }
 }
 
 /// 설정 상태(boot 가 데이터 폴더로 만들어 manage). 메모리 사본 + 디스크, 쓰기는 락 안에서 직렬화.
@@ -76,6 +98,20 @@ impl SettingsStore {
         check_id(id)?;
         self.update(|p| {
             p.auth.insert(id.to_owned(), mode);
+        })
+    }
+
+    /// 목록 밖 모델·그 CLI 가 지원하지 않는 강도·모르는 id = E_FORMAT(쓰지 않음).
+    pub(crate) fn set_model(
+        &self,
+        id: &str,
+        model: Option<&str>,
+        effort: Option<&str>,
+    ) -> Result<(), AppError> {
+        check_id(id)?;
+        let choice = model::validate(id, model, effort)?;
+        self.update(|p| {
+            p.models.insert(id.to_owned(), store::pref(choice));
         })
     }
 

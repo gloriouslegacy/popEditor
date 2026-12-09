@@ -8,6 +8,7 @@ mod exec;
 #[cfg(test)]
 pub(crate) mod fake_cli;
 pub(crate) mod keys;
+pub(crate) mod model;
 mod overview;
 mod provider;
 #[cfg_attr(not(test), allow(dead_code))] // F6 jobs 에서 사용

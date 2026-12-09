@@ -375,6 +375,11 @@ fn before_first_check_badge_and_rows_are_checking() {
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
         "plan": "unknown", "imageInput": true, "auth": "account", "keySupported": true,
         "keyLast4": null, "keyLocked": false, "unusableReason": null, "dot": "gray",
+        "choice": {
+            "model": null, "effort": "low",
+            "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+            "efforts": ["low", "medium", "high", "xhigh", "max"],
+        },
     });
     assert_eq!(ov["rows"][0], first);
     let ids: Vec<_> = (0..3).map(|i| ov["rows"][i]["id"].clone()).collect();
@@ -407,4 +412,60 @@ fn inputs_are_checked_at_command_boundary() {
     let order = vec!["claude".to_owned(); 17];
     let err = format_error("order", r#"["claude","codex","agy"]"#);
     assert_eq!(set_order(&f.ctx(), order).expect_err("long"), err);
+}
+
+/// T2.9: 명령 직접 호출 — 목록 밖 모델·지원하지 않는 강도는 E_FORMAT, 파일을 쓰지 않는다.
+#[test]
+fn t2_9_set_model_outside_catalog_is_e_format() {
+    use model_commands::set_model;
+    let f = Fixture::new("model-format");
+    let c = f.ctx();
+    let (model_err, effort_err) = (
+        format_error("model", "CLI 기본값"),
+        format_error("effort", "low"),
+    );
+    assert_eq!(
+        set_model(&c, "claude", Some("opus"), Some("low")).unwrap_err(),
+        model_err
+    );
+    assert_eq!(
+        set_model(&c, "claude", None, Some("ultra")).unwrap_err(),
+        effort_err
+    );
+    assert_eq!(set_model(&c, "claude", None, None).unwrap_err(), effort_err);
+    let codex_effort = set_model(&c, "codex", None, Some("low")).unwrap_err();
+    assert_eq!(codex_effort, format_error("effort", "null"));
+    let codex_model = set_model(&c, "codex", Some("claude-sonnet-5-5"), None).unwrap_err();
+    assert_eq!(codex_model, model_err);
+    let unknown = set_model(&c, "gemini", None, None).unwrap_err();
+    assert_eq!(unknown, format_error("id", "claude"));
+    assert_eq!(f.file(), "", "nothing written");
+    f.break_dir();
+    let err = set_model(&c, "claude", None, Some("max")).unwrap_err();
+    assert_eq!(err, save_failed());
+}
+
+/// T2.9: 각 행에 현재 모델·강도와 카탈로그(claude 기본 행은 위 checking 테스트). 저장하면 그 값이 행에 보이고
+/// 재시작(새 Store) 뒤에도 같다.
+#[test]
+fn t2_9_overview_rows_carry_choice_and_catalog() {
+    use crate::ai::model::Effort;
+    use serde_json::json;
+    let f = Fixture::new("model-overview");
+    let ov = current(&f.ctx()).expect("overview");
+    let codex = serde_json::to_value(&row(&ov, "codex").choice).unwrap();
+    let none = json!({"model":null,"effort":null,"models":[],"efforts":[]});
+    assert_eq!(codex, none);
+    let sonnet = Some("claude-sonnet-5-5");
+    let ov = model_commands::set_model(&f.ctx(), "claude", sonnet, Some("high")).expect("saved");
+    let saved = serde_json::to_value(&row(&ov, "claude").choice).unwrap();
+    assert_eq!(
+        (&saved["model"], &saved["effort"]),
+        (&json!(sonnet), &json!("high"))
+    );
+    let reloaded = SettingsStore::load(&f.dir).get().choice("claude");
+    assert_eq!(
+        (reloaded.model, reloaded.effort),
+        (sonnet, Some(Effort::High))
+    );
 }
