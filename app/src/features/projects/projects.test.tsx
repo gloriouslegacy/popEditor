@@ -144,6 +144,24 @@ describe("T10.5 삭제 확인(화면)", () => {
     expect(screen.queryByTestId("delDlg")).not.toBeInTheDocument();
   });
 
+  const TWIN_B: ListItem = { id: B, meta: meta(B, "봄 세일") };
+  const openOf = (id: string) => () => within(screen.getByTestId(`proj-${id}`)).getByTestId("open");
+  const delOf = (id: string) => () => within(screen.getByTestId(`proj-${id}`)).getByRole("button", { name: "삭제" });
+  it.each([
+    ["다음 카드 열기", [SALE, TWIN_B], A, openOf(B)],
+    ["이전 카드 열기(마지막을 지움)", [SALE, TWIN_B], B, openOf(A)],
+    ["다음 손상 카드의 삭제", [SALE, BROKEN_ITEM], A, delOf(BROKEN)],
+    ["새 시안 만들기(카드 없음)", [SALE], A, () => screen.getByTestId("newProj")],
+  ])("삭제 뒤 포커스 → %s", async (_, before, gone, target) => {
+    listMock.mockResolvedValueOnce(before).mockResolvedValueOnce(before.filter((it) => it.id !== gone));
+    removeMock.mockResolvedValue(null);
+    renderScreen();
+    await userEvent.click(within(await card(gone)).getByRole("button", { name: "삭제" }));
+    await userEvent.click(within(screen.getByTestId("delDlg")).getByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(screen.queryByTestId(`proj-${gone}`)).not.toBeInTheDocument());
+    await waitFor(() => expect(target()).toHaveFocus());
+  });
+
   it("삭제 실패 → 창 안 삭제 버튼 근처에 원인, 창은 그대로", async () => {
     listMock.mockResolvedValue([SALE]);
     removeMock.mockRejectedValue({ code: "E_FILE_WRITE", message: "", params: {} });

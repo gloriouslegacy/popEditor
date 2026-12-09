@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { log, projects, toAppError, type AppError, type ListItem } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
@@ -83,13 +83,30 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
     reload();
   };
   const open = dialog?.item;
+  const listRef = useRef<HTMLUListElement>(null);
+  const newRef = useRef<HTMLButtonElement>(null);
+  /** 삭제 뒤 다시 읽은 목록에서 포커스할 카드 id(null = 새 시안 만들기, undefined = 할 일 없음). */
+  const focusAfter = useRef<string | null | undefined>(undefined);
+  const removed = () => {
+    const i = items && open ? items.indexOf(open) : -1;
+    focusAfter.current = (items?.[i + 1] ?? items?.[i - 1])?.id ?? null;
+    done();
+  };
+  // 지운 카드 자리: 다음 카드(없으면 이전)의 첫 사용 가능 버튼(손상 카드는 삭제), 카드가 없으면 새 시안 만들기.
+  useEffect(() => {
+    if (focusAfter.current === undefined) return;
+    const id = focusAfter.current;
+    focusAfter.current = undefined;
+    const target = id && listRef.current?.querySelector<HTMLElement>(`[data-testid="proj-${id}"] button:enabled`);
+    (target || newRef.current)?.focus();
+  }, [items]);
 
   return (
     <div className={styles.screen}>
       <div className={styles.head}>
         <h1>{title}</h1>
         <small>{format("L_PROJECTS_ORDER")}</small>
-        <button type="button" className={styles.primary} onClick={() => navigate("generate")} data-testid="newProj">
+        <button type="button" className={styles.primary} onClick={() => navigate("generate")} data-testid="newProj" ref={newRef}>
           {format("L_HOME_NEW")}
         </button>
       </div>
@@ -110,7 +127,7 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
         </div>
       )}
       {items && items.length > 0 && (
-        <ul className={styles.list} data-testid="projList">
+        <ul className={styles.list} data-testid="projList" ref={listRef}>
           {items.map((item) => (
             <ProjectCard
               key={item.id}
@@ -125,7 +142,7 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
       {dialog?.kind === "rename" && open?.meta && (
         <RenameDialog id={open.id} name={open.meta.name} onDone={done} onClose={close} toError={toError} />
       )}
-      {dialog?.kind === "delete" && open && <DeleteDialog item={open} onDone={done} onClose={close} />}
+      {dialog?.kind === "delete" && open && <DeleteDialog item={open} onDone={removed} onClose={close} />}
     </div>
   );
 }
