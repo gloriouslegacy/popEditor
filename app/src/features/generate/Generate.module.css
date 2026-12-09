@@ -148,13 +148,22 @@
   cursor: default;
 }
 
+/* 오른쪽 묶음(상태·템플릿)은 구분선으로 나눈다(prototype #work > section). */
 .work {
   display: grid;
   align-content: start;
-  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
   overflow-y: auto;
+}
+
+.state {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+
+.work > :not(:last-child) {
+  border-bottom: 1px solid var(--line);
 }
 
 .empty {
