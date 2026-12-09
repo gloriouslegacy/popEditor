@@ -90,6 +90,18 @@ describe("DesignView", () => {
     expect(g[2].querySelector("text")).toBeNull();
   });
 
+  it("placeholders 면 빈 이미지 자리를 요소 상자의 자리 표시 rect 로 그리고, 자산이 있는 이미지는 그대로다", () => {
+    const { container } = render(
+      <DesignView design={structuredClone(basic) as Design} layouts={{}} urlOf={urlOf} label="템플릿" placeholders />,
+    );
+    const g = [...container.querySelectorAll("svg > g")];
+    const slot = g[1].querySelector("rect");
+    expect([slot?.getAttribute("x"), slot?.getAttribute("y"), slot?.getAttribute("width"), slot?.getAttribute("height")]).toEqual(["40", "40", "200", "80"]);
+    expect(g[1].querySelector("image")).toBeNull();
+    expect(g[0].querySelector("image")).not.toBeNull();
+    expect(g[0].querySelector("rect")).toBeNull();
+  });
+
   it("도형은 rect·ellipse·line·path 로, 채움·선이 없으면 none", () => {
     const g = groups(fixtureDesign());
     const rect = g[4].querySelector("rect");
