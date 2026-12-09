@@ -26,7 +26,7 @@ export function DesignView({ design, layouts, urlOf, label, placeholders = false
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" role="img" aria-label={label}>
       <rect width={w} height={h} fill={background} />
       {design.elements.map((el) => (
-        <g key={el.id} transform={transformOf(el)}>
+        <g key={el.id} data-el={el.id} transform={transformOf(el)}>
           {body(el, layouts, urlOf, placeholders)}
         </g>
       ))}

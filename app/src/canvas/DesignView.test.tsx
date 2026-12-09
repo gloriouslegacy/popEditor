@@ -45,6 +45,44 @@ describe("DesignView", () => {
     expect(container.querySelectorAll("svg > g")).toHaveLength(design.elements.length);
   });
 
+  it("요소 그룹마다 data-el 에 요소 id 를 단다(겹침 순서 그대로)", () => {
+    const design = fixtureDesign();
+    expect(groups(design).map((g) => g.getAttribute("data-el"))).toEqual(design.elements.map((el) => el.id));
+  });
+
+  it("이미지 aiNote 는 SVG 에 나오지 않는다", () => {
+    const note = "AI에 전할 설명 고유문구 7f3a";
+    const design = fixtureDesign();
+    design.elements = design.elements.map((el) => (el.kind === "image" ? { ...el, aiNote: note } : el)) as unknown as Design["elements"];
+    const { container } = render(<DesignView design={design} layouts={layouts} urlOf={urlOf} label="시안 미리보기" />);
+    expect(container.innerHTML).not.toContain(note);
+    expect(container.innerHTML).not.toContain("7f3a");
+  });
+
+  it("상자보다 큰 path 도 d 그대로, clipPath 없이 다 그린다", () => {
+    const design = fixtureDesign();
+    design.elements = design.elements.map((el) => (el.id === "fedcba98" ? { ...el, w: 10, h: 10 } : el));
+    const { container } = render(<DesignView design={design} layouts={layouts} urlOf={urlOf} label="시안 미리보기" />);
+    const path = container.querySelector('[data-el="fedcba98"] path');
+    expect(path).toHaveAttribute("d", "M0 0 L100 0 L50 100 Z");
+    expect(path).toHaveAttribute("transform", "translate(100 1600)");
+    expect(container.querySelector("clipPath")).toBeNull();
+    expect(container.querySelector("[clip-path]")).toBeNull();
+  });
+
+  it("글자 단위 대체 폰트 fixture 의 런을 글꼴·굵기·글자 그대로 tspan 으로 옮긴다", () => {
+    const bytes = new TextEncoder().encode(fallback.input.content);
+    const expected = fallback.layout.lines.flatMap((line) =>
+      line.runs.map((run) => [
+        `"${run.font.family}"`,
+        String(run.font.weight),
+        new TextDecoder().decode(bytes.slice(run.textRange.start, run.textRange.end)),
+      ]),
+    );
+    const spans = [...groups(fixtureDesign())[3].querySelectorAll("tspan")];
+    expect(spans.map((s) => [s.getAttribute("font-family"), s.getAttribute("font-weight"), s.textContent])).toEqual(expected);
+  });
+
   it("텍스트는 레이아웃 줄마다 text 하나, 기준선 y·정렬 x 를 요소 위치에 더한다", () => {
     const texts = [...groups(fixtureDesign())[2].querySelectorAll("text")];
     expect(texts.map((t) => t.textContent)).toEqual(["Hello 세계,", "popEditor로", "만든 포스터", "2026년"]);
