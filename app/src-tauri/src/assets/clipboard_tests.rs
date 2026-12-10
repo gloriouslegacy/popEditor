@@ -1,6 +1,8 @@
 // 클립보드 첨부 테스트(T5.14 백엔드) — 클립보드는 가짜 Reader, 파일은 임시 폴더의 실제 파일.
 use std::cell::Cell;
 use std::fs;
+use std::sync::atomic::AtomicUsize;
+use std::time::Instant;
 
 use super::super::tests::png;
 use super::*;
@@ -40,14 +42,40 @@ impl Drop for TempDir {
 
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="5" height="5"/></svg>"#;
 
-fn files(paths: Vec<PathBuf>) -> impl Fn() -> Result<Clip, String> {
-    move || Ok(Clip::Files(paths.clone()))
+type Reader = Box<dyn FnOnce() -> Result<Clip, String> + Send>;
+
+fn files(paths: Vec<PathBuf>) -> Reader {
+    Box::new(move || Ok(Clip::Files(paths)))
 }
 
-fn image(w: u32, h: u32, rgba: Vec<u8>) -> impl Fn() -> Result<Clip, String> {
-    move || {
-        let rgba = rgba.clone();
-        Ok(Clip::Image { w, h, rgba })
+fn image(w: u32, h: u32, rgba: Vec<u8>) -> Reader {
+    Box::new(move || Ok(Clip::Image { w, h, rgba }))
+}
+
+/// 테스트마다 따로 자리(병렬 테스트끼리 앱의 `BUSY` 를 다투지 않게).
+fn gate() -> &'static AtomicBool {
+    Box::leak(Box::new(AtomicBool::new(false)))
+}
+
+fn run(tmp: &TmpAssets, read: Reader, remaining: i64, next: i64) -> Result<Pasted, AppError> {
+    paste_with(tmp, read, remaining, next, gate(), Duration::from_secs(5))
+}
+
+/// 신호가 올 때까지 멈추는 가짜 클립보드. 신호를 보내면 Nothing 을 돌려준다.
+fn stuck() -> (Reader, mpsc::Sender<()>) {
+    let (tx, rx) = mpsc::channel::<()>();
+    let read: Reader = Box::new(move || {
+        rx.recv().map_err(|e| format!("test signal {e}"))?;
+        Ok(Clip::Nothing)
+    });
+    (read, tx)
+}
+
+fn wait_free(busy: &AtomicBool) {
+    let start = Instant::now();
+    while busy.load(Ordering::Acquire) {
+        assert!(start.elapsed() < Duration::from_secs(5), "slot never freed");
+        thread::sleep(Duration::from_millis(5));
     }
 }
 
@@ -82,7 +110,7 @@ fn t5_14_three_files_one_wrong_type_is_rejected_alone() {
         d.file("b.exe", b"MZ"),
         d.file("c.svg", SVG),
     ];
-    let got = paste(&d.tmp(), &files(paths), 10, 1).expect("paste");
+    let got = run(&d.tmp(), files(paths), 10, 1).expect("paste");
     assert_eq!(names(&got), ["a.png", "c.svg"]);
     assert_eq!(codes(&got), ["E_FILE_TYPE"]);
     assert_eq!(got.errors[0], type_error("b.exe"));
@@ -96,13 +124,13 @@ fn t5_14_over_remaining_is_one_e_too_many_and_stops() {
     let paths = (0..4)
         .map(|i| d.file(&format!("{i}.png"), &png(i + 1, 1)))
         .collect();
-    let got = paste(&d.tmp(), &files(paths), 2, 1).expect("paste");
+    let got = run(&d.tmp(), files(paths), 2, 1).expect("paste");
     assert_eq!(names(&got), ["0.png", "1.png"]);
     assert_eq!(codes(&got), ["E_TOO_MANY"]);
     let msg = got.errors[0].message();
     assert_eq!(msg, "첨부 파일은(는) 최대 10개입니다");
 
-    let full = paste(&d.tmp(), &image(1, 1, vec![0; 4]), 0, 5).expect("paste");
+    let full = run(&d.tmp(), image(1, 1, vec![0; 4]), 0, 5).expect("paste");
     assert!(full.added.is_empty());
     assert_eq!(
         (codes(&full), full.next_index),
@@ -117,18 +145,20 @@ fn t5_14_folder_link_device_and_relative_path_are_e_file_type() {
     let folder = d.0.join("files").join("folder.png");
     fs::create_dir(&folder).expect("dir");
     let mut paths = vec![folder, PathBuf::from("host/share/x.png")];
+    let mut want = vec![Some("not a regular file"); 2];
     #[cfg(unix)]
     {
         let link = d.0.join("files").join("link.png");
         std::os::unix::fs::symlink(&target, &link).expect("symlink");
         paths.extend([link, PathBuf::from("/dev/null")]);
+        want.extend([Some("not a regular file"), Some("type checked before open")]);
     }
     let n = paths.len();
-    let got = paste(&d.tmp(), &files(paths), 10, 1).expect("paste");
+    let got = run(&d.tmp(), files(paths), 10, 1).expect("paste");
     assert!(got.added.is_empty());
     assert_eq!(codes(&got), vec!["E_FILE_TYPE"; n]);
     let causes: Vec<_> = got.errors.iter().map(|e| e.cause()).collect();
-    assert_eq!(causes, vec![Some("not a regular file"); n]);
+    assert_eq!(causes, want);
     assert!(target.exists());
 }
 
@@ -136,7 +166,7 @@ fn t5_14_folder_link_device_and_relative_path_are_e_file_type() {
 fn t5_14_same_file_twice_is_added_twice() {
     let d = TempDir::new("twice");
     let a = d.file("a.png", &png(4, 4));
-    let got = paste(&d.tmp(), &files(vec![a.clone(), a]), 10, 1).expect("paste");
+    let got = run(&d.tmp(), files(vec![a.clone(), a]), 10, 1).expect("paste");
     assert_eq!(names(&got), ["a.png", "a.png"]);
     assert_eq!(got.added[0], got.added[1]);
     assert!(got.errors.is_empty());
@@ -147,7 +177,7 @@ fn t5_14_image_is_stored_as_png_with_next_number() {
     let d = TempDir::new("png");
     let tmp = d.tmp();
     let rgba = [255, 0, 0, 255, 0, 0, 255, 128].repeat(3);
-    let got = paste(&tmp, &image(3, 2, rgba), 10, 3).expect("paste");
+    let got = run(&tmp, image(3, 2, rgba), 10, 3).expect("paste");
     assert!(got.errors.is_empty() && !got.empty);
     let a = &got.added[0];
     assert_eq!(
@@ -165,7 +195,7 @@ fn t5_14_image_is_stored_as_png_with_next_number() {
 fn t5_14_png_over_20mb_becomes_jpg_on_white() {
     let d = TempDir::new("jpg");
     let (w, h) = (2400, 2400);
-    let got = paste(&d.tmp(), &image(w, h, noise((w * h * 4) as usize)), 10, 1).expect("paste");
+    let got = run(&d.tmp(), image(w, h, noise((w * h * 4) as usize)), 10, 1).expect("paste");
     assert!(got.errors.is_empty(), "{:?}", got.errors);
     let a = &got.added[0];
     assert_eq!(
@@ -186,7 +216,7 @@ fn t5_14_png_over_20mb_becomes_jpg_on_white() {
 #[test]
 fn t5_14_over_pixel_limit_is_e_image_pixels_and_keeps_number() {
     let d = TempDir::new("pixels");
-    let got = paste(&d.tmp(), &image(40_001, 1_000, Vec::new()), 10, 7).expect("paste");
+    let got = run(&d.tmp(), image(40_001, 1_000, Vec::new()), 10, 7).expect("paste");
     let want = [("file", "붙여넣은 이미지 7.png"), ("limit", "4천만")];
     assert_eq!(got.errors, [AppError::new(ErrorCode::ImagePixels, &want)]);
     assert!(got.added.is_empty());
@@ -197,7 +227,7 @@ fn t5_14_over_pixel_limit_is_e_image_pixels_and_keeps_number() {
 fn t5_14_nothing_usable_is_empty() {
     // SVG 그림 데이터만 있으면 read_os 가 그림을 읽지 않아 Nothing 이 된다.
     let d = TempDir::new("empty");
-    let got = paste(&d.tmp(), &|| Ok(Clip::Nothing), 10, 1).expect("paste");
+    let got = run(&d.tmp(), Box::new(|| Ok(Clip::Nothing)), 10, 1).expect("paste");
     assert!(got.empty && got.added.is_empty() && got.errors.is_empty());
     let wire = serde_json::to_value(&got).expect("serialize");
     let want = serde_json::json!({"added": [], "errors": [], "empty": true, "nextIndex": 1});
@@ -207,7 +237,7 @@ fn t5_14_nothing_usable_is_empty() {
 #[test]
 fn t5_14_read_failure_is_e_clipboard_read() {
     let d = TempDir::new("fail");
-    let err = paste(&d.tmp(), &|| Err("open: occupied".into()), 10, 1).unwrap_err();
+    let err = run(&d.tmp(), Box::new(|| Err("open: occupied".into())), 10, 1).unwrap_err();
     assert_eq!(err, AppError::new(ErrorCode::ClipboardRead, &[]));
     assert_eq!(err.message(), "클립보드를 읽지 못했습니다. 다시 시도하세요");
     assert_eq!(
@@ -219,10 +249,13 @@ fn t5_14_read_failure_is_e_clipboard_read() {
 #[test]
 fn t5_14_direct_call_out_of_range_args_are_e_format_without_reading() {
     let d = TempDir::new("args");
-    let read = Cell::new(0);
-    let reader = || {
-        read.set(read.get() + 1);
-        Ok(Clip::Nothing)
+    let read = Arc::new(AtomicUsize::new(0));
+    let reader = || -> Reader {
+        let read = Arc::clone(&read);
+        Box::new(move || {
+            read.fetch_add(1, Ordering::Relaxed);
+            Ok(Clip::Nothing)
+        })
     };
     let remaining = AppError::new(
         ErrorCode::Format,
@@ -239,13 +272,123 @@ fn t5_14_direct_call_out_of_range_args_are_e_format_without_reading() {
         (10, i64::MAX, &index),
     ] {
         assert_eq!(
-            &paste(&d.tmp(), &reader, r, n).unwrap_err(),
+            &run(&d.tmp(), reader(), r, n).unwrap_err(),
             want,
             "remaining={r} next={n}"
         );
     }
-    assert_eq!(read.get(), 0);
-    assert!(paste(&d.tmp(), &reader, 0, 1).is_ok_and(|p| p.empty));
+    assert_eq!(read.load(Ordering::Relaxed), 0);
+    assert!(run(&d.tmp(), reader(), 0, 1).is_ok_and(|p| p.empty));
+}
+
+#[test]
+fn t5_14_thousands_of_failing_files_stop_at_row_cap_with_one_e_too_many() {
+    let d = TempDir::new("flood");
+    let paths = (0..5000)
+        .map(|i| d.0.join("missing").join(format!("{i}.png")))
+        .collect();
+    let got = run(&d.tmp(), files(paths), 10, 1).expect("paste");
+    let rows = popeditor_core::limits::get().attachments_max * ROWS_PER_SLOT;
+    let codes = codes(&got);
+    assert_eq!(codes.len(), rows, "errors stay within the row cap");
+    assert_eq!(codes.iter().filter(|c| *c == "E_TOO_MANY").count(), 1);
+    assert_eq!(codes.last().map(String::as_str), Some("E_TOO_MANY"));
+    assert!(codes[..rows - 1].iter().all(|c| c == "E_FILE_BROKEN"));
+}
+
+#[test]
+fn t5_14_wrong_type_is_rejected_before_open() {
+    let d = TempDir::new("noopen");
+    let opened = Cell::new(0);
+    let open = |_: &Path, _: &str| {
+        opened.set(opened.get() + 1);
+        Ok(png(1, 1))
+    };
+    let tmp = d.tmp();
+    for name in ["/x/b.exe", "/x/noext", "/x/a.png.txt"] {
+        let err = from_file(&tmp, Path::new(name), &open).unwrap_err();
+        let file = name.trim_start_matches("/x/");
+        assert_eq!(
+            (&err, err.cause()),
+            (&type_error(file), Some("type checked before open"))
+        );
+    }
+    assert_eq!(opened.get(), 0);
+    assert!(from_file(&tmp, Path::new("/x/A.PNG"), &open).is_ok());
+    assert_eq!(opened.get(), 1);
+}
+
+#[test]
+fn t5_14_unc_and_device_paths_are_e_file_type() {
+    let d = TempDir::new("unc");
+    let paths: Vec<PathBuf> = [
+        r"\\host\share\a.png",
+        r"\\?\C:\a.png",
+        r"\\.\pipe\a.png",
+        "//host/share/a.png",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect();
+    let n = paths.len();
+    let got = run(&d.tmp(), files(paths), 10, 1).expect("paste");
+    assert_eq!(codes(&got), vec!["E_FILE_TYPE"; n]);
+    let causes: Vec<_> = got.errors.iter().map(|e| e.cause()).collect();
+    assert_eq!(causes, vec![Some("unc or device path"); n]);
+}
+
+#[test]
+fn t5_14_read_timeout_is_e_clipboard_read_and_late_result_is_dropped() {
+    let d = TempDir::new("timeout");
+    let busy = gate();
+    let (read, release) = stuck();
+    let timeout = Duration::from_millis(100);
+    let err = paste_with(&d.tmp(), read, 10, 1, busy, timeout).unwrap_err();
+    assert_eq!(err, AppError::new(ErrorCode::ClipboardRead, &[]));
+    assert_eq!(err.cause(), Some("timeout 100ms"));
+
+    let held = run_on(&d.tmp(), busy).unwrap_err();
+    let cause = held.cause();
+    assert_eq!(
+        cause,
+        Some("busy: paste in progress"),
+        "stuck reader still holds the slot"
+    );
+
+    release.send(()).expect("release reader");
+    wait_free(busy);
+    assert!(run_on(&d.tmp(), busy).is_ok_and(|p| p.empty));
+}
+
+#[test]
+fn t5_14_second_concurrent_paste_is_rejected() {
+    let d = TempDir::new("concurrent");
+    let busy = gate();
+    let (read, release) = stuck();
+    let first = thread::scope(|s| {
+        let tmp = d.tmp();
+        let first = s.spawn(move || paste_with(&tmp, read, 10, 1, busy, Duration::from_secs(5)));
+        while !busy.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(1));
+        }
+        let second = run_on(&d.tmp(), busy);
+        assert_eq!(second.unwrap_err().cause(), Some("busy: paste in progress"));
+        release.send(()).expect("release reader");
+        first.join().expect("first paste thread")
+    });
+    assert!(first.is_ok_and(|p| p.empty));
+}
+
+/// 즉시 Nothing 을 돌려주는 붙여넣기(자리 다툼 확인용).
+fn run_on(tmp: &TmpAssets, busy: &'static AtomicBool) -> Result<Pasted, AppError> {
+    paste_with(
+        tmp,
+        Box::new(|| Ok(Clip::Nothing)),
+        10,
+        1,
+        busy,
+        Duration::from_secs(5),
+    )
 }
 
 /// 실제 OS 클립보드(수동): 파일 탐색기에서 파일을 복사하거나 스크린샷을 찍은 뒤 실행해 읽은 종류를 본다.

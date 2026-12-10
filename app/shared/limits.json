@@ -58,5 +58,6 @@
   "cliLogoutDeadlineSecs": 30,
   "cliLoginOutputMaxBytes": 65536,
   "cliLoginCodeMaxChars": 2048,
-  "cliLoginCodeMaxWrites": 5
+  "cliLoginCodeMaxWrites": 5,
+  "clipboardReadTimeoutSecs": 5
 }

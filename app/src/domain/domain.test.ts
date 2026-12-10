@@ -65,6 +65,7 @@ const RUST_LIMIT_KEYS = [
   "cliLoginOutputMaxBytes",
   "cliLoginCodeMaxChars",
   "cliLoginCodeMaxWrites",
+  "clipboardReadTimeoutSecs",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

@@ -185,8 +185,7 @@ pub(crate) async fn assets_paste(
     next_index: i64,
 ) -> Result<clipboard::Pasted, AppError> {
     let ctx = format!("remaining={remaining} next_index={next_index}");
-    let paste =
-        move |t: &TmpAssets| clipboard::paste(t, &clipboard::read_os, remaining, next_index);
+    let paste = move |t: &TmpAssets| clipboard::paste(t, clipboard::read_os, remaining, next_index);
     blocking(app, "paste", ctx, paste, clipboard::Pasted::summary).await
 }
 
