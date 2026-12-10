@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 홈</title>
+<!--
+  버리는 GUI 목업. 홈 화면 위에 연 큰 설정 창의 '스킬' 절(기본 스킬 4개·내 스킬 1개, 모두 가짜 데이터).
+  설정 창 틀(setwin:start~setwin:end 네 곳)은 settings-ai.html·settings-general.html 과 글자까지 같다. 테마는 localStorage 'pe_theme'(주소 ?theme=light 로도 줌).
+  찾기·쓰는 방식·켜기 스위치는 화면 안에서만 바뀐다. '추가'·행 끝 메뉴 항목과 '새로 만들기'는 모양만(누르면 메뉴만 닫힘).
+  스크린샷용: 주소 뒤 ?click=addBtn 이나 ?click=more_brand-guide#g_mine 처럼 누를 단추 id 와 스크롤할 묶음을 준다.
+-->
+<style>
+  /* shell:start */
+  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·위 가로 메뉴·상태줄). 값은 docs/design/ui.md */
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; accent-color:var(--acc); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  a { color:var(--acc-text); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.pri:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--acc-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:40px; padding:3px; cursor:pointer; }
+  input:is([type=checkbox], [type=radio]) { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; }
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "notice" auto "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  #winFrame > main { grid-area:main; min-width:0; min-height:0; overflow:auto; }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  #winTitle { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  .titlebar .cap:hover { background:var(--raise); }
+  .titlebar .cap.x:hover { background:#c42b1c; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #navSettings { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusLeft { flex:1; min-width:0; display:flex; gap:16px; overflow:hidden; }
+  #connBadge { display:flex; align-items:center; gap:16px; height:28px; color:inherit; text-decoration:none; }
+  #connBadge:hover { color:var(--text); }
+  #connBadge:focus-visible { outline-offset:-2px; }
+  /* shell:end */
+
+  main { padding:24px; word-break:keep-all; }
+  .head { display:flex; align-items:center; justify-content:space-between; }
+  main section { margin-top:24px; }
+  #flow { display:flex; gap:4px; margin:8px 0 0; padding:0 0 24px; border-bottom:1px solid var(--line); list-style:none; }
+  #flow li { flex:1; display:flex; align-items:center; gap:4px; }
+  #flow li:first-child { margin-left:-8px; }
+  #flow li > svg { color:var(--field); }
+  #flow a { flex:1; display:grid; grid-template-columns:16px 1fr; align-content:start; align-items:center; gap:4px 8px; height:100%; padding:8px; border-radius:4px; color:var(--text); text-decoration:none; }
+  #flow b { font-weight:600; }
+  #flow p { grid-column:2; color:var(--dim); }
+  #recent { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:8px; }
+  #recent a { overflow:hidden; border:1px solid var(--line); border-radius:4px; color:var(--text); text-decoration:none; }
+  #recent .thumb { display:flex; align-items:center; justify-content:center; height:216px; background:var(--bg); }
+  #recent .art { position:relative; }
+  #recent i { position:absolute; }
+  #recent .info { display:grid; gap:4px; padding:12px; }
+  #recent b { font-weight:600; }
+
+  /* setwin:start */
+  /* 설정 창 틀(세 파일 같은 블록): 라이트 색(제안 값), 가림막, 창, 왼쪽 절 목록. 도구줄을 쓸 수 있게 모달이 아닌 창 + 가림막으로 연다 */
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; }
+  #veil { position:fixed; inset:0; z-index:2; background:rgba(0,0,0,.5); }
+  #settings { position:fixed; inset:0; z-index:3; width:960px; height:680px; max-width:calc(100vw - 32px); max-height:calc(min(800px, 100vh) - 64px); margin:auto; padding:0;
+    overflow:hidden; word-break:keep-all; grid-template:"head head" 48px "nav main" minmax(0,1fr) / 184px minmax(0,1fr); }
+  #settings[open] { display:grid; }
+  .sw-head { grid-area:head; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 24px; border-bottom:1px solid var(--line); }
+  .sw-head h1 { font-size:16px; }
+  .btn.ico { width:32px; padding:0; }
+  .sw-nav { grid-area:nav; display:grid; align-content:start; gap:4px; padding:12px 8px; border-right:1px solid var(--line); }
+  .sw-nav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; }
+  .sw-nav a:hover { background:var(--raise); }
+  .sw-nav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .sw-main { grid-area:main; display:grid; grid-template-rows:auto minmax(0,1fr); min-width:0; }
+  .sw-title { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 24px; }
+  .sw-title h2 { font-size:20px; }
+  .sw-title > div { display:flex; gap:8px; }
+  .sw-scroll { overflow:auto; padding:0 24px 24px; }
+  /* setwin:end */
+
+  .sw-scroll { display:grid; align-content:start; gap:24px; }
+  .find { display:grid; gap:4px; max-width:360px; }
+  .grp { display:grid; gap:8px; }
+  .grp h3 { margin:0; font-size:14px; line-height:20px; font-weight:600; }
+  .box { margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:4px; }
+  .box > li { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:16px; padding:12px 16px; }
+  .box > li + li { border-top:1px solid var(--line); }
+  .nm { display:flex; align-items:center; gap:8px; min-width:0; }
+  .nm b { font-weight:600; }
+  .desc { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .info small { display:block; }
+  .tag { flex:none; padding:0 8px; border:1px solid var(--field); border-radius:4px; font-size:12px; line-height:18px; color:var(--dim); white-space:nowrap; }
+  .tag.gray { border-color:transparent; background:var(--raise); }
+  .seg { display:flex; flex:none; }
+  .seg button { height:32px; padding:0 12px; border:1px solid var(--field); background:var(--bg); white-space:nowrap; cursor:pointer; }
+  .seg button + button { margin-left:-1px; }
+  .seg button:first-child { border-radius:4px 0 0 4px; }
+  .seg button:last-child { border-radius:0 4px 4px 0; }
+  .seg button[aria-pressed=true] { position:relative; border-color:var(--acc); background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .sw { position:relative; flex:none; width:44px; height:28px; padding:0; border:0; border-radius:14px; background:none; cursor:pointer; }
+  .sw::before { content:""; position:absolute; inset:4px; border:1px solid var(--field); border-radius:10px; background:var(--bg); }
+  .sw::after { content:""; position:absolute; top:8px; left:8px; width:12px; height:12px; border-radius:50%; background:var(--dim); }
+  .sw[aria-checked=true]::before { border-color:var(--acc); background:var(--acc); }
+  .sw[aria-checked=true]::after { left:24px; background:var(--on-acc); }
+  #menu { position:fixed; z-index:5; min-width:160px; margin:0; padding:4px; list-style:none; border:1px solid var(--line); border-radius:4px; background:var(--panel); box-shadow:0 4px 16px rgba(0,0,0,.3); }
+  #menu button { display:block; width:100%; height:32px; padding:0 12px; border:0; border-radius:4px; background:none; text-align:left; cursor:pointer; }
+  #menu button:hover { background:var(--raise); }
+  #menu .danger { color:var(--bad); }
+  #none { color:var(--dim); }
+</style>
+<!-- setwin:start -->
+<script>
+  { // 테마는 화면이 그려지기 전에 정한다. 세 설정 파일이 localStorage 'pe_theme' 를 함께 쓴다(앱 설정 저장 흉내)
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') localStorage.setItem('pe_theme', q);
+    document.documentElement.dataset.theme = localStorage.getItem('pe_theme') || 'dark';
+  }
+</script>
+<!-- setwin:end -->
+</head>
+<body data-screen="home">
+<!-- shell:start -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·가로 메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+</svg>
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span id="winTitle">popEditor</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html" data-screen="home"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html" data-screen="projects"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html" data-screen="presets"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html" data-screen="generate"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="editor.html" data-screen="editor"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html" data-screen="export"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="index.html#settings" id="navSettings" data-screen="settings"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+  <script>
+    { // 현재 화면 강조와 제목은 <body data-screen> 값으로 정한다(없으면 홈). 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
+      const cur = document.querySelector(`#topNav a[data-screen="${document.body.dataset.screen}"]`) || document.querySelector('#topNav a');
+      cur.setAttribute('aria-current', 'page');
+      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.textContent;
+    }
+  </script>
+<!-- shell:end -->
+
+<svg hidden>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></symbol>
+</svg>
+<main>
+  <div class="head"><h1>홈</h1><a class="btn pri" href="generate.html">새 시안 만들기</a></div>
+  <section>
+    <h2>작업 흐름</h2>
+    <ol id="flow">
+      <li><a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><b>프리셋 고르기</b><p>화면 크기와 브랜드 규칙을 고릅니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><b>시안 생성</b><p>요청을 적고 AI가 만든 시안을 비교합니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="editor.html"><svg class="ic"><use href="#i-pen"/></svg><b>편집</b><p>AI 대화나 직접 편집으로 고칩니다.</p></a></li>
+      <li><svg class="ic"><use href="#i-next"/></svg><a href="export.html"><svg class="ic"><use href="#i-out"/></svg><b>출력</b><p>PNG, JPG, PDF, .ai 파일로 내보냅니다.</p></a></li>
+    </ol>
+  </section>
+  <section>
+    <div class="head"><h2>최근 프로젝트</h2><a href="projects.html">모든 프로젝트 보기</a></div>
+    <div id="recent"></div>
+  </section>
+</main>
+
+<!-- shell:start -->
+<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 화면별 문구, 오른쪽 AI 상태·버전) + 껍데기 스크립트 -->
+  <footer id="statusBar">
+    <span id="statusLeft"></span>
+    <a id="connBadge" href="index.html#settings" title="AI 설정 열기"></a>
+    <span>v0.1.0</span>
+  </footer>
+</div>
+<script>
+  document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
+
+  // AI 배지: 'AI: <자동 선택 연결>' + 구독 4개 점(가짜 상태, 색은 CSS 변수 이름). 상태를 바꾸는 화면은 paintBadge(자동, [[글자, 색], …]) 로 다시 그린다
+  function paintBadge(auto = 'Claude', subs = [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 로그인 필요', 'field'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]) {
+    document.getElementById('connBadge').innerHTML = `<span>AI: ${auto}</span>` + subs.map(([t, c]) => `<span><i class="dot" style="background:var(--${c})"></i>${t}</span>`).join('');
+  }
+  paintBadge();
+</script>
+<!-- shell:end -->
+
+<!-- setwin:start -->
+<div id="veil" hidden></div>
+<dialog id="settings" aria-labelledby="setTitle">
+  <svg hidden>
+    <symbol id="i-chip" viewBox="0 0 16 16"><path d="M3.75 3.75h8.5v8.5h-8.5zM6.25 6.25h3.5v3.5h-3.5zM6 1.75v2M10 1.75v2M6 12.25v2M10 12.25v2M1.75 6h2M1.75 10h2M12.25 6h2M12.25 10h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5v9A1.5 1.5 0 0 0 6.5 12h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5v9a1.5 1.5 0 0 1 1.5-1.5h4z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h6.75M12.25 4.5H14M2 11.5h1.75M7.25 11.5H14"/><circle cx="10.5" cy="4.5" r="1.75"/><circle cx="5.5" cy="11.5" r="1.75"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.01"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  </svg>
+  <div class="sw-head"><h1 id="setTitle">설정</h1><button class="btn ico" type="button" id="close" aria-label="닫기" title="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <nav class="sw-nav" aria-label="설정 절">
+    <a href="settings-ai.html" data-sec="ai"><svg class="ic"><use href="#i-chip"/></svg>AI</a>
+    <a href="settings-skills.html" data-sec="skills"><svg class="ic"><use href="#i-book"/></svg>스킬</a>
+    <a href="settings-general.html#general" data-sec="general"><svg class="ic"><use href="#i-sliders"/></svg>일반</a>
+    <a href="settings-general.html#about" data-sec="about"><svg class="ic"><use href="#i-info"/></svg>정보</a>
+  </nav>
+<!-- setwin:end -->
+  <div class="sw-main">
+    <div class="sw-title"><h2>스킬</h2>
+      <div><button class="btn pri" type="button" id="addBtn" aria-haspopup="menu" aria-expanded="false">추가<svg class="ic"><use href="#i-down"/></svg></button><button class="btn" type="button" id="newBtn">새로 만들기</button></div></div>
+    <div class="sw-scroll">
+      <p>스킬은 AI에게 주는 작업 설명서입니다. 켜 둔 스킬은 입력칸에서 / 또는 $로 부르거나, '스스로 쓰기'면 AI가 늘 참고합니다.</p>
+      <div class="find"><label for="q">찾기</label><input type="search" id="q" placeholder="제목, 이름, 설명으로 찾기" autocomplete="off"></div>
+      <section class="grp" id="g_base"><h3>기본</h3><ul class="box" id="baseList"></ul></section>
+      <section class="grp" id="g_mine"><h3>내 스킬</h3><ul class="box" id="mineList"></ul></section>
+      <p id="none" hidden>찾는 스킬이 없습니다.</p>
+    </div>
+  </div>
+  <ul id="menu" role="menu" hidden></ul>
+</dialog>
+
+<script>
+  // setwin:start
+  const $ = id => document.getElementById(id), dlg = $('settings');
+  function showSec(sec) { // 왼쪽 절 목록의 현재 절 강조
+    dlg.querySelectorAll('.sw-nav a').forEach(a => a.dataset.sec === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+  function openSettings() { $('veil').hidden = false; if (!dlg.open) dlg.show(); }
+  dlg.onclose = () => { $('veil').hidden = true; };
+  $('veil').onclick = $('close').onclick = () => dlg.close();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) dlg.close(); });
+  $('connBadge').onclick = $('navSettings').onclick = e => { e.preventDefault(); openSettings(); };
+  // setwin:end
+
+  // 최근 프로젝트: index.html 과 같은 가짜 데이터
+  $('recent').innerHTML = [
+    { name:'가을 정기세일 본관 1F', preset:'본관 1F 세로 DID', at:'2026-12-04 09:42', w:1080, h:1920, bg:'#7a1020', acc:'#f5c542' },
+    { name:'겨울 신상품 에스컬레이터', preset:'에스컬레이터 가로', at:'2026-12-03 17:15', w:1920, h:1080, bg:'#1d3557', acc:'#e9f1f7' },
+    { name:'아트리움 크리스마스', preset:'아트리움 비디오월 2×2', at:'2026-12-02 11:08', w:3840, h:2160, bg:'#14532d', acc:'#ef4444' },
+  ].map(p => {
+    const k = 184 / Math.max(p.w, p.h);
+    return `<a href="editor.html"><div class="thumb"><div class="art" style="width:${p.w * k}px;height:${p.h * k}px;background:${p.bg}">` +
+      `<i style="left:12%;top:12%;width:60%;height:9%;background:#fff"></i><i style="right:10%;top:38%;height:34%;aspect-ratio:1;border-radius:50%;background:${p.acc}"></i>` +
+      `<i style="left:12%;bottom:10%;width:76%;height:7%;background:${p.acc}"></i></div></div>` +
+      `<div class="info"><b>${p.name}</b><small>${p.preset}</small><small>${p.at} 수정</small></div></a>`;
+  }).join('');
+
+  // 가짜 스킬. auto = 스스로 쓰기(아니면 부를 때만), script = 가져온 묶음에 스크립트가 들어 있었음
+  const SKILLS = [
+    { id:'event-poster', desc:'행사 포스터 문구·배치 원칙', base:true, auto:true, on:true },
+    { id:'sale-banner', desc:'할인 배너 가격·기간 표기', base:true, auto:false, on:true },
+    { id:'public-notice', desc:'공공 안내문 존댓말·필수 항목', base:true, auto:false, on:true },
+    { id:'copy-polish', desc:'문구를 짧고 분명하게', base:true, auto:true, on:false },
+    { id:'brand-guide', desc:'우리 기관 색·로고 규칙', base:false, auto:true, on:true, script:true },
+  ];
+  const ADD = [['폴더에서'], ['zip 파일에서'], ['GitHub 링크로'], ['글 붙여넣기']];
+  const menu = $('menu');
+  let opener = null;
+
+  const row = s => `<li data-id="${s.id}"><div class="info"><div class="nm"><b>${s.id}</b>` +
+    (s.base ? '<span class="tag">기본</span>' : '') + (s.script ? '<span class="tag gray">스크립트는 쓰지 않습니다</span>' : '') + '</div>' +
+    `<div class="desc">${s.desc}</div><small>쓰는 곳: 시안 생성 · 대화 수정</small></div>` +
+    `<div class="seg" role="group" aria-label="${s.id} 쓰는 방식"><button type="button" id="auto_${s.id}" data-act="auto" aria-pressed="${s.auto}">스스로 쓰기</button>` +
+    `<button type="button" id="call_${s.id}" data-act="call" aria-pressed="${!s.auto}">부를 때만</button></div>` +
+    `<button class="sw" type="button" role="switch" id="on_${s.id}" data-act="on" aria-checked="${s.on}" aria-label="${s.id} 켜기"></button>` +
+    `<button class="btn ico" type="button" id="more_${s.id}" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${s.id} 더 보기" title="더 보기">` +
+    '<svg class="ic"><use href="#i-dots"/></svg></button></li>';
+
+  function render() {
+    const focus = document.activeElement.id, q = $('q').value.trim().toLowerCase();
+    const hit = SKILLS.filter(s => (s.id + ' ' + s.desc).toLowerCase().includes(q));
+    for (const [list, base] of [['baseList', true], ['mineList', false]]) {
+      const rows = hit.filter(s => s.base === base);
+      $(list).innerHTML = rows.map(row).join('');
+      $(list).parentElement.hidden = !rows.length;
+    }
+    $('none').hidden = hit.length > 0;
+    if (focus !== 'q') $(focus)?.focus();
+  }
+
+  function closeMenu() {
+    if (!opener) return;
+    opener.setAttribute('aria-expanded', 'false');
+    menu.hidden = true;
+    opener = null;
+  }
+  function openMenu(btn, items) { // 누른 단추 아래 오른쪽 끝에 맞추고, 아래 자리가 모자라면 위로 연다
+    opener = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    menu.innerHTML = items.map(([t, cls = '']) => `<li role="none"><button type="button" role="menuitem" class="${cls}">${t}</button></li>`).join('');
+    menu.hidden = false;
+    const r = btn.getBoundingClientRect(), h = menu.offsetHeight;
+    menu.style.top = (r.bottom + 4 + h > innerHeight ? r.top - 4 - h : r.bottom + 4) + 'px';
+    menu.style.left = r.right - menu.offsetWidth + 'px';
+  }
+  dlg.onclick = e => {
+    const b = e.target.closest('button'), was = opener;
+    closeMenu();
+    if (!b || b === was || b.closest('#menu')) return;
+    if (b.id === 'addBtn') return openMenu(b, ADD);
+    const s = SKILLS.find(x => x.id === b.closest('[data-id]')?.dataset.id);
+    if (!s) return;
+    if (b.dataset.act === 'more') return openMenu(b, [['내용 보기'], ['직접 고치기'], ['사본 만들기'], ['내보내기'], s.base ? ['숨기기'] : ['삭제', 'danger']]);
+    if (b.dataset.act === 'on') s.on = !s.on; else s.auto = b.dataset.act === 'auto';
+    render();
+  };
+  document.addEventListener('keydown', e => { // 메뉴가 열려 있으면 Esc 는 메뉴만 닫는다(창 닫기보다 먼저 받음)
+    if (e.key !== 'Escape' || !opener) return;
+    const was = opener;
+    closeMenu();
+    was.focus();
+    e.stopImmediatePropagation();
+  }, true);
+  $('q').oninput = render;
+
+  render();
+  showSec('skills');
+  openSettings();
+  document.activeElement.blur();
+  if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
+  new URLSearchParams(location.search).getAll('click').forEach(id => $(id)?.click());
+</script>
+</body>
+</html>

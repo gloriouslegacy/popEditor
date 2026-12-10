@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>popEditor - 홈</title>
 <!--
-  버리는 GUI 목업. 홈 화면 위에 연 설정 창의 'AI 연결' 절(구독 연결·API 키·OpenRouter 무료). 모두 가짜 데이터.
+  버리는 GUI 목업. 홈 화면 위에 연 큰 설정 창의 'AI' 절(구독 연결·API 키·OpenRouter 무료). 모두 가짜 데이터.
+  설정 창 틀(setwin:start~setwin:end 네 곳)은 settings-skills.html·settings-general.html 과 글자까지 같다. 테마는 localStorage 'pe_theme'(주소 ?theme=light 로도 줌).
   상태는 이 파일 안에만 두고 localStorage 'pe_ai' 는 읽거나 쓰지 않는다. 상태가 바뀌면 이 화면 스크립트가 껍데기 paintBadge 로 상태줄 AI 배지를 다시 그린다.
   목업 조작: 창 위 도구줄(창 바깥 여백이 있을 때만), 또는 주소 뒤 ?claude=error&openai=has&click=add_openai#secKey 처럼 상태·누를 단추·스크롤할 절을 준다(스크린샷용).
   버튼은 해당 상태로 바뀌는 흉내만 한다. '브라우저에 코드가 나왔나요?'·'사용량 관리'는 모양만(동작 없음).
@@ -85,14 +86,32 @@
   #recent .info { display:grid; gap:4px; padding:12px; }
   #recent b { font-weight:600; }
 
-  /* 설정 창: 도구줄을 쓸 수 있게 모달이 아닌 창 + 가림막으로 연다 */
+  /* setwin:start */
+  /* 설정 창 틀(세 파일 같은 블록): 라이트 색(제안 값), 가림막, 창, 왼쪽 절 목록. 도구줄을 쓸 수 있게 모달이 아닌 창 + 가림막으로 연다 */
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; }
   #veil { position:fixed; inset:0; z-index:2; background:rgba(0,0,0,.5); }
-  #settings { position:fixed; inset:0; z-index:3; width:960px; max-width:calc(100vw - 32px); max-height:calc(min(800px, 100vh) - 96px); margin:auto; padding:0; overflow:auto; word-break:keep-all; }
-  #settings > div { display:grid; gap:16px; padding:24px 24px 0; }
+  #settings { position:fixed; inset:0; z-index:3; width:960px; height:680px; max-width:calc(100vw - 32px); max-height:calc(min(800px, 100vh) - 64px); margin:auto; padding:0;
+    overflow:hidden; word-break:keep-all; grid-template:"head head" 48px "nav main" minmax(0,1fr) / 184px minmax(0,1fr); }
+  #settings[open] { display:grid; }
+  .sw-head { grid-area:head; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 24px; border-bottom:1px solid var(--line); }
+  .sw-head h1 { font-size:16px; }
+  .btn.ico { width:32px; padding:0; }
+  .sw-nav { grid-area:nav; display:grid; align-content:start; gap:4px; padding:12px 8px; border-right:1px solid var(--line); }
+  .sw-nav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; }
+  .sw-nav a:hover { background:var(--raise); }
+  .sw-nav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .sw-main { grid-area:main; display:grid; grid-template-rows:auto minmax(0,1fr); min-width:0; }
+  .sw-title { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 24px; }
+  .sw-title h2 { font-size:20px; }
+  .sw-title > div { display:flex; gap:8px; }
+  .sw-scroll { overflow:auto; padding:0 24px 24px; }
+  /* setwin:end */
+  .sw-scroll { display:grid; align-content:start; gap:16px; }
   #settings section { display:grid; gap:8px; margin-top:8px; }
   #settings h3 { margin:0; font-size:14px; line-height:20px; font-weight:600; }
   .box { margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:4px; }
-  .box > li { display:grid; grid-template-columns:auto 136px minmax(0,1fr) auto; align-items:center; gap:8px 16px; min-height:56px; padding:12px 16px; }
+  .box > li { display:grid; grid-template-columns:auto 136px minmax(144px,1fr) auto; align-items:center; gap:8px 16px; min-height:56px; padding:12px 16px; }
   .box > li + li { border-top:1px solid var(--line); }
   #keyList > li, #orList > li { grid-template-columns:136px minmax(0,1fr) auto; }
   .box b { display:block; font-weight:600; }
@@ -116,7 +135,6 @@
   .t-g { --c:var(--field); color:var(--dim); }
   .t-b { --c:var(--acc-text); } .t-ok { --c:var(--ok); } .t-warn { --c:var(--warn); } .t-bad { --c:var(--bad); }
   :is(.t-b, .t-ok, .t-warn, .t-bad) { color:var(--c); }
-  .foot { position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:8px; margin:8px -24px 0; padding:16px 24px; border-top:1px solid var(--line); background:var(--panel); }
 
   /* 목업 조작 도구줄: 앱 창 위 여백(80px 이상)이 있을 때만 보인다 */
   #demoBar { display:none; position:fixed; top:8px; left:50%; z-index:4; transform:translateX(-50%); width:min(1280px, 100vw); flex-wrap:wrap; align-items:center; gap:8px 16px; padding:0 8px; }
@@ -125,6 +143,15 @@
   #demoBar select { width:auto; height:28px; font-size:12px; }
   @media (min-height:960px) { #demoBar { display:flex; } }
 </style>
+<!-- setwin:start -->
+<script>
+  { // 테마는 화면이 그려지기 전에 정한다. 세 설정 파일이 localStorage 'pe_theme' 를 함께 쓴다(앱 설정 저장 흉내)
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') localStorage.setItem('pe_theme', q);
+    document.documentElement.dataset.theme = localStorage.getItem('pe_theme') || 'dark';
+  }
+</script>
+<!-- setwin:end -->
 </head>
 <body data-screen="home">
 <!-- shell:start -->
@@ -206,11 +233,28 @@
 </script>
 <!-- shell:end -->
 
+<!-- setwin:start -->
 <div id="veil" hidden></div>
-<dialog id="settings" aria-labelledby="setTitle"><div>
-  <h1 id="setTitle">설정</h1>
+<dialog id="settings" aria-labelledby="setTitle">
+  <svg hidden>
+    <symbol id="i-chip" viewBox="0 0 16 16"><path d="M3.75 3.75h8.5v8.5h-8.5zM6.25 6.25h3.5v3.5h-3.5zM6 1.75v2M10 1.75v2M6 12.25v2M10 12.25v2M1.75 6h2M1.75 10h2M12.25 6h2M12.25 10h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5v9A1.5 1.5 0 0 0 6.5 12h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5v9a1.5 1.5 0 0 1 1.5-1.5h4z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h6.75M12.25 4.5H14M2 11.5h1.75M7.25 11.5H14"/><circle cx="10.5" cy="4.5" r="1.75"/><circle cx="5.5" cy="11.5" r="1.75"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.01"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  </svg>
+  <div class="sw-head"><h1 id="setTitle">설정</h1><button class="btn ico" type="button" id="close" aria-label="닫기" title="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <nav class="sw-nav" aria-label="설정 절">
+    <a href="settings-ai.html" data-sec="ai"><svg class="ic"><use href="#i-chip"/></svg>AI</a>
+    <a href="settings-skills.html" data-sec="skills"><svg class="ic"><use href="#i-book"/></svg>스킬</a>
+    <a href="settings-general.html#general" data-sec="general"><svg class="ic"><use href="#i-sliders"/></svg>일반</a>
+    <a href="settings-general.html#about" data-sec="about"><svg class="ic"><use href="#i-info"/></svg>정보</a>
+  </nav>
+<!-- setwin:end -->
+  <div class="sw-main">
+  <div class="sw-title"><h2>AI</h2><button class="btn" type="button" id="recheckAll">다시 확인</button></div>
+  <div class="sw-scroll">
   <div>
-    <h2>AI 연결</h2>
     <p>구독 계정으로 연결하거나 API 키를 등록합니다.</p>
     <p>무료 계정 사용 여부와 한도는 제공자마다 다릅니다.</p>
   </div>
@@ -227,14 +271,25 @@
     <div><h3>무료로 써 보기 (OpenRouter)</h3><small>무료 모델은 느리거나 하루 한도가 있습니다. 자동 선택에는 쓰지 않습니다.</small></div>
     <ul class="box" id="orList"></ul>
   </section>
-  <div class="foot"><button class="btn" type="button" id="recheckAll">다시 확인</button><button class="btn" type="button" id="close">닫기</button></div>
-</div></dialog>
+  </div>
+  </div>
+</dialog>
 
 <!-- 목업 조작 도구줄(실제 앱에는 없음) -->
 <div id="demoBar"><small>목업 전용</small></div>
 
 <script>
-  const $ = id => document.getElementById(id);
+  // setwin:start
+  const $ = id => document.getElementById(id), dlg = $('settings');
+  function showSec(sec) { // 왼쪽 절 목록의 현재 절 강조
+    dlg.querySelectorAll('.sw-nav a').forEach(a => a.dataset.sec === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+  function openSettings() { $('veil').hidden = false; if (!dlg.open) dlg.show(); }
+  dlg.onclose = () => { $('veil').hidden = true; };
+  $('veil').onclick = $('close').onclick = () => dlg.close();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) dlg.close(); });
+  $('connBadge').onclick = $('navSettings').onclick = e => { e.preventDefault(); openSettings(); };
+  // setwin:end
 
   // 최근 프로젝트: index.html 과 같은 가짜 데이터
   $('recent').innerHTML = [
@@ -272,7 +327,7 @@
   const S = { claude:'plan', chatgpt:'login', codex:'signing', agy:'missing', anthropic:'has', openai:'none', google:'lock', or:'off', os:'win' };
   const last = { anthropic:'a1b2', openai:'7f3a', google:'9c4e' }, guide = { agy:true }, picked = {};
   let order = ['claude', 'chatgpt', 'codex', 'agy'], adding = '', delAsk = '';
-  const dlg = $('settings'), demo = $('demoBar');
+  const demo = $('demoBar');
 
   const opts = (a, cur) => a.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
   const sel = (id, label, html, cls = '', off = false) => `<label for="${id}">${label}</label><select id="${id}" class="${cls}" ${off ? 'disabled' : ''}>${html}</select>`;
@@ -374,11 +429,6 @@
     S[id] = 'has'; adding = ''; render();
   };
 
-  function openSettings() { $('veil').hidden = false; if (!dlg.open) dlg.show(); }
-  dlg.onclose = () => { $('veil').hidden = true; };
-  $('veil').onclick = $('close').onclick = () => dlg.close();
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) dlg.close(); });
-  $('connBadge').onclick = $('navSettings').onclick = e => { e.preventDefault(); openSettings(); };
   $('recheckAll').onclick = () => recheck(order);
 
   // 도구줄: 상태마다 select 하나
@@ -392,6 +442,7 @@
   const params = new URLSearchParams(location.search);
   params.forEach((v, k) => { if (k in S) S[k] = v; });
   render();
+  showSec('ai');
   openSettings();
   document.activeElement.blur(); // 처음 열 때는 마우스로 연 것처럼 포커스 테두리를 보이지 않는다
   params.getAll('click').forEach(id => $(id)?.click());

@@ -251,9 +251,9 @@
 - 로그인 명령: `claude auth login` · `codex login` · agy 는 단계 7 실측. CLI 가 TTY 없이 브라우저를 여는지는 [모름] — 단계 5.5 첫 발주에서 격리 HOME 으로 실측
 - 설치·업데이트 버튼(설치 스크립트 실행)은 넣지 않고 공식 설치 안내만(2026-12-10 사용자 확정). 앱 자체 업데이트는 F1 그대로
 - 응답은 스트리밍으로 받되 화면에는 지금처럼 경과 초만, 응답 상한 1MiB·프롬프트 256KiB 그대로
-화면: prototype/settings-ai.html(설정 AI 연결) · prototype/connect-flows.html(모델 칩 연결 고르기·ChatGPT 요금제 줄·첫 사용 안내·새 실패 묶음) — 사용자 승인 전
+화면: prototype/settings-ai.html(큰 설정 창 AI 절) · prototype/settings-general.html(일반·정보·테마) · prototype/connect-flows.html(편집기 연결·모델 고르기 칩·ChatGPT 요금제 줄·첫 사용 안내·새 실패 묶음) · prototype/generate.html(생성 폼 칩) · 상단 탭 줄은 모든 prototype 파일 #topNav (2026-12-10 사용자 승인). 스킬 절 prototype/settings-skills.html 은 단계 5.6
 완료 기준: 가짜 HTTP 서버·가짜 CLI 로 연결 7종의 상태·자동 선택·직접 선택 실행·실패 코드가 위 규칙대로 나오고, 키·토큰 원문이 설정 파일·로그·명령줄·화면 데이터에 없으며, CLI 로그인 버튼의 시간 제한·취소 뒤 남은 프로세스가 0개다
-상태: 초안(2026-12-10, 목업 승인·spec-reviewer·사용자 확인 전)
+상태: 초안(2026-12-10, 목업 승인 완료 — spec-reviewer·사용자 확인 전)
 산출물: 레포
 배치: 단계 5.5 ADR 뒤
 테스트: T12.1 자동 = 구독만, 키·OpenRouter 는 직접 고를 때만 / T12.2 HTTP 401·403·429·5xx·연결 실패 → E_KEY·E_LOGIN·E_LIMIT·E_AI_BUSY·E_NETWORK / T12.3 429 재시도 2회·Retry-After 20초 상한 / T12.4 CLI 로그인 버튼 10분 제한·취소 → 프로세스 0개 / T12.5 ChatGPT 로그인 흐름(state·nonce 검증, 거절, 발급 id 저장, 갱신 토큰 회전) / T12.6 OpenRouter 키 교환·무료 목록 거르기 / T12.7 키 모델 목록 조회 실패 → 고정 목록 / T12.8 키·토큰 원문 노출 없음 / T12.9 옛 설정 apiKey 이전·모르는 값 기본값 / T12.10 ChatGPT 첫 사용 안내 1회·요금제 줄·사용량 관리 주 버튼
