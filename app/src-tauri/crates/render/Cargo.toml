@@ -20,6 +20,12 @@ unicode-linebreak = "0.1.5"
 unicode-segmentation = "1.13.3"
 # TextLayout 직렬화(fonts_layout 명령·골든). MIT OR Apache-2.0
 serde = { version = "1", features = ["derive"] }
+# AI 첨부 사본 축소(image_fit) PNG 디코드·인코드. MIT OR Apache-2.0
+png = "0.18.1"
+# AI 첨부 사본 축소(image_fit) JPEG 디코드. MIT OR Apache-2.0 OR Zlib
+zune-jpeg = "0.5.15"
+# AI 첨부 사본 축소(image_fit) JPEG 인코드. (MIT OR Apache-2.0) AND IJG
+jpeg-encoder = { version = "0.7.1", default-features = false }
 
 [dev-dependencies]
 # 줄바꿈 골든 JSON 비교. MIT OR Apache-2.0
