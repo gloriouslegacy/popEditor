@@ -466,28 +466,25 @@ fn http_run_sends_image_part_for_key_connections() {
     }
 }
 
-/// spec F12 예외: 한도·픽셀 초과는 E_FILE_SIZE(원래 이름·10진 MB), 깨진 첨부는 E_FILE_BROKEN, 둘 다 요청 0회.
+/// spec F12 예외: 한도 초과는 E_FILE_SIZE(원래 이름·10진 MB), 픽셀 초과는 E_IMAGE_PIXELS(원래 이름·만 단위),
+/// 깨진 첨부는 E_FILE_BROKEN, 모두 요청 0회.
 #[test]
 fn http_run_rejects_oversized_and_broken_attachments_without_request() {
     let dir = TempDir::new("http-reject");
-    let l = popeditor_core::limits::get();
-    let (image_max, file_max) = (
-        l.anthropic_image_max_base64_bytes,
-        l.attachment_image_max_bytes,
-    );
+    let image_max = popeditor_core::limits::get().anthropic_image_max_base64_bytes;
     let mut big = heavy(&dir, "a1.png");
     big.name = "여름 포스터.png".to_owned();
-    let huge = dir.put("huge.jpg", &jpeg(8000, 6000));
+    let mut huge = dir.put("huge.jpg", &jpeg(8000, 6000));
+    huge.name = "큰 사진.jpg".to_owned();
     let bad = dir.put("bad.png", b"not a png");
-    let size = |file: &str, max: usize| {
-        let limit = mb(max).to_string();
-        AppError::new(ErrorCode::FileSize, &[("file", file), ("limit", &limit)])
-    };
-    let broken = AppError::new(ErrorCode::FileBroken, &[("file", "bad.png")]);
+    let limit = mb(image_max).to_string();
+    let size = [("file", "여름 포스터.png"), ("limit", &limit)];
+    let pixels = [("file", "큰 사진.jpg"), ("limit", "4000만")];
+    let broken = [("file", "bad.png")];
     let cases = [
-        (big, size("여름 포스터.png", image_max)),
-        (huge, size("huge.jpg", file_max)),
-        (bad, broken),
+        (big, AppError::new(ErrorCode::FileSize, &size)),
+        (huge, AppError::new(ErrorCode::ImagePixels, &pixels)),
+        (bad, AppError::new(ErrorCode::FileBroken, &broken)),
     ];
     for (attachment, want) in cases {
         let (got, requests) = send("anthropic", vec![attachment]);

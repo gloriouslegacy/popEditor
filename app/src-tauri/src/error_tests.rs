@@ -110,8 +110,19 @@ fn cause_is_not_serialized_or_displayed() {
 fn default_level_follows_code_table() {
     use ErrorCode::*;
     let rejected = [
-        FileType, FileSize, FileBroken, ReadOnly, Required, Range, TooMany, Format, DupName, Token,
-        Filename, Cancelled,
+        FileType,
+        FileSize,
+        FileBroken,
+        ImagePixels,
+        ReadOnly,
+        Required,
+        Range,
+        TooMany,
+        Format,
+        DupName,
+        Token,
+        Filename,
+        Cancelled,
     ];
     for code in ErrorCode::ALL {
         let want = if rejected.contains(code) {

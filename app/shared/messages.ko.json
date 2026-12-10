@@ -6,6 +6,7 @@
   "E_FILE_TYPE": "{file}: 지원하지 않는 형식입니다 ({allowed})",
   "E_FILE_SIZE": "{file}: {limit}MB 를 넘습니다",
   "E_FILE_BROKEN": "{file}: 파일을 읽을 수 없습니다",
+  "E_IMAGE_PIXELS": "{file}: 이미지가 너무 큽니다(최대 {limit} 픽셀)",
   "E_TOO_MANY": "{field}은(는) 최대 {n}개입니다",
   "E_SAVE": "저장하지 못했습니다: {path} — 디스크 공간·권한을 확인하세요",
   "E_READONLY": "기본 항목은 바꾸거나 지울 수 없습니다",

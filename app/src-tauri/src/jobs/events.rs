@@ -113,7 +113,8 @@ impl JobEvent {
     fn failure(f: Failure, providers: &Providers) -> Self {
         let (error, retry_other) = match f {
             Failure::Failed(_, Cause::Cancelled, _) => return Self::Cancelled,
-            Failure::Refused(error) => (error, None),
+            // 깨진 첨부는 연결을 바꿔도 같아 다른 제공자 재시도를 숨긴다(spec F12, 2026-12-10 사용자 확정).
+            Failure::Refused(error) | Failure::Failed(_, Cause::FileBroken, error) => (error, None),
             Failure::Failed(id, _, error) => {
                 (error, providers.retry_other(id).map(ProviderRef::of))
             }

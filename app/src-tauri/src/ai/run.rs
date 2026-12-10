@@ -91,6 +91,11 @@ pub(crate) enum Cause {
         file: String,
         limit_mb: usize,
     },
+    /// HTTP 첨부 이미지 픽셀 수가 상한(`max_pixels`)을 넘음.
+    ImagePixels {
+        file: String,
+        max_pixels: u64,
+    },
     /// HTTP 첨부 이미지를 읽거나 풀 수 없음.
     FileBroken {
         file: String,
@@ -109,6 +114,7 @@ impl Cause {
             Self::Network => ErrorCode::Network,
             Self::Busy => ErrorCode::AiBusy,
             Self::FileSize { .. } => ErrorCode::FileSize,
+            Self::ImagePixels { .. } => ErrorCode::ImagePixels,
             Self::FileBroken { .. } => ErrorCode::FileBroken,
             Self::Cli(RunErrorKind::Limit) => ErrorCode::Limit,
             Self::Cli(RunErrorKind::Login) => ErrorCode::Login,
@@ -150,6 +156,10 @@ impl RunError {
             Cause::FileSize { file, limit_mb } => {
                 AppError::new(code, &[("file", file), ("limit", &limit_mb.to_string())])
             }
+            Cause::ImagePixels { file, max_pixels } => AppError::new(
+                code,
+                &[("file", file), ("limit", &pixels_text(*max_pixels))],
+            ),
             Cause::FileBroken { file } => AppError::new(code, &[("file", file)]),
             Cause::Cli(RunErrorKind::Cli { detail }) => {
                 let detail = detail.as_deref().unwrap_or(UNKNOWN_DETAIL);
@@ -157,6 +167,15 @@ impl RunError {
             }
             _ => AppError::new(code, &[provider]),
         }
+    }
+}
+
+/// 픽셀 상한 문구 값: 만 단위로 나눠떨어지면 `4000만`, 아니면 숫자 그대로.
+fn pixels_text(n: u64) -> String {
+    if n.is_multiple_of(10_000) {
+        format!("{}만", n / 10_000)
+    } else {
+        n.to_string()
     }
 }
 

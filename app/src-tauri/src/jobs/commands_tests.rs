@@ -294,15 +294,19 @@ fn t6_1_network_and_busy_give_failed_event() {
     }
 }
 
-/// spec F12 예외(HTTP 첨부): 실행 원인 FileSize·FileBroken → jobs 원인 FileSize·FileBroken,
-/// 실패 이벤트 E_FILE_SIZE{file, limit}·E_FILE_BROKEN{file}(연결 이름 없음, 원래 파일 이름).
+/// spec F12 예외(HTTP 첨부): 실행 원인 FileSize·ImagePixels·FileBroken → 같은 이름의 jobs 원인,
+/// 실패 이벤트 E_FILE_SIZE{file, limit}·E_IMAGE_PIXELS{file, limit}·E_FILE_BROKEN{file}(연결 이름 없음,
+/// 원래 파일 이름). 깨진 첨부만 다른 제공자로 재시도를 숨긴다(retryOther null).
 #[test]
 fn http_attachment_errors_give_failed_event_with_file_name() {
     use crate::ai::run::{Cause as RunCause, RunError};
     use crate::jobs::Cause;
     let file = "여름 포스터.png".to_owned();
     let size = AppError::new(ErrorCode::FileSize, &[("file", &file), ("limit", "10")]);
+    let params = [("file", file.as_str()), ("limit", "4000만")];
+    let pixels = AppError::new(ErrorCode::ImagePixels, &params);
     let broken = AppError::new(ErrorCode::FileBroken, &[("file", &file)]);
+    let codex = json!({ "id": "codex", "name": "Codex" });
     let cases = [
         (
             RunCause::FileSize {
@@ -311,14 +315,25 @@ fn http_attachment_errors_give_failed_event_with_file_name() {
             },
             Cause::FileSize,
             size,
+            codex.clone(),
+        ),
+        (
+            RunCause::ImagePixels {
+                file: file.clone(),
+                max_pixels: 40_000_000,
+            },
+            Cause::ImagePixels,
+            pixels,
+            codex,
         ),
         (
             RunCause::FileBroken { file: file.clone() },
             Cause::FileBroken,
             broken,
+            Value::Null,
         ),
     ];
-    for (cause, jobs_cause, error) in cases {
+    for (cause, jobs_cause, error, retry_other) in cases {
         assert_eq!(Cause::from_run(&cause), Some(jobs_cause));
         let run = |_: &RunInput| {
             Err(RunError {
@@ -329,8 +344,7 @@ fn http_attachment_errors_give_failed_event_with_file_name() {
         };
         let (_, events) = go(&JobStore::new(), &run);
         assert_eq!(kinds(&events), ["started", "failed"], "{events:?}");
-        let want = json!({ "type": "failed", "error": error,
-            "retryOther": { "id": "codex", "name": "Codex" } });
+        let want = json!({ "type": "failed", "error": error, "retryOther": retry_other });
         assert_eq!(events[1], want);
     }
 }

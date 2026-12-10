@@ -123,7 +123,8 @@ fn images(input: &RunInput, shape: Shape, text: &[u8]) -> Result<Vec<Value>, Fai
     image::parts(shape, raster, text.len()).map_err(image_fail)
 }
 
-/// 이미지 실패 → 첨부 원인(spec F12: 크기·픽셀 초과 E_FILE_SIZE, 그 밖 E_FILE_BROKEN). 파일 이름은 why 에 넣지 않는다.
+/// 이미지 실패 → 첨부 원인(spec F12: 크기 초과 E_FILE_SIZE, 픽셀 초과 E_IMAGE_PIXELS, 그 밖 E_FILE_BROKEN).
+/// 파일 이름은 why 에 넣지 않는다.
 fn image_fail(e: ImageError) -> Fail {
     let (cause, why) = match e {
         ImageError::TooLarge {
@@ -133,17 +134,13 @@ fn image_fail(e: ImageError) -> Fail {
             let why = format!("image over limit limit_mb={limit_mb}");
             (Cause::FileSize { file, limit_mb }, why)
         }
-        // 픽셀 상한에 맞는 문구 키가 없어 첨부 크기 상한(MB)으로 알린다.
         ImageError::Fit {
             file_name: file,
-            source: source @ FitError::TooManyPixels { .. },
-        } => {
-            let limit_mb = popeditor_core::limits::get().attachment_image_max_bytes / image::MB;
-            (
-                Cause::FileSize { file, limit_mb },
-                format!("image fit {source}"),
-            )
-        }
+            source: source @ FitError::TooManyPixels { max_pixels, .. },
+        } => (
+            Cause::ImagePixels { file, max_pixels },
+            format!("image fit {source}"),
+        ),
         ImageError::Fit {
             file_name: file,
             source,
