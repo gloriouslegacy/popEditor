@@ -131,6 +131,34 @@ pub(super) fn pdfium_library_name() -> &'static str {
     "pdfium.dll"
 }
 
+/// `cmd /c start` 는 URL 안 `&` 를 명령 구분자로 해석하므로 쓰지 않는다. 반환값 32 이하가 실패(문서상 약속).
+pub(super) fn open_url(url: &str) -> std::io::Result<()> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (verb, file) = (wide("open"), wide(url));
+    // SAFETY: 두 버퍼는 NUL 로 끝나는 UTF-16 이고 호출이 끝날 때까지 살아 있다. 소유 창·인자·작업 폴더 없음(null).
+    let code = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    } as isize;
+    if code > 32 {
+        log::debug!(target: "platform", "browser opened");
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!(
+            "ShellExecuteW failed code={code}"
+        )))
+    }
+}
+
 #[cfg(test)]
 pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &str) -> PathBuf {
     let path = dir.join(format!("{name}.cmd"));

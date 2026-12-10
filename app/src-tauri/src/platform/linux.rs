@@ -63,16 +63,19 @@ pub(super) fn clean_appimage_env(cmd: &mut Command) {
 /// 자식은 그 안에서 띄운다.
 #[cfg(test)]
 mod tests {
-    use crate::platform::{other::kill_command, prepare_child};
-    use std::process::Command;
+    use crate::platform::other::{kill_command, open_command};
+    use crate::platform::{prepare_child, spawn_fake_cli, write_fake_cli};
+    use std::process::{Command, Stdio};
 
     const ROLE: &str = "POPEDITOR_TEST_APPIMAGE_ROLE";
+    const FAKE_OPENER: &str = "POPEDITOR_TEST_FAKE_OPENER";
+    const LINK: &str = "https://claude.ai/oauth?a=1&b=$(id);c=`x`|d";
 
-    /// `vars` 만 있는 환경의 앱이 띄운 자식이 본 환경(`이름=값`, 정렬).
-    fn child_env(vars: &[(&str, &str)]) -> Vec<String> {
+    /// `vars` 만 있는 환경의 앱이 `role` 테스트 안에서 띄운 자식의 출력(`child:` 줄, 정렬).
+    fn child_env(role: &str, vars: &[(&str, &str)]) -> Vec<String> {
         let out = Command::new(std::env::current_exe().expect("test exe"))
             .args(["--ignored", "--nocapture", "--exact"])
-            .arg("platform::linux::tests::appimage_role")
+            .arg(format!("platform::linux::tests::{role}"))
             .env_clear()
             .env(ROLE, "1")
             .envs(vars.iter().copied())
@@ -115,22 +118,25 @@ mod tests {
     /// T1.7: 자식 환경에 AppImage 경로가 없고, 나머지 값과 호출자가 정한 변수는 그대로다.
     #[test]
     fn child_env_has_no_appimage_path() {
-        let seen = child_env(&[
-            ("APPDIR", "/tmp/.mount_popX"),
-            ("APPIMAGE", "/home/u/popEditor.AppImage"),
-            ("ARGV0", "./popEditor.AppImage"),
-            ("OWD", "/home/u"),
-            ("GTK_THEME", "Adwaita:light"),
-            ("PYTHONDONTWRITEBYTECODE", "1"),
-            ("PATH", "/tmp/.mount_popX/usr/bin:/usr/bin::/bin"),
-            ("LD_LIBRARY_PATH", "/tmp/.mount_popX/usr/lib/:"),
-            ("PYTHONHOME", "/tmp/.mount_popX/usr/"),
-            ("GTK_PATH", "/tmp/.mount_popX//usr/lib/gtk-3.0:/usr/lib/gtk"),
-            ("KEY_SET", "/tmp/.mount_popX/a"),
-            ("KEY_REMOVED", "/tmp/.mount_popX/a:/b"),
-            ("SIBLING", "/tmp/.mount_popX2/a::/b"),
-            ("HOME", "/home/u"),
-        ]);
+        let seen = child_env(
+            "appimage_role",
+            &[
+                ("APPDIR", "/tmp/.mount_popX"),
+                ("APPIMAGE", "/home/u/popEditor.AppImage"),
+                ("ARGV0", "./popEditor.AppImage"),
+                ("OWD", "/home/u"),
+                ("GTK_THEME", "Adwaita:light"),
+                ("PYTHONDONTWRITEBYTECODE", "1"),
+                ("PATH", "/tmp/.mount_popX/usr/bin:/usr/bin::/bin"),
+                ("LD_LIBRARY_PATH", "/tmp/.mount_popX/usr/lib/:"),
+                ("PYTHONHOME", "/tmp/.mount_popX/usr/"),
+                ("GTK_PATH", "/tmp/.mount_popX//usr/lib/gtk-3.0:/usr/lib/gtk"),
+                ("KEY_SET", "/tmp/.mount_popX/a"),
+                ("KEY_REMOVED", "/tmp/.mount_popX/a:/b"),
+                ("SIBLING", "/tmp/.mount_popX2/a::/b"),
+                ("HOME", "/home/u"),
+            ],
+        );
         assert_eq!(
             seen,
             [
@@ -147,12 +153,59 @@ mod tests {
     fn child_env_is_kept_without_usable_appdir() {
         let kept = ["GTK_THEME=x", "KEY_SET=mine", "PATH=rel/bin::/bin"];
         let vars = [("GTK_THEME", "x"), ("PATH", "rel/bin::/bin")];
-        assert_eq!(child_env(&vars), kept);
+        assert_eq!(child_env("appimage_role", &vars), kept);
         for appdir in ["rel", "/"] {
-            let seen = child_env(&[vars[0], vars[1], ("APPDIR", appdir)]);
+            let seen = child_env("appimage_role", &[vars[0], vars[1], ("APPDIR", appdir)]);
             assert_eq!(seen[0], format!("APPDIR={appdir}"));
             assert_eq!(seen[1..], kept);
         }
+    }
+
+    #[test]
+    #[ignore = "아래 테스트가 가짜 환경 안에서만 실행한다(혼자 돌리면 아무것도 안 함)"]
+    fn open_url_role() {
+        let Some(fake) = std::env::var_os(FAKE_OPENER) else {
+            return;
+        };
+        let mut cmd = open_command(fake.as_ref(), LINK);
+        cmd.env_remove(ROLE)
+            .env_remove(FAKE_OPENER)
+            .stdout(Stdio::piped());
+        let out = spawn_fake_cli(&mut cmd).and_then(|c| c.wait_with_output());
+        println!();
+        for line in String::from_utf8_lossy(&out.expect("run fake opener").stdout).lines() {
+            println!("child:{line}");
+        }
+    }
+
+    /// T1.7: xdg-open 자리의 가짜 실행 파일이 셸 해석 없이 URL 을 인자 하나로 받고, 환경에 AppImage 경로가 없다.
+    #[test]
+    fn open_url_passes_one_arg_without_appimage_env() {
+        let dir = std::env::temp_dir().join(format!("popeditor-opener-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create dir");
+        let body = r#"echo "argc=$#"; printf 'arg=%s\n' "$@"; env"#;
+        let fake = write_fake_cli(&dir, "xdg-open", body);
+        let seen = child_env(
+            "open_url_role",
+            &[
+                ("APPDIR", "/tmp/.mount_popX"),
+                ("APPIMAGE", "/home/u/popEditor.AppImage"),
+                ("PATH", "/tmp/.mount_popX/usr/bin:/usr/bin:/bin"),
+                ("LD_LIBRARY_PATH", "/tmp/.mount_popX/usr/lib"),
+                (FAKE_OPENER, fake.to_str().expect("utf-8 path")),
+            ],
+        );
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+
+        for want in [
+            "argc=1".to_owned(),
+            format!("arg={LINK}"),
+            "PATH=/usr/bin:/bin".into(),
+        ] {
+            assert!(seen.contains(&want), "{want} not in {seen:?}");
+        }
+        let leaked = |l: &String| l.contains(".mount_popX") || l.starts_with("APPIMAGE=");
+        assert!(!seen.iter().any(leaked), "{seen:?}");
     }
 
     const DIALOG_ROLE: &str = "POPEDITOR_TEST_DIALOG_ROLE";

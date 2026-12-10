@@ -45,9 +45,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", features = ["rt", "time"] }
 
-# platform::fatal_dialog 의 MessageBoxW·limit_own_memory 의 Job Object(Windows 전용, 가벼운 FFI 바인딩).
+# platform::fatal_dialog 의 MessageBoxW·limit_own_memory 의 Job Object·open_url 의 ShellExecuteW(Windows 전용, 가벼운 FFI 바인딩).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # platform::limit_own_memory 의 setrlimit(Unix, MIT OR Apache-2.0 — tauri 경유로 이미 잠금 파일에 있음).
 [target.'cfg(unix)'.dependencies]

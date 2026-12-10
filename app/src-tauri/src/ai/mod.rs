@@ -11,6 +11,7 @@ mod exec;
 pub(crate) mod fake_cli;
 mod http;
 pub(crate) mod keys;
+pub(crate) mod links;
 pub(crate) mod model;
 mod overview;
 mod provider;

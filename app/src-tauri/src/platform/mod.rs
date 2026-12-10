@@ -63,6 +63,23 @@ pub(crate) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
     imp::limit_own_memory(bytes)
 }
 
+/// 기본 브라우저로 `url` 을 연다(Windows `ShellExecuteW`, 그 밖 `xdg-open` — 셸 해석 없이 인자는 URL 하나).
+/// 호출자는 `ai::links` 로 고른 주소만 넘긴다. 브라우저가 뜨기를 기다리지 않는다.
+/// 셸 실행기가 프로그램·파일로 해석할 수 없게 `https://` 가 아니거나 보이는 ASCII 밖 글자가 있으면 InvalidInput.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "P17 settings_open_link 가 부름")
+)]
+pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
+    if !url.starts_with("https://") || !url.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "url must be https and visible ASCII only",
+        ));
+    }
+    imp::open_url(url)
+}
+
 /// PDF 대비책으로 실행 중 불러오는 pdfium 라이브러리 파일 이름(Windows `pdfium.dll`, 그 밖 `libpdfium.so`).
 pub(crate) fn pdfium_library_name() -> &'static str {
     imp::pdfium_library_name()
@@ -297,6 +314,19 @@ mod tests {
         cred_write(&ok, "sk-x").expect("256 chars allowed");
         cred_delete(&ok).expect("delete");
         assert_rejected(&format!("{ok}가"));
+    }
+
+    #[test]
+    fn open_url_rejects_non_https_before_os_call() {
+        for url in [
+            "http://a.example/",
+            "file:///etc/passwd",
+            "https://a.example/a b",
+            "-x",
+        ] {
+            let err = super::open_url(url).expect_err("rejected");
+            assert_eq!(err.kind(), InvalidInput, "{url}");
+        }
     }
 
     #[test]
