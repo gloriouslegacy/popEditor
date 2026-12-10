@@ -1,7 +1,9 @@
 // ai: AI CLI 제공자(인프라층). 기능 표와 제공자별 상태 판별(spec F2, design/ai-cli.md).
 mod agy;
+pub(crate) mod catalog;
 mod claude;
 mod codex;
+pub(crate) mod conn;
 mod discover;
 #[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed·취소 플래그는 F6 jobs 에서 사용
 mod exec;

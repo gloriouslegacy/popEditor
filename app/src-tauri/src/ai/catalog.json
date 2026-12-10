@@ -1,0 +1,36 @@
+{
+  "claude": [
+    { "id": "claude-opus-5-5", "short": "Opus", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-sonnet-5-5", "short": "Sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-haiku-5-5", "short": "Haiku", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+  ],
+  "chatgpt": [
+    { "id": "gpt-6.2-sol", "short": "Sol", "efforts": [] }
+  ],
+  "codex": [],
+  "agy": [],
+  "anthropic": [
+    { "id": "claude-opus-5-5", "short": "Opus", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-sonnet-5-5", "short": "Sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-haiku-5-5", "short": "Haiku", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-fable-5-2", "short": "Fable", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+  ],
+  "openai": [
+    { "id": "gpt-6.2-astra", "short": "Astra", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6.2-sol", "short": "Sol", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6.1-terra", "short": "Terra", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6-luna", "short": "Luna", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+  ],
+  "google": [
+    { "id": "gemini-4-carbon", "short": "Carbon", "efforts": ["low", "medium", "high"] },
+    { "id": "gemini-4-neon", "short": "Neon", "efforts": ["low", "medium", "high", "xhigh"] },
+    { "id": "gemini-4-hydrogen", "short": "Hydrogen", "efforts": ["low", "medium", "high", "xhigh"] }
+  ],
+  "openrouter": [
+    { "id": "meta/muse-ember-1.1:free", "short": "Muse Ember 1.1", "efforts": [] },
+    { "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "short": "Nemotron 3 Ultra", "efforts": [] },
+    { "id": "nvidia/nemotron-3.5-super-vl:free", "short": "Nemotron 3.5 Super VL", "efforts": [] },
+    { "id": "google/gemma-4-31b-it:free", "short": "Gemma 4 31B", "efforts": [] },
+    { "id": "google/gemma-4-26b-a4b-it:free", "short": "Gemma 4 26B A4B", "efforts": [] }
+  ]
+}

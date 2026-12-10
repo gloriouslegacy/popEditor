@@ -1,13 +1,16 @@
 // ai model: 제공자별 고정 모델·추론 강도 카탈로그와 선택값 검사·정규화(spec F2 가정 "모델·추론 강도 전달(2026-12-09)").
 // argv 로 가는 값이라 카탈로그 안 값(&'static str)과 열거형만 통과한다(자유 문자열 금지). CLI 인자 모양은 제공자 파일.
 use std::ffi::OsString;
+use std::sync::LazyLock;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use super::catalog as fixed;
+use super::conn::{Transport, CONNS};
 use crate::error::{AppError, ErrorCode};
 
 /// 추론 강도. 화면 `낮음`·`보통`·`높음`·`매우 높음`·`최대` = CLI 값 low·medium·high·xhigh·max.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Effort {
     Low,
@@ -38,28 +41,39 @@ impl Effort {
 }
 
 /// 한 제공자의 고정 목록. `models` 에 `CLI 기본값`(None)은 넣지 않는다. `efforts` 가 비면 강도 지원 안 함.
+#[derive(Clone, Copy)]
 pub(crate) struct Catalog {
     pub models: &'static [&'static str],
     pub efforts: &'static [Effort],
 }
 
-// claude: 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수 있음), 강도 5단계(help 실측 2.1.340).
-static CLAUDE: Catalog = Catalog {
-    models: &["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
-    efforts: &ALL_EFFORTS,
-};
+struct CliList {
+    id: &'static str,
+    models: Vec<&'static str>,
+    efforts: Vec<Effort>,
+}
 
-// codex·agy: 인자 실측 전이라 `CLI 기본값` 만·강도 지원 안 함(메인 결정 2026-12-09).
-static NONE: Catalog = Catalog {
-    models: &[],
-    efforts: &[],
-};
+// CLI 연결만 catalog.json 에서 읽는다(argv 로 가므로 고정 목록만, HTTP 연결 규칙은 V-9). claude 는 전체 ID 만(별칭은
+// 사용자 env 로 다른 모델이 될 수 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09).
+// 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
+static CLI: LazyLock<Vec<CliList>> = LazyLock::new(|| {
+    (CONNS.iter().filter(|c| c.transport == Transport::Cli))
+        .map(|c| {
+            let list = fixed::models(c.id);
+            let all = |e: &Effort| !list.is_empty() && list.iter().all(|m| m.efforts.contains(e));
+            CliList {
+                id: c.id,
+                models: list.iter().map(|m| m.id).collect(),
+                efforts: ALL_EFFORTS.into_iter().filter(all).collect(),
+            }
+        })
+        .collect()
+});
 
-pub(crate) fn catalog(id: &str) -> &'static Catalog {
-    match id {
-        "claude" => &CLAUDE,
-        _ => &NONE,
-    }
+pub(crate) fn catalog(id: &str) -> Catalog {
+    let found = CLI.iter().find(|c| c.id == id);
+    let (models, efforts) = found.map_or((&[][..], &[][..]), |c| (&c.models[..], &c.efforts[..]));
+    Catalog { models, efforts }
 }
 
 /// 실행에 쓸 선택값. model None = CLI 기본값(모델 인자 없음), effort None = 지정 안 함(강도 인자 없음).
@@ -110,11 +124,11 @@ pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> 
     }
 }
 
-fn find_model(cat: &Catalog, m: &str) -> Option<&'static str> {
+fn find_model(cat: Catalog, m: &str) -> Option<&'static str> {
     cat.models.iter().copied().find(|&x| x == m)
 }
 
-fn find_effort(cat: &Catalog, e: &str) -> Option<Effort> {
+fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
     cat.efforts.iter().copied().find(|x| x.as_str() == e)
 }
 

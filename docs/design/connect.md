@@ -141,7 +141,7 @@
 
 ## V-8 이미지 축소 (긴 변 2048px)
 - **결정**: 순수 함수 `popeditor_render::image_fit(bytes, kind, max_edge) -> Result<(Vec<u8>, kind), FitError>` 를 `crates/render/src/image_fit.rs` 에 둔다(I/O 없는 크레이트라 테스트가 쉽다).
-  - 디코드: PNG `png`, JPEG `zune-jpeg`(둘 다 잠금 파일에 있음 [실측]). 디코드 전에 `imagesize` 로 헤더를 보고 픽셀 수 상한(예 1억 [제안])을 넘으면 거부.
+  - 디코드: PNG `png`, JPEG `zune-jpeg`(둘 다 잠금 파일에 있음 [실측]). 디코드 전에 각 디코더의 헤더 읽기(png `read_header_info`·zune `decode_headers`)로 픽셀 수를 보고 상한(4천만, 호출부가 limits.json 값을 넘김 — 보안 검토 반영, 메인 결정 2026-12-10)을 넘으면 거부. 디코드 결과 크기가 헤더와 다르면 거부. JPEG EXIF 방향은 픽셀에 적용하고 EXIF·ICC 는 사본에 넣지 않음(메인 결정 2026-12-10).
   - 축소는 **직접 구현**(면적 평균 박스 필터, RGBA8, 약 50줄). 긴 변이 2048 이하면 원본 바이트 그대로.
   - 인코드: PNG → PNG, JPEG → JPEG 품질 85 [제안]. JPEG 인코더 `jpeg-encoder` 를 새로 넣는다(라이선스 (MIT OR Apache-2.0) AND IJG — 배포물 오픈소스 고지에 IJG 출처 표기, 메인 결정 2026-12-10).
   - 호출: `ai/http/image.rs` 가 요청 본문을 만들 때. 그 뒤 연결별 한도 검사: Anthropic 이미지당 base64 10MB · Google 요청 전체 20MB · OpenAI·ChatGPT 요청 512MB 안 [실측 s55-terms]. 넘으면 E_FILE_SIZE(그 파일 이름). 원본은 건드리지 않는다.
@@ -239,7 +239,6 @@
 | `ring` | ID 토큰 JWKS 서명 검증(V-6) | Apache-2.0 AND ISC [실측 P1] | 잠금 파일에 있음 [실측 Cargo.lock:3883] |
 | `png` | 이미지 디코드·인코드(V-8, render) | MIT OR Apache-2.0 | 잠금 파일에 있음 [실측] |
 | `zune-jpeg` | JPEG 디코드(V-8, render) | MIT OR Apache-2.0 OR Zlib | 잠금 파일에 있음 [실측] |
-| `imagesize` | 디코드 전 헤더 크기 검사(V-8) | [모름 — 넣는 발주(P12)에서 확인] | |
 | `jpeg-encoder` | JPEG 인코드(V-8) | (MIT OR Apache-2.0) AND IJG [실측 P1, 0.7.1] | 새 크레이트, 의존 없음 [추정] |
 | `windows-sys` 기능 `Win32_UI_Shell` | `ShellExecuteW`(V-6) | 기존 의존 | 기능만 추가 |
 
@@ -247,7 +246,7 @@
 | [모름] | 확인 |
 |---|---|
 | reqwest 직접 의존 때 새 크레이트 수·기능 | P1 |
-| jpeg-encoder·ring·imagesize·getrandom 라이선스·의존 | P1 확인 끝(2026-12-10, docs/nav-drafts/s55-terms.md), imagesize 만 P12 |
+| jpeg-encoder·ring·getrandom 라이선스·의존 | P1 확인 끝(2026-12-10, docs/nav-drafts/s55-terms.md), imagesize 는 쓰지 않음(P12) |
 | OpenAI discovery 주소·authorize/token/revocation/jwks endpoint·ID 토큰 alg·계정 종류 claim | P1 |
 | ChatGPT preview 제한 세부·한국어 버튼 표기 허용 | P1 |
 | OpenRouter 127.0.0.1 콜백 허용 | P1 |
