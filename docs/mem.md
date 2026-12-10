@@ -1,15 +1,15 @@
-# 세션 메모 (갱신 2026-12-10 · 커밋 P6b 마무리 기준)
+# 세션 메모 (갱신 2026-12-10 · 커밋 7e24727 기준)
 ## 끝낸 것
-- P6b auth 제거 완료(8e7f577·3c5f431·3b7cf02 + 마무리 커밋): authOverride·retryKey·setAuth·AuthMode·AuthKind·'API 키로 재시도' 삭제, jobs 선택 = 연결 id·board, 키 명령 = 키 연결 id 만, 설정 키링 조회 8→5회. 분할안 docs/nav-drafts/s55-p6b-split.md, s55-structure §6 P6·P23 완료 표시
-- 사용자 확정(F12 과도기 줄): L_SUB_* 9개 · 옛 claude·codex 키 칸 → anthropic·openai(화면 상수 KEY_CONN, F6 에서 지움) · KeyRead·RunErrorKind::Key 는 P8 까지 expect 로 남김 · P8 전 HTTP 연결 직접 선택은 '아직 지원하지 않음'
-- 검사: Rust 691·TS 1121 통과. 안내 파일 7개(jobs·ai·settings·src-tauri·ipc·features/settings·generate) 재작성
+- P6b auth 제거 완료(8e7f577·3c5f431·3b7cf02·1e2cff8). F12 과도기 줄 사용자 확정, 방언별 해제로 갱신(메인 결정)
+- P8 완료: P8a SSE 파서·줄 64KiB(fb8cc82, 상한 limits.json `sseEventMaxBytes`·원본 바이트) · P8b Anthropic 방언·`http::run`(방언 확인 → 키 읽기 → 요청, 키 헤더 sensitive, 허용 URL 포트 443 만) · P8c jobs 실행 대상 = `ai::run::runnable`(방언 판정 단일 원천 `http::run::supported`) · E_NETWORK·E_AI_BUSY 원인(7e24727). Rust 710 통과, 검토·보안 높음 0
+- 안내 파일 ai·ai/http·jobs 재작성. 충돌 1건(p8b 발주 오류) agent-issue·lessons 기록
+## 진행 중
+- P9 OpenAI Responses 방언(openai 만 supported, chatgpt 는 P21 뒤) · P24 잔여 T7.9 백엔드 몫 확인
 ## 열린 것
-- FailPanel `SETTINGS_CODES` 에 E_LOGIN 없음(F6 은 설정 열기 붙임) — 명세 불일치, 별도 발주
-- ai/keys.rs provider_error 예시 "claude"(키 연결 id 로) · select_tests 이름 t5_11_named_key_connection… 이 지금 동작과 안 맞음 · overview.rs Lamp 주석 낡은 단계 표기 · PROVIDERS.image_input 이 conn 표와 겹침
-- P7b 보안 낮음: 허용 URL 포트 검사 · 키 헤더 set_sensitive · 오류 첫 줄 제어 문자 제거
-- 게이트 self_protect 글롭 오탐 약 12건 → docs/issue/agent-issue.md(미추적), fable 쪽 규칙 수정 대상
+- 임시(shortcut): HTTP 강도 미전송·max_tokens 32000·기본 모델 = 목록 첫 모델·첨부 미전송 → P13·P14
+- 상태 → 원인 표 두 곳(classify::app_error·http/run.rs cause) → P14 에서 합칠지 · 1MiB 초과도 BadEnvelope 라 jobs 1회 재요청(낭비 가능, 제안만)
+- FailPanel `SETTINGS_CODES` 에 E_LOGIN 없음(F6) · ai/keys.rs provider_error 예시 "claude" · overview.rs Lamp 주석 낡음 · PROVIDERS.image_input 겹침 · 오류 첫 줄 제어 문자 제거(P7b 낮음) · 서버 error.message 화면 detail 은 텍스트로만 그리는지 화면 발주 때 확인
+- docs/issue/(lessons·agent-issue) 미추적 — 커밋 여부 미정 · 게이트 self_protect 글롭 오탐
 ## 다음에
-1. P8 SSE+Anthropic(stream_lines 줄 64KiB 상한·청크 재스캔 제곱 시간 고침, error.rs E_NETWORK·E_AI_BUSY expect 지움, 시도마다 180초) + jobs/select.rs `runs` 제한·NOT_SUPPORTED_YET 문구 삭제·키 없음/잠김 단언 복구 + P24 잔여(T6.1 E_NETWORK·E_AI_BUSY, T7.9)
-2. P9~P11 방언 · P13 이미지 본문 · P14 모델 조회(set_model 오류 field id→provider) · P15 open_url · P16 CLI 로그인(ai/auth/CLAUDE.md 먼저) · 화면 F1~F10 · P30 · P31
-- 정할 것: 키·무료 연결 점 색 · dto models 짧은 이름·general·noticeSeen·loginBusy 시점 · Gemini generateContent vs Interactions(P10 전)
-- 주의: 커밋 전 `git diff --cached --stat`·이름 0건 검사 · `app/.vitest/` 는 테스트 리포트 찌꺼기(커밋 금지)
+1. P10 Gemini(generateContent vs Interactions 먼저 정함) · P11 OpenRouter · P13 이미지 본문 · P14 모델 조회(set_model 오류 field id→provider) · P15 open_url · P16 CLI 로그인(ai/auth/CLAUDE.md 먼저) · P20~P22 ChatGPT 로그인·토큰 · 화면 F1~F10 · P30 · P31
+- 주의: 커밋 전 `git diff --cached --stat`·이름 0건 검사 · `app/.vitest/` 커밋 금지 · 단계 끝마다 run-policy 다시 보고 '보고하고 계속'

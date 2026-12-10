@@ -1,10 +1,10 @@
 // ai http run: HTTP 연결 생성 한 번(connect.md V-5) — 방언 본문 → client 스트림 → SSE → 방언이 모은 글(payload).
 use reqwest::Method;
 
-use super::anthropic::{self, Collect};
 use super::classify::HttpFail;
 use super::client::{self, Request, Timing};
-use super::sse::Parser;
+use super::sse::{End, Parser, SseEvent};
+use super::{anthropic, openai};
 use crate::ai::conn::{Conn, Group};
 use crate::ai::model;
 use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
@@ -28,9 +28,24 @@ impl Route<'static> {
     };
 }
 
+#[derive(Clone, Copy)]
+enum Dialect {
+    Anthropic,
+    OpenAi,
+}
+
+/// 연결 → 방언 표. 방언 판정은 이 표 한 곳이다.
+fn dialect(id: &str) -> Option<Dialect> {
+    match id {
+        "anthropic" => Some(Dialect::Anthropic),
+        "openai" => Some(Dialect::OpenAi),
+        _ => None,
+    }
+}
+
 /// 방언이 붙은 HTTP 연결인가(실행 가능 판정의 단일 원천, `ai::run::runnable` 도 이것을 본다).
 pub(in crate::ai) fn supported(id: &str) -> bool {
-    id == "anthropic"
+    dialect(id).is_some()
 }
 
 /// 성공이면 모은 글. 방언이 없으면 키를 읽지 않고 NoProvider. 키 원문은 헤더로만 가고 why 에 넣지 않는다.
@@ -40,10 +55,10 @@ pub(in crate::ai) fn run(
     load_key: fn(&str) -> Result<Option<String>, AppError>,
     route: &Route,
 ) -> Result<String, Fail> {
-    if !supported(conn.id) {
+    let Some(dialect) = dialect(conn.id) else {
         let why = format!("http dialect missing conn={}", conn.id);
         return Err((Cause::NoProvider, Some(why)));
-    }
+    };
     let key = match load_key(conn.id) {
         Ok(Some(key)) => key,
         Ok(None) => return Err((Cause::KeyRead, Some("key missing".to_owned()))),
@@ -57,28 +72,65 @@ pub(in crate::ai) fn run(
     // shortcut: 기본 모델(None)은 고정 목록 첫 모델, 연결별 기본 모델이 정해지면 다시 본다.
     let fixed = || model::catalog(conn.id).models[0];
     let model = input.choice.model.unwrap_or_else(fixed);
-    let body = anthropic::body(model, &input.stdin);
-    let headers = anthropic::headers(key);
-    let req = Request {
+    let prompt = &input.stdin;
+    match dialect {
+        Dialect::Anthropic => {
+            let (headers, body) = (anthropic::headers(key), anthropic::body(model, prompt));
+            let req = request(conn, input, route, anthropic::URL, &headers, &body);
+            let mut collect = anthropic::Collect::new(MAX_OUTPUT);
+            let end = stream(&req, &mut |ev| collect.event(ev))?;
+            finish(collect.finish(), end)
+        }
+        Dialect::OpenAi => {
+            // shortcut: ChatGPT 연결은 토큰 저장(P21) 전이라 방언 표에 없어 늘 키 모드, P21 에서 표에 넣을 때 모드를 넘긴다.
+            let (headers, body) = (openai::headers(key), openai::body(model, prompt));
+            let req = request(conn, input, route, openai::URL, &headers, &body);
+            let mut collect = openai::Collect::new(MAX_OUTPUT);
+            let end = stream(&req, &mut |ev| collect.event(ev))?;
+            finish(collect.finish(), end)
+        }
+    }
+}
+
+/// `own` 은 방언 주소, 테스트 경로면 `route.url` 이 앞선다.
+fn request<'a>(
+    conn: &'static Conn,
+    input: &'a RunInput,
+    route: &Route<'a>,
+    own: &'static str,
+    headers: &'a [(&'static str, String)],
+    body: &'a [u8],
+) -> Request<'a> {
+    Request {
         conn,
         method: Method::POST,
-        url: route.url.unwrap_or(anthropic::URL),
-        headers: &headers,
-        body: Some(&body),
+        url: route.url.unwrap_or(own),
+        headers,
+        body: Some(body),
         limit: RAW_MAX,
         deadline: input.deadline,
         cancel: &input.cancel,
         timing: route.timing,
-    };
+    }
+}
+
+/// 성공 스트림을 SSE 이벤트로 나눠 방언에 넘기고, 스트림이 끝난 모양을 돌려준다.
+fn stream(
+    req: &Request,
+    on_event: &mut dyn FnMut(&SseEvent) -> Result<(), HttpFail>,
+) -> Result<End, Fail> {
     let mut parser = Parser::default();
-    let mut collect = Collect::new(MAX_OUTPUT);
-    client::stream_lines(&req, &mut |line| match parser.line(line)? {
-        Some(ev) => collect.event(&ev),
+    client::stream_lines(req, &mut |line| match parser.line(line)? {
+        Some(ev) => on_event(&ev),
         None => Ok(()),
     })
-    .map_err(|fail| cause(fail, conn))?;
-    let end = parser.finish();
-    collect.finish().map_err(|why| {
+    .map_err(|fail| cause(fail, req.conn))?;
+    Ok(parser.finish())
+}
+
+/// 방언이 끝 이벤트를 못 받았거나 깨진 조각을 봤으면 BadEnvelope(→ E_BAD_RESPONSE).
+fn finish(collected: Result<String, &'static str>, end: End) -> Result<String, Fail> {
+    collected.map_err(|why| {
         let why = format!("{why} end={end:?}");
         (Cause::Cli(K::BadEnvelope), Some(why))
     })

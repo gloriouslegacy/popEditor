@@ -12,5 +12,6 @@ mod classify;
 mod client;
 #[cfg(test)]
 pub(crate) mod fake_server;
+mod openai;
 pub(super) mod run;
 mod sse;

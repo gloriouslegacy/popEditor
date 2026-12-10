@@ -244,12 +244,12 @@ fn missing_key_is_key_read_without_request() {
 #[test]
 fn dialectless_http_conn_is_no_provider_without_key_read() {
     let server = FakeServer::start(vec![Step::status(200)]);
-    let mut openai = input();
-    openai.provider = "openai".to_owned();
-    let got = call(&server.url("/v1/messages"), &openai, |_| {
+    let mut google = input();
+    google.provider = "google".to_owned();
+    let got = call(&server.url("/v1/messages"), &google, |_| {
         panic!("key must not be read")
     });
     assert_eq!(user(got), Err(AppError::new(ErrorCode::NoProvider, &[])));
     assert_eq!(server.requests().len(), 0);
-    assert!(!runnable("openai") && runnable("anthropic"));
+    assert!(!runnable("google") && runnable("anthropic"));
 }
