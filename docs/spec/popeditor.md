@@ -253,7 +253,7 @@
 - 배지: `AI: <자동 선택 연결>` + 구독 4개 점(색은 위 표). 사용 가능한 구독이 없으면 `AI: 없음`
 - 모델 목록(2026-12-10 사용자 확정): CLI 구독 = F2 대로 · API 키 = 앱 고정 목록 + 키로 그 회사 모델 목록 조회(10초, 실패하면 고정 목록과 회색 안내) · ChatGPT = 계정으로 모델 목록 조회(`visibility=list`, 실패하면 고정 목록) · OpenRouter = 앱 고정 무료 목록 중 조회한 OpenRouter 목록에 있는 것만(조회 실패면 고정 목록 그대로). 강도는 모델별 고정 표, 미지원은 `지원 안 함`
 - ChatGPT 화면 지침(OpenAI 공개 소스 앱 지침, 2026-12-10 사용자 확정): 로그인 버튼 `ChatGPT로 계속하기` · 처음 연결 뒤 한 번만 안내 창(`ChatGPT 요금제를 사용합니다` / `이 앱에서 쓰는 사용량은 ChatGPT 요금제에서 차감됩니다. 사용량은 ChatGPT 설정에서 관리하세요.` / `확인`) · ChatGPT 연결을 고른 생성 폼·편집기 입력칸 위 `ChatGPT 요금제 사용 중 · 사용량 관리` · ChatGPT 한도 실패면 `사용량 관리` 가 주 버튼. `사용량 관리` 는 기본 브라우저로 `https://chatgpt.com/settings/usage` 고정 주소만 연다
-- 이미지 입력: API 키 3사·ChatGPT 는 지원(첨부 이미지를 요청 본문에), OpenRouter 무료는 텍스트로 대체(2026-12-10 사용자 확정)
+- 이미지 입력: API 키 3사·ChatGPT 는 지원(첨부 이미지를 요청 본문에), OpenRouter 무료는 텍스트로 대체(2026-12-10 사용자 확정). 보낼 때만 사본을 긴 변 2048px 로 줄여 보내고 원본은 그대로, 줄여도 그 연결 한도(Google 요청 전체 20MB·Anthropic 이미지당 10MB base64)를 넘으면 E_FILE_SIZE(2026-12-10 사용자 확정, 한도 근거 docs/nav-drafts/s55-terms.md)
 예시: 정상 — Claude 연결됨·ChatGPT 로그인 필요·Anthropic 키 있음 → 자동 = Claude, 배지 `AI: Claude`. 구독이 모두 안 됨·Anthropic 키만 있음 → `AI: 없음`, 생성 폼 `자동` 이면 E_NO_PROVIDER, `Anthropic API 키` 를 직접 고르면 실행. ChatGPT `ChatGPT로 계속하기` → 브라우저 로그인 → `연결됨` + 첫 사용 안내 1회. 예외 — Codex `로그인` 누른 뒤 10분 안에 끝나지 않음 → 로그인 프로세스 종료, `로그인 필요` 로 돌아감
 예외:
 - 설정 화면 로그인 실패 문구: 루프백 포트를 못 열면 `로그인 창을 열지 못했습니다. 다시 시도하세요`, state·nonce·ID 토큰 검증 실패면 `로그인을 확인하지 못했습니다. 다시 로그인하세요` — 카드 안에 보이고 코드는 E_LOGIN 그대로(실행 실패 화면의 E_LOGIN 문구는 F6 표) (메인 결정 2026-12-10)
@@ -261,7 +261,7 @@
 - `지금 확인`·자동 확인은 백엔드 명령으로만(화면 capabilities 에 updater 권한 없음, 보안 규칙). 결과는 정보 절에 `최신 버전입니다.` / 새 버전이면 F1 알림줄 / 실패면 `업데이트를 확인하지 못했습니다` (메인 결정 2026-12-10)
 - AI 창 글자 크기: 작게 13px·보통 14px·크게 16px(대화 열 글자 기준) (메인 결정 2026-12-10)
 - 직접 호출 실패(2026-12-10 사용자 확정): 401·403 → E_KEY(API 키)·E_LOGIN(ChatGPT·OpenRouter, 갱신도 실패하면 카드 `로그인 필요`) / 429·구독 한도(`subscription_sharing_usage_limit_exceeded` 등, 스트림 도중 포함) → E_LIMIT / 서버에 닿지 못함(DNS·연결·TLS·프록시) → 새 `E_NETWORK: AI 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요` / 5xx·529·과부하 → 새 `E_AI_BUSY: <연결> AI 서버가 바쁩니다. 잠시 뒤 다시 시도하세요` / 그 밖 → E_CLI 와 같은 꼴 `<연결> 오류: <원문 첫 줄, 키 가림>`. 429·503·529 는 2초·5초 뒤 두 번까지 자동 재시도(`Retry-After` 는 20초로 자름), 이 대기도 시도의 180초에 든다
-- CLI 로그인 버튼: 10분 안에 안 끝나면 종료하고 `로그인 필요` / `로그인 취소` → 프로세스 트리 종료 / 로그인 명령이 실패하면 카드에 `로그인하지 못했습니다` + `다시 시도` / 브라우저를 띄울 수 없는 환경이면 카드에 터미널 명령 한 줄 안내(2026-12-10 사용자 확정) / Windows 만 `브라우저에 코드가 나왔나요?` → 보이는 콘솔 창으로 같은 명령(코드 붙여넣기용)
+- CLI 로그인 버튼: 10분 안에 안 끝나면 종료하고 `로그인 필요` / `로그인 취소` → 프로세스 트리 종료 / 로그인 명령이 실패하면 카드에 `로그인하지 못했습니다` + `다시 시도` / ~~브라우저를 띄울 수 없는 환경이면 카드에 터미널 명령 한 줄 안내(2026-12-10 사용자 확정) / Windows 만 `브라우저에 코드가 나왔나요?` → 보이는 콘솔 창으로 같은 명령(코드 붙여넣기용)~~ → 로그인 중 카드에 `브라우저가 열리지 않았나요?` + 로그인 주소 `열기`·`복사`(CLI 출력에서 읽은 주소, `https://claude.ai`·`https://claude.com` 등 그 CLI 공식 호스트만, 아니면 표시 안 함)와 `코드 붙여넣기` 칸 → 붙여넣은 코드를 CLI 표준 입력으로 넘김. Windows·Linux 같은 방식, 콘솔 창·터미널 안내 없음(2026-12-10 사용자 확정, 근거 docs/nav-drafts/s55-terms.md 로그인 실측)
 - ChatGPT·OpenRouter 로그인: 10분 시간 제한·취소 가능 / 사용자가 거절(`access_denied`) → 조용히 `로그인 필요` / state·nonce·ID 토큰 검증 실패(OpenRouter 는 ID 토큰·nonce 없이 state·code_verifier 만) → E_LOGIN, 아무것도 저장 안 함 / 루프백 포트를 못 열면 E_LOGIN `로그인 창을 열지 못했습니다`(메인 결정 2026-12-10)
 - 스트림이 `response.completed` 없이 끝남 → E_BAD_RESPONSE / Linux 키링이 없으면 ChatGPT·OpenRouter 로그인도 E_KEYSTORE 로 거부(토큰을 키링에만 두므로) / agy 로그인 버튼은 단계 7 실측 전까지 터미널 명령 안내만(메인 결정 2026-12-10)
 - CLI `로그아웃`·`다른 계정으로 로그인` 은 이 컴퓨터의 그 CLI 로그인 자체를 바꾸므로 한 번 확인(`이 컴퓨터의 <CLI> 로그인이 풀립니다`) 뒤 실행(2026-12-10 사용자 확정). Claude `무료 계정 사용 불가` 카드에도 `다른 계정으로 로그인`(2026-12-10 사용자 확정)
@@ -273,8 +273,8 @@
 불변: 키링·잠금 해제·CLI 상태 판별·모델/강도 CLI 인자 전달(F2 규칙 그대로), T2.3~T2.5·T2.7~T2.9 결과
 가정:
 - Claude 구독은 지금처럼 사용자가 공식 `claude` 에 직접 로그인하고(로그인 버튼은 `claude auth login` 실행만) 앱은 수정 안 한 CLI 를 실행만 한다. 자격 증명을 읽거나 저장하지 않는다. Anthropic 약관은 다른 앱의 Claude 로그인 제공을 금지하고 사용자의 공식 CLI 로그인은 허용하며, 앱이 CLI 를 실행해 주는 경우는 직접 말하지 않는다 — 회색 지대로 알고 유지(2026-12-10 사용자 확정)
-- ChatGPT 는 OpenAI 'Sign in with ChatGPT — 공개 소스·로컬 앱' 흐름: `dynamic_agent_client` 첫 등록 → 발급 client id 저장, `ext_agent_host_id` 고정, PKCE S256, redirect `http://127.0.0.1:<포트>/auth/callback`, 호출 `POST https://api.openai.com/v1/responses`(`store:false`·`stream:true`). OpenRouter 는 PKCE 로 키 교환(`POST https://openrouter.ai/api/v1/auth/keys`), redirect 도 127.0.0.1 로 통일
-- 로그인 명령: `claude auth login` · `codex login` · agy 는 단계 7 실측. CLI 가 TTY 없이 브라우저를 여는지는 [모름] — 단계 5.5 첫 발주에서 격리 HOME 으로 실측
+- ChatGPT 는 OpenAI 'Sign in with ChatGPT — 공개 소스·로컬 앱' 흐름: `dynamic_agent_client` 첫 등록 → 발급 client id 저장, `ext_agent_host_id` 고정, PKCE S256, redirect `http://127.0.0.1:<포트>/auth/callback`, 호출 `POST https://api.openai.com/v1/responses`(`store:false`·`stream:true`). OpenRouter 는 PKCE 로 키 교환(`POST https://openrouter.ai/api/v1/auth/keys`), 콜백은 `http://localhost:<포트>/callback`(OpenRouter 문서는 localhost 만 명시, ChatGPT 는 127.0.0.1 만 허용 — 둘을 통일하지 않음, 메인 결정 2026-12-10)
+- 로그인 명령: `claude auth login` · `codex login` · agy 는 단계 7 실측. ~~CLI 가 TTY 없이 브라우저를 여는지는 [모름] — 단계 5.5 첫 발주에서 격리 HOME 으로 실측~~ → claude 는 TTY 없이도 `BROWSER`/`xdg-open` 으로 브라우저를 열고 주소를 출력함(실측 2026-12-10, codex·Windows 는 [모름])
 - 설치·업데이트 버튼(설치 스크립트 실행)은 넣지 않고 공식 설치 안내만(2026-12-10 사용자 확정). 앱 자체 업데이트는 F1 그대로
 - 응답은 스트리밍으로 받되 화면에는 지금처럼 경과 초만, 응답 상한 1MiB·프롬프트 256KiB 그대로
 - s55-terms.md [모름]: 갱신 요청 형식·토큰 수명 원문(예시 3600초)·preview 제한 세부·한국어 버튼 표기 허용 여부 — 단계 5.5 첫 발주에서 확인(메인 결정 2026-12-10)
@@ -283,7 +283,7 @@
 - 외부 응답 상한: 모델 목록 응답 1MiB·500개(넘으면 고정 목록), 토큰·키 교환 응답 64KiB. 첨부 이미지를 요청 본문에 넣을 때 회사별 이미지 상한은 [모름] → 첫 발주에서 확인(프롬프트 256KiB 상한은 글에만 적용)
 - Windows 자격 증명 크기 상한과 갱신 토큰 길이는 [모름] → 첫 발주에서 확인
 - CLI 로그인·로그아웃 명령(`claude auth login/logout`·`codex login/logout`)도 키 env 를 지우고 실행한다
-- '브라우저를 띄울 수 없는 환경' 판별 방법은 ADR 에서 정한다
+- ~~'브라우저를 띄울 수 없는 환경' 판별 방법은 ADR 에서~~ → 판별하지 않음(claude 는 브라우저를 열면서 늘 주소를 출력하고 코드 입력을 기다림 — 실측 2026-12-10) 정한다
 - 테마 시스템 설정 따라가기·맞춤법 사전의 Linux WebKitGTK 지원은 [모름] → 첫 발주에서 확인
 화면: prototype/settings-ai.html(큰 설정 창 AI 절) · prototype/settings-general.html(일반·정보·테마) · prototype/connect-flows.html(편집기 연결·모델 고르기 칩·ChatGPT 요금제 줄·첫 사용 안내·새 실패 묶음) · prototype/generate.html(생성 폼 칩) · 상단 탭 줄은 모든 prototype 파일 #topNav (2026-12-10 사용자 승인). 스킬 절 prototype/settings-skills.html 은 단계 5.6. settings-general.html 테마는 다크·라이트만 있고 `시스템 설정` 은 구현 때 추가(메인 결정 2026-12-10)
 완료 기준: 가짜 HTTP 서버·가짜 CLI 로 연결 ~~7종~~ → 8종(구독 4·API 키 3·무료 1, 메인 결정 2026-12-10)의 상태·자동 선택·직접 선택 실행·실패 코드가 위 규칙대로 나오고, 키·토큰 원문이 설정 파일·로그·명령줄·화면 데이터에 없으며, CLI 로그인 버튼의 시간 제한·취소 뒤 남은 프로세스가 0개이고, T12.1~T12.26 이 통과한다(메인 결정 2026-12-10)

@@ -11,3 +11,11 @@
 - [실측] 한도 오류 `subscription_sharing_usage_limit_exceeded`·`…_unavailable`(스트림 도중에도 올 수 있음)
 - [실측] 화면 지침: 버튼 "Continue with ChatGPT" · 첫 사용 안내 1회("You're using your ChatGPT plan" …) · 입력칸 근처 "Using ChatGPT plan" + "Manage usage"(chatgpt.com/settings/usage) · 한도 오류 때 Manage usage 가 주 버튼
 - [모름] 갱신 요청 형식·토큰 수명 원문(예시 3600초)·preview 제한 세부·한국어 표기 허용 여부
+
+## 사전 확인 (2026-12-10, 공식 문서)
+- OpenRouter PKCE(openrouter.ai/docs/use-cases/oauth-pkce): `https://openrouter.ai/auth?callback_url=…&code_challenge=…&code_challenge_method=S256`, `state` 지원(콜백에 그대로, 거절 때는 안 옴), "Localhost callbacks are supported on any port"(예 `http://localhost:51423/callback`) — `127.0.0.1` 은 문서에 없음 [모름] → OpenRouter 콜백은 `localhost`, ChatGPT 는 `127.0.0.1`("Do not substitute with localhost") 로 서로 다르게. 키 교환 `POST /api/v1/auth/keys` `{code, code_verifier, code_challenge_method}` → `{key}`, 기본 만료 없음(선택 `expiration`)
+- OpenRouter 모델 목록 `GET /api/v1/models`(인증 선택): 가격은 문자열, 무료 = `"0"`(`:free` 접미), `"-1"` 은 동적 라우터(제외). 예시 518개 — 상한 500개 가정은 부족할 수 있음
+- 이미지 상한: Anthropic 이미지당 10MB(base64)·8000px·요청 128MB / OpenAI 요청 512MB·이미지당 MB 상한 없음(패치 기준) / Gemini 인라인은 요청 전체 20MB(글+이미지)
+- ChatGPT 갱신: `POST https://auth.openai.com/api/accounts/oauth/token` form `grant_type=refresh_token`·발급 `client_id`·`refresh_token`·`resource=https://api.openai.com/v1` → `access_token`·`refresh_token`·`id_token`·`expires_in`(3600)·`earliest_refresh_at`. 갱신 토큰 30일, 갱신마다 새 30일 토큰(직렬화). 로그아웃 = discovery 의 `revocation_endpoint` 에 `token`·`token_type_hint=refresh_token`·`client_id`. 토큰 길이 [모름]
+- Windows 자격 증명 blob 상한 2560바이트(CRED_MAX_CREDENTIAL_BLOB_SIZE) [추정 — 구현 때 실측]
+- claude 로그인 실측(2026-12-10, claude 2.1.341, 격리 HOME·가짜 브라우저, 사용자 승인): TTY 없이(stdin /dev/null) `claude auth login` → `BROWSER`/`xdg-open` 으로 `https://claude.com/cai/oauth/authorize?…` 를 1회 열고, stdout 에 `Opening browser to sign in…` / `If the browser didn't open, visit:` / `https://claude.ai/oauth/authorize?…` / `Paste code here if prompted >` 를 출력한 뒤 코드 입력을 기다리며 스스로 끝나지 않음(15초 뒤 종료). DISPLAY 없어도 같은 출력. 종료 코드로는 '브라우저 못 띄움'을 구분할 수 없고, 주소 줄은 늘 출력됨. 로그아웃 `claude auth logout`(옵션 없음). 로그인 옵션 `--claudeai`(기본)·`--console`·`--email`·`--sso`. 실제 OAuth 완료 뒤 스스로 끝나는지·Windows 동작 [모름]
