@@ -176,6 +176,7 @@
   "I_TPL_MINE_HINT": "편집 화면에서 시안을 내 템플릿으로 저장할 수 있습니다.",
   "L_FIELD_ATTACH": "첨부 파일",
   "L_ATTACH_ADD": "파일 추가",
+  "L_ATTACH_PASTE": "클립보드에서 붙여넣기",
   "I_ATTACH_PHOTO": "AI는 사진을 만들지 않으니 상품 사진을 넣어 주세요.",
   "I_ATTACH_REF": "PDF와 .ai는 참고·배경용으로만 씁니다.",
   "L_ATTACH_REF": "참고·배경용",

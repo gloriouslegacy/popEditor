@@ -22,6 +22,17 @@ async function importFile(file: File): Promise<Imported> {
 }
 export { importFile as import };
 
+/** 클립보드 붙여넣기 결과(백엔드 `Pasted`). errors 는 파일마다 거부(백엔드 AppError 모양), empty = 붙일 것 없음. */
+export type Pasted = {
+  added: Imported[];
+  errors: { code: string; message: string; params: Record<string, string> }[];
+  empty: boolean;
+  nextIndex: number;
+};
+
+/** 클립보드 첨부(F5) — 백엔드가 OS 클립보드를 직접 읽는다. remaining 0~첨부 상한, nextIndex = 다음 `붙여넣은 이미지 <n>` 번호(≥1). */
+export const paste = (remaining: number, nextIndex: number): Promise<Pasted> => call<Pasted>("assets_paste", { remaining, nextIndex });
+
 /** tmp 첨부 비우기(생성 화면 이탈 때). */
 export const clearTmp = (): Promise<null> => call<null>("assets_clear_tmp");
 

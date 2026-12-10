@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { limits as L } from "../../domain";
-import { AppError, assets, log, toAppError, type Imported } from "../../ipc";
+import { asAppError, assets, log, toAppError, type Imported } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import styles from "./Attachments.module.css";
 
-/** 첨부 목록 한 줄: 가져오기 결과 + 고른 파일 크기. key null = PDF/.ai 첫 페이지를 못 그려 참고만(요청 키에 없음). */
-export type Attachment = Imported & { size: number };
+/**
+ * 첨부 목록 한 줄: 가져오기 결과 + 고른 파일 크기(클립보드 첨부는 백엔드가 크기를 주지 않아 null).
+ * key null = PDF/.ai 첫 페이지를 못 그려 참고만(요청 키에 없음).
+ */
+export type Attachment = Imported & { size: number | null };
 
 // 백엔드 assets 의 확장자 판별(ALLOWED)과 같다. 크기 상한은 ipc assets.import 가 검사한다.
 const TYPE = /\.(png|jpe?g|svg|pdf|ai)$/i;
@@ -19,7 +22,7 @@ const sizeText = (n: number): string =>
   n >= KB * KB ? format("L_SIZE_MB", { n: (n / KB / KB).toFixed(1) }) : format("L_SIZE_KB", { n: Math.max(1, Math.round(n / KB)) });
 
 /** `코드: 문구`, hint param(카탈로그 키, 예 SVG 다시 저장 안내)이 있으면 덧붙인다. */
-const errorText = (e: AppError): string => (e.params.hint ? `${formatError(e)} ${format(e.params.hint)}` : formatError(e));
+const errorText = (e: { code: string; params: Record<string, string> }): string => (e.params.hint ? `${formatError(e)} ${format(e.params.hint)}` : formatError(e));
 
 /** 요청에 넣을 tmp 자산 키(참고만인 파일은 키가 없어 빠진다). */
 export const attachmentKeys = (files: Attachment[]): string[] => files.flatMap((f) => (f.key ? [f.key] : []));
@@ -127,7 +130,59 @@ function useImport({ files, onChange, onBusy }: Props) {
     setCurrent(null);
     working(false);
   };
-  return { errors, setErrors, current, ask, busy, add };
+  return { errors, setErrors, current, ask, busy, add, working, alive };
+}
+
+type PasteDeps = Pick<Props, "onChange"> & {
+  count: number;
+  setErrors: (errors: string[]) => void;
+  working: (on: boolean) => void;
+  alive: RefObject<boolean>;
+};
+
+/** 클립보드 첨부: 백엔드가 읽고 검사·저장한다. 그림 번호는 이 화면에서 기억(떠나면 1부터). 진행 중 다시 부르면 무시. */
+function usePaste({ count, onChange, setErrors, working, alive }: PasteDeps) {
+  const next = useRef(1);
+  const running = useRef(false);
+  return async () => {
+    if (running.current) return;
+    running.current = true;
+    setErrors([]);
+    working(true);
+    try {
+      const got = await assets.paste(Math.max(0, L.attachmentsMax - count), next.current);
+      if (!alive.current) return clearTmp();
+      next.current = got.nextIndex;
+      onChange((prev) => [...prev, ...got.added.map((a) => ({ ...a, size: null }))]);
+      setErrors([...got.errors.map(errorText), ...(got.empty ? [formatError({ code: "I_CLIPBOARD_EMPTY" })] : [])]);
+    } catch (e) {
+      setErrors([errorText(asAppError(e, "assets_paste", "generate"))]);
+    } finally {
+      running.current = false;
+      working(false);
+    }
+  };
+}
+
+const NON_TEXT_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "file", "range", "color", "image"]);
+const isTextField = (t: EventTarget | null) =>
+  t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(t.type));
+
+/**
+ * 생성 입력 화면의 Ctrl+V(F5 포커스 규칙): 글자 입력칸 + 붙여넣을 글자가 있으면 기본 붙여넣기 그대로,
+ * 아니면 기본 동작을 막고 붙여넣기 버튼을 누른다 — 버튼이 꺼져 있으면(가져오는 중·생성 중 잠금) 아무 일도 없다.
+ */
+function usePasteKey(btn: RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target;
+      if (isTextField(t) && e.clipboardData?.getData("text/plain")) return;
+      e.preventDefault();
+      btn.current?.click();
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [btn]);
 }
 
 /** 손상 파일 확인: 그 파일을 빼고 남은 파일을 계속 가져올지. */
@@ -155,7 +210,7 @@ const FileRow = ({ file, busy, onRemove }: { file: Attachment; busy: boolean; on
       {file.name}
     </span>
     {REF.test(file.name) && <small>{format("L_ATTACH_REF")}</small>}
-    <small className={styles.size}>{sizeText(file.size)}</small>
+    {file.size !== null && <small className={styles.size}>{sizeText(file.size)}</small>}
     <button type="button" className={styles.icon} aria-label={format("L_ATTACH_REMOVE", { name: file.name })} disabled={busy} onClick={onRemove}>
       <Icon name="close" />
     </button>
@@ -166,9 +221,12 @@ const FileRow = ({ file, busy, onRemove }: { file: Attachment; busy: boolean; on
 /** 첨부 파일(F5): 파일 추가·끌어 놓기 → 목록(이름·크기·빼기). 형식·크기·개수 거부는 그 파일만, 칸 아래에. */
 export function Attachments(props: Props) {
   const { files, onChange } = props;
-  const { errors, setErrors, current, ask, busy, add } = useImport(props);
+  const { errors, setErrors, current, ask, busy, add, working, alive } = useImport(props);
+  const paste = usePaste({ count: files.length, onChange, setErrors, working, alive });
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const pasteBtn = useRef<HTMLButtonElement>(null);
+  usePasteKey(pasteBtn);
   const { root, addBtn } = useFocusAddWhenDone(busy);
   const remove = (i: number) => {
     onChange((prev) => prev.filter((_, j) => j !== i));
@@ -200,6 +258,9 @@ export function Attachments(props: Props) {
         </span>
         <button ref={addBtn} type="button" className={styles.btn} disabled={busy} onClick={() => input.current?.click()}>
           {format("L_ATTACH_ADD")}
+        </button>
+        <button ref={pasteBtn} type="button" className={styles.btn} disabled={busy} onClick={() => void paste()}>
+          {format("L_ATTACH_PASTE")}
         </button>
         <input
           ref={input}

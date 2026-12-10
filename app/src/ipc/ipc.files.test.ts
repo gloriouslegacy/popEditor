@@ -169,6 +169,13 @@ describe("assets", () => {
     expect(JSON.stringify(infoMock.mock.calls)).not.toContain(name);
   });
 
+  it("paste 는 assets_paste 에 remaining·nextIndex 를 넘기고 결과를 그대로 돌려준다", async () => {
+    const result = { added: [], errors: [], empty: true, nextIndex: 3 };
+    invokeMock.mockResolvedValueOnce(result);
+    await expect(assets.paste(7, 3)).resolves.toEqual(result);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_paste", { remaining: 7, nextIndex: 3 }, undefined);
+  });
+
   it("clearTmp 는 assets_clear_tmp 를 인자 없이 부른다", async () => {
     invokeMock.mockResolvedValueOnce(null);
     await expect(assets.clearTmp()).resolves.toBeNull();
