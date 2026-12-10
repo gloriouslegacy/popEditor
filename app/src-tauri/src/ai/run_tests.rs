@@ -163,6 +163,7 @@ fn payload_copies_attachments_into_work_dir() {
     req.attachments = vec![Attachment {
         source: src.join("photo.PNG"),
         ext: ImageExt::parse("PNG").expect("png"),
+        name: "photo.PNG".to_owned(),
     }];
     let got = go(&dir, &req);
     let [argv, cwd] = ["argv.log", "cwd.log"].map(|f| record(&dir, f));
@@ -193,7 +194,8 @@ fn model_and_effort_args_go_before_run_args() {
         if attach {
             let source = src.join("p.png");
             let ext = ImageExt::Png;
-            req.attachments = vec![Attachment { source, ext }];
+            let name = "p.png".to_owned();
+            req.attachments = vec![Attachment { source, ext, name }];
         }
         let _ = go(dir, &req);
         let log = record(dir, "argv.log");
@@ -267,6 +269,7 @@ fn why_carries_cause_without_raw_text() {
     req.attachments = vec![Attachment {
         source: dir.join("absent.png"),
         ext: ImageExt::Png,
+        name: "absent.png".to_owned(),
     }];
     let io = go(&dir, &req);
     std::fs::remove_dir_all(&dir).expect("cleanup");

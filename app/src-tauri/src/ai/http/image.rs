@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use crate::ai::run::{Attachment, ImageExt};
 
 /// 회사 문서의 MB 는 10진으로 읽는다(2진보다 작아 한도를 넘지 않는 쪽). limits.json 의 연결 한도도 10진 바이트 값.
-const MB: usize = 1_000_000;
+pub(super) const MB: usize = 1_000_000;
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// 이미지 조각 모양. OpenAI 는 ChatGPT 연결도 같은 모양·한도다.
@@ -55,7 +55,7 @@ impl Shape {
     }
 }
 
-/// `file_name` 은 사본 경로의 파일 이름 부분만.
+/// `file_name` 은 사용자가 고른 원래 이름(`Attachment::name`).
 #[derive(Debug)]
 pub(super) enum ImageError {
     /// 연결 한도·첨부 크기 상한 초과(E_FILE_SIZE `<파일명>: <상한>MB 를 넘습니다`).
@@ -70,18 +70,21 @@ pub(super) enum ImageError {
     Fit { file_name: String, source: FitError },
 }
 
-/// 첨부마다 줄인 사본을 base64 조각으로 만든다. `text_bytes` 는 본문 글 바이트(요청 전체 한도에 더함).
-pub(super) fn parts(
+/// 첨부마다 줄인 사본을 base64 조각으로 만든다. `text_bytes` 는 이미지 조각 없이 직렬화한 요청 본문 바이트 수,
+/// 요청 전체 한도는 거기에 조각마다 직렬화 길이(쉼표 포함)를 더한 실제 본문 크기로 본다.
+pub(super) fn parts<'a>(
     shape: Shape,
-    attachments: &[Attachment],
+    attachments: impl IntoIterator<Item = &'a Attachment>,
     text_bytes: usize,
 ) -> Result<Vec<Value>, ImageError> {
     let mut total = text_bytes;
-    let mut out = Vec::with_capacity(attachments.len());
+    let mut out = Vec::new();
     for a in attachments {
-        let file_name = file_name(&a.source);
+        let file_name = a.name.clone();
         let (mime, data) = encode(a, &file_name)?;
-        total = total.saturating_add(data.len());
+        // base64 는 JSON 이스케이프가 없어 조각 직렬화 길이 = data 를 비운 조각 길이 + data 길이.
+        let frame = shape.part(mime, String::new()).to_string().len() + 1;
+        total = total.saturating_add(data.len() + frame);
         let (size, limit) = match shape.limit() {
             Limit::PerImage(max) => (data.len(), max),
             Limit::Request(max) => (total, max),
@@ -96,11 +99,6 @@ pub(super) fn parts(
     }
     log::debug!(target: "ai", "http images ready shape={shape:?} count={} bytes={total}", out.len());
     Ok(out)
-}
-
-fn file_name(path: &Path) -> String {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
-    name.unwrap_or_default()
 }
 
 fn encode(a: &Attachment, file_name: &str) -> Result<(&'static str, String), ImageError> {
@@ -127,7 +125,13 @@ fn read(path: &Path, file_name: &str) -> Result<Vec<u8>, ImageError> {
     let max = popeditor_core::limits::get().attachment_image_max_bytes;
     let (mut bytes, file_name) = (Vec::new(), file_name.to_owned());
     let cap = (max as u64).saturating_add(1);
-    if let Err(source) = File::open(path).and_then(|f| f.take(cap).read_to_end(&mut bytes)) {
+    let opened = File::open(path).and_then(|f| {
+        if !f.metadata()?.is_file() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file"));
+        }
+        f.take(cap).read_to_end(&mut bytes)
+    });
+    if let Err(source) = opened {
         return Err(ImageError::Read { file_name, source });
     }
     if bytes.len() > max {

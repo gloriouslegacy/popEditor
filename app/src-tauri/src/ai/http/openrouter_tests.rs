@@ -120,6 +120,7 @@ fn generates_payload_with_bearer_header_only_and_no_attachment() {
     req.attachments = vec![Attachment {
         source: "ATTACH-MARKER.png".into(),
         ext: ImageExt::Png,
+        name: "ATTACH-MARKER.png".to_owned(),
     }];
     let got = call(&server.url(PATH), &req, key_ok);
     let raw = server.requests().concat();

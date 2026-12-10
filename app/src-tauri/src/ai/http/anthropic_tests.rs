@@ -122,8 +122,9 @@ fn generates_payload_from_stream_with_key_header_only() {
     let server = FakeServer::start(vec![ok_stream(body).chunks(7, Duration::ZERO)]);
     let mut req = input();
     req.attachments = vec![Attachment {
-        source: "ATTACH-MARKER.png".into(),
-        ext: ImageExt::Png,
+        source: "ATTACH-MARKER.svg".into(),
+        ext: ImageExt::Svg,
+        name: "ATTACH-MARKER.svg".to_owned(),
     }];
     let got = call(&server.url("/v1/messages"), &req, key_ok);
     let raw = server.requests().concat();
@@ -142,7 +143,10 @@ fn generates_payload_from_stream_with_key_header_only() {
     assert_eq!(body["stream"], true);
     assert_eq!(body["messages"], messages);
     assert!(body.get("system").is_none(), "{body}");
-    assert!(!raw.contains("ATTACH-MARKER"), "attachments not sent yet");
+    assert!(
+        !raw.contains("ATTACH-MARKER"),
+        "svg goes as text, not image"
+    );
 }
 
 /// T12.2: anthropic 401·403·429(재시도 2회 뒤)·5xx·연결 실패 → E_KEY·E_KEY·E_LIMIT·E_AI_BUSY·E_NETWORK.

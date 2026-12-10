@@ -294,6 +294,47 @@ fn t6_1_network_and_busy_give_failed_event() {
     }
 }
 
+/// spec F12 예외(HTTP 첨부): 실행 원인 FileSize·FileBroken → jobs 원인 FileSize·FileBroken,
+/// 실패 이벤트 E_FILE_SIZE{file, limit}·E_FILE_BROKEN{file}(연결 이름 없음, 원래 파일 이름).
+#[test]
+fn http_attachment_errors_give_failed_event_with_file_name() {
+    use crate::ai::run::{Cause as RunCause, RunError};
+    use crate::jobs::Cause;
+    let file = "여름 포스터.png".to_owned();
+    let size = AppError::new(ErrorCode::FileSize, &[("file", &file), ("limit", "10")]);
+    let broken = AppError::new(ErrorCode::FileBroken, &[("file", &file)]);
+    let cases = [
+        (
+            RunCause::FileSize {
+                file: file.clone(),
+                limit_mb: 10,
+            },
+            Cause::FileSize,
+            size,
+        ),
+        (
+            RunCause::FileBroken { file: file.clone() },
+            Cause::FileBroken,
+            broken,
+        ),
+    ];
+    for (cause, jobs_cause, error) in cases {
+        assert_eq!(Cause::from_run(&cause), Some(jobs_cause));
+        let run = |_: &RunInput| {
+            Err(RunError {
+                provider: "Anthropic",
+                cause: cause.clone(),
+                why: None,
+            })
+        };
+        let (_, events) = go(&JobStore::new(), &run);
+        assert_eq!(kinds(&events), ["started", "failed"], "{events:?}");
+        let want = json!({ "type": "failed", "error": error,
+            "retryOther": { "id": "codex", "name": "Codex" } });
+        assert_eq!(events[1], want);
+    }
+}
+
 /// T2.9 백엔드: 설정의 모델·강도가 가짜 CLI argv 맨 앞에 붙는다(실제 ai::run 경로). 요청 JSON 의 `choice` 는 선택 칸.
 #[test]
 fn settings_model_and_effort_reach_cli_argv() {

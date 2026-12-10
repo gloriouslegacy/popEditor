@@ -80,6 +80,8 @@ pub(crate) enum Cause {
     KeyRead,
     Network,
     AiBusy,
+    FileSize,
+    FileBroken,
     Cli,
     Cancelled,
 }
@@ -96,6 +98,8 @@ impl Cause {
             C::KeyRead => Self::KeyRead,
             C::Network => Self::Network,
             C::Busy => Self::AiBusy,
+            C::FileSize { .. } => Self::FileSize,
+            C::FileBroken { .. } => Self::FileBroken,
             C::Cli(K::Limit) => Self::Limit,
             C::Cli(K::Login) => Self::Login,
             C::Cli(K::Key) => Self::Key,

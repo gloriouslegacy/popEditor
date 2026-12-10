@@ -1,13 +1,16 @@
 // ai http run: HTTP 연결 생성 한 번(connect.md V-5) — 방언 본문 → client 스트림 → SSE → 방언이 모은 글(payload).
+use popeditor_render::FitError;
 use reqwest::Method;
+use serde_json::Value;
 
 use super::classify::HttpFail;
 use super::client::{self, Request, Timing};
+use super::image::{self, ImageError, Shape};
 use super::sse::{Parser, SseEvent};
 use super::{anthropic, gemini, openai, openrouter};
 use crate::ai::conn::{Conn, Group};
 use crate::ai::model;
-use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
+use crate::ai::run::{Cause, Fail, ImageExt, RunInput, MAX_OUTPUT};
 use crate::ai::RunErrorKind as K;
 use crate::error::AppError;
 
@@ -68,18 +71,14 @@ pub(in crate::ai) fn run(
         Ok(None) => return Err((Cause::KeyRead, Some("key missing".to_owned()))),
         Err(e) => return Err((Cause::KeyRead, Some(e.for_log().to_string()))),
     };
-    // shortcut: 첨부 이미지는 아직 본문에 넣지 않는다(P13 이미지 본문에서 넣는다). OpenRouter 는 늘 넣지 않는다(텍스트 대체).
-    if !input.attachments.is_empty() {
-        let n = input.attachments.len();
-        log::debug!(target: "ai", "http attachments dropped conn={} count={n}", conn.id);
-    }
     // shortcut: 기본 모델(None)은 고정 목록 첫 모델, 연결별 기본 모델이 정해지면 다시 본다.
     let fixed = || model::catalog(conn.id).models[0];
     let model = input.choice.model.unwrap_or_else(fixed);
     let prompt = &input.stdin;
     match dialect {
         Dialect::Anthropic => {
-            let body = anthropic::body(model, prompt, Vec::new());
+            let text = anthropic::body(model, prompt, Vec::new());
+            let body = anthropic::body(model, prompt, images(input, Shape::Anthropic, &text)?);
             let headers = anthropic::headers(key);
             let req = request(conn, input, route, anthropic::URL, &headers, &body);
             use anthropic::Collect as C;
@@ -87,14 +86,19 @@ pub(in crate::ai) fn run(
         }
         Dialect::OpenAi => {
             // shortcut: ChatGPT 연결은 토큰 저장(P21) 전이라 방언 표에 없어 늘 키 모드, P21 에서 표에 넣을 때 모드를 넘긴다.
-            let body = openai::body(model, prompt, Vec::new());
+            let text = openai::body(model, prompt, Vec::new());
+            let body = openai::body(model, prompt, images(input, Shape::OpenAi, &text)?);
             let headers = openai::headers(key);
             let req = request(conn, input, route, openai::URL, &headers, &body);
             use openai::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::Gemini => {
-            let (headers, body) = (gemini::headers(key), gemini::body(prompt, Vec::new()));
+            let text = gemini::body(prompt, Vec::new());
+            let (headers, body) = (
+                gemini::headers(key),
+                gemini::body(prompt, images(input, Shape::Gemini, &text)?),
+            );
             let Some(url) = gemini::url(model) else {
                 let why = format!("gemini model id rejected model={model:?}");
                 return Err((Cause::Cli(K::BadEnvelope), Some(why)));
@@ -104,12 +108,60 @@ pub(in crate::ai) fn run(
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::OpenRouter => {
+            // 첨부는 보내지 않는다: 무료 연결은 jobs 가 글 설명으로 대체한다(spec F12).
             let (headers, body) = (openrouter::headers(key), openrouter::body(model, prompt));
             let req = request(conn, input, route, openrouter::URL, &headers, &body);
             use openrouter::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
     }
+}
+
+/// 첨부 이미지 조각. SVG 는 본문에 싣지 않는다(글 설명으로 대체, connect.md V-8). `text` 는 이미지 없이 만든 본문.
+fn images(input: &RunInput, shape: Shape, text: &[u8]) -> Result<Vec<Value>, Fail> {
+    let raster = input.attachments.iter().filter(|a| a.ext != ImageExt::Svg);
+    image::parts(shape, raster, text.len()).map_err(image_fail)
+}
+
+/// 이미지 실패 → 첨부 원인(spec F12: 크기·픽셀 초과 E_FILE_SIZE, 그 밖 E_FILE_BROKEN). 파일 이름은 why 에 넣지 않는다.
+fn image_fail(e: ImageError) -> Fail {
+    let (cause, why) = match e {
+        ImageError::TooLarge {
+            file_name: file,
+            limit_mb,
+        } => {
+            let why = format!("image over limit limit_mb={limit_mb}");
+            (Cause::FileSize { file, limit_mb }, why)
+        }
+        // 픽셀 상한에 맞는 문구 키가 없어 첨부 크기 상한(MB)으로 알린다.
+        ImageError::Fit {
+            file_name: file,
+            source: source @ FitError::TooManyPixels { .. },
+        } => {
+            let limit_mb = popeditor_core::limits::get().attachment_image_max_bytes / image::MB;
+            (
+                Cause::FileSize { file, limit_mb },
+                format!("image fit {source}"),
+            )
+        }
+        ImageError::Fit {
+            file_name: file,
+            source,
+        } => (Cause::FileBroken { file }, format!("image fit {source}")),
+        ImageError::Read {
+            file_name: file,
+            source,
+        } => {
+            let (os, kind) = (source.raw_os_error(), source.kind());
+            let why = format!("image read os_code={os:?} error_kind={kind:?}");
+            (Cause::FileBroken { file }, why)
+        }
+        ImageError::Unsupported { file_name: file } => (
+            Cause::FileBroken { file },
+            "image format unsupported".to_owned(),
+        ),
+    };
+    (cause, Some(why))
 }
 
 /// `own` 은 방언 주소, 테스트 경로면 `route.url` 이 앞선다.

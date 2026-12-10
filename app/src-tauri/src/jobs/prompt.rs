@@ -38,9 +38,29 @@ pub(crate) struct PromptInput<'a> {
     pub templates: &'a [(&'a str, &'a Design)],
     /// 번호 순 첨부: 작업 폴더 복사본 `a<n>.<ext>` 의 ext 와 원래 파일 정보.
     pub attachments: &'a [(&'a str, &'a AssetInfo)],
-    /// 제공자의 이미지 입력 지원. 아니면 첨부를 이름·형식·픽셀 크기 글로만 알린다.
-    pub image_input: bool,
+    pub delivery: Delivery,
     pub prompt: &'a str,
+}
+
+/// 첨부 전달 방식(connect.md V-8). 그림으로 보내지 않는 첨부는 이름·형식·픽셀 크기 글로만 알린다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Delivery {
+    /// CLI: 작업 폴더 복사본 `a<n>.<ext>` 를 읽게 한다.
+    Files,
+    /// HTTP: 그림을 요청 본문에 번호 순으로 싣는다. SVG 는 싣지 않는다.
+    Inline,
+    /// 이미지 입력이 없는 연결.
+    Text,
+}
+
+impl Delivery {
+    pub(crate) fn as_image(self, ext: &str) -> bool {
+        match self {
+            Self::Files => true,
+            Self::Inline => ext != "svg",
+            Self::Text => false,
+        }
+    }
 }
 
 /// 문서가 256KiB 를 넘는다(요소·경로가 아주 많은 내 템플릿). 명령 경계에서 AppError 로 바꾼다.
@@ -147,12 +167,16 @@ fn required_rule(preset: &Preset, bottom: u32) -> String {
 }
 
 fn attachment_rule(input: &PromptInput) -> &'static str {
-    if input.attachments.is_empty() {
-        "없다. attachment 번호를 쓰지 않는다."
-    } else if input.image_input {
-        "data.attachments 의 file 은 현재 작업 폴더의 그림이다. 이 파일들만 읽어 보고 image 요소에 attachment 번호로 놓는다."
-    } else {
-        "그림 대신 설명(이름·형식·픽셀 크기)만 준다. 파일을 찾지 말고 data.attachments 설명에 맞춰 image 요소에 attachment 번호로 놓는다."
+    let all = input.attachments.len();
+    let images = (input.attachments.iter())
+        .filter(|(ext, _)| input.delivery.as_image(ext))
+        .count();
+    match input.delivery {
+        _ if all == 0 => "없다. attachment 번호를 쓰지 않는다.",
+        Delivery::Files => "data.attachments 의 file 은 현재 작업 폴더의 그림이다. 이 파일들만 읽어 보고 image 요소에 attachment 번호로 놓는다.",
+        Delivery::Inline if images == all => "그림은 이 요청에 첨부돼 있고, 순서는 data.attachments 의 attachment 번호 순서와 같다. 파일을 찾지 말고 그 그림을 보고 image 요소에 attachment 번호로 놓는다.",
+        Delivery::Inline if images > 0 => "format 이 svg 가 아닌 첨부의 그림은 이 요청에 첨부돼 있고, 순서는 그 첨부들의 attachment 번호 순서와 같다. svg 첨부는 그림 대신 설명(이름·형식·픽셀 크기)만 준다. 파일을 찾지 말고 image 요소에 attachment 번호로 놓는다.",
+        _ => "그림 대신 설명(이름·형식·픽셀 크기)만 준다. 파일을 찾지 말고 data.attachments 설명에 맞춰 image 요소에 attachment 번호로 놓는다.",
     }
 }
 
@@ -175,7 +199,7 @@ fn data(input: &PromptInput) -> Value {
             let n = i + 1;
             let mut a = json!({ "attachment": n, "name": file_name(&info.name), "format": ext,
                 "w": info.w, "h": info.h });
-            if input.image_input {
+            if input.delivery == Delivery::Files {
                 a["file"] = json!(format!("a{n}.{ext}"));
             }
             a

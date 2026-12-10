@@ -6,10 +6,10 @@ use std::{collections::BTreeMap, path::PathBuf};
 use popeditor_core::{AssetInfo, Design, DesignWarning, Preset, Template};
 
 use super::attempts::{attempts, Call};
-use super::prompt::{self, PromptInput, PromptTooLarge};
+use super::prompt::{self, Delivery, PromptInput, PromptTooLarge};
 use super::select::Providers;
 use super::Cause;
-use crate::ai::conn::{short_name, CONNS};
+use crate::ai::conn::{short_name, Transport, CONNS};
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::error::{AppError, ErrorCode};
@@ -82,7 +82,7 @@ pub(crate) struct Variant {
     pub template_id: String,
     pub template_name: String,
     pub warnings: Vec<DesignWarning>,
-    /// 제공자가 이미지 입력을 못 받아 첨부를 글로 전했다.
+    /// 첨부 하나 이상을 그림 대신 글 설명으로 전했다(이미지 입력 없는 연결, HTTP 연결의 SVG).
     pub image_as_text: bool,
 }
 
@@ -170,7 +170,11 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
                 .unwrap_or_else(|| model::normalize(provider, None, None))
         }
     };
-    let image_input = conn_of(provider).is_some_and(|c| c.image_input);
+    let delivery = match conn_of(provider).map(|c| (c.image_input, c.transport)) {
+        Some((true, Transport::Cli)) => Delivery::Files,
+        Some((true, Transport::Http)) => Delivery::Inline,
+        _ => Delivery::Text,
+    };
     let photos = req.attachments.iter().any(|a| prompt::is_photo(&a.info));
     let (mut used, slots) = assign(req, photos)?;
     let templates = slots.iter().map(|&i| (&*used[i].id, &used[i].design));
@@ -179,7 +183,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         preset: req.preset,
         templates: &templates.collect::<Vec<_>>(),
         attachments: &attachments.collect::<Vec<_>>(),
-        image_input,
+        delivery,
         prompt: req.prompt,
     })
     .map_err(too_large)?;
@@ -189,6 +193,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     let copies = req.attachments.iter().map(|a| Attachment {
         source: a.source.clone(),
         ext: a.ext,
+        name: a.info.name.clone(),
     });
     let input = RunInput {
         provider: provider.to_owned(),
@@ -204,7 +209,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         name: short_name(provider),
         templates: used,
         slots,
-        image_as_text: !image_input && !req.attachments.is_empty(),
+        image_as_text: (req.attachments.iter()).any(|a| !delivery.as_image(ext_name(a.ext))),
         input,
     })
 }

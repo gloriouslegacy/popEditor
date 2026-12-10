@@ -2,14 +2,28 @@
 // 테스트 이미지는 손으로 만든다(무압축 PNG, 블록당 2비트인 회색 JPEG) — 앱 크레이트에 인코더 의존이 없다.
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use std::time::Duration;
 
 use popeditor_render::FitError;
 use serde_json::json;
 
-use super::{base64, parts, ImageError, Shape};
-use crate::ai::run::{Attachment, ImageExt};
+use super::{base64, parts, ImageError, Shape, MB};
+use crate::ai::http::client::Timing;
+use crate::ai::http::fake_server::{FakeServer, Step};
+use crate::ai::http::run::Route;
+use crate::ai::model;
+use crate::ai::run::{run_with, Attachment, Http, ImageExt, RunInput};
+use crate::error::{AppError, ErrorCode};
 
-const MB: usize = 1_000_000;
+fn edge() -> u32 {
+    popeditor_core::limits::get().attachment_image_max_edge_px
+}
+
+fn mb(bytes: usize) -> usize {
+    bytes / MB
+}
 
 struct TempDir(PathBuf);
 
@@ -29,7 +43,8 @@ impl TempDir {
         fs::write(&source, bytes).expect("write attachment");
         let ext = name.rsplit('.').next().expect("ext");
         let ext = ImageExt::parse(ext).expect("known ext");
-        Attachment { source, ext }
+        let name = name.to_owned();
+        Attachment { source, ext, name }
     }
 }
 
@@ -175,7 +190,7 @@ fn base64_matches_rfc4648_vectors() {
 }
 
 #[test]
-fn large_png_and_jpeg_shrink_to_2048_long_edge() {
+fn large_png_and_jpeg_shrink_to_max_long_edge() {
     let dir = TempDir::new("shrink");
     let files = [
         dir.put("wide.png", &png(3000, 1000, 1)),
@@ -183,14 +198,16 @@ fn large_png_and_jpeg_shrink_to_2048_long_edge() {
     ];
     let got = parts(Shape::Anthropic, &files, 0).expect("parts");
     let [(png_mime, png_out), (jpg_mime, jpg_out)] = [0, 1].map(|i| anthropic_image(&got[i]));
-    assert_eq!((png_mime, size(&png_out)), ("image/png", (2048, 683)));
-    assert_eq!((jpg_mime, size(&jpg_out)), ("image/jpeg", (683, 2048)));
+    let (long, short) = (edge() as usize, (edge() as usize * 1000 + 1500) / 3000);
+    assert_eq!((png_mime, size(&png_out)), ("image/png", (long, short)));
+    assert_eq!((jpg_mime, size(&jpg_out)), ("image/jpeg", (short, long)));
 }
 
 #[test]
 fn small_images_go_as_original_bytes() {
     let dir = TempDir::new("small");
-    let (small_png, small_jpg) = (png(100, 50, 4), jpeg(64, 2048));
+    let at_edge = u16::try_from(edge()).expect("edge fits jpeg");
+    let (small_png, small_jpg) = (png(100, 50, 4), jpeg(64, at_edge));
     let files = [dir.put("a.png", &small_png), dir.put("b.jpeg", &small_jpg)];
     let got = parts(Shape::Anthropic, &files, 0).expect("parts");
     assert_eq!(anthropic_image(&got[0]), ("image/png", small_png));
@@ -285,9 +302,12 @@ fn gemini_body_puts_inline_data_before_text() {
     assert_eq!(got, json!([imgs[0], imgs[1], text]));
 }
 
-/// base64 가 10MB 를 조금 넘는(약 10.9MB) 2048×1000 RGBA PNG. 2048 이하라 원본 그대로 실린다.
+/// base64 가 Anthropic 이미지 한도(10MB)를 조금 넘는(약 10.9MB) 긴 변 상한×1000 RGBA PNG. 상한 이하라 원본 그대로 실린다.
 fn heavy(dir: &TempDir, name: &str) -> Attachment {
-    dir.put(name, &png(2048, 1000, 4))
+    let a = dir.put(name, &png(edge(), 1000, 4));
+    let len = fs::metadata(&a.source).expect("heavy size").len() as usize;
+    assert!(len.div_ceil(3) * 4 > popeditor_core::limits::get().anthropic_image_max_base64_bytes);
+    a
 }
 
 fn too_large(r: Result<Vec<serde_json::Value>, ImageError>) -> (String, usize) {
@@ -305,28 +325,42 @@ fn anthropic_rejects_image_over_10mb_base64() {
     let dir = TempDir::new("anthropic");
     let small = dir.put("ok.png", &png(10, 10, 1));
     let files = [small, heavy(&dir, "big.png")];
-    let got = too_large(parts(Shape::Anthropic, &files, 50 * MB));
-    assert_eq!(got, ("big.png".to_owned(), 10));
+    let l = popeditor_core::limits::get();
+    let got = too_large(parts(Shape::Anthropic, &files, l.gemini_request_max_bytes));
+    assert_eq!(
+        got,
+        ("big.png".to_owned(), mb(l.anthropic_image_max_base64_bytes))
+    );
 }
 
 #[test]
-fn google_counts_text_and_images_against_20mb() {
+fn google_counts_text_and_images_against_request_limit() {
     let dir = TempDir::new("google");
+    let l = popeditor_core::limits::get();
+    let (max, image_max) = (
+        l.gemini_request_max_bytes,
+        l.anthropic_image_max_base64_bytes,
+    );
     let files = [heavy(&dir, "one.png"), heavy(&dir, "two.png")];
     let got = too_large(parts(Shape::Gemini, &files, 0));
-    assert_eq!(got, ("two.png".to_owned(), 20));
-    let got = too_large(parts(Shape::Gemini, &files[..1], 10 * MB));
-    assert_eq!(got, ("one.png".to_owned(), 20));
+    assert_eq!(got, ("two.png".to_owned(), mb(max)));
+    let got = too_large(parts(Shape::Gemini, &files[..1], max - image_max));
+    assert_eq!(got, ("one.png".to_owned(), mb(max)));
     assert_eq!(parts(Shape::Gemini, &files[..1], 0).expect("fits").len(), 1);
 }
 
 #[test]
-fn openai_allows_requests_up_to_512mb() {
+fn openai_allows_requests_up_to_limit() {
     let dir = TempDir::new("openai");
+    let l = popeditor_core::limits::get();
+    let (max, image_max) = (
+        l.openai_request_max_bytes,
+        l.anthropic_image_max_base64_bytes,
+    );
     let files = [heavy(&dir, "one.png"), heavy(&dir, "two.png")];
     assert_eq!(parts(Shape::OpenAi, &files, 0).expect("fits").len(), 2);
-    let got = too_large(parts(Shape::OpenAi, &files[..1], 505 * MB));
-    assert_eq!(got, ("one.png".to_owned(), 512));
+    let got = too_large(parts(Shape::OpenAi, &files[..1], max - image_max));
+    assert_eq!(got, ("one.png".to_owned(), mb(max)));
 }
 
 #[test]
@@ -364,4 +398,100 @@ fn too_many_pixels_is_rejected_before_decoding() {
             if file_name == "huge.jpg"),
         "{r:?}"
     );
+}
+
+#[test]
+fn directory_is_read_error() {
+    let dir = TempDir::new("not-file");
+    let mut a = dir.put("folder.png", b"");
+    a.source = dir.0.clone();
+    let r = parts(Shape::Gemini, &[a], 0);
+    assert!(
+        matches!(&r, Err(ImageError::Read { source, .. }) if source.kind() == std::io::ErrorKind::InvalidInput),
+        "{r:?}"
+    );
+}
+
+/// `ai::run` 을 거쳐 가짜 서버로 한 번 실행한다(응답은 400, 본문만 본다). (사용자 오류, 받은 요청 원문).
+fn send(provider: &str, attachments: Vec<Attachment>) -> (Result<String, AppError>, Vec<String>) {
+    let server = FakeServer::start(vec![Step::status(400)]);
+    let url = server.url("/");
+    // 400 은 재시도 대상이 아니라 운영 시간 값 그대로 써도 바로 끝난다.
+    let timing = Timing::PROD;
+    let input = RunInput {
+        provider: provider.to_owned(),
+        stdin: PROMPT.to_owned(),
+        schema: "{}".to_owned(),
+        attachments,
+        choice: model::normalize(provider, None, None),
+        deadline: Duration::from_secs(10),
+        cancel: Arc::new(AtomicBool::new(false)),
+    };
+    fn key(_: &str) -> Result<Option<String>, AppError> {
+        Ok(Some("sk-test-p13b".to_owned()))
+    }
+    let route = Route {
+        url: Some(&url),
+        timing,
+    };
+    let got = run_with(&input, &|_| None, &Http { key, route });
+    (got.map_err(|e| e.app_error()), server.requests())
+}
+
+fn request_body(raw: &str) -> &[u8] {
+    raw.split_once("\r\n\r\n")
+        .map_or(&[], |(_, b)| b.as_bytes())
+}
+
+/// T12.14: 키 연결 3사는 첨부를 방언 이미지 조각으로 요청 본문에 싣는다.
+#[test]
+fn http_run_sends_image_part_for_key_connections() {
+    let dir = TempDir::new("http-send");
+    let bytes = png(10, 10, 1);
+    let data = base64(&bytes);
+    let cases = [
+        ("anthropic", "/messages/0/content/0/source/data"),
+        ("openai", "/input/0/content/1/image_url"),
+        ("google", "/contents/0/parts/0/inline_data/data"),
+    ];
+    for (provider, pointer) in cases {
+        let want = match provider {
+            "openai" => format!("data:image/png;base64,{data}"),
+            _ => data.clone(),
+        };
+        let (_, requests) = send(provider, vec![dir.put("photo.png", &bytes)]);
+        assert_eq!(requests.len(), 1, "{provider}");
+        let got = user_content(request_body(&requests[0]), pointer);
+        assert_eq!(got, json!(want), "{provider}");
+    }
+}
+
+/// spec F12 예외: 한도·픽셀 초과는 E_FILE_SIZE(원래 이름·10진 MB), 깨진 첨부는 E_FILE_BROKEN, 둘 다 요청 0회.
+#[test]
+fn http_run_rejects_oversized_and_broken_attachments_without_request() {
+    let dir = TempDir::new("http-reject");
+    let l = popeditor_core::limits::get();
+    let (image_max, file_max) = (
+        l.anthropic_image_max_base64_bytes,
+        l.attachment_image_max_bytes,
+    );
+    let mut big = heavy(&dir, "a1.png");
+    big.name = "여름 포스터.png".to_owned();
+    let huge = dir.put("huge.jpg", &jpeg(8000, 6000));
+    let bad = dir.put("bad.png", b"not a png");
+    let size = |file: &str, max: usize| {
+        let limit = mb(max).to_string();
+        AppError::new(ErrorCode::FileSize, &[("file", file), ("limit", &limit)])
+    };
+    let broken = AppError::new(ErrorCode::FileBroken, &[("file", "bad.png")]);
+    let cases = [
+        (big, size("여름 포스터.png", image_max)),
+        (huge, size("huge.jpg", file_max)),
+        (bad, broken),
+    ];
+    for (attachment, want) in cases {
+        let (got, requests) = send("anthropic", vec![attachment]);
+        assert_eq!(got, Err(want));
+        assert_eq!(requests.len(), 0);
+    }
 }

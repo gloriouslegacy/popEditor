@@ -137,8 +137,9 @@ fn generates_payload_from_stream_with_bearer_header_only() {
     let server = FakeServer::start(vec![ok_stream(body).chunks(7, Duration::ZERO)]);
     let mut req = input();
     req.attachments = vec![Attachment {
-        source: "ATTACH-MARKER.png".into(),
-        ext: ImageExt::Png,
+        source: "ATTACH-MARKER.svg".into(),
+        ext: ImageExt::Svg,
+        name: "ATTACH-MARKER.svg".to_owned(),
     }];
     let got = call(&server.url("/v1/responses"), &req, key_ok);
     let raw = server.requests().concat();
@@ -155,7 +156,10 @@ fn generates_payload_from_stream_with_bearer_header_only() {
     assert_eq!(body["stream"], true);
     assert_eq!(body["input"], user_item);
     assert_eq!(body["store"], false, "key mode also opts out of storage");
-    assert!(!raw.contains("ATTACH-MARKER"), "attachments not sent yet");
+    assert!(
+        !raw.contains("ATTACH-MARKER"),
+        "svg goes as text, not image"
+    );
 }
 
 /// 본문은 `store: false` 를 보내고 system 역할·instructions·금지 칸이 없다.

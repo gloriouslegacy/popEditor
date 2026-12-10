@@ -53,6 +53,8 @@ impl ImageExt {
 pub(crate) struct Attachment {
     pub source: PathBuf,
     pub ext: ImageExt,
+    /// 사용자가 고른 원래 파일 이름(경로 없음). HTTP 첨부 오류 문구의 `{file}` 에만 쓴다.
+    pub name: String,
 }
 
 /// 실행 한 번의 입력. Debug 를 derive 하지 않는다: `stdin` 에 사용자 프롬프트가 들어 있다.
@@ -84,6 +86,15 @@ pub(crate) enum Cause {
     Network,
     /// HTTP: 5xx·529·과부하.
     Busy,
+    /// HTTP 첨부 이미지가 연결 한도·첨부 상한을 넘음(`limit_mb` 는 10진 MB 내림).
+    FileSize {
+        file: String,
+        limit_mb: usize,
+    },
+    /// HTTP 첨부 이미지를 읽거나 풀 수 없음.
+    FileBroken {
+        file: String,
+    },
     Cli(RunErrorKind),
 }
 
@@ -97,6 +108,8 @@ impl Cause {
             Self::KeyRead => ErrorCode::KeyRead,
             Self::Network => ErrorCode::Network,
             Self::Busy => ErrorCode::AiBusy,
+            Self::FileSize { .. } => ErrorCode::FileSize,
+            Self::FileBroken { .. } => ErrorCode::FileBroken,
             Self::Cli(RunErrorKind::Limit) => ErrorCode::Limit,
             Self::Cli(RunErrorKind::Login) => ErrorCode::Login,
             Self::Cli(RunErrorKind::Key) => ErrorCode::Key,
@@ -128,12 +141,16 @@ impl RunError {
         }
     }
 
-    /// 화면 오류. params 는 messages.ko.json 자리표시와 같다(`provider`, E_CLI 는 `detail` 도).
+    /// 화면 오류. params 는 messages.ko.json 자리표시와 같다(`provider`, E_CLI 는 `detail` 도, 첨부 오류는 `file`·`limit` 만).
     pub(crate) fn app_error(&self) -> AppError {
         let code = self.cause.code();
         let provider = ("provider", self.provider);
         match &self.cause {
             Cause::NoProvider | Cause::Cancelled | Cause::Network => AppError::new(code, &[]),
+            Cause::FileSize { file, limit_mb } => {
+                AppError::new(code, &[("file", file), ("limit", &limit_mb.to_string())])
+            }
+            Cause::FileBroken { file } => AppError::new(code, &[("file", file)]),
             Cause::Cli(RunErrorKind::Cli { detail }) => {
                 let detail = detail.as_deref().unwrap_or(UNKNOWN_DETAIL);
                 AppError::new(code, &[provider, ("detail", detail)])

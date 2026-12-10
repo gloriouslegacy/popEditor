@@ -116,8 +116,9 @@ fn generates_payload_from_stream_with_goog_header_only() {
     let server = FakeServer::start(vec![ok_stream(body).chunks(7, Duration::ZERO)]);
     let mut req = input();
     req.attachments = vec![Attachment {
-        source: "ATTACH-MARKER.png".into(),
-        ext: ImageExt::Png,
+        source: "ATTACH-MARKER.svg".into(),
+        ext: ImageExt::Svg,
+        name: "ATTACH-MARKER.svg".to_owned(),
     }];
     let got = call(&server.url(PATH), &req, key_ok);
     let raw = server.requests().concat();
@@ -131,7 +132,10 @@ fn generates_payload_from_stream_with_goog_header_only() {
     let body: Value = serde_json::from_str(body).expect("json body");
     let user_item = json!([{"role": "user", "parts": [{"text": PROMPT}]}]);
     assert_eq!(body["contents"], user_item);
-    assert!(!raw.contains("ATTACH-MARKER"), "attachments not sent yet");
+    assert!(
+        !raw.contains("ATTACH-MARKER"),
+        "svg goes as text, not image"
+    );
 }
 
 /// 주소: 모델이 경로에, 스트리밍은 `alt=sse`, 키 쿼리 없음, 호스트는 연결 허용 목록.
