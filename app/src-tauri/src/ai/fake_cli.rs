@@ -1,6 +1,7 @@
 // ai 가짜 CLI(테스트 전용, s4-structure §4): 시나리오별 sh 본문과 호출 기록. Windows `.cmd` 판은 단계 7.
 use super::discover;
-use super::run::{run_with, RunError, RunInput};
+use super::http::run::Route;
+use super::run::{run_with, Http, RunError, RunInput};
 use crate::platform;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -56,7 +57,11 @@ pub(crate) fn write(tag: &str, name: &str, action: &str) -> Option<PathBuf> {
 /// `run::run` 과 같은 실행이되 폴더 `dir` 의 가짜 CLI 만 찾고 저장된 키는 없다(다른 모듈 테스트용, 실제 CLI·키링 안 씀).
 pub(crate) fn run_in(dir: &Path, input: &RunInput) -> Result<String, RunError> {
     let dirs = [dir.to_path_buf()];
-    run_with(input, &|cmd| discover::find(cmd, None, &dirs))
+    let http = Http {
+        key: |_| Ok(None),
+        route: Route::PROD,
+    };
+    run_with(input, &|cmd| discover::find(cmd, None, &dirs), &http)
 }
 
 /// 기록 파일 내용(없으면 빈 문자열).

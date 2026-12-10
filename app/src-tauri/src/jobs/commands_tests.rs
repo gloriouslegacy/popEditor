@@ -266,6 +266,34 @@ fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
     assert!(accept(&store, &request(), &no_tmp).is_ok());
 }
 
+/// T6.1(HTTP 두 종): 실행 원인 Network·Busy → jobs 원인 Network·AiBusy, E_NETWORK·E_AI_BUSY 실패 이벤트(재시도 버튼 있음).
+#[test]
+fn t6_1_network_and_busy_give_failed_event() {
+    use crate::ai::run::{Cause as RunCause, RunError};
+    use crate::jobs::Cause;
+    let network = AppError::new(ErrorCode::Network, &[]);
+    let busy = AppError::new(ErrorCode::AiBusy, &[("provider", "Claude")]);
+    let cases = [
+        (RunCause::Network, Cause::Network, network),
+        (RunCause::Busy, Cause::AiBusy, busy),
+    ];
+    for (cause, jobs_cause, error) in cases {
+        assert_eq!(Cause::from_run(&cause), Some(jobs_cause));
+        let run = |_: &RunInput| {
+            Err(RunError {
+                provider: "Claude",
+                cause: cause.clone(),
+                why: None,
+            })
+        };
+        let (_, events) = go(&JobStore::new(), &run);
+        assert_eq!(kinds(&events), ["started", "failed"], "{events:?}");
+        let want = json!({ "type": "failed", "error": error,
+            "retryOther": { "id": "codex", "name": "Codex" } });
+        assert_eq!(events[1], want);
+    }
+}
+
 /// T2.9 백엔드: 설정의 모델·강도가 가짜 CLI argv 맨 앞에 붙는다(실제 ai::run 경로). 요청 JSON 의 `choice` 는 선택 칸.
 #[test]
 fn settings_model_and_effort_reach_cli_argv() {

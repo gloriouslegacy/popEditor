@@ -25,7 +25,11 @@ fn input(provider: &str) -> RunInput {
 /// 가짜 CLI 폴더만 보는 탐색.
 fn go(dir: &Path, input: &RunInput) -> Result<String, RunError> {
     let dirs = [dir.to_path_buf()];
-    run_with(input, &|cmd: &str| discover::find(cmd, None, &dirs))
+    run_with(
+        input,
+        &|cmd: &str| discover::find(cmd, None, &dirs),
+        &PROD_HTTP,
+    )
 }
 
 fn err(code: ErrorCode, params: &[(&str, &str)]) -> Result<String, AppError> {

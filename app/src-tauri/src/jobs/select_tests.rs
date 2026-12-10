@@ -83,8 +83,7 @@ fn t12_1_auto_is_subscription_only() {
     let rows = [row("claude", true, Expired), row("codex", true, LoggedOut)];
     let keyed = board_of(&rows, &keys);
     assert_eq!(p(&keyed).resolve(AUTO), NO_PROVIDER);
-    // P8 전 과도기: HTTP 실행이 없어 직접 골라도 사용 불가.
-    assert_refused(&keyed, "anthropic", "Anthropic", "아직 지원하지 않음");
+    assert_eq!(p(&keyed).resolve("anthropic"), Ok("anthropic"));
     assert_refused(&keyed, "openrouter", "OpenRouter", "아직 지원하지 않음");
     let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
     assert_eq!(p(&board_of(&rows, &keys)).resolve(AUTO), Ok("claude"));
@@ -134,10 +133,14 @@ fn t5_11_named_unusable_subscription_shows_card_status() {
 #[test]
 fn t5_11_named_key_connection_needs_readable_key() {
     let rows = [row("claude", true, LoggedIn)];
-    let keys = [("anthropic", Readable), ("openai", Locked)];
-    let board = board_of(&rows, &keys);
+    let board = board_of(&rows, &[("anthropic", Readable), ("openai", Locked)]);
+    assert_eq!(p(&board).resolve("anthropic"), Ok("anthropic"));
+    for (key, status) in [(Missing, "API 키 없음"), (Locked, "API 키 잠김")] {
+        let board = board_of(&rows, &[("anthropic", key)]);
+        assert_refused(&board, "anthropic", "Anthropic", status);
+    }
+    // 방언이 없는 HTTP 연결은 키가 있어도 실행기가 없다.
     let cases = [
-        ("anthropic", "Anthropic"),
         ("openai", "OpenAI"),
         ("google", "Google"),
         ("openrouter", "OpenRouter"),
@@ -160,11 +163,16 @@ fn t6_4_retry_other_follows_d3_order() {
     let board = f6_example();
     assert_eq!(p(&board).retry_other("codex"), Some("agy"));
     assert_eq!(p(&board).retry_other("agy"), Some("codex"));
-    // 연결됨 구독이 없으면 구독이 아닌 방식. 키 연결은 P8 전까지 HTTP 실행이 없어 대상이 아니다.
+    // 연결됨 구독 → 구독이 아닌 방식 → 키 연결(실행기 있는 것만, openai 는 아직 방언 없음).
     let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
     let keys = [("openai", Readable), ("anthropic", Readable)];
+    let board = board_of(&rows, &keys);
+    assert_eq!(p(&board).retry_other("claude"), Some("codex"));
     let board = board_with(&rows, &keys, &["claude", "codex"], None, &[]);
     assert_eq!(p(&board).retry_other("codex"), Some("claude"));
+    let board = board_of(&[row("claude", true, LoggedIn)], &keys);
+    assert_eq!(p(&board).retry_other("claude"), Some("anthropic"));
+    assert_eq!(p(&board).retry_other("anthropic"), Some("claude"));
     let board = board_of(&[], &keys);
     assert_eq!(p(&board).retry_other("anthropic"), None);
 }
@@ -189,17 +197,18 @@ fn auto_skips_http_connection_without_runner() {
 
 #[test]
 fn named_http_connection_without_runner_is_unusable() {
-    let keys = [("chatgpt", Readable), ("anthropic", Readable)];
+    let ids = ["chatgpt", "openai", "google", "openrouter"];
+    let keys = ids.map(|id| (id, Readable));
     let board = board_of(&[row("claude", true, LoggedIn)], &keys);
     let status = "L_AI_STATUS_NOT_SUPPORTED_YET";
-    for id in ["chatgpt", "anthropic"] {
+    for id in ids {
         assert_eq!(p(&board).resolve(id), Err(Refused::Unusable { id, status }));
     }
 }
 
 #[test]
 fn retry_other_skips_http_connection_without_runner() {
-    let keys = ["chatgpt", "anthropic", "openrouter"].map(|id| (id, Readable));
+    let keys = ["chatgpt", "openai", "google", "openrouter"].map(|id| (id, Readable));
     let board = board_of(&[row("claude", true, LoggedIn)], &keys);
     assert_eq!(p(&board).retry_other("claude"), None);
     let rows = [row("claude", true, LoggedIn), row("agy", true, LoggedIn)];

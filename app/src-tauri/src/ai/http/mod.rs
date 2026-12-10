@@ -1,9 +1,16 @@
 // ai http: HTTPS 직접 호출(design/connect.md V-1·V-5). 네트워크는 client.rs 만, 분류·방언 파일은 순수.
-#[cfg_attr(not(test), expect(dead_code, reason = "P8 이 호출"))]
+mod anthropic;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "app_error 는 P14 모델 목록 조회가 부름")
+)]
 mod classify;
-#[cfg_attr(not(test), expect(dead_code, reason = "P8 이 호출"))]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "fetch 는 P14 모델 목록 조회가 부름")
+)]
 mod client;
 #[cfg(test)]
 pub(crate) mod fake_server;
-#[cfg_attr(not(test), expect(dead_code, reason = "P8b 가 부름"))]
+pub(super) mod run;
 mod sse;

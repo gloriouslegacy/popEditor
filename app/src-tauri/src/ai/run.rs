@@ -1,11 +1,12 @@
 // ai run: 생성 실행 한 번(s4-structure §3) — discover → 작업 폴더(스키마·첨부 복사본) → exec(마감·취소, 키 env 없음)
-// → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만).
-use super::conn::short_name;
+// → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만). HTTP 연결은 `http::run` 으로(방언 확인 뒤 키 읽기).
+use super::conn::{short_name, Conn, Transport, CONNS};
 use super::exec::{self, ExecResult, ExecSpec};
+use super::http::run::{self as http_run, Route};
 use super::model::{self, ModelChoice};
 use super::provider::{CliOutput, Provider};
 use super::workdir::WorkDir;
-use super::{discover, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
+use super::{discover, keys, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
 use crate::error::{AppError, ErrorCode};
 use std::io;
 use std::path::PathBuf;
@@ -15,8 +16,8 @@ use std::time::{Duration, Instant};
 
 /// 시도마다 마감(spec F6 "180초", 첫 요청·재요청 따로).
 pub(crate) const DEADLINE: Duration = Duration::from_secs(180);
-/// stdout·stderr 각각 보관 상한(core `extract_json` 의 1MiB 상한과 같게).
-const MAX_OUTPUT: usize = 1024 * 1024;
+/// stdout·stderr 각각, HTTP 는 모은 글의 보관 상한(core `extract_json` 의 1MiB 상한과 같게).
+pub(super) const MAX_OUTPUT: usize = 1024 * 1024;
 // shortcut: 문구 원천(messages.ko.json)에 키가 없어 여기 둔다, 카탈로그에 키가 생기면 그 문구로 바꾼다.
 const UNKNOWN_DETAIL: &str = "알 수 없는 오류";
 
@@ -78,8 +79,11 @@ pub(crate) enum Cause {
     Timeout,
     Cancelled,
     /// API 키 방식인데 키를 읽을 수 없음(없음·잠김·저장소 실패).
-    #[cfg_attr(not(test), expect(dead_code, reason = "P8 HTTP 키 읽기가 만듦"))]
     KeyRead,
+    /// HTTP: 서버에 닿지 못함(DNS·연결·TLS·프록시·허용 밖 호스트).
+    Network,
+    /// HTTP: 5xx·529·과부하.
+    Busy,
     Cli(RunErrorKind),
 }
 
@@ -91,6 +95,8 @@ impl Cause {
             Self::Timeout => ErrorCode::Timeout,
             Self::Cancelled => ErrorCode::Cancelled,
             Self::KeyRead => ErrorCode::KeyRead,
+            Self::Network => ErrorCode::Network,
+            Self::Busy => ErrorCode::AiBusy,
             Self::Cli(RunErrorKind::Limit) => ErrorCode::Limit,
             Self::Cli(RunErrorKind::Login) => ErrorCode::Login,
             Self::Cli(RunErrorKind::Key) => ErrorCode::Key,
@@ -110,7 +116,7 @@ pub(crate) struct RunError {
 }
 
 /// 실패 원인과 로그 전용 원인(`RunError::why`). 연결 이름은 `run_with` 가 붙인다.
-type Fail = (Cause, Option<String>);
+pub(super) type Fail = (Cause, Option<String>);
 
 impl RunError {
     /// 실패의 의미 레벨(D6-1): 사용자 취소만 INFO, 그 밖은 사람 조치 ERROR.
@@ -127,7 +133,7 @@ impl RunError {
         let code = self.cause.code();
         let provider = ("provider", self.provider);
         match &self.cause {
-            Cause::NoProvider | Cause::Cancelled => AppError::new(code, &[]),
+            Cause::NoProvider | Cause::Cancelled | Cause::Network => AppError::new(code, &[]),
             Cause::Cli(RunErrorKind::Cli { detail }) => {
                 let detail = detail.as_deref().unwrap_or(UNKNOWN_DETAIL);
                 AppError::new(code, &[provider, ("detail", detail)])
@@ -139,18 +145,29 @@ impl RunError {
 
 type Locate<'a> = &'a dyn Fn(&str) -> Option<PathBuf>;
 
+/// HTTP 연결의 키 읽기(`keys::load` 꼴)와 주소·시간. 테스트는 가짜 키·가짜 서버로 바꾼다.
+pub(super) struct Http<'a> {
+    pub key: fn(&str) -> Result<Option<String>, AppError>,
+    pub route: Route<'a>,
+}
+
+const PROD_HTTP: Http<'static> = Http {
+    key: keys::load,
+    route: Route::PROD,
+};
+
 /// 성공이면 시안 JSON 문자열(정규화 전 payload).
 pub(crate) fn run(input: &RunInput) -> Result<String, RunError> {
-    run_with(input, &discover::locate)
+    run_with(input, &discover::locate, &PROD_HTTP)
 }
 
 /// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다. 실패의 종단은 jobs 줄이라 실패는 DEBUG 추적(D6-1).
-pub(super) fn run_with(input: &RunInput, locate: Locate) -> Result<String, RunError> {
+pub(super) fn run_with(input: &RunInput, locate: Locate, http: &Http) -> Result<String, RunError> {
     let start = Instant::now();
-    let p = PROVIDERS.iter().find(|p| p.spec().id == input.provider);
-    let result = match p {
-        Some(p) => attempt(*p, input, locate).map_err(|(cause, why)| RunError {
-            provider: short_name(p.spec().id),
+    let conn = CONNS.iter().find(|c| c.id == input.provider);
+    let result = match conn {
+        Some(c) => dispatch(c, input, locate, http).map_err(|(cause, why)| RunError {
+            provider: short_name(c.id),
             cause,
             why,
         }),
@@ -164,10 +181,37 @@ pub(super) fn run_with(input: &RunInput, locate: Locate) -> Result<String, RunEr
         Ok(_) => (log::Level::Info, "ok", None),
         Err(e) => (log::Level::Debug, e.cause.code().as_str(), e.why.as_deref()),
     };
-    let id = p.map_or(input.provider.as_str(), |p| p.spec().id);
+    let id = conn.map_or(input.provider.as_str(), |c| c.id);
     let ms = start.elapsed().as_millis();
     log::log!(target: "ai", level, "run finished provider={id:?} class={class} why={:?} elapsed_ms={ms}", why.unwrap_or("-"));
     result
+}
+
+/// 실행기가 있는 연결(jobs 선택의 단일 원천): CLI 는 기능 표에 제공자가 있고, HTTP 는 방언이 붙은 연결(`http::run`).
+pub(crate) fn runnable(id: &str) -> bool {
+    CONNS.iter().any(|c| {
+        c.id == id
+            && match c.transport {
+                Transport::Cli => PROVIDERS.iter().any(|p| p.spec().id == id),
+                Transport::Http => http_run::supported(id),
+            }
+    })
+}
+
+/// HTTP 연결은 HTTP 실행으로(방언 확인 뒤 키 읽기), CLI 연결은 기능 표의 제공자로.
+fn dispatch(
+    c: &'static Conn,
+    input: &RunInput,
+    locate: Locate,
+    http: &Http,
+) -> Result<String, Fail> {
+    if c.transport == Transport::Http {
+        return http_run::run(c, input, http.key, &http.route);
+    }
+    match PROVIDERS.iter().find(|p| p.spec().id == c.id) {
+        Some(p) => attempt(*p, input, locate),
+        None => Err((Cause::NoProvider, None)),
+    }
 }
 
 fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String, Fail> {

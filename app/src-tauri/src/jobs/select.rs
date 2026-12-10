@@ -1,7 +1,7 @@
 // jobs select: 연결 결정·다른 제공자 재시도 대상(spec F5·F6·F12 D3·D4, 순수).
 // 판정은 호출자가 작업마다 한 번 만든 `ai::Board`(연결 8종 상태)만 본다.
 use super::NoProvider;
-use crate::ai::conn::{short_name, Transport, CONNS};
+use crate::ai::conn::short_name;
 use crate::ai::keys::KeyState;
 use crate::ai::{Badge, Board, SubState};
 use crate::error::{text, AppError, ErrorCode};
@@ -32,11 +32,9 @@ impl Refused {
     }
 }
 
-/// P8 전 과도기: `ai::run` 에 HTTP 실행이 없어 CLI 연결만 실행 대상이다(P8 이 HTTP 실행을 붙이면 지움).
+/// 실행기가 있는 연결만 실행 대상이다. 방언이 없는 HTTP 연결은 P9~P11 이 방언을 붙이면 자동으로 풀린다.
 fn runs(id: &str) -> bool {
-    CONNS
-        .iter()
-        .any(|c| c.id == id && c.transport == Transport::Cli)
+    crate::ai::run::runnable(id)
 }
 
 /// 구독 상태 9종 → 카드 상태 글자 키(화면 F5 와 같은 키).

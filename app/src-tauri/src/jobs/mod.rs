@@ -78,6 +78,8 @@ pub(crate) enum Cause {
     Timeout,
     Key,
     KeyRead,
+    Network,
+    AiBusy,
     Cli,
     Cancelled,
 }
@@ -92,6 +94,8 @@ impl Cause {
             C::Timeout => Self::Timeout,
             C::Cancelled => Self::Cancelled,
             C::KeyRead => Self::KeyRead,
+            C::Network => Self::Network,
+            C::Busy => Self::AiBusy,
             C::Cli(K::Limit) => Self::Limit,
             C::Cli(K::Login) => Self::Login,
             C::Cli(K::Key) => Self::Key,

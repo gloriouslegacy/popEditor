@@ -345,6 +345,8 @@ fn host_outside_allow_list_rejected_without_request() {
         ("anthropic", "http://api.anthropic.com/v1"),
         ("anthropic", "ftp://api.anthropic.com/"),
         ("anthropic", "https://user:pw@api.anthropic.com/"),
+        ("anthropic", "https://api.anthropic.com:8443/v1"),
+        ("anthropic", "https://api.anthropic.com:80/v1"),
         ("claude", "https://api.anthropic.com/"),
         ("openai", "http://localhost:1/"),
         ("openai", "not a url"),
@@ -358,6 +360,7 @@ fn host_outside_allow_list_rejected_without_request() {
         );
     }
     assert!(allowed_url(conn("anthropic"), "https://api.anthropic.com/v1/messages").is_ok());
+    assert!(allowed_url(conn("anthropic"), "https://api.anthropic.com:443/v1").is_ok());
     assert!(allowed_url(conn("chatgpt"), "https://auth.openai.com/oauth/token").is_ok());
     assert!(allowed_url(
         conn("google"),

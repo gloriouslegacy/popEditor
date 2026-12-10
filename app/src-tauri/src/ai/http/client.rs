@@ -4,7 +4,7 @@ use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use reqwest::header::{HeaderMap, RETRY_AFTER};
+use reqwest::header::{HeaderMap, HeaderValue, RETRY_AFTER};
 use reqwest::{Method, Url};
 
 use super::classify::{classify, request_id, HttpFail};
@@ -98,12 +98,13 @@ fn execute(req: &Request, sink: Sink) -> Result<u16, HttpFail> {
     rt.block_on(attempts(req, &client, &url, end, sink))
 }
 
-/// 운영 빌드는 https + 연결 표의 호스트만. 테스트 빌드만 가짜 서버(http://127.0.0.1) 허용.
+/// 운영 빌드는 https + 연결 표의 호스트 + 기본 포트만. 테스트 빌드만 가짜 서버(http://127.0.0.1:<포트>) 허용.
 fn allowed_url(conn: &Conn, raw: &str) -> Result<Url, HttpFail> {
     let url = Url::parse(raw).map_err(|_| HttpFail::Blocked)?;
     let host = url.host_str().unwrap_or("");
     let allowed = match url.scheme() {
-        "https" => conn.hosts.contains(&host),
+        // `port()` 는 스킴 기본 포트(443)를 적으면 None 이다.
+        "https" => conn.hosts.contains(&host) && url.port().is_none(),
         "http" => cfg!(test) && host == "127.0.0.1",
         _ => false,
     };
@@ -172,8 +173,13 @@ async fn send_once(
     end: Instant,
 ) -> Result<reqwest::Response, HttpFail> {
     let mut builder = client.request(req.method.clone(), url.clone());
+    // 키 헤더가 Debug 출력·HTTP/2 헤더 압축 표에 남지 않게 값은 모두 민감으로 둔다.
     for (name, value) in req.headers {
-        builder = builder.header(*name, value.as_str());
+        let mut value = HeaderValue::from_str(value).map_err(|_| HttpFail::Network {
+            cause: format!("invalid header value name={name}"),
+        })?;
+        value.set_sensitive(true);
+        builder = builder.header(*name, value);
     }
     if let Some(body) = req.body {
         builder = builder.body(body.to_vec());

@@ -22,10 +22,6 @@ macro_rules! error_codes {
     ($($variant:ident => $code:literal [$($param:literal),*] $sev:ident,)+) => {
         /// Rust 백엔드가 만드는 오류 코드. 새 코드는 카탈로그에 문구를 먼저 넣고 여기에 더한다.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        #[cfg_attr(
-            not(test),
-            expect(dead_code, reason = "E_NETWORK·E_AI_BUSY 는 F12 HTTP 직접 호출이 만든다")
-        )]
         pub(crate) enum ErrorCode {
             $($variant,)+
         }

@@ -94,7 +94,6 @@ pub(crate) struct RunRequest {
 pub(crate) enum RunErrorKind {
     Limit,
     Login,
-    #[cfg_attr(not(test), expect(dead_code, reason = "P8 HTTP 키 오류가 만듦"))]
     Key,
     Cli {
         detail: Option<String>,
