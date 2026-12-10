@@ -4,12 +4,13 @@
 use super::super::discover;
 use super::super::workdir::WorkDir;
 use super::cli_logout::logout_in;
-use super::cli_plan::{check_code, conn_error, find_url, login_command, provider, Plan, ARGS};
+use super::cli_plan::{check_code, conn_error, find_url, login_command, provider, read_lines};
+use super::cli_plan::{Plan, ARGS};
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use std::collections::HashMap;
 use std::fmt;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,7 +64,7 @@ type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 pub(crate) struct Sessions(Mutex<HashMap<&'static str, Arc<Session>>>);
 
 impl Sessions {
-    /// `on_event` 는 세션 내부 락을 쥔 채 불릴 수 있어 그 안에서 `Sessions` 를 부르지 않는다.
+    /// `on_event` 는 세션 스레드에서 락 없이 불린다(그 안에서 `Sessions` 를 불러도 되고, `cancel` 은 표시만 한다).
     pub(crate) fn start(
         &self,
         conn: &str,
@@ -121,7 +122,7 @@ impl Sessions {
         Ok(())
     }
 
-    /// 트리를 죽이고 세션 스레드가 끝날 때까지 기다린다.
+    /// 트리를 죽이고 세션 스레드가 끝날 때까지 기다린다(`on_event` 안에서는 자기 스레드라 기다리지 않음).
     pub(crate) fn cancel(&self, conn: &str) {
         let session = lock(&self.0).remove(conn);
         if let Some(s) = session {
@@ -145,10 +146,11 @@ impl Sessions {
     }
 }
 
-/// 보낸 주소와 끝 이벤트 여부. 한 락으로 묶어 `Url` 이 끝 이벤트 뒤에 나가지 않게 한다.
+/// 찾은 주소·아직 안 보낸 주소·끝 표시. 끝난 뒤엔 기록하지 않고 `Url` 은 세션 스레드만 보내 끝 이벤트 뒤에 나가지 않는다.
 #[derive(Default)]
 struct Shown {
     url: Option<String>,
+    pending: Option<String>,
     ended: bool,
 }
 
@@ -192,7 +194,8 @@ impl Session {
 
     fn stop(&self, conn: &str) {
         self.cancel.store(true, Ordering::Relaxed);
-        let worker = lock(&self.worker).take();
+        let me = thread::current().id();
+        let worker = lock(&self.worker).take().filter(|w| w.thread().id() != me);
         if worker.is_some_and(|w| w.join().is_err()) {
             log::error!(target: "ai", "cli login worker panicked conn={conn}");
         }
@@ -206,7 +209,7 @@ impl Session {
             Err(e) => (Event::Failed, format!("work dir error_kind={:?}", e.kind())),
         };
         lock(&self.stdin).take();
-        lock(&self.shown).ended = true;
+        self.flush_url(true);
         let (conn, ms) = (self.plan.conn, start.elapsed().as_millis());
         let line = format!(
             "cli login ended conn={conn} action={action:?} end={end:?} why={why} elapsed_ms={ms}"
@@ -254,6 +257,7 @@ impl Session {
                 Ok(None) if self.cancelled() => (Event::Cancelled, "cancelled".to_owned()),
                 Ok(None) if start.elapsed() >= deadline => (Event::Expired, "deadline".to_owned()),
                 Ok(None) => {
+                    self.flush_url(false);
                     thread::sleep(POLL);
                     continue;
                 }
@@ -273,7 +277,18 @@ impl Session {
         (end, format!("exit={:?}", status.code()))
     }
 
-    /// 줄마다 허용 주소를 찾아 첫 번째만 보관·`Url` 이벤트로 보낸다. 주소 원문은 로그에 넣지 않는다.
+    /// 기록된 주소를 한 번, 락 밖에서 `Url` 로 보낸다. `end` 면 끝 표시를 함께 해 뒤 기록을 막는다.
+    fn flush_url(&self, end: bool) {
+        let mut shown = lock(&self.shown);
+        shown.ended |= end;
+        let url = shown.pending.take();
+        drop(shown);
+        if let Some(url) = url {
+            (self.emit)(Event::Url(url));
+        }
+    }
+
+    /// 줄마다 허용 주소를 찾아 첫 번째만 기록한다(보내기는 세션 스레드). 주소 원문은 로그에 넣지 않는다.
     fn reader(self: &Arc<Self>, src: impl Read + Send + 'static) -> JoinHandle<()> {
         let (session, conn) = (Arc::clone(self), self.plan.conn);
         thread::spawn(move || {
@@ -284,8 +299,8 @@ impl Session {
                 let mut shown = lock(&session.shown);
                 if !shown.ended && shown.url.is_none() {
                     shown.url = Some(url.to_owned());
+                    shown.pending = shown.url.clone();
                     log::debug!(target: "ai", "cli login url found conn={conn}");
-                    (session.emit)(Event::Url(url.to_owned()));
                 }
             });
             if let Err(e) = read {
@@ -311,28 +326,6 @@ fn kill(child: &mut Child, (end, why): (Event, String)) -> (Event, String) {
     match platform::kill_tree(child) {
         Ok(()) => (end, why),
         Err(e) => (end, format!("{why}, kill failed error_kind={:?}", e.kind())),
-    }
-}
-
-/// 줄마다 `on`. 두 스트림이 `budget` 바이트를 나눠 쓰고, 다 쓰면 나머지는 읽어서 버린다.
-fn read_lines(src: impl Read, budget: &Mutex<usize>, mut on: impl FnMut(&str)) -> io::Result<()> {
-    let mut src = BufReader::new(src);
-    let mut line = Vec::new();
-    loop {
-        let left = *lock(budget);
-        if left == 0 {
-            io::copy(&mut src, &mut io::sink())?;
-            return Ok(());
-        }
-        line.clear();
-        let n = (&mut src).take(left as u64).read_until(b'\n', &mut line)?;
-        if n == 0 {
-            return Ok(());
-        }
-        let mut left = lock(budget);
-        *left = left.saturating_sub(n);
-        drop(left);
-        on(&String::from_utf8_lossy(&line));
     }
 }
 

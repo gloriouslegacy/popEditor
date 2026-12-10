@@ -1,8 +1,7 @@
 // ai auth cli_login 테스트(cli_login.rs 의 `mod tests`). 가짜 CLI 는 platform `write_fake_cli`(Linux 만, Windows 는 단계 7 .cmd 판).
 use super::super::super::exec;
 use super::super::cli_logout::{logout, logout_with};
-use super::super::cli_plan::{code_example, conn_error, find_url, login_command};
-use super::super::cli_plan::{provider, Plan, ARGS};
+use super::super::cli_plan::{code_example, conn_error, login_command, provider, Plan, ARGS};
 use super::{Action, Event, Sessions};
 use crate::error::{self, AppError, ErrorCode};
 use crate::platform;
@@ -12,6 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+
+#[path = "cli_session_tests.rs"]
+mod session;
 
 type Log = Arc<Mutex<Vec<Event>>>;
 
@@ -190,96 +192,6 @@ fn second_start_while_running_spawns_nothing() {
     assert_eq!(starts, "x\n");
     assert_eq!(wait_end(&first, Duration::from_secs(1)), [Event::Cancelled]);
     assert!(second.lock().expect("events").is_empty());
-}
-
-fn printf_lines(lines: &[&str], tail: &str) -> String {
-    let quoted: Vec<_> = lines.iter().map(|l| quote(l)).collect();
-    format!("printf '%s\\n' {}\n{tail}", quoted.join(" "))
-}
-
-/// 허용 밖·http·긴 주소·대소문자 변형·userinfo 는 건너뛰고 첫 허용 주소 하나만 이벤트·보관(도는 동안만), Debug 에 주소 없음.
-#[test]
-fn first_allowed_url_only_is_sent_and_kept() {
-    let long = format!("https://claude.ai/{}", "a".repeat(url_max()));
-    let good = "https://claude.ai/oauth/authorize?code=true&state=s1";
-    let visit = format!("If the browser didn't open, visit: {good}");
-    let lines = [
-        "Opening browser to sign in…",
-        "http://claude.ai/oauth/plain",
-        "https://evil.example/oauth",
-        "https://CLAUDE.AI/oauth",
-        "https://claude.ai@evil.example/oauth",
-        &long,
-        &visit,
-        "https://claude.com/second",
-    ];
-    let Some((dir, cli)) = fake("url", |_| printf_lines(&lines, "sleep 600")) else {
-        return;
-    };
-    let sessions = Sessions::default();
-    let log = start(&sessions, plan("claude", &cli), Action::Login);
-    until(Duration::from_secs(5), || sessions.url("claude").is_some());
-    let running = sessions.url("claude");
-    sessions.cancel("claude");
-    let events = wait_end(&log, Duration::from_secs(1));
-    std::fs::remove_dir_all(&dir).expect("cleanup");
-
-    assert_eq!(running.as_deref(), Some(good));
-    assert_eq!(events, [Event::Url(good.to_owned()), Event::Cancelled]);
-    assert_eq!(format!("{events:?}"), "[Url(..), Cancelled]");
-    assert_eq!(sessions.url("claude"), None);
-}
-
-/// 자식이 끝난 뒤(SETTLE 이 지나) 손자가 늦게 찍은 주소는 끝 이벤트 뒤라 보내지 않고, 끝난 세션의 url() 은 None.
-#[test]
-fn no_url_after_end_event_and_ended_session_has_no_url() {
-    let late = "https://claude.ai/oauth/late";
-    let body = |_: &Path| format!("(sleep 1.5; echo {late}) &\nexit 0");
-    let Some((dir, cli)) = fake("late-url", body) else {
-        return;
-    };
-    let sessions = Sessions::default();
-    let log = start(&sessions, plan("claude", &cli), Action::Login);
-    let events = wait_end(&log, Duration::from_secs(5));
-    thread::sleep(Duration::from_secs(2));
-    let after = std::mem::take(&mut *log.lock().expect("events"));
-    std::fs::remove_dir_all(&dir).expect("cleanup");
-
-    assert_eq!(events, [Event::Finished]);
-    assert_eq!(after, []);
-    assert_eq!(sessions.url("claude"), None);
-}
-
-/// 허용 주소가 없으면 이벤트·보관 없음. 종료 코드 0 아님 → Failed.
-#[test]
-fn no_allowed_url_sends_nothing_and_nonzero_exit_fails() {
-    let long = format!("https://claude.ai/{}", "a".repeat(url_max()));
-    let lines = ["http://claude.ai/x", "https://evil.example/x", &long];
-    let Some((dir, cli)) = fake("nourl", |_| printf_lines(&lines, "exit 1")) else {
-        return;
-    };
-    let sessions = Sessions::default();
-    let log = start(&sessions, plan("claude", &cli), Action::Login);
-    let events = wait_end(&log, Duration::from_secs(5));
-    std::fs::remove_dir_all(&dir).expect("cleanup");
-
-    assert_eq!(events, [Event::Failed]);
-    assert_eq!(sessions.url("claude"), None);
-}
-
-fn url_max() -> usize {
-    limits::get().link_url_max_bytes
-}
-
-#[test]
-fn find_url_length_cap_and_hosts_per_cli() {
-    let at_cap = format!("https://claude.ai/{}", "a".repeat(url_max() - 18));
-    let over = format!("{at_cap}a");
-    let line = "https://claude.com/cai/oauth/authorize?x=1";
-    assert_eq!(find_url("claude", &at_cap), Some(at_cap.as_str()));
-    assert_eq!(find_url("claude", &over), None);
-    assert_eq!(find_url("claude", line), Some(line));
-    assert_eq!(find_url("codex", line), None);
 }
 
 /// 코드: 1~2048자·공백·제어 문자 없음만 stdin 에 `code\n`(여러 번), 코드는 오류 문구·로그 원인에 없다.

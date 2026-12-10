@@ -1,11 +1,13 @@
 // ai auth cli_plan: CLI 로그인·로그아웃 공용 대상(design/connect.md V-7, spec F12) — 고정 인자·실행 파일·마감과
-// 그 대상의 로그인 명령·받아들이는 주소·붙여넣기 코드 형식. 프로세스를 띄우고 지켜보는 일은 cli_login·cli_logout.
+// 그 대상의 로그인 명령·출력 줄 읽기·받아들이는 주소·붙여넣기 코드 형식. 프로세스를 띄우고 지켜보는 일은 cli_login·cli_logout.
 use super::super::conn::short_name;
 use super::super::{exec, links, PROVIDERS};
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// (연결, 로그인 인자, 로그아웃 인자). 고정 인자만, 권한 우회 플래그 없음. agy 는 세션을 만들지 않는다(F12).
@@ -64,6 +66,33 @@ pub(super) fn find_url<'a>(conn: &str, line: &'a str) -> Option<&'a str> {
     let target = format!("login:{conn}");
     let max = popeditor_core::limits::get().link_url_max_bytes;
     (line.split_whitespace()).find(|t| t.len() <= max && links::resolve(&target, Some(t)).is_some())
+}
+
+/// 출력 줄마다 `on`. 두 스트림이 `budget` 바이트를 나눠 쓰고, 다 쓰면 나머지는 읽어서 버린다.
+pub(super) fn read_lines(
+    src: impl Read,
+    budget: &Mutex<usize>,
+    mut on: impl FnMut(&str),
+) -> io::Result<()> {
+    let lock = || budget.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut src = BufReader::new(src);
+    let mut line = Vec::new();
+    loop {
+        let left = *lock();
+        if left == 0 {
+            io::copy(&mut src, &mut io::sink())?;
+            return Ok(());
+        }
+        line.clear();
+        let n = (&mut src).take(left as u64).read_until(b'\n', &mut line)?;
+        if n == 0 {
+            return Ok(());
+        }
+        let mut left = lock();
+        *left = left.saturating_sub(n);
+        drop(left);
+        on(&String::from_utf8_lossy(&line));
+    }
 }
 
 /// 붙여넣기 코드: 1~`cliLoginCodeMaxChars`자·공백·제어 문자 없음, 어긋나면 E_FORMAT(코드는 넣지 않음).
