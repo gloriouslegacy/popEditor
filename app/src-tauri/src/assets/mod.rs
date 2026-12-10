@@ -1,5 +1,6 @@
 // assets: 첨부 가져오기(명세 F5) — 형식·크기·개수 검사 뒤 tmp(`<데이터>/tmp/assets/<sha256>.<ext>`)에 보관하고
 // 원래 이름·mime·픽셀 크기는 메모리 맵(TmpAssets)에만 둔다. 바이트는 raw invoke 본문으로만 받는다(경로 금지).
+mod clipboard;
 mod image;
 mod pdf;
 mod pdf_child;
@@ -174,6 +175,19 @@ pub(crate) async fn assets_import(
         format!("key={key} mime={} w={} h={}", v.mime, v.w, v.h)
     };
     blocking(app, "import", ctx, move |t| import(t, &name, &bytes), ok).await
+}
+
+/// 클립보드 첨부(명세 F5): 인자는 남은 자리 수·다음 그림 번호, 내용은 백엔드가 OS 클립보드에서 읽는다.
+#[tauri::command]
+pub(crate) async fn assets_paste(
+    app: AppHandle,
+    remaining: i64,
+    next_index: i64,
+) -> Result<clipboard::Pasted, AppError> {
+    let ctx = format!("remaining={remaining} next_index={next_index}");
+    let paste =
+        move |t: &TmpAssets| clipboard::paste(t, &clipboard::read_os, remaining, next_index);
+    blocking(app, "paste", ctx, paste, clipboard::Pasted::summary).await
 }
 
 /// tmp 비우기(생성 화면 이탈).

@@ -60,6 +60,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         app_version,
         assets::assets_import,
+        assets::assets_paste,
         assets::assets_clear_tmp,
         fonts::fonts_list,
         fonts::fonts_upload,

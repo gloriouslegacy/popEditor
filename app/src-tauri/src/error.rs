@@ -61,6 +61,7 @@ error_codes! {
     FileSize => "E_FILE_SIZE" ["file", "limit"] Rejected,
     FileBroken => "E_FILE_BROKEN" ["file"] Rejected,
     ImagePixels => "E_IMAGE_PIXELS" ["file", "limit"] Rejected,
+    ClipboardRead => "E_CLIPBOARD_READ" [] Fault,
     ReadOnly => "E_READONLY" [] Rejected,
     Required => "E_REQUIRED" ["field"] Rejected,
     Range => "E_RANGE" ["field", "min", "max"] Rejected,
