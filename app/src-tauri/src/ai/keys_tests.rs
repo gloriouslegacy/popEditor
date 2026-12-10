@@ -65,6 +65,31 @@ fn unknown_id_is_rejected_before_touching_store() {
     }
 }
 
+/// 연결 id 는 conn 표의 키링 항목을 쓴다(anthropic·openai = 옛 claude·codex 항목), 저장은 API 키 연결만.
+#[test]
+fn conn_ids_use_table_targets_and_save_only_api_keys() {
+    let _guard = store_lock();
+    let key = "popeditor-keys-test-CONN-1d1d";
+    assert_eq!(save("anthropic", key), Ok("1d1d".to_owned()));
+    assert_eq!(load("claude"), Ok(Some(key.to_owned())));
+    assert_eq!(save("codex", key), Ok("1d1d".to_owned()));
+    assert_eq!(status("openai"), Ok(KeyState::Readable));
+    assert_eq!(save("google", key), Ok("1d1d".to_owned()));
+    let google = platform::cred_read(&target("google")).expect("read");
+    assert_eq!(google, Some(key.to_owned()));
+    let err = Err(format_err("provider", "claude"));
+    for id in ["chatgpt", "openrouter", "agy"] {
+        assert_eq!(save(id, key), err.clone(), "{id}");
+    }
+    platform::cred_write(&target("chatgpt"), key).expect("write");
+    assert_eq!(status("chatgpt"), Ok(KeyState::Readable));
+    for id in ["anthropic", "openai", "google", "chatgpt"] {
+        delete(id).expect("cleanup");
+        assert_eq!(status(id), Ok(KeyState::Missing), "{id}");
+    }
+    assert_eq!(status("openrouter"), Ok(KeyState::Missing));
+}
+
 #[test]
 fn rejects_control_chars_without_echoing_key() {
     for key in ["sk-a\0b", "sk-a\u{1b}b", "sk-a\u{7}b"] {

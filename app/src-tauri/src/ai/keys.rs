@@ -1,7 +1,7 @@
 // keys: API 키 정책(spec F2) — 검증(1~512자·공백 불가)·끝 4자리·자격 증명 저장소 경유 저장/읽기/삭제·redact 등록.
 // 키 원문은 오류 params·원인·로그 인자에 넣지 않는다. 키를 담는 타입을 따로 두지 않는다(Debug 로 샐 곳을 없앤다).
 
-use super::PROVIDERS;
+use super::conn::{Conn, Group, CONNS};
 use crate::error::{AppError, ErrorCode};
 /// 저장한 키의 상태: 없음 · 읽을 수 있음 · 잠김.
 pub(crate) use crate::platform::CredStatus as KeyState;
@@ -28,13 +28,21 @@ fn target(id: &str) -> String {
     format!("{prefix}:{id}")
 }
 
-/// id 검사(저장소 호출 전, save·load·delete 공통). 모르는 id 는 E_FORMAT(field=`provider`),
-/// 키 env 가 없는 제공자(agy)는 `Ok(false)`, 키를 저장할 수 있으면 `Ok(true)`.
-fn storable(id: &str) -> Result<bool, AppError> {
-    match PROVIDERS.iter().find(|p| p.spec().id == id) {
-        Some(p) => Ok(p.spec().key_env.is_some()),
-        None => Err(provider_error()),
-    }
+/// id 검사(저장소 호출 전, 모든 진입점 공통). 연결 id 8종을 conn 표에서 찾고, 모르는 id 는 E_FORMAT(field=`provider`).
+/// shortcut: 옛 제공자 id claude·codex 는 같은 키링 항목을 쓰는 anthropic·openai 키 연결로 읽는다(V-4) — 구독 연결
+/// claude·codex 는 키를 갖지 않아 겹치지 않는다. settings·jobs 가 연결 id 를 넘기게 되면(P6·P23) 이 대응을 지운다.
+fn conn(id: &str) -> Result<&'static Conn, AppError> {
+    let id = match id {
+        "claude" => "anthropic",
+        "codex" => "openai",
+        other => other,
+    };
+    CONNS.iter().find(|c| c.id == id).ok_or_else(provider_error)
+}
+
+/// 키링 항목 이름(target 의 `popeditor:` 뒤). 키링 항목이 없는 연결(CLI 구독)은 None.
+fn name(c: &Conn) -> Option<&'static str> {
+    c.key_target.map(|t| t.trim_start_matches("popeditor:"))
 }
 
 fn provider_error() -> AppError {
@@ -66,47 +74,49 @@ pub(crate) fn last4(key: &str) -> String {
     key.chars().skip(n - LAST).collect()
 }
 
-/// 키를 저장하고 끝 4자리를 돌려준다. 키 env 가 없는 제공자(agy)·모르는 id 는 E_FORMAT(field=`provider`).
+/// API 키를 저장하고 끝 4자리를 돌려준다. API 키 연결이 아닌 id(구독·OpenRouter·ChatGPT 토큰은 로그인이 저장)·
+/// 모르는 id 는 E_FORMAT(field=`provider`).
 pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
-    if !storable(id)? {
+    let c = conn(id)?;
+    let (Group::Key, Some(name)) = (c.group, name(c)) else {
         return Err(provider_error());
-    }
+    };
     validate(key)?;
-    platform::cred_write(&target(id), key).map_err(|e| keystore_error("write", id, &e))?;
+    platform::cred_write(&target(name), key).map_err(|e| keystore_error("write", id, &e))?;
     // 덮어쓴 이전 키는 등록부에서 빼지 않는다: 이전 키로 띄운 실행의 출력이나 늦게 찍히는 줄에 아직 나올 수 있다.
     redact::register_secret(key);
     log::info!(target: "ai", "api key saved provider={id:?}");
     Ok(last4(key))
 }
 
-/// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없거나 키 env 가 없는 제공자면 `Ok(None)`,
+/// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없거나 키링 항목이 없는 연결이면 `Ok(None)`,
 /// 모르는 id 는 E_FORMAT. 돌려주는 키는 redact 에 등록한다(잠긴 채 시작했다가 나중에 풀린 키도 가려지게).
 pub(crate) fn load(id: &str) -> Result<Option<String>, AppError> {
-    if !storable(id)? {
+    let Some(name) = name(conn(id)?) else {
         return Ok(None);
-    }
-    let key = platform::cred_read(&target(id)).map_err(|e| keystore_error("read", id, &e))?;
+    };
+    let key = platform::cred_read(&target(name)).map_err(|e| keystore_error("read", id, &e))?;
     if let Some(key) = &key {
         redact::register_secret(key);
     }
     Ok(key)
 }
 
-/// 저장된 키의 상태(잠금 해제 창을 띄우지 않음). 키 env 가 없는 제공자면 `Missing`, 모르는 id 는 E_FORMAT.
+/// 저장된 키의 상태(잠금 해제 창을 띄우지 않음). 키링 항목이 없는 연결이면 `Missing`, 모르는 id 는 E_FORMAT.
 pub(crate) fn status(id: &str) -> Result<KeyState, AppError> {
-    if !storable(id)? {
+    let Some(name) = name(conn(id)?) else {
         return Ok(KeyState::Missing);
-    }
-    platform::cred_status(&target(id)).map_err(|e| keystore_error("status", id, &e))
+    };
+    platform::cred_status(&target(name)).map_err(|e| keystore_error("status", id, &e))
 }
 
-/// 키를 지운다. 없거나 키 env 가 없는 제공자면 `Ok`, 모르는 id 는 E_FORMAT.
+/// 키를 지운다. 없거나 키링 항목이 없는 연결이면 `Ok`, 모르는 id 는 E_FORMAT.
 /// 지운 키도 등록부에 남긴다(덮어쓰기와 같은 이유).
 pub(crate) fn delete(id: &str) -> Result<(), AppError> {
-    if !storable(id)? {
+    let Some(name) = name(conn(id)?) else {
         return Ok(());
-    }
-    platform::cred_delete(&target(id)).map_err(|e| keystore_error("delete", id, &e))?;
+    };
+    platform::cred_delete(&target(name)).map_err(|e| keystore_error("delete", id, &e))?;
     log::info!(target: "ai", "api key deleted provider={id:?}");
     Ok(())
 }
@@ -114,9 +124,15 @@ pub(crate) fn delete(id: &str) -> Result<(), AppError> {
 /// 저장한 키가 하나라도 잠겼는지(창을 띄우지 않음). 상태 조회 실패는 잠김으로 보지 않는다
 /// (뒤따르는 읽기·쓰기·화면 값 만들기가 원인을 남긴다).
 pub(crate) fn any_locked() -> bool {
-    PROVIDERS
+    stored_ids().any(|id| status(id) == Ok(KeyState::Locked))
+}
+
+/// 키링 항목을 가진 연결 id(표 순서).
+fn stored_ids() -> impl Iterator<Item = &'static str> {
+    CONNS
         .iter()
-        .any(|p| status(p.spec().id) == Ok(KeyState::Locked))
+        .filter(|c| c.key_target.is_some())
+        .map(|c| c.id)
 }
 
 /// 시작 준비: 잠긴 키가 있으면 잠금 해제 창을 띄우고, 저장된 키를 redact 에 등록한다. 실행당 한 번만 하고,
@@ -169,8 +185,8 @@ fn unlock_answer(result: std::io::Result<bool>) -> std::io::Result<bool> {
 fn register_all() {
     let mut registered = 0;
     let mut failed = Vec::new();
-    for p in PROVIDERS.iter().filter(|p| p.spec().key_env.is_some()) {
-        match load(p.spec().id) {
+    for id in stored_ids() {
+        match load(id) {
             Ok(Some(_)) => registered += 1,
             Ok(None) => {}
             Err(e) => failed.push(e.for_log().to_string()),

@@ -227,7 +227,7 @@ fn key_read_failure_hides_only_that_row() {
     let order = vec!["codex".to_owned(), "claude".to_owned()];
     let ov = set_order(&f.ctx(), order).expect("ordered");
     assert_eq!(row(&ov, "codex").key_last4, None);
-    assert_eq!(ov.order, ["codex", "claude", "agy"]);
+    assert_eq!(ov.order, ["codex", "claude", "chatgpt", "agy"]);
 }
 
 /// "키 있음" 검사는 읽기 실패를 키 없음으로 보지 않고 E_KEYSTORE(API 키 방식 허용 안 함).
@@ -359,7 +359,7 @@ fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
     assert!(!wire.contains(key) && !wire.contains("SENTINEL"), "{wire}");
     assert!(wire.contains(r#""keyLast4":"7c1d""#), "{wire}");
     let file = f.file();
-    assert!(file.contains("apiKey"), "auth saved: {file}");
+    assert!(!file.contains("auth"), "v2 file has no auth: {file}");
     assert!(!file.contains("SENTINEL"), "{file}");
     assert!(!file.contains("7c1d"), "{file}");
 }
@@ -370,7 +370,8 @@ fn before_first_check_badge_and_rows_are_checking() {
     let ov = serde_json::to_value(current(&f.ctx()).expect("overview")).unwrap();
     assert_eq!(ov["badge"], "checking");
     assert_eq!(ov["defaultProvider"], serde_json::Value::Null);
-    assert_eq!(ov["order"], serde_json::json!(["claude", "codex", "agy"]));
+    let order = serde_json::json!(["claude", "chatgpt", "codex", "agy"]);
+    assert_eq!(ov["order"], order);
     let first = serde_json::json!({
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
         "plan": "unknown", "imageInput": true, "auth": "account", "keySupported": true,

@@ -1,6 +1,9 @@
 // settings store 테스트(store.rs 의 `mod tests`). 데이터 폴더는 테스트마다 임시 폴더.
 use std::path::PathBuf;
 
+use serde_json::json;
+
+use super::super::general::{ChatFont, Theme};
 use super::super::{AuthMode, SettingsStore};
 use super::*;
 use crate::ai::model::Effort;
@@ -32,57 +35,112 @@ fn ids(list: &[&str]) -> Vec<String> {
     list.iter().map(|&s| s.to_owned()).collect()
 }
 
-/// 모델·강도는 기본값(CLI 기본값·낮음, 강도 미지원은 null).
-fn prefs(order: &[&str], api_key: &[&str]) -> Prefs {
-    let auth = ["agy", "claude", "codex"].map(|id| {
-        let mode = if api_key.contains(&id) {
-            AuthMode::ApiKey
-        } else {
-            AuthMode::Account
-        };
-        (id.to_owned(), mode)
-    });
+const SUBS: [&str; 4] = ["claude", "chatgpt", "codex", "agy"];
+
+/// hostId 는 만들 때마다 무작위라 비교에서 뺀다.
+fn masked(mut p: Prefs) -> Prefs {
+    p.chatgpt.host_id = None;
+    p
+}
+
+/// 기본값에서 order·disabled 만 바꾼 값(hostId 는 None).
+fn prefs(order: &[&str], disabled: &[&str]) -> Prefs {
     Prefs {
         order: ids(order),
-        auth: auth.into(),
-        models: defaults().models,
+        disabled: ids(disabled),
+        ..masked(defaults())
     }
 }
 
-/// T2.2: 우선순위·인증 방식 저장 → 새 Store 로 다시 읽으면 같다.
+fn load(dir: &Path) -> Prefs {
+    masked(SettingsStore::load(dir).get())
+}
+
+/// T2.2·T12.25: 우선순위·쓰지 않음·연결별 모델·ChatGPT 칸 저장 → 새 Store 로 다시 읽으면 같다.
+/// 읽기만으로는 파일을 쓰지 않는다.
 #[test]
 fn saved_prefs_survive_reload() {
     let tmp = TempDir::new("reload");
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get(), prefs(&["claude", "codex", "agy"], &[]));
+    assert_eq!(masked(store.get()), prefs(&SUBS, &[]));
     assert!(!tmp.0.join(FILE).exists(), "defaults are not saved");
-    store.set_order(ids(&["agy", "claude", "codex"])).unwrap();
-    store.set_auth("claude", AuthMode::ApiKey).unwrap();
-    let expected = prefs(&["agy", "claude", "codex"], &["claude"]);
-    assert_eq!(store.get(), expected);
-    assert_eq!(SettingsStore::load(&tmp.0).get(), expected);
+    store
+        .set_order(ids(&["agy", "chatgpt", "claude", "codex"]))
+        .unwrap();
+    store
+        .update(|p| {
+            p.disabled = ids(&["codex"]);
+            p.chatgpt.client_id = Some("app_client".into());
+            p.chatgpt.notice_seen = true;
+        })
+        .unwrap();
+    let haiku = Some("claude-haiku-5-5");
+    store.set_model("claude", haiku, Some("medium")).unwrap();
+    let saved = store.get();
+    assert_eq!(saved.order, ["agy", "chatgpt", "claude", "codex"]);
+    assert_eq!(saved.choice("claude"), choice(haiku, Some(Effort::Medium)));
+    let reloaded = SettingsStore::load(&tmp.0).get();
+    assert_eq!(reloaded, saved);
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
-    assert!(text.starts_with(r#"{"formatVersion":1,"ai":{"order":["agy","claude","codex"]"#));
+    let head = r#"{"formatVersion":2,"ai":{"order":["agy","chatgpt","claude","codex"],"disabled":["codex"]"#;
+    assert!(text.starts_with(head), "{text}");
+    let chatgpt = format!(
+        r#""chatgpt":{{"clientId":"app_client","hostId":"{}","noticeSeen":true}}"#,
+        saved.chatgpt.host_id.as_deref().unwrap()
+    );
+    assert!(text.contains(&chatgpt), "{text}");
+    SettingsStore::load(&tmp.0);
+    assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), text);
 }
 
+/// hostId 는 처음 만들 때 `urn:uuid:` + 무작위 UUID, 형식이 틀리면 새로 만든다.
+#[test]
+fn host_id_is_made_once_and_replaced_when_invalid() {
+    let host = || defaults().chatgpt.host_id.unwrap();
+    let (a, b) = (host(), host());
+    assert!(is_host_id(&a) && is_host_id(&b) && a != b, "{a} {b}");
+    assert_eq!((a.len(), &a[..9], &a[23..24]), (45, "urn:uuid:", "4"));
+    let tmp = TempDir::new("host-id");
+    let raw = r#"{"formatVersion":2,"ai":{"chatgpt":{"hostId":"urn:uuid:nope","clientId":5}}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    let got = SettingsStore::load(&tmp.0).get().chatgpt;
+    assert!(got.host_id.as_deref().is_some_and(is_host_id), "{got:?}");
+    assert_eq!((got.client_id, got.notice_seen), (None, false));
+}
+
+/// OS 난수 실패 → 패닉 없이 None(파일 null), 다음 읽기에서 null 은 새로 만든다.
+#[test]
+fn host_id_random_failure_is_none_and_null_is_remade() {
+    assert_eq!(new_host_id(|_| Err(getrandom::Error::UNSUPPORTED)), None);
+    let tmp = TempDir::new("host-id-null");
+    let raw = r#"{"formatVersion":2,"ai":{"chatgpt":{"hostId":null}}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    let got = SettingsStore::load(&tmp.0).get().chatgpt.host_id;
+    assert!(got.as_deref().is_some_and(is_host_id), "{got:?}");
+}
+
+/// v2 읽기도 관용: 모르는 연결 id 버림·중복은 첫 번째만·빠진 구독은 기본 순서로 뒤에(손상 아님).
 #[test]
 fn normalizes_unknown_duplicate_and_missing_ids() {
-    let mut input = prefs(&["x", "codex", "codex", "claude"], &["codex"]);
-    input.auth.insert("x".into(), AuthMode::ApiKey);
-    input.auth.remove("agy");
-    let expected = prefs(&["codex", "claude", "agy"], &["codex"]);
+    let order = ["x", "codex", "codex", "anthropic", "claude"];
+    let input = Prefs {
+        auth: [("x".to_owned(), AuthMode::ApiKey)].into(),
+        ..prefs(&order, &["agy", "agy", "zz"])
+    };
+    let expected = prefs(&["codex", "claude", "chatgpt", "agy"], &["agy"]);
     assert_eq!(normalize(input), expected);
 
     let tmp = TempDir::new("normalize-file");
-    let raw = r#"{"formatVersion":1,"ai":{"order":["agy","zz","agy"],"auth":{"zz":"apiKey"}}}"#;
+    let raw = r#"{"formatVersion":2,"ai":{"order":["agy","zz","agy",3],"disabled":"codex","models":{"zz":{"model":"m"}}}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
-    let got = SettingsStore::load(&tmp.0).get();
-    assert_eq!(got, prefs(&["agy", "claude", "codex"], &[]));
+    let want = prefs(&["agy", "claude", "chatgpt", "codex"], &[]);
+    assert_eq!(load(&tmp.0), want);
+    assert!(!tmp.0.join(CORRUPT_FILE).exists());
 }
 
 #[test]
 fn corrupt_file_is_moved_aside_and_defaults_used() {
-    let big = format!(r#"{{"formatVersion":1,"pad":"{}"}}"#, " ".repeat(64 * 1024));
+    let big = format!(r#"{{"formatVersion":2,"pad":"{}"}}"#, " ".repeat(64 * 1024));
     let cases = [
         ("json", "{not json".to_owned()),
         (
@@ -90,17 +148,14 @@ fn corrupt_file_is_moved_aside_and_defaults_used() {
             r#"{"formatVersion":0,"ai":{"order":[],"auth":{}}}"#.to_owned(),
         ),
         ("noversion", r#"{"ai":{"order":[],"auth":{}}}"#.to_owned()),
-        (
-            "badauth",
-            r#"{"formatVersion":1,"ai":{"order":[],"auth":{"claude":"x"}}}"#.to_owned(),
-        ),
+        ("notobject", "[2]".to_owned()),
         ("big", big),
     ];
     for (name, raw) in cases {
         let tmp = TempDir::new(&format!("corrupt-{name}"));
         fs::write(tmp.0.join(FILE), &raw).unwrap();
         let store = SettingsStore::load(&tmp.0);
-        assert_eq!(store.get(), defaults(), "{name}");
+        assert_eq!(masked(store.get()), masked(defaults()), "{name}");
         assert!(!tmp.0.join(FILE).exists(), "{name}");
         assert_eq!(fs::read_to_string(tmp.0.join(CORRUPT_FILE)).unwrap(), raw);
         store
@@ -109,17 +164,18 @@ fn corrupt_file_is_moved_aside_and_defaults_used() {
     }
 }
 
-/// 더 새 형식은 손상으로 옮기지 않고, 덮어쓰지 않도록 저장을 거부한다(E_SAVE).
+/// 더 새 형식(3 이상)은 손상으로 옮기지 않고, 덮어쓰지 않도록 저장을 거부한다(E_SAVE).
 #[test]
 fn newer_format_is_read_only_defaults() {
     let tmp = TempDir::new("newer");
-    let raw = r#"{"formatVersion":2,"ai":{"providers":[]}}"#;
+    let raw = r#"{"formatVersion":3,"ai":{"providers":[]}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get(), defaults());
+    let before = store.get();
+    assert_eq!(masked(before.clone()), masked(defaults()));
     let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
     assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
-    assert_eq!(store.get(), defaults());
+    assert_eq!(store.get(), before);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
 }
@@ -133,9 +189,7 @@ fn write_failure_is_e_save_and_keeps_memory() {
     store.set_order(ids(&["codex"])).unwrap();
     let before = store.get();
     fs::remove_dir_all(&dir).unwrap();
-    let err = store
-        .set_auth("claude", AuthMode::ApiKey)
-        .expect_err("must fail");
+    let err = store.set_order(ids(&["agy"])).expect_err("must fail");
     // params 는 데이터 폴더 기준 상대 이름만(절대 경로 없음).
     let expected = AppError::new(ErrorCode::Save, &[("path", "settings.json")]);
     assert_eq!(err, expected);
@@ -151,34 +205,29 @@ fn unchanged_value_skips_write() {
     let dir = tmp.0.join("data");
     fs::create_dir(&dir).unwrap();
     let store = SettingsStore::load(&dir);
-    store.set_auth("claude", AuthMode::ApiKey).unwrap();
+    store.set_order(ids(&["codex", "claude"])).unwrap();
     fs::remove_dir_all(&dir).unwrap();
     store
-        .set_auth("claude", AuthMode::ApiKey)
+        .set_order(ids(&["codex", "claude"]))
         .expect("no write");
     store
-        .set_order(ids(&["claude", "codex"]))
+        .set_order(ids(&["codex", "claude", "chatgpt", "agy"]))
         .expect("no write");
 }
 
-/// 칸 하나 빠진 v1 파일은 손상이 아니라 정규화로 채운다.
+/// 칸이 빠졌거나 자료형이 다른 v2 파일은 손상이 아니라 정규화로 채운다.
 #[test]
 fn missing_field_is_filled_not_corrupt() {
     let cases = [
-        ("noauth", r#"{"formatVersion":1,"ai":{"order":["codex"]}}"#),
-        (
-            "noorder",
-            r#"{"formatVersion":1,"ai":{"auth":{"agy":"apiKey"}}}"#,
-        ),
+        ("noai", r#"{"formatVersion":2}"#),
+        ("dis", r#"{"formatVersion":2,"ai":{"disabled":["agy"]}}"#),
+        ("aistring", r#"{"formatVersion":2,"ai":"x","general":[]}"#),
     ];
-    let expected = [
-        prefs(&["codex", "claude", "agy"], &[]),
-        prefs(&["claude", "codex", "agy"], &["agy"]),
-    ];
+    let expected = [prefs(&SUBS, &[]), prefs(&SUBS, &["agy"]), prefs(&SUBS, &[])];
     for ((name, raw), want) in cases.into_iter().zip(expected) {
         let tmp = TempDir::new(&format!("missing-{name}"));
         fs::write(tmp.0.join(FILE), raw).unwrap();
-        assert_eq!(SettingsStore::load(&tmp.0).get(), want, "{name}");
+        assert_eq!(load(&tmp.0), want, "{name}");
         assert!(!tmp.0.join(CORRUPT_FILE).exists(), "{name}");
     }
 }
@@ -189,7 +238,7 @@ fn unreadable_path_is_read_only_defaults() {
     let tmp = TempDir::new("unreadable");
     fs::create_dir(tmp.0.join(FILE)).unwrap();
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get(), defaults());
+    assert_eq!(masked(store.get()), masked(defaults()));
     let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
     assert_eq!(err, save_error());
     assert!(tmp.0.join(FILE).is_dir());
@@ -219,34 +268,36 @@ fn invalid_input_is_e_format_and_not_saved() {
     assert_eq!(store.set_order(vec!["claude".into(); 17]), Err(order_err));
     assert_eq!(store.set_order(vec![long.clone()]), Err(id_err.clone()));
     assert_eq!(store.set_auth(&long, AuthMode::ApiKey), Err(id_err.clone()));
-    // 모르는 id 는 정규화로 버리지 않고 거부한다(파일을 쓰지 않음).
+    // 모르는 id·구독이 아닌 연결은 정규화로 버리지 않고 거부한다(파일을 쓰지 않음).
     assert_eq!(store.set_order(ids(&["agy", "x"])), Err(id_err.clone()));
+    assert_eq!(store.set_order(ids(&["anthropic"])), Err(id_err.clone()));
     assert_eq!(store.set_auth("x", AuthMode::ApiKey), Err(id_err));
     assert!(!tmp.0.join(FILE).exists());
-    assert_eq!(store.get(), defaults());
+    assert_eq!(masked(store.get()), masked(defaults()));
     store
         .set_order(vec!["codex".into(); 16])
         .expect("16 is allowed");
 }
 
-/// 파일에는 인증 방식 값 `apiKey` 말고 키 관련 칸·값이 없다.
+/// v2 파일에는 인증 방식 칸도 키 관련 칸·값도 없다(인증 방식은 메모리에만, P6 에서 삭제).
 #[test]
-fn file_has_no_key_fields() {
+fn file_has_no_auth_or_key_fields() {
     let tmp = TempDir::new("no-key");
     let store = SettingsStore::load(&tmp.0);
     store.set_auth("claude", AuthMode::ApiKey).unwrap();
     store.set_auth("codex", AuthMode::ApiKey).unwrap();
+    assert_eq!(store.get().auth["claude"], AuthMode::ApiKey);
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap().to_lowercase();
-    assert_eq!(text.matches("key").count(), 2, "{text}");
-    assert_eq!(text.matches(r#":"apikey""#).count(), 2, "{text}");
+    assert!(!text.contains("key") && !text.contains("auth"), "{text}");
     assert!(!text.contains("last4"), "{text}");
+    assert_eq!(load(&tmp.0).auth["claude"], AuthMode::Account);
 }
 
 fn choice(model: Option<&'static str>, effort: Option<Effort>) -> ModelChoice {
     ModelChoice { model, effort }
 }
 
-/// T2.9: 모델·강도 저장 → 새 Store 로 다시 읽으면 같다(formatVersion 1 그대로, 강도 미지원은 null).
+/// T2.9: 모델·강도 저장 → 새 Store 로 다시 읽으면 같다(강도 미지원은 null, 연결마다 한 칸).
 #[test]
 fn saved_model_survives_reload() {
     let tmp = TempDir::new("model-reload");
@@ -258,13 +309,13 @@ fn saved_model_survives_reload() {
     let reloaded = SettingsStore::load(&tmp.0).get();
     assert_eq!((reloaded.choice("claude"), &reloaded), (want, &store.get()));
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
-    assert!(text.starts_with(r#"{"formatVersion":1,"ai":{"#), "{text}");
+    assert!(text.starts_with(r#"{"formatVersion":2,"ai":{"#), "{text}");
     let claude = r#""claude":{"model":"claude-sonnet-5-5","effort":"high"}"#;
     assert!(text.contains(claude), "{text}");
-    assert!(
-        text.contains(r#""codex":{"model":null,"effort":null}"#),
-        "{text}"
-    );
+    for id in ["codex", "anthropic", "openrouter"] {
+        let null = format!(r#""{id}":{{"model":null,"effort":null}}"#);
+        assert!(text.contains(&null), "{text}");
+    }
 }
 
 /// T2.9: 옛 파일(models 칸 없음)은 CLI 기본값·낮음(강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.
@@ -274,7 +325,8 @@ fn old_file_without_models_reads_defaults() {
     let raw = r#"{"formatVersion":1,"ai":{"order":["codex"],"auth":{"codex":"apiKey"}}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let got = SettingsStore::load(&tmp.0).get();
-    assert_eq!(got, prefs(&["codex", "claude", "agy"], &["codex"]));
+    let want = prefs(&["chatgpt", "codex", "claude", "agy"], &[]);
+    assert_eq!(masked(got.clone()), want);
     assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
     assert_eq!(got.choice("codex"), choice(None, None));
     assert_eq!(got.choice("agy"), choice(None, None));
@@ -287,10 +339,11 @@ fn old_file_without_models_reads_defaults() {
 fn outside_catalog_values_normalize_to_defaults() {
     let tmp = TempDir::new("model-outside");
     let models = r#"{"claude":{"model":"claude-retired","effort":"ultra"},"codex":{"model":"gpt-x","effort":"high"},"zz":{"model":"m"}}"#;
-    let raw = format!(r#"{{"formatVersion":1,"ai":{{"order":["agy"],"models":{models}}}}}"#);
+    let raw = format!(r#"{{"formatVersion":2,"ai":{{"order":["agy"],"models":{models}}}}}"#);
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let got = SettingsStore::load(&tmp.0).get();
-    assert_eq!(got, prefs(&["agy", "claude", "codex"], &[]));
+    let want = prefs(&["agy", "claude", "chatgpt", "codex"], &[]);
+    assert_eq!(masked(got.clone()), want);
     assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
     assert_eq!(got.choice("codex"), choice(None, None));
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
@@ -312,5 +365,103 @@ fn set_model_rejects_and_keeps_memory_on_write_failure() {
     fs::remove_dir_all(&dir).unwrap();
     let err = store.set_model("claude", None, Some("max")).unwrap_err();
     assert_eq!(err, save_error());
-    assert_eq!(store.get(), defaults());
+    assert_eq!(masked(store.get()), masked(defaults()));
+}
+
+#[test]
+fn v1_to_v2_inserts_chatgpt_drops_auth_keeps_cli_models() {
+    let m = json!({"model": "claude-opus-5-5", "effort": "max"});
+    let v1 = json!({"formatVersion": 1, "ai": {
+        "order": ["codex", "claude", "agy"],
+        "auth": {"claude": "apiKey", "codex": "token", "agy": "account", "zz": 5},
+        "models": {"claude": m, "codex": {"model": null}, "anthropic": m},
+    }});
+    let (v2, unknown) = migrate::v1_to_v2(&v1);
+    let want = json!({"formatVersion": 2, "ai": {
+        "order": ["codex", "claude", "chatgpt", "agy"],
+        "models": {"claude": m, "codex": {"model": null}},
+    }});
+    assert_eq!((v2, unknown), (want, ids(&["codex", "zz"])));
+    let order = |v1: Value| migrate::v1_to_v2(&v1).0["ai"]["order"].clone();
+    let no_claude = json!({"ai": {"order": ["agy", 1, "codex"]}});
+    assert_eq!(order(no_claude), json!(["chatgpt", "agy", "codex"]));
+    assert_eq!(order(json!({"ai": {}})), json!(["chatgpt"]));
+}
+
+/// T12.9·T12.23: v1 파일 → 우선순위에 ChatGPT(claude 다음)·auth 버림(모르는 값도 그 칸만)·CLI 모델 유지.
+/// 읽기는 다시 쓰지 않고, 첫 저장 때 v1 원본을 `.bak` 으로 남긴 뒤 formatVersion 2 로 쓴다.
+#[test]
+fn v1_file_migrates_and_first_save_keeps_bak() {
+    let tmp = TempDir::new("v1-migrate");
+    let raw = r#"{"formatVersion":1,"ai":{"order":["codex","claude","agy"],"auth":{"claude":"apiKey","codex":"token"},"models":{"claude":{"model":"claude-sonnet-5-5","effort":"high"}}}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    let store = SettingsStore::load(&tmp.0);
+    let got = store.get();
+    assert_eq!(got.order, ["codex", "claude", "chatgpt", "agy"]);
+    let account = got.auth.values().all(|m| *m == AuthMode::Account);
+    assert!(account, "{got:?}");
+    let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
+    assert_eq!(got.choice("claude"), sonnet);
+    assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
+    assert!(!tmp.0.join(BAK_FILE).exists() && !tmp.0.join(CORRUPT_FILE).exists());
+
+    store.update(|p| p.disabled = ids(&["agy"])).unwrap();
+    assert_eq!(fs::read_to_string(tmp.0.join(BAK_FILE)).unwrap(), raw);
+    let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
+    let v2 = text.starts_with(r#"{"formatVersion":2,"#) && !text.contains("auth");
+    assert!(v2, "{text}");
+    assert_eq!(SettingsStore::load(&tmp.0).get(), store.get());
+    // 다음 저장은 .bak 을 다시 쓰지 않는다.
+    fs::remove_file(tmp.0.join(BAK_FILE)).unwrap();
+    store.set_order(ids(&["agy"])).unwrap();
+    assert!(!tmp.0.join(BAK_FILE).exists());
+}
+
+/// `.bak` 을 못 쓰면 v2 도 쓰지 않는다(E_SAVE, v1 원본·메모리 그대로).
+#[test]
+fn bak_failure_keeps_v1_file() {
+    let tmp = TempDir::new("v1-bak-fail");
+    let raw = r#"{"formatVersion":1,"ai":{"order":["agy"]}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    fs::create_dir(tmp.0.join(BAK_FILE)).unwrap();
+    fs::write(tmp.0.join(BAK_FILE).join("x"), "").unwrap();
+    let store = SettingsStore::load(&tmp.0);
+    let before = store.get();
+    let err = store.set_order(ids(&["codex"])).expect_err("bak fails");
+    assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
+    assert_eq!(store.get(), before);
+    assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
+}
+
+/// T12.24: 일반 항목 기본값(시스템 설정·보통·맞춤법 켬·자동 업데이트 켬) → 저장 → 다시 읽으면 같다.
+#[test]
+fn general_defaults_and_save() {
+    let tmp = TempDir::new("general");
+    let store = SettingsStore::load(&tmp.0);
+    let d = store.get().general;
+    let want = (Theme::System, ChatFont::Medium, true, true);
+    assert_eq!((d.theme, d.chat_font, d.spellcheck, d.auto_update), want);
+    let changed = General {
+        theme: Theme::Light,
+        chat_font: ChatFont::Large,
+        spellcheck: false,
+        auto_update: false,
+    };
+    store.update(|p| p.general = changed.clone()).unwrap();
+    assert_eq!(SettingsStore::load(&tmp.0).get().general, changed);
+    let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
+    let general = r#"{"theme":"light","chatFont":"large","spellcheck":false,"autoUpdate":false}}"#;
+    assert!(text.ends_with(&format!(r#""general":{general}"#)), "{text}");
+}
+
+/// T12.24: general 의 모르는 값은 그 칸만 기본값(다른 칸 유지, 손상 아님).
+#[test]
+fn general_unknown_value_defaults_only_that_field() {
+    let tmp = TempDir::new("general-unknown");
+    let raw = r#"{"formatVersion":2,"general":{"theme":"neon","chatFont":"small","spellcheck":"yes","autoUpdate":false}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    let g = SettingsStore::load(&tmp.0).get().general;
+    let want = (Theme::System, ChatFont::Small, true, false);
+    assert_eq!((g.theme, g.chat_font, g.spellcheck, g.auto_update), want);
+    assert!(!tmp.0.join(CORRUPT_FILE).exists());
 }

@@ -1,5 +1,6 @@
-// ai overview: 상태 행 + 인증 방식 → 기본 제공자·점 색·배지(순수, spec F2 출력 칸).
-// 설정 타입(settings::Prefs)을 모른다: 호출자가 우선순위·인증 방식·키 상태를 이 입력으로 바꿔 넘긴다.
+// ai overview: 연결 8종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 3제공자 판정(spec F2,
+// settings·jobs 가 P6·P23 까지 씀). 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
+use super::conn::{Conn, Group, Transport, CONNS};
 use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
@@ -90,17 +91,27 @@ pub(crate) fn usable(
     auth: Option<AuthKind>,
     key: Option<KeyState>,
 ) -> Result<(), Unusable> {
-    let api_key = auth == Some(AuthKind::ApiKey);
-    match (row.login, key.unwrap_or(KeyState::Missing)) {
+    if auth != Some(AuthKind::ApiKey) {
+        return account(row);
+    }
+    match key.unwrap_or(KeyState::Missing) {
         _ if !row.installed => Err(Unusable::NotInstalled),
-        (_, KeyState::Missing) if api_key => Err(Unusable::KeyMissing),
-        (_, KeyState::Locked) if api_key => Err(Unusable::KeyLocked),
-        (Login::CheckFailed, _) => Err(Unusable::CheckFailed),
-        _ if api_key => Ok(()),
-        (Login::Expired, _) => Err(Unusable::Expired),
-        (Login::LoggedOut, _) => Err(Unusable::LoggedOut),
-        (Login::LoggedIn, _) if free_plan_blocked(row) => Err(Unusable::FreePlan),
-        (Login::LoggedIn, _) => Ok(()),
+        KeyState::Missing => Err(Unusable::KeyMissing),
+        KeyState::Locked => Err(Unusable::KeyLocked),
+        _ if row.login == Login::CheckFailed => Err(Unusable::CheckFailed),
+        KeyState::Readable => Ok(()),
+    }
+}
+
+/// CLI 계정 로그인 판정(F2·F12 공통).
+fn account(row: &StatusRow) -> Result<(), Unusable> {
+    match row.login {
+        _ if !row.installed => Err(Unusable::NotInstalled),
+        Login::CheckFailed => Err(Unusable::CheckFailed),
+        Login::Expired => Err(Unusable::Expired),
+        Login::LoggedOut => Err(Unusable::LoggedOut),
+        Login::LoggedIn if free_plan_blocked(row) => Err(Unusable::FreePlan),
+        Login::LoggedIn => Ok(()),
     }
 }
 
@@ -118,155 +129,174 @@ fn dot(usable: Result<(), Unusable>) -> Dot {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use KeyState::{Locked, Missing, Readable};
-    use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
-    use Plan::{Free, Paid, Unknown};
+/// 구독 카드 상태 9종(spec F12 표). 문구는 화면 몫.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+pub(crate) enum SubState {
+    Checking,
+    NotInstalled,
+    LoginNeeded,
+    LoggingIn,
+    Connected,
+    NotSubscription,
+    CheckFailed,
+    FreeBlocked,
+    Disabled,
+}
 
-    const ORDER: [&str; 3] = ["claude", "codex", "agy"];
+/// 구독 카드·배지 점 색(spec F12 표). 단계 5 의 3색 `Dot` 은 settings 화면 값이 P6 까지 쓴다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+pub(crate) enum Lamp {
+    Gray,
+    Blue,
+    Green,
+    Yellow,
+    Red,
+}
 
-    fn row(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow {
-        StatusRow {
-            id,
-            installed,
-            login,
-            plan,
-            image_input: id != "agy",
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+impl SubState {
+    pub(crate) fn lamp(self) -> Lamp {
+        match self {
+            Self::Checking | Self::NotInstalled | Self::LoginNeeded | Self::Disabled => Lamp::Gray,
+            Self::LoggingIn => Lamp::Blue,
+            Self::Connected => Lamp::Green,
+            Self::NotSubscription => Lamp::Yellow,
+            Self::CheckFailed | Self::FreeBlocked => Lamp::Red,
         }
     }
 
-    /// `api` 에 든 id 만 API 키 방식이고 그 키 상태를 가진다. 나머지는 계정 로그인.
-    fn run(rows: Option<&[StatusRow]>, order: &[&str], api: &[(&str, KeyState)]) -> Overview {
-        let auth = api.iter().map(|(id, _)| (id.to_string(), AuthKind::ApiKey));
-        let keys = api.iter().map(|(id, key)| (id.to_string(), *key));
-        let order: Vec<String> = order.iter().map(|s| s.to_string()).collect();
-        compute(rows, &order, &auth.collect(), &keys.collect())
+    /// 자동 선택 후보(`연결됨`만, D4).
+    pub(crate) fn auto(self) -> bool {
+        self == Self::Connected
     }
 
-    #[test]
-    fn t2_1_spec_example_expired_missing_free_picks_agy() {
-        let rows = [
-            row("claude", true, Expired, Paid),
-            row("codex", false, LoggedOut, Unknown),
-            row("agy", true, LoggedIn, Free),
-        ];
-        let got = run(Some(&rows), &ORDER, &[]);
-        assert_eq!(got.badge, Badge::Provider("agy"));
-        let want = [
-            ("claude", Dot::Red),
-            ("codex", Dot::Gray),
-            ("agy", Dot::Green),
-        ];
-        assert_eq!(got.dots, want);
-    }
-
-    #[test]
-    fn t2_1_free_account_blocks_only_claude_account_login() {
-        let rows = ORDER.map(|id| row(id, true, LoggedIn, Free));
-        let got = run(Some(&rows), &ORDER, &[]);
-        assert_eq!(got.badge, Badge::Provider("codex"));
-        let want = [
-            ("claude", Dot::Red),
-            ("codex", Dot::Green),
-            ("agy", Dot::Green),
-        ];
-        assert_eq!(got.dots, want);
-        let keyed = run(Some(&rows), &ORDER, &[("claude", Readable)]);
-        assert_eq!(keyed.badge, Badge::Provider("claude"));
-    }
-
-    #[test]
-    fn none_installed_is_badge_none() {
-        let rows = ORDER.map(|id| row(id, false, LoggedOut, Unknown));
-        let got = run(Some(&rows), &ORDER, &[]);
-        assert_eq!(got.badge, Badge::None);
-        assert!(got.dots.iter().all(|(_, d)| *d == Dot::Gray));
-    }
-
-    #[test]
-    fn before_first_check_is_checking() {
-        let got = run(None, &ORDER, &[]);
-        assert_eq!((got.badge, got.dots.len()), (Badge::Checking, 0));
-    }
-
-    #[test]
-    fn t2_1_api_key_mode_needs_readable_key_and_never_falls_back_to_login() {
-        for login in [LoggedIn, LoggedOut, Expired] {
-            let rows = [
-                row("claude", true, login, Paid),
-                row("codex", true, LoggedIn, Paid),
-            ];
-            for (key, default, dot) in [
-                (Readable, "claude", Dot::Green),
-                (Missing, "codex", Dot::Red),
-                (Locked, "codex", Dot::Red),
-            ] {
-                let got = run(Some(&rows), &ORDER, &[("claude", key)]);
-                assert_eq!(got.badge, Badge::Provider(default), "{login:?} {key:?}");
-                assert_eq!(got.dots[0], ("claude", dot), "{login:?} {key:?}");
-            }
-        }
-    }
-
-    /// 계정 로그인 방식은 저장한 키가 잠겨도 그대로다.
-    #[test]
-    fn locked_key_does_not_affect_account_login() {
-        let r = row("claude", true, LoggedIn, Paid);
-        assert_eq!(usable(&r, Some(AuthKind::Account), Some(Locked)), Ok(()));
-    }
-
-    #[test]
-    fn api_key_with_key_but_check_failed_is_not_default() {
-        let rows = [
-            row("claude", true, CheckFailed, Paid),
-            row("codex", true, LoggedIn, Paid),
-        ];
-        let got = run(Some(&rows), &ORDER, &[("claude", Readable)]);
-        assert_eq!(got.badge, Badge::Provider("codex"));
-        assert_eq!(got.dots[0], ("claude", Dot::Red));
-        let alone = run(Some(&rows[..1]), &ORDER, &[("claude", Readable)]);
-        assert_eq!(alone.badge, Badge::None);
-    }
-
-    #[test]
-    fn order_decides_default_among_usable() {
-        let rows = ORDER.map(|id| row(id, true, LoggedIn, Paid));
-        let got = run(Some(&rows), &["agy", "claude", "codex"], &[]);
-        assert_eq!(got.badge, Badge::Provider("agy"));
-    }
-
-    #[test]
-    fn t2_1_claude_dot_color_by_state() {
-        // (설치, 로그인, 계정, API 키 방식+읽을 수 있는 키) → 점 색.
-        let table = [
-            (false, LoggedIn, Paid, false, Dot::Gray),
-            (false, LoggedOut, Unknown, false, Dot::Gray),
-            (false, Expired, Unknown, true, Dot::Gray),
-            (false, CheckFailed, Free, true, Dot::Gray),
-            (true, LoggedIn, Free, false, Dot::Red),
-            (true, LoggedIn, Paid, false, Dot::Green),
-            (true, LoggedIn, Unknown, false, Dot::Green),
-            (true, LoggedIn, Free, true, Dot::Green),
-            (true, Expired, Paid, false, Dot::Red),
-            (true, CheckFailed, Unknown, false, Dot::Red),
-            (true, LoggedOut, Free, false, Dot::Gray),
-            (true, Expired, Free, true, Dot::Green),
-            (true, CheckFailed, Free, true, Dot::Red),
-            (true, CheckFailed, Paid, true, Dot::Red),
-            (true, LoggedOut, Free, true, Dot::Green),
-        ];
-        for (installed, login, plan, api, want) in table {
-            let rows = [row("claude", installed, login, plan)];
-            let keys: &[_] = if api { &[("claude", Readable)] } else { &[] };
-            let got = run(Some(&rows), &ORDER, keys);
-            let case = (installed, login, plan, api);
-            assert_eq!(got.dots, [("claude", want)], "{case:?}");
-        }
-        // 미설치가 키보다 먼저다.
-        let rows = [row("claude", false, LoggedOut, Unknown)];
-        let got = run(Some(&rows), &ORDER, &[("claude", Locked)]);
-        assert_eq!(got.dots, [("claude", Dot::Gray)]);
+    /// 생성·편집기에서 직접 고를 수 있음.
+    pub(crate) fn direct(self) -> bool {
+        matches!(self, Self::Connected | Self::NotSubscription)
     }
 }
+
+/// 연결 상태 계산 입력.
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+pub(crate) struct Inputs<'a> {
+    /// CLI 상태 행. None = 첫 확인 전.
+    pub rows: Option<&'a [StatusRow]>,
+    /// 키링 항목 상태(연결 id → 상태): API 키 3개·OpenRouter 는 키, chatgpt 는 갱신 토큰. 없는 id 는 `Missing`.
+    pub keys: &'a BTreeMap<String, KeyState>,
+    /// CLI 가 구독이 아닌 방식(API 키 등)으로 로그인한 연결 id.
+    pub non_sub: &'a [&'a str],
+    /// 로그인 중인 연결(로그인 세션은 하나).
+    pub logging_in: Option<&'a str>,
+    /// '이 앱에서 쓰지 않음' 연결 id.
+    pub disabled: &'a [String],
+    /// 구독 우선순위(settings 가 정규화한 구독 id 목록, V-3).
+    pub order: &'a [String],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+pub(crate) struct Board {
+    /// 구독 (id, 상태), 우선순위 순.
+    pub subs: Vec<(&'static str, SubState)>,
+    /// API 키 3개·OpenRouter (id, 키 상태), 표 순서(Anthropic→OpenAI→Google→OpenRouter).
+    pub keys: Vec<(&'static str, KeyState)>,
+    /// 자동 대상 = 우선순위 순 구독 중 `연결됨` 첫 번째(키·OpenRouter·구독이 아닌 방식 제외, `lead`).
+    pub auto: Option<&'static str>,
+    /// 키링 잠김(잠금 풀기 대상). 그동안 키 연결·ChatGPT·OpenRouter 는 못 쓴다(F12 예외).
+    pub locked: bool,
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+pub(crate) fn board(inp: &Inputs) -> Board {
+    let subs: Vec<_> = (inp.order.iter())
+        .filter_map(|id| CONNS.iter().find(|c| c.group == Group::Sub && c.id == id))
+        .map(|c| (c.id, sub_state(c, inp)))
+        .collect();
+    let keys = (CONNS.iter().filter(|c| c.group != Group::Sub))
+        .map(|c| (c.id, key_state(inp.keys, c.id)))
+        .collect();
+    let auto = match lead(&subs) {
+        Badge::Provider(id) => Some(id),
+        _ => None,
+    };
+    Board {
+        auto,
+        subs,
+        keys,
+        locked: inp.keys.values().any(|k| *k == KeyState::Locked),
+    }
+}
+
+/// 우선순위상 첫 `연결됨` 구독. 그보다 앞에 `확인 중` 구독이 있으면 정하지 않고 `Checking`
+/// (확인이 끝나며 자동 대상·배지가 바뀌어 보이는 것을 막음, 메인 결정 2026-12-10).
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+fn lead(subs: &[(&'static str, SubState)]) -> Badge {
+    let first = subs
+        .iter()
+        .find(|(_, s)| s.auto() || *s == SubState::Checking);
+    match first {
+        Some(&(id, SubState::Connected)) => Badge::Provider(id),
+        Some(_) => Badge::Checking,
+        None => Badge::None,
+    }
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+impl Board {
+    /// 배지 `AI: <자동 대상>`·`AI: 확인 중`·`AI: 없음` + 구독 점(우선순위 순).
+    pub(crate) fn badge(&self) -> (Badge, Vec<Lamp>) {
+        let lamps = self.subs.iter().map(|(_, s)| s.lamp()).collect();
+        (lead(&self.subs), lamps)
+    }
+
+    /// `다른 제공자로 재시도` 대상(D3, F6): `current` 를 뺀 우선순위상 `연결됨` 구독 → `구독이 아닌 방식으로 로그인됨`
+    /// 구독 → 키 있는 API 키 연결(Anthropic→OpenAI→Google) → OpenRouter. 없으면 None.
+    pub(crate) fn retry_target(&self, current: &str) -> Option<&'static str> {
+        let sub = |want: SubState| (self.subs.iter()).find(|(id, s)| *id != current && *s == want);
+        let key = || (self.keys.iter()).find(|(id, k)| *id != current && *k == KeyState::Readable);
+        (sub(SubState::Connected).or_else(|| sub(SubState::NotSubscription)))
+            .map(|e| e.0)
+            .or_else(|| key().map(|e| e.0))
+    }
+}
+
+/// 우선순위: 쓰지 않음 → 로그인 중 → 전송별 판정.
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+fn sub_state(c: &Conn, inp: &Inputs) -> SubState {
+    if inp.disabled.iter().any(|d| d == c.id) {
+        return SubState::Disabled;
+    }
+    if inp.logging_in == Some(c.id) {
+        return SubState::LoggingIn;
+    }
+    if c.transport == Transport::Http {
+        // ChatGPT: 키링이 잠겨 갱신 토큰을 못 읽으면 `확인 못 함`(빨강, 잠금 풀기 — 2026-12-10 사용자 확정).
+        return match key_state(inp.keys, c.id) {
+            KeyState::Readable => SubState::Connected,
+            KeyState::Missing => SubState::LoginNeeded,
+            KeyState::Locked => SubState::CheckFailed,
+        };
+    }
+    let Some(row) = inp.rows.and_then(|rows| rows.iter().find(|r| r.id == c.id)) else {
+        return SubState::Checking;
+    };
+    match account(row) {
+        Ok(()) if inp.non_sub.contains(&c.id) => SubState::NotSubscription,
+        Ok(()) => SubState::Connected,
+        Err(Unusable::NotInstalled) => SubState::NotInstalled,
+        Err(Unusable::Expired | Unusable::LoggedOut) => SubState::LoginNeeded,
+        Err(Unusable::FreePlan) => SubState::FreeBlocked,
+        Err(_) => SubState::CheckFailed,
+    }
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
+fn key_state(keys: &BTreeMap<String, KeyState>, id: &str) -> KeyState {
+    keys.get(id).copied().unwrap_or(KeyState::Missing)
+}
+
+#[cfg(test)]
+#[path = "overview_tests.rs"]
+mod tests;
