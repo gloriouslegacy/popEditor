@@ -4,7 +4,7 @@ use super::provider::CliOutput;
 use crate::platform;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -108,17 +108,31 @@ fn configure(cmd: &mut Command, spec: &ExecSpec) {
         None => Stdio::null(),
     };
     cmd.args(&spec.args)
-        .current_dir(&spec.cwd)
         .stdin(stdin)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
-    let removed = spec.env_remove.iter().map(String::as_str);
-    for name in KNOWN_KEY_ENVS.into_iter().chain(table).chain(removed) {
+    base(cmd, &spec.cwd);
+    for name in &spec.env_remove {
         cmd.env_remove(name);
     }
     cmd.envs(spec.env_set.iter().map(|(k, v)| (k, v)));
     platform::prepare_child(cmd);
+}
+
+/// CLI 자식 공통 준비: 작업 폴더·상속 키 env 제거(로그인 프로세스 `auth::cli_login` 도 같은 정리를 쓴다).
+/// 호출자는 인자·표준 입출력·env 를 정한 뒤 `platform::prepare_child` 를 부른다.
+pub(super) fn base_command(program: &Path, cwd: &Path) -> Command {
+    let mut cmd = Command::new(program);
+    base(&mut cmd, cwd);
+    cmd
+}
+
+fn base(cmd: &mut Command, cwd: &Path) {
+    cmd.current_dir(cwd);
+    let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
+    for name in KNOWN_KEY_ENVS.into_iter().chain(table) {
+        cmd.env_remove(name);
+    }
 }
 
 fn collect(spawned: io::Result<Child>, spec: &ExecSpec) -> ExecResult {

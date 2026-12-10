@@ -1,12 +1,11 @@
 # app/src-tauri/src/ai — AI 연결 (인프라층)
-역할: 연결 8종 표·고정 모델 카탈로그·상태 판정, claude·codex·agy CLI 찾기·실행·상태 확인·실행 인자·모델·강도·응답 분류·키 정책, HTTP 연결 실행 분기. 단계 5.5 에서 HTTPS 직접 호출(`ai/http/`)·로그인(`ai/auth/`)이 이 안에 들어온다. 연결 추가·CLI 출력/옵션·회사 API 변화 때 수정된다
+역할: 연결 8종 표·고정 모델 카탈로그·상태 판정, claude·codex·agy CLI 찾기·실행·상태 확인·실행 인자·모델·강도·응답 분류·키 정책, HTTP 연결 실행 분기, 링크 허용 목록. 단계 5.5 에서 HTTPS 직접 호출(`ai/http/`)·로그인(`ai/auth/`)이 이 안에 들어온다. 연결 추가·CLI 출력/옵션·회사 API 변화 때 수정된다
 설계: docs/design/connect.md(V-1~V-10, 단계 5.5 확정) · docs/design/ai-cli.md(C10 실측·지우는 env 목록) · baseline D3·D4·D6-1·D7 · spec F2·F5·F6·F7·F12 · 발주 분할 docs/nav-drafts/s55-structure.md §6
-공개 진입점(`mod.rs` 의 pub(crate)만): `conn`(CONNS·Conn·Group·Transport·short_name) · `catalog`(models·valid_id·ModelEntry) · `PROVIDERS` · `Provider` 트레이트·Login·Plan·RunRequest·RunErrorKind · `StatusCache`·`StatusRow` · `overview`(Badge·Dot·usable(row)·overview(rows, order)·Unusable, board·Board·Inputs·Lamp·SubState) · `keys`(validate·last4·save·load·status·delete·any_locked·start_once·unlock) · `run`(RunInput·RunError·Cause·`runnable(id)`) · `model`(Effort·Catalog·catalog·ModelChoice·validate·normalize·args) · `http`(ai 안에서만, 안내 파일 ai/http/CLAUDE.md)
+공개 진입점(`mod.rs` 의 pub(crate)만): `conn`(CONNS·Conn·Group·Transport·short_name) · `catalog`(models·valid_id·ModelEntry) · `PROVIDERS` · `Provider` 트레이트·Login·Plan·RunRequest·RunErrorKind · `StatusCache`·`StatusRow` · `overview`(Badge·Dot·usable(row)·overview(rows, order)·Unusable, board·Board·Inputs·Lamp·SubState) · `keys`(validate·last4·save·load·status·delete·any_locked·start_once·unlock) · `run`(RunInput·Attachment·RunError·Cause·`runnable(id)`) · `model`(Effort·Catalog·catalog·ModelChoice·validate·normalize·args) · `links::resolve` · `http`·`auth`(ai 안에서만, 안내 파일 ai/http/CLAUDE.md·ai/auth/CLAUDE.md)
 의존
 - 들어오는 것: settings(F2·F12)·jobs(F5~F7)·boot(`keys::start_once`)
-- 나가는 것: platform(프로세스·kill_tree·자격 증명·알려진 폴더), redact(등록부), error, chrono · 단계 5.5: render(`image_fit`)·reqwest·rustls·tokio(`ai/http/` 만)
+- 나가는 것: platform(프로세스·kill_tree·자격 증명·알려진 폴더·open_url), redact(등록부), error, chrono, popeditor_core::limits · 단계 5.5: render(`image_fit`)·reqwest·rustls·tokio(`ai/http/` 만)
 - 금지: storage·tauri 명령·`#[cfg]`(OS 분기는 platform 만, `cfg(test)` 는 허용) · 네트워크는 이 모듈 안에서만, 호스트는 `conn.rs` 허용 목록만(connect.md V-1)
-
 | 파일 | 역할 |
 |---|---|
 | mod.rs | 재수출 + `PROVIDERS`(CLI 3종 id·표시 이름·명령·키 env(exec 가 지우는 목록에 씀)·이미지 입력 — conn 표의 image_input 과 겹침, 정리 대상) |
@@ -16,8 +15,9 @@
 | claude.rs · codex.rs · agy.rs | 상태·실행 인자·봉투 해제·문구 분류(추정 문구는 `[추정 — 단계 7]`). claude `model_args`(`--model <전체 ID>`·`--effort`). '구독이 아닌 방식' 판별은 아직 없음(호출자가 `Inputs.non_sub` 로 넘김) |
 | model.rs | 연결 8종 모델·강도는 catalog.json 에서 읽음(강도 = 목록 모든 모델이 지원하는 값, HTTP 모델별 강도는 P14)·`validate`(저장·요청 경계, E_FORMAT{field})·`normalize`·`args`. ModelChoice 는 `&'static str`·열거형만 |
 | discover.rs · workdir.rs | PATH 다음 알려진 폴더 탐색 / 임시 작업 폴더(난수 이름·Drop 삭제) |
-| exec.rs · exec_tests.rs | 절대 경로 실행·args `Vec<OsString>`(앱이 만든 값만)·상속 env 에서 `KNOWN_KEY_ENVS` 17개·PROVIDERS 키 env 항상 제거, `CLAUDE_CODE_OAUTH_TOKEN` 은 유지·출력 64KiB(run 은 1MiB)·마감 초과·취소 → kill_tree |
-| run.rs · run_tests.rs | 실행 계약: 전송 Http 면 `http::run`(방언 확인 → 키 읽기 → 요청), Cli 면 `RunInput.choice` → `model::args` 를 run_args 앞에(claude `--add-dir` 맨 끝, 키 env 없음)·원인 분류(`Cause` 에 KeyRead·Network·Busy)·`RunError{provider = short_name}`·`run finished` 한 줄·`runnable(id)`(CLI 제공자 또는 `http::run::supported`, jobs 실행 대상 단일 원천) · 테스트 주입 `run_with(input, locate, &Http)` |
+| exec.rs · exec_tests.rs | 절대 경로 실행·`base_command(program, cwd)`(auth 와 공유)·args `Vec<OsString>`(앱이 만든 값만)·상속 env 에서 `KNOWN_KEY_ENVS` 17개·PROVIDERS 키 env 항상 제거, `CLAUDE_CODE_OAUTH_TOKEN` 은 유지·출력 64KiB(run 은 1MiB)·마감 초과·취소 → kill_tree |
+| run.rs · run_tests.rs | 실행 계약: 전송 Http 면 `http::run`(방언 확인 → 키 읽기 → 이미지 조각 → 요청), Cli 면 `RunInput.choice` → `model::args` 를 run_args 앞에(claude `--add-dir` 맨 끝, 키 env 없음)·원인 분류(`Cause` 에 KeyRead·Network·Busy·FileSize{file, limit_mb}·FileBroken{file}, 파일 원인 params 에 provider 없음)·`RunError{provider = short_name}`·`run finished` 한 줄·`runnable(id)`(CLI 제공자 또는 `http::run::supported`, jobs 실행 대상 단일 원천) · 테스트 주입 `run_with(input, locate, &Http)` |
+| links.rs | `resolve(target, login_url)`: 고정 이름(`usage`·`source`·`install:claude`·`install:agy`, `install:codex` 는 [모름] → 거부)·`login:<연결>` → https·허용 호스트 정확히 일치·보이는 ASCII·`linkUrlMaxBytes` 이하만. ChatGPT 로그인 호스트 `auth.openai.com` 만 |
 | status.rs · status_tests.rs | CLI 3행 병렬 확인(행당 10초 + KILL_GRACE)·single-flight 캐시·재확인 최소 3초 |
 | overview.rs · overview_tests.rs | 옛 행 `usable(row)`·`overview(rows, order)`·`Unusable`·`Dot`(settings 화면 옛 3행, 화면 발주 뒤 지움) + `board(&Inputs) -> Board`: 상태 9종 `SubState`·점 `Lamp`·자동 대상(우선순위상 첫 Connected, 앞 순위가 Checking 이면 확인 중)·`badge()` 구독 4점·`retry_target`(D3) |
 | keys.rs · keys_tests.rs | id 검사(키 연결만)·1~512자·공백/제어 문자 불가·끝 4자리·target 은 conn 표·저장은 API 키 연결만·save·load 마다 redact 등록·any_locked·register_all 은 키링 항목 5개 |
@@ -26,4 +26,4 @@
 - CLI 는 키 env 없이 실행(계정 로그인). 권한 우회 플래그 금지(테스트로 고정). 사용자 CLI 설정 파일은 고치지 않는다(모델·강도는 인자로만)
 - 판별은 종료 코드만으로 하지 않는다. 한도 문구가 인증 문구보다 먼저, CLI 인증 문구는 Login(Key 는 HTTP 키 연결 몫)
 - 실패 로그(D6-1): exec 실패 줄·`run finished` 실패는 DEBUG, 종단 기록은 jobs 한 줄 · status 행은 WARN+사유. 로그 target `ai`, 인자·출력 원문 금지
-테스트: `cargo test -p popeditor ai::` — 연결 표·카탈로그·상태 9종·재시도 대상·분류 표·봉투 해제·권한 우회 없음·가짜 CLI·취소·argv 무키·모델·강도 인자 순서·env 제거 · `ai::http` 가짜 HTTP 서버
+테스트: `cargo test -p popeditor ai::` — 연결 표·카탈로그·상태 9종·재시도 대상·분류 표·봉투 해제·권한 우회 없음·가짜 CLI·취소·argv 무키·모델·강도 인자 순서·env 제거 · `ai::http` 가짜 HTTP 서버 · `ai::auth` 가짜 CLI

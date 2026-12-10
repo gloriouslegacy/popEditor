@@ -53,5 +53,10 @@
   "anthropicImageMaxBase64Bytes": 10000000,
   "geminiRequestMaxBytes": 20000000,
   "openaiRequestMaxBytes": 512000000,
-  "linkUrlMaxBytes": 4096
+  "linkUrlMaxBytes": 4096,
+  "cliLoginDeadlineSecs": 600,
+  "cliLogoutDeadlineSecs": 30,
+  "cliLoginOutputMaxBytes": 65536,
+  "cliLoginCodeMaxChars": 2048,
+  "cliLoginCodeMaxWrites": 5
 }

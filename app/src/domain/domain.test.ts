@@ -60,6 +60,11 @@ const RUST_LIMIT_KEYS = [
   "geminiRequestMaxBytes",
   "openaiRequestMaxBytes",
   "linkUrlMaxBytes",
+  "cliLoginDeadlineSecs",
+  "cliLogoutDeadlineSecs",
+  "cliLoginOutputMaxBytes",
+  "cliLoginCodeMaxChars",
+  "cliLoginCodeMaxWrites",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

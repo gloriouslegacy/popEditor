@@ -80,6 +80,16 @@ pub struct Limits {
     pub openai_request_max_bytes: usize,
     /// 브라우저로 여는 주소 바이트 상한(로그인 주소 4096자 규칙과 같은 값).
     pub link_url_max_bytes: usize,
+    /// CLI 로그인 마감(spec F12): 넘기면 트리를 죽이고 `로그인 필요`.
+    pub cli_login_deadline_secs: u64,
+    /// CLI 로그아웃 마감(connect.md V-7).
+    pub cli_logout_deadline_secs: u64,
+    /// CLI 로그인·로그아웃 stdout·stderr 를 합쳐 읽어 볼 바이트. 넘는 출력은 읽어서 버린다.
+    pub cli_login_output_max_bytes: usize,
+    /// CLI 로그인 붙여넣기 코드 글자 수 상한(1 이상).
+    pub cli_login_code_max_chars: usize,
+    /// 세션당 코드 쓰기 횟수 상한. 누적 바이트 상한은 이 값 × (`cli_login_code_max_chars` + 1).
+    pub cli_login_code_max_writes: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -135,6 +145,11 @@ mod tests {
         assert_eq!(get().openai_request_max_bytes, 512_000_000);
         assert_eq!(get().attachment_image_max_edge_px, 2048);
         assert_eq!(get().link_url_max_bytes, 4096);
+        assert_eq!(get().cli_login_deadline_secs, 600);
+        assert_eq!(get().cli_logout_deadline_secs, 30);
+        assert_eq!(get().cli_login_output_max_bytes, 64 << 10);
+        assert_eq!(get().cli_login_code_max_chars, 2048);
+        assert_eq!(get().cli_login_code_max_writes, 5);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

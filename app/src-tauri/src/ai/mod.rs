@@ -1,5 +1,6 @@
 // ai: AI CLI 제공자(인프라층). 기능 표와 제공자별 상태 판별(spec F2, design/ai-cli.md).
 mod agy;
+mod auth;
 pub(crate) mod catalog;
 mod claude;
 mod codex;

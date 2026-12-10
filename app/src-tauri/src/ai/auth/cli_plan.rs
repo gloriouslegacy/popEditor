@@ -1,0 +1,94 @@
+// ai auth cli_plan: CLI 로그인·로그아웃 공용 대상(design/connect.md V-7, spec F12) — 고정 인자·실행 파일·마감과
+// 그 대상의 로그인 명령·받아들이는 주소·붙여넣기 코드 형식. 프로세스를 띄우고 지켜보는 일은 cli_login·cli_logout.
+use super::super::conn::short_name;
+use super::super::{exec, links, PROVIDERS};
+use crate::error::{AppError, ErrorCode};
+use crate::platform;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+/// (연결, 로그인 인자, 로그아웃 인자). 고정 인자만, 권한 우회 플래그 없음. agy 는 세션을 만들지 않는다(F12).
+pub(super) const ARGS: [(&str, &[&str], &[&str]); 2] = [
+    ("claude", &["auth", "login"], &["auth", "logout"]),
+    ("codex", &["login"], &["logout"]),
+];
+
+/// 실행 파일·고정 인자·마감(테스트는 짧은 마감을 넣는다).
+pub(super) struct Plan {
+    pub(super) conn: &'static str,
+    pub(super) program: PathBuf,
+    pub(super) login: &'static [&'static str],
+    pub(super) logout: &'static [&'static str],
+    pub(super) login_deadline: Duration,
+    pub(super) logout_deadline: Duration,
+}
+
+impl Plan {
+    /// 로그인 버튼이 있는 CLI 연결만(아니면 E_FORMAT), 실행 파일이 없으면 E_CLI_MISSING.
+    pub(super) fn find(
+        conn: &str,
+        locate: impl Fn(&str) -> Option<PathBuf>,
+    ) -> Result<Self, AppError> {
+        let (conn, login, logout) = *ARGS.iter().find(|a| a.0 == conn).ok_or_else(conn_error)?;
+        let spec = (PROVIDERS.iter().map(|p| p.spec()))
+            .find(|s| s.id == conn)
+            .ok_or_else(conn_error)?;
+        let program = locate(spec.command)
+            .ok_or_else(|| AppError::new(ErrorCode::CliMissing, &provider(conn)))?;
+        let limits = popeditor_core::limits::get();
+        Ok(Self {
+            conn,
+            program,
+            login,
+            logout,
+            login_deadline: Duration::from_secs(limits.cli_login_deadline_secs),
+            logout_deadline: Duration::from_secs(limits.cli_logout_deadline_secs),
+        })
+    }
+}
+
+/// 고정 인자·stdin/stdout/stderr 파이프. env 정리는 exec 와 같은 `base_command`, 키 env 는 넣지 않는다.
+pub(super) fn login_command(plan: &Plan, cwd: &Path) -> Command {
+    let mut cmd = exec::base_command(&plan.program, cwd);
+    cmd.args(plan.login)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    platform::prepare_child(&mut cmd);
+    cmd
+}
+
+/// 줄의 토큰 중 https·그 CLI 허용 호스트(`links` 단일 원천, codex 는 [모름]이라 빈 목록)·`linkUrlMaxBytes` 이하인 첫 주소.
+pub(super) fn find_url<'a>(conn: &str, line: &'a str) -> Option<&'a str> {
+    let target = format!("login:{conn}");
+    let max = popeditor_core::limits::get().link_url_max_bytes;
+    (line.split_whitespace()).find(|t| t.len() <= max && links::resolve(&target, Some(t)).is_some())
+}
+
+/// 붙여넣기 코드: 1~`cliLoginCodeMaxChars`자·공백·제어 문자 없음, 어긋나면 E_FORMAT(코드는 넣지 않음).
+pub(super) fn check_code(code: &str) -> Result<(), AppError> {
+    let n = code.chars().count();
+    let max = popeditor_core::limits::get().cli_login_code_max_chars;
+    if (1..=max).contains(&n) && !code.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Ok(());
+    }
+    let example = code_example();
+    let params = [("field", "loginCode"), ("example", example.as_str())];
+    Err(AppError::new(ErrorCode::Format, &params))
+}
+
+/// 코드 형식 오류의 예시 문구(상한은 limits 단일 원천).
+pub(super) fn code_example() -> String {
+    let max = popeditor_core::limits::get().cli_login_code_max_chars;
+    format!("1~{max}자, 공백 없이")
+}
+
+pub(super) fn provider(conn: &'static str) -> [(&'static str, &'static str); 1] {
+    [("provider", short_name(conn))]
+}
+
+pub(super) fn conn_error() -> AppError {
+    let params = [("field", "provider"), ("example", "claude")];
+    AppError::new(ErrorCode::Format, &params)
+}
