@@ -5,10 +5,10 @@
 - 규칙 추가: 주석 처리한 코드·안 쓰는 코드·불필요한 주석 금지(루트 CLAUDE.md, 2026-12-10)
 ## 결정 (2026-12-10 사용자 확정)
 - 편집기: 왼쪽 전체 AI 대화·오른쪽 요소 목록+속성 · 모델 칩(이번 요청만, ID 표시) · 예시 요청 4개 · 확대·축소 제외
-- 단계 5.5 = 참고 앱 AI '연결 방식' 전부(구독 카드·CLI 로그인 버튼·ChatGPT OAuth·API 키 직접·OpenRouter 무료), 예외 = 키링만·유료 동의 없음·우회 플래그 없음. 로컬 AI·엔드포인트·이미지·검색·스킬 안 함
+- 단계 5.5 = AI '연결 방식' 전부(구독 카드·CLI 로그인 버튼·ChatGPT OAuth·API 키 직접·OpenRouter 무료), 예외 = 키링만·유료 동의 없음·우회 플래그 없음. 로컬 AI·엔드포인트·이미지·검색·스킬 안 함
 - 5.5 설계: settings auth 모르는 값은 그 제공자만 기본값 · HTTP 는 ai 모듈 안 · 갱신 토큰만 키링, 접근 토큰 메모리
 ## 다음 (단계 5.5)
-- 참고 앱 연결 동작 조사(스크래치 ext/참고 앱, 읽기만) → ChatGPT OAuth·Claude 약관 확인 → spec F2 재작성(물을 것: OpenRouter 목록 고정/조회, HTTP 오류 코드 E_NETWORK) → spec-reviewer → 5.5 ADR(architect: V-1~V-4) → 구조안·발주
+- 참고 앱 조사(로컬 docs/local/, 커밋 안 함) → ChatGPT OAuth·Claude 약관 확인 → spec F2 재작성(물을 것: OpenRouter 목록 고정/조회, HTTP 오류 코드 E_NETWORK) → spec-reviewer → 5.5 ADR(architect: V-1~V-4) → 구조안·발주
 - 사소(5.5 중 같이): ReapplyDialog null → run 안 실패 · Modal z-index · 확인 중 경과 초 멈춤 · 안전 여백 배지 겹침 · E_FILE_SIZE 문구 내부 경로 · design.json 4MiB 경계 테스트 · edit_tests 494줄 · KNOWN_KEY_ENVS 이름 · 칸 CSS 두 벌 · provider.test 분리 · generateDraft 래퍼
 ## 열린 것
 - [모름] Tauri 웹뷰 끌어 놓기·popasset · libfuse2 · KWallet · hayro 품질 · codex·agy 수정 응답 형식 · OAuth 토큰 길이 · CLI 로그인이 TTY 없이 브라우저 띄우는지
