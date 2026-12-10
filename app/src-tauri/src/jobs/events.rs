@@ -7,10 +7,10 @@ use super::edit::Edited;
 use super::generate::{Failure, Generated, Progress, Variant};
 use super::select::Providers;
 use super::Cause;
-use crate::ai::{self, AuthKind};
+use crate::ai::conn::short_name;
 use crate::error::AppError;
 
-/// 제공자 id·표시 이름.
+/// 연결 id·짧은 이름.
 #[derive(Serialize)]
 pub(crate) struct ProviderRef {
     id: &'static str,
@@ -19,10 +19,9 @@ pub(crate) struct ProviderRef {
 
 impl ProviderRef {
     fn of(id: &'static str) -> Self {
-        let spec = ai::PROVIDERS.iter().map(|p| p.spec()).find(|s| s.id == id);
         Self {
             id,
-            name: spec.map_or(id, |s| s.display_name),
+            name: short_name(id),
         }
     }
 }
@@ -61,7 +60,6 @@ pub(crate) enum JobEvent {
     Failed {
         error: AppError,
         retry_other: Option<ProviderRef>,
-        retry_key: bool,
     },
     Cancelled,
 }
@@ -81,13 +79,12 @@ impl JobEvent {
     }
 
     /// 생성 결과 → 마지막 이벤트. 취소는 실패 화면 없이 `cancelled`. 실행 전 거부(제공자 없음·사용 불가 등)는
-    /// 재시도 버튼 없이 실패. "API 키로 재시도"는 이번 요청이 이미 API 키 방식이면 내지 않는다(spec F6).
+    /// 재시도 버튼 없이 실패(spec F6).
     pub(crate) fn finished(
         result: Result<Generated, Failure>,
         requested: usize,
         preset: Preset,
         providers: &Providers,
-        auth_override: Option<AuthKind>,
     ) -> Self {
         match result {
             Ok(g) => Self::Done {
@@ -96,16 +93,12 @@ impl JobEvent {
                 preset: Box::new(preset),
                 designs: g.designs,
             },
-            Err(f) => Self::failure(f, providers, auth_override),
+            Err(f) => Self::failure(f, providers),
         }
     }
 
     /// 수정 결과 → 마지막 이벤트. 실패·취소·재시도 버튼은 생성과 같은 규칙(spec F7 "F6 표와 같은 코드·버튼").
-    pub(crate) fn edited(
-        result: Result<Edited, Failure>,
-        providers: &Providers,
-        auth_override: Option<AuthKind>,
-    ) -> Self {
+    pub(crate) fn edited(result: Result<Edited, Failure>, providers: &Providers) -> Self {
         match result {
             Ok(e) => Self::Edited {
                 provider: ProviderRef::of(e.provider),
@@ -113,25 +106,19 @@ impl JobEvent {
                 changes: e.changes,
                 skipped: e.skipped,
             },
-            Err(f) => Self::failure(f, providers, auth_override),
+            Err(f) => Self::failure(f, providers),
         }
     }
 
-    fn failure(f: Failure, providers: &Providers, auth_override: Option<AuthKind>) -> Self {
-        let (error, retry_other, retry_key) = match f {
+    fn failure(f: Failure, providers: &Providers) -> Self {
+        let (error, retry_other) = match f {
             Failure::Failed(_, Cause::Cancelled, _) => return Self::Cancelled,
-            Failure::Refused(error) => (error, None, false),
-            Failure::Failed(id, cause, error) => (
-                error,
-                providers.retry_other(id).map(ProviderRef::of),
-                auth_override.is_none() && providers.retry_key(id, cause),
-            ),
+            Failure::Refused(error) => (error, None),
+            Failure::Failed(id, _, error) => {
+                (error, providers.retry_other(id).map(ProviderRef::of))
+            }
         };
-        Self::Failed {
-            error,
-            retry_other,
-            retry_key,
-        }
+        Self::Failed { error, retry_other }
     }
 
     /// 로그 칸용 이름(serde tag 와 같음).

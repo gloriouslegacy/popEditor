@@ -18,7 +18,7 @@ interface Props {
   hint?: string;
 }
 
-/** 실패(F6 원인표·F5 예외): 메시지와 버튼. 다른 제공자·API 키 재시도는 백엔드가 준 대상·조건대로만 보인다. */
+/** 실패(F6 원인표·F5 예외): 메시지와 버튼. 다른 제공자 재시도는 백엔드가 준 대상이 있을 때만 보인다. */
 export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_TITLE", hint = "I_GEN_KEPT" }: Props) {
   const { code } = state.error;
   const toSettings = SETTINGS_CODES.includes(code);
@@ -45,11 +45,6 @@ export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_
         {state.retryOther && (
           <button type="button" className={styles.btn} onClick={() => onRetry("other")}>
             {format("L_GEN_RETRY_OTHER", { provider: state.retryOther.name })}
-          </button>
-        )}
-        {state.retryKey && state.provider && (
-          <button type="button" className={styles.btn} onClick={() => onRetry("key")}>
-            {format("L_GEN_RETRY_KEY")}
           </button>
         )}
         {toSettings && (

@@ -112,6 +112,14 @@ pub(crate) static CONNS: [Conn; 8] = [
     },
 ];
 
+/// 연결 짧은 이름(`L_CONN_*` 문구). 표에 없는 id 는 그대로.
+pub(crate) fn short_name(id: &'static str) -> &'static str {
+    CONNS
+        .iter()
+        .find(|c| c.id == id)
+        .map_or(id, |c| crate::error::text(c.label_key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

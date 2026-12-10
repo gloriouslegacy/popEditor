@@ -1,6 +1,5 @@
 use super::*;
-use crate::ai::keys::KeyState;
-use crate::ai::{Login, Plan, StatusRow};
+use crate::ai::{self, Board, Login, Plan, StatusRow};
 use popeditor_core::{design_warnings, fit_to, layout_differs, validate_design, ElementKind};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -28,12 +27,9 @@ fn builtins() -> Vec<Template> {
     serde_json::from_str(BUILTIN).unwrap()
 }
 
-/// 상태 캐시·설정 값. claude 는 계정 로그인(`login`)에 키 저장됨, codex 는 로그인됨.
+/// 상태 캐시로 만든 연결 판정. claude 는 `login`, codex 는 로그인됨, 키링 항목 없음.
 pub(super) struct Env {
-    rows: Vec<StatusRow>,
-    order: Vec<String>,
-    auth: BTreeMap<String, AuthKind>,
-    keys: BTreeMap<String, KeyState>,
+    board: Board,
 }
 
 impl Env {
@@ -45,22 +41,20 @@ impl Env {
             plan: Plan::Paid,
             image_input: true,
         };
-        let ids = ["claude", "codex"];
-        Self {
-            rows: vec![row("claude", login), row("codex", Login::LoggedIn)],
-            order: ids.map(String::from).to_vec(),
-            auth: ids.map(|id| (id.to_owned(), AuthKind::Account)).into(),
-            keys: [("claude".to_owned(), KeyState::Readable)].into(),
-        }
+        let rows = [row("claude", login), row("codex", Login::LoggedIn)];
+        let board = ai::board(&ai::Inputs {
+            rows: Some(&rows),
+            keys: &BTreeMap::new(),
+            non_sub: &[],
+            logging_in: None,
+            disabled: &[],
+            order: &["claude", "codex"].map(String::from),
+        });
+        Self { board }
     }
 
     pub(super) fn p(&self) -> Providers<'_> {
-        Providers {
-            rows: &self.rows,
-            order: &self.order,
-            auth: &self.auth,
-            keys: &self.keys,
-        }
+        Providers { board: &self.board }
     }
 }
 
@@ -75,7 +69,6 @@ enum Reply {
 /// 실행마다 받은 값.
 struct Seen {
     provider: String,
-    auth: AuthKind,
     schema: String,
 }
 
@@ -103,7 +96,6 @@ impl Fake {
         let mut seen = self.seen.borrow_mut();
         seen.push(Seen {
             provider: input.provider.clone(),
-            auth: input.auth,
             schema: input.schema.clone(),
         });
         if self.cancel_on_first {
@@ -157,7 +149,6 @@ pub(super) fn request(p: &Preset) -> Request<'_> {
         prompt: "봄 시즌 세일 30%",
         attachments: &[],
         provider: AUTO,
-        auth_override: None,
         choices: BTreeMap::new(),
         choice: None,
         seed: 0x1234_5678_9abc_def0,
@@ -387,47 +378,24 @@ fn t5_8_chosen_template_gives_variants_of_that_template() {
 }
 
 #[test]
-fn resolve_and_run_use_the_same_auth_and_auto_rejects_override() {
+fn resolve_and_run_use_the_same_provider_and_unusable_is_not_run() {
     let (p, env) = (preset(), Env::new(Login::Expired));
-    let key = Some(AuthKind::ApiKey);
-    // 계정 로그인 만료라도 "API 키로 재시도"는 키로 판정하고 키로 실행한다.
-    let fake = Fake::new(vec![Reply::Designs(3, None)]);
-    let named = Request {
-        provider: "claude",
-        auth_override: key,
-        ..request(&p)
-    };
-    assert_eq!(ok(go(&env, named, &fake).0).provider, "claude");
-    let seen = fake.seen.borrow();
-    assert_eq!(
-        (seen[0].provider.as_str(), seen[0].auth),
-        ("claude", AuthKind::ApiKey)
-    );
-    // 자동이면 설정 값(계정)으로 판정해 codex 로, 같은 값으로 실행한다.
+    // 자동이면 claude 만료라 codex 로 판정하고 codex 로 실행한다.
     let fake = Fake::new(vec![Reply::Designs(3, None)]);
     assert_eq!(ok(go(&env, request(&p), &fake).0).provider, "codex");
-    assert_eq!(fake.seen.borrow()[0].auth, AuthKind::Account);
-    // 자동 + API 키 재시도, 지정 제공자 사용 불가는 실행하지 않는다.
-    let refused = [
-        Request {
-            auth_override: key,
-            ..request(&p)
-        },
-        Request {
-            provider: "claude",
-            ..request(&p)
-        },
-    ];
-    let codes = ["E_REQUIRED", "E_PROVIDER_UNUSABLE"];
-    for (req, code) in refused.into_iter().zip(codes) {
-        let fake = Fake::new(Vec::new());
-        let (result, events) = go(&env, req, &fake);
-        let Some(Failure::Refused(e)) = result.err() else {
-            panic!("{code}")
-        };
-        assert!(e.to_string().starts_with(code), "{e}");
-        assert_eq!((events.len(), fake.calls()), (0, 0));
-    }
+    assert_eq!(fake.seen.borrow()[0].provider, "codex");
+    // 지정 제공자 사용 불가는 실행하지 않는다.
+    let fake = Fake::new(Vec::new());
+    let named = Request {
+        provider: "claude",
+        ..request(&p)
+    };
+    let (result, events) = go(&env, named, &fake);
+    let Some(Failure::Refused(e)) = result.err() else {
+        panic!("E_PROVIDER_UNUSABLE")
+    };
+    assert!(e.to_string().starts_with("E_PROVIDER_UNUSABLE"), "{e}");
+    assert_eq!((events.len(), fake.calls()), (0, 0));
 }
 
 #[test]

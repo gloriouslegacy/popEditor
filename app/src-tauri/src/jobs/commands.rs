@@ -9,8 +9,8 @@ use super::events::JobEvent;
 use super::generate::{Attached, ChoiceRequest};
 use super::lifecycle::{gather, run_job, spawn_job, Accepted, Slot};
 use super::JobStore;
+use crate::ai;
 use crate::ai::run::ImageExt;
-use crate::ai::{self, AuthKind};
 use crate::assets::TmpAssets;
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
@@ -29,10 +29,8 @@ pub(crate) struct GenerateRequest {
     attachments: Vec<String>,
     pub(super) template_id: Option<String>,
     pub(super) count: usize,
-    /// `"auto"` 또는 제공자 id.
+    /// `"auto"` 또는 연결 id.
     pub(super) provider: String,
-    /// `"apiKey"` 만 허용("API 키로 재시도", 그 요청만).
-    auth_override: Option<String>,
     /// 모델·추론 강도(이번 요청만). 없으면 실행 대상 제공자의 설정값.
     pub(super) choice: Option<ChoiceRequest>,
 }
@@ -87,7 +85,7 @@ pub(crate) fn jobs_cancel(store: State<'_, JobStore>, job_id: String) -> Result<
 /// tmp 자산 키 → 첨부(없으면 None).
 type Lookup<'a> = &'a dyn Fn(&str) -> Option<Attached>;
 
-/// 검사 순서: 프롬프트(필수·1~2000자) → 첨부(최대 10개·키 형식·tmp 에 있음) → authOverride → 자리(동시 1개).
+/// 검사 순서: 프롬프트(필수·1~2000자) → 첨부(최대 10개·키 형식·tmp 에 있음) → 자리(동시 1개).
 /// 어긋나면 작업을 만들지 않는다.
 fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accepted, AppError> {
     let prompt = text(
@@ -103,13 +101,11 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
     }
     let attachments = req.attachments.iter().map(|k| attached(k, tmp));
     let attachments = attachments.collect::<Result<_, _>>()?;
-    let auth_override = auth_override(req.auth_override.as_deref())?;
     let Slot { id, seed, cancel } = Slot::take(store, "generate")?;
     Ok(Accepted {
         id,
         prompt: prompt.to_owned(),
         attachments,
-        auth_override,
         seed,
         cancel,
     })
@@ -127,15 +123,6 @@ pub(super) fn text<'a>(field: &str, s: &'a str, max: usize) -> Result<&'a str, A
         return Err(AppError::new(ErrorCode::Range, &params));
     }
     Ok(s)
-}
-
-/// `"apiKey"` 만 허용("API 키로 재시도", 그 요청만).
-pub(super) fn auth_override(value: Option<&str>) -> Result<Option<AuthKind>, AppError> {
-    match value {
-        None => Ok(None),
-        Some("apiKey") => Ok(Some(AuthKind::ApiKey)),
-        Some(_) => Err(format_error("authOverride", "apiKey")),
-    }
 }
 
 /// 형식(`<sha256>.<ext>`)이 틀리거나 tmp 에 없으면 E_FORMAT(원인으로 구분).

@@ -1,10 +1,11 @@
-// ai run: 생성 실행 한 번(s4-structure §3) — discover → 작업 폴더(스키마·첨부 복사본) → 인증별 env → exec(마감·취소)
-// → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만), 키 원문은 env_set 으로만(API 키 방식일 때만).
+// ai run: 생성 실행 한 번(s4-structure §3) — discover → 작업 폴더(스키마·첨부 복사본) → exec(마감·취소, 키 env 없음)
+// → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만).
+use super::conn::short_name;
 use super::exec::{self, ExecResult, ExecSpec};
 use super::model::{self, ModelChoice};
 use super::provider::{CliOutput, Provider};
 use super::workdir::WorkDir;
-use super::{discover, keys, AuthKind, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
+use super::{discover, AuthKind, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
 use crate::error::{AppError, ErrorCode};
 use std::io;
 use std::path::PathBuf;
@@ -62,8 +63,6 @@ pub(crate) struct RunInput {
     /// 와이어 JSON Schema 문자열. 작업 폴더 `SCHEMA_FILE` 에도 쓴다(codex `--output-schema`).
     pub schema: String,
     pub attachments: Vec<Attachment>,
-    /// API 키 방식이면 `keys::load` 로 키를 읽어 env 로만 넘긴다. 계정이면 키 env 없이 실행.
-    pub auth: AuthKind,
     /// 모델·추론 강도(`model::validate`·`normalize` 결과). 인자는 run_args 앞에 붙는다.
     pub choice: ModelChoice,
     /// 보통 `DEADLINE`.
@@ -79,6 +78,7 @@ pub(crate) enum Cause {
     Timeout,
     Cancelled,
     /// API 키 방식인데 키를 읽을 수 없음(없음·잠김·저장소 실패).
+    #[cfg_attr(not(test), expect(dead_code, reason = "P8 HTTP 키 읽기가 만듦"))]
     KeyRead,
     Cli(RunErrorKind),
 }
@@ -102,14 +102,14 @@ impl Cause {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunError {
-    /// 표시 이름(문구의 `{provider}`). `NoProvider` 면 빈 문자열.
+    /// 연결 짧은 이름(`L_CONN_*`, 문구의 `{provider}`). `NoProvider` 면 빈 문자열.
     pub provider: &'static str,
     pub cause: Cause,
     /// 로그 전용 원인(봉투 사유·io 단계·OS 코드·키 저장소 원인). 키·CLI 출력 원문·프롬프트는 넣지 않는다.
     pub why: Option<String>,
 }
 
-/// 실패 원인과 로그 전용 원인(`RunError::why`). 제공자 표시 이름은 `run_with` 가 붙인다.
+/// 실패 원인과 로그 전용 원인(`RunError::why`). 연결 이름은 `run_with` 가 붙인다.
 type Fail = (Cause, Option<String>);
 
 impl RunError {
@@ -138,24 +138,19 @@ impl RunError {
 }
 
 type Locate<'a> = &'a dyn Fn(&str) -> Option<PathBuf>;
-type LoadKey<'a> = &'a dyn Fn(&str) -> Result<Option<String>, AppError>;
 
 /// 성공이면 시안 JSON 문자열(정규화 전 payload).
 pub(crate) fn run(input: &RunInput) -> Result<String, RunError> {
-    run_with(input, &discover::locate, &keys::load)
+    run_with(input, &discover::locate)
 }
 
 /// 모든 경로(모르는 제공자 포함)가 `run finished` 한 줄로 끝난다. 실패의 종단은 jobs 줄이라 실패는 DEBUG 추적(D6-1).
-pub(super) fn run_with(
-    input: &RunInput,
-    locate: Locate,
-    load_key: LoadKey,
-) -> Result<String, RunError> {
+pub(super) fn run_with(input: &RunInput, locate: Locate) -> Result<String, RunError> {
     let start = Instant::now();
     let p = PROVIDERS.iter().find(|p| p.spec().id == input.provider);
     let result = match p {
-        Some(p) => attempt(*p, input, locate, load_key).map_err(|(cause, why)| RunError {
-            provider: p.spec().display_name,
+        Some(p) => attempt(*p, input, locate).map_err(|(cause, why)| RunError {
+            provider: short_name(p.spec().id),
             cause,
             why,
         }),
@@ -171,19 +166,13 @@ pub(super) fn run_with(
     };
     let id = p.map_or(input.provider.as_str(), |p| p.spec().id);
     let ms = start.elapsed().as_millis();
-    log::log!(target: "ai", level, "run finished provider={id:?} auth={:?} class={class} why={:?} elapsed_ms={ms}", input.auth, why.unwrap_or("-"));
+    log::log!(target: "ai", level, "run finished provider={id:?} class={class} why={:?} elapsed_ms={ms}", why.unwrap_or("-"));
     result
 }
 
-fn attempt(
-    p: &dyn Provider,
-    input: &RunInput,
-    locate: Locate,
-    load_key: LoadKey,
-) -> Result<String, Fail> {
+fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String, Fail> {
     let spec = p.spec();
     let program = locate(spec.command).ok_or((Cause::Missing, None))?;
-    let env_set = key_env(p, input.auth, load_key)?;
     let work = WorkDir::create().map_err(|e| io_failure("work dir create", &e))?;
     let req = prepare(&work, input).map_err(|e| io_failure("work dir prepare", &e))?;
     // 모델·강도는 앞에: claude `--add-dir` 는 가변 인자라 맨 끝이어야 한다.
@@ -193,7 +182,7 @@ fn attempt(
         program,
         args,
         stdin: Some(input.stdin.as_bytes().to_vec()),
-        env_set,
+        env_set: Vec::new(),
         env_remove: Vec::new(),
         cwd: req.workdir,
         deadline: input.deadline,
@@ -205,28 +194,7 @@ fn attempt(
         ExecResult::NotFound => Err((Cause::Missing, None)),
         ExecResult::Failed(e) => Err(io_failure("exec", &e)),
         ExecResult::Ran(o) if o.timed_out => Err((Cause::Timeout, None)),
-        ExecResult::Ran(o) => payload(p, &o.out, input.auth),
-    }
-}
-
-/// 계정 로그인이면 빈 목록(exec 가 알려진 키 env 를 모두 지운다). API 키 방식인데 키를 읽을 수 없으면 E_KEY_READ.
-fn key_env(
-    p: &dyn Provider,
-    auth: AuthKind,
-    load_key: LoadKey,
-) -> Result<Vec<(String, String)>, Fail> {
-    let spec = p.spec();
-    if auth == AuthKind::Account {
-        return Ok(Vec::new());
-    }
-    // 저장소 실패는 로그 없이 why 로 올려 `run finished` 가 남긴다(D6-1). 키 원문은 AppError 에 없다.
-    let stored = load_key(spec.id).map_err(|e| {
-        let why = e.cause().map_or_else(|| e.to_string(), str::to_owned);
-        (Cause::KeyRead, Some(format!("keystore {why}")))
-    })?;
-    match (spec.key_env, stored) {
-        (Some(env), Some(key)) => Ok(vec![(env.to_owned(), key)]),
-        _ => Err((Cause::KeyRead, Some("no stored key".to_owned()))),
+        ExecResult::Ran(o) => payload(p, &o.out),
     }
 }
 
@@ -252,7 +220,7 @@ fn prepare(work: &WorkDir, input: &RunInput) -> io::Result<RunRequest> {
 
 /// 종료 0 이고 봉투가 정상이면 payload, 아니면 제공자 문구 분류(s4-structure §3 판정 4~8).
 /// 봉투 해제 실패 사유(고정 문구, CLI 출력 원문 아님)는 why 로.
-fn payload(p: &dyn Provider, out: &CliOutput, auth: AuthKind) -> Result<String, Fail> {
+fn payload(p: &dyn Provider, out: &CliOutput) -> Result<String, Fail> {
     let mut why = None;
     if out.code == Some(0) {
         match p.extract_payload(&out.stdout) {
@@ -260,7 +228,7 @@ fn payload(p: &dyn Provider, out: &CliOutput, auth: AuthKind) -> Result<String, 
             Err(reason) => why = Some(reason.to_owned()),
         }
     }
-    Err((Cause::Cli(p.classify(out, auth)), why))
+    Err((Cause::Cli(p.classify(out, AuthKind::Account)), why))
 }
 
 /// 작업 폴더·실행 실패는 원문 없는 E_CLI(`알 수 없는 오류`)로, 단계·OS 코드·종류는 why 로(로그에만).

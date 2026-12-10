@@ -1,5 +1,6 @@
 // jobs real_cli_bench: F5 완료 기준 60초 측정(s4-structure §8, H34). 실제 claude CLI·계정 한도를 쓰므로 `#[ignore]` +
 // `POPEDITOR_REAL_CLI=claude` 일 때만 돈다. Tauri 없이 generate 흐름 그대로, 데이터 폴더는 임시 폴더, 키링은 읽지 않는다(계정 로그인만).
+use std::collections::BTreeMap;
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::Instant;
 
@@ -9,9 +10,9 @@ use serde_json::json;
 use super::generate::{generate, Attached, Failure, Request};
 use super::select::{Providers, AUTO};
 use super::Cause;
-use crate::ai::keys::KeyState;
+use crate::ai::conn::CONNS;
 use crate::ai::run::ImageExt;
-use crate::ai::{self, AuthKind, StatusCache};
+use crate::ai::{self, StatusCache};
 use crate::assets::TmpAssets;
 use crate::settings::SettingsStore;
 use crate::templates::{self, TemplateStore};
@@ -57,15 +58,15 @@ fn real_cli_bench() {
     let store = TemplateStore::new(&data);
     let prefs = SettingsStore::load(&data).get();
     let rows = StatusCache::new().refresh();
-    let ids = ai::PROVIDERS.iter().map(|p| p.spec().id.to_owned());
-    let auth = ids.clone().map(|id| (id, AuthKind::Account)).collect();
-    let keys = ids.map(|id| (id, KeyState::Missing)).collect();
-    let providers = Providers {
-        rows: &rows,
+    let board = ai::board(&ai::Inputs {
+        rows: Some(&rows),
+        keys: &BTreeMap::new(),
+        non_sub: &[],
+        logging_in: None,
+        disabled: &prefs.disabled,
         order: &prefs.order,
-        auth: &auth,
-        keys: &keys,
-    };
+    });
+    let providers = Providers { board: &board };
     let preset = preset();
     let mut secs = Vec::new();
     for round in 1..=ROUNDS {
@@ -77,11 +78,9 @@ fn real_cli_bench() {
             prompt: PROMPT,
             attachments: &attachments,
             provider: AUTO,
-            auth_override: None,
-            choices: ai::PROVIDERS
+            choices: CONNS
                 .iter()
-                .map(|p| p.spec().id)
-                .map(|id| (id.to_owned(), prefs.choice(id)))
+                .map(|c| (c.id.to_owned(), prefs.choice(c.id)))
                 .collect(),
             choice: None,
             seed: round,

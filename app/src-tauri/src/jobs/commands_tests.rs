@@ -4,10 +4,9 @@ use super::super::generate::Run;
 use super::super::lifecycle::Inputs;
 use super::*;
 use crate::ai::fake_cli::{fail, run_in, tree, write};
-use crate::ai::keys::KeyState;
 use crate::ai::run::RunInput;
 use crate::ai::StatusRow;
-use crate::ai::{Login, Plan};
+use crate::ai::{self, Login, Plan};
 use popeditor_core::{Preset, Template};
 use serde_json::{json, Value};
 use std::cell::Cell;
@@ -35,7 +34,7 @@ fn preset() -> Preset {
     .unwrap()
 }
 
-/// claude(계정 로그인, 키 저장됨)·codex 둘 다 사용 가능, 우선순위 claude → codex. 템플릿은 직접 고름.
+/// claude·codex 둘 다 사용 가능(키링 항목 없음), 우선순위 claude → codex. 템플릿은 직접 고름.
 fn inputs() -> Inputs {
     let row = |id| StatusRow {
         id,
@@ -50,10 +49,14 @@ fn inputs() -> Inputs {
         preset: preset(),
         templates: Vec::new(),
         chosen: all.into_iter().find(|t| t.id == TEMPLATE),
-        rows: vec![row("claude"), row("codex")],
-        order: ids.map(String::from).to_vec(),
-        auth: ids.map(|id| (id.to_owned(), AuthKind::Account)).into(),
-        keys: [("claude".to_owned(), KeyState::Readable)].into(),
+        board: ai::board(&ai::Inputs {
+            rows: Some(&ids.map(row)),
+            keys: &BTreeMap::new(),
+            non_sub: &[],
+            logging_in: None,
+            disabled: &[],
+            order: &ids.map(String::from),
+        }),
         choices: BTreeMap::new(),
     }
 }
@@ -66,7 +69,6 @@ fn request() -> GenerateRequest {
         template_id: Some(TEMPLATE.to_owned()),
         count: 1,
         provider: "auto".to_owned(),
-        auth_override: None,
         choice: None,
     }
 }
@@ -242,7 +244,7 @@ fn gather_failure_after_cancel_emits_cancelled() {
     assert!(accept(&store, &req, &no_tmp).is_ok(), "slot freed");
 }
 
-/// 실패 이벤트: 코드·문구·재시도 대상(다른 제공자·API 키). T6.7 백엔드: 실패 뒤 같은 요청을 그대로 다시 받는다.
+/// 실패 이벤트: 코드·문구·재시도 대상(다른 제공자). T6.7 백엔드: 실패 뒤 같은 요청을 그대로 다시 받는다.
 #[test]
 fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
     let Some(dir) = write(
@@ -259,7 +261,7 @@ fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
     assert_eq!(kinds(&events), ["started", "failed"], "{events:?}");
     let error = AppError::new(ErrorCode::Limit, &[("provider", "Claude")]);
     let want = json!({ "type": "failed", "error": error,
-        "retryOther": { "id": "codex", "name": "ChatGPT/Codex" }, "retryKey": true });
+        "retryOther": { "id": "codex", "name": "Codex" } });
     assert_eq!(events[1], want);
     assert!(accept(&store, &request(), &no_tmp).is_ok());
 }
@@ -328,7 +330,7 @@ fn t5_3_request_with_attachment_in_tmp_is_accepted() {
 }
 
 #[test]
-fn boundary_rejects_prompt_attachments_and_auth_override_without_taking_slot() {
+fn boundary_rejects_prompt_and_attachments_without_taking_slot() {
     use ErrorCode as E;
     let key = format!("{}.png", "a".repeat(64));
     let with = |f: &dyn Fn(&mut GenerateRequest)| {
@@ -364,11 +366,6 @@ fn boundary_rejects_prompt_attachments_and_auth_override_without_taking_slot() {
             E::Format,
             &format[..],
         ),
-        (
-            with(&|r| r.auth_override = Some("account".into())),
-            E::Format,
-            &[("field", "authOverride"), ("example", "apiKey")][..],
-        ),
     ];
     let store = JobStore::new();
     for (req, code, params) in rows {
@@ -377,11 +374,7 @@ fn boundary_rejects_prompt_attachments_and_auth_override_without_taking_slot() {
     }
     let longest = with(&|r| r.prompt = "가".repeat(2000));
     let job = accept(&store, &longest, &no_tmp).expect("2000 chars accepted, slot still free");
-    assert_eq!((job.id.len(), job.auth_override), (16, None));
-    let key_retry = with(&|r| r.auth_override = Some("apiKey".into()));
-    store.end(&job.id);
-    let job = accept(&store, &key_retry, &no_tmp).expect("apiKey accepted");
-    assert_eq!(job.auth_override, Some(AuthKind::ApiKey));
+    assert_eq!(job.id.len(), 16);
 }
 
 /// `jobs_edit` 테스트(위 대역·도우미를 그대로 쓴다).

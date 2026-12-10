@@ -10,7 +10,6 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
   setOrder: vi.fn(),
-  setAuth: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
   unlockKeys: vi.fn(),
@@ -29,7 +28,6 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,
@@ -91,7 +89,6 @@ const patch = (id: string, over: Partial<ProviderRowDto>): AiOverview => ({
   ...EXAMPLE,
   rows: EXAMPLE.rows.map((r) => (r.id === id ? { ...r, ...over } : r)),
 });
-const apiKeyOption = (id: string) => within(screen.getByTestId(`auth_${id}`)).getByRole("option", { name: "API 키" });
 
 beforeEach(() => {
   Object.values(m).forEach((f) => f.mockReset());
@@ -106,7 +103,7 @@ describe("SettingsDialog 표시", () => {
     expect(screen.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다.")).toBeInTheDocument();
     for (const h of ["PICK", "AUTO", "FAIL"]) expect(screen.getByText(format(`L_AI_HINT_${h}`))).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(
-      ["ORDER", "PROVIDER", "INSTALL", "LOGIN", "PLAN", "IMAGE", "AUTH", "KEY"].map((c) => format(`L_AI_COL_${c}`)),
+      ["ORDER", "PROVIDER", "INSTALL", "LOGIN", "PLAN", "IMAGE", "KEY"].map((c) => format(`L_AI_COL_${c}`)),
     );
     expect(names()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity"]);
 
@@ -144,18 +141,15 @@ describe("SettingsDialog 표시", () => {
     expect(screen.getAllByText("미설치")).toHaveLength(6);
   });
 
-  it("키 없는 행은 API 키 선택 비활성, 키 있는 행은 가능(T2.6)", async () => {
+  it("키 있는 행은 끝 4자리만 보인다", async () => {
     await open(patch("codex", { keyLast4: "7f3a" }));
-    expect(apiKeyOption("claude")).toBeDisabled();
-    expect(apiKeyOption("codex")).toBeEnabled();
-    expect(screen.getByText("••••7f3a")).toBeInTheDocument();
+    expect(within(rowOf("ChatGPT/Codex")).getByText("••••7f3a")).toBeInTheDocument();
   });
 
   it("키 방식 미지원(agy)은 키 등록 대신 안내 문구", async () => {
     await open(EXAMPLE);
     expect(screen.queryByTestId("keyAdd_agy")).not.toBeInTheDocument();
     expect(within(rowOf("Gemini/Antigravity")).getByText(format("L_AI_KEY_UNSUPPORTED"))).toBeInTheDocument();
-    expect(apiKeyOption("agy")).toBeDisabled();
   });
 
   it("로그인 안내는 누를 때만 그 행 아래에 펼친다", async () => {
@@ -216,13 +210,13 @@ describe("SettingsDialog 조작", () => {
     expect(m.saveKey).not.toHaveBeenCalled();
   });
 
-  it("저장 성공 → 끝 4자리 표시, 입력은 비워진다", async () => {
+  it("저장 성공 → 끝 4자리 표시, 입력은 비워진다(옛 claude 행 키는 anthropic 연결로)", async () => {
     await open(EXAMPLE);
     m.saveKey.mockResolvedValueOnce(patch("claude", { keyLast4: "1234" }));
     await userEvent.click(screen.getByTestId("keyAdd_claude"));
     await userEvent.type(screen.getByTestId("key_claude"), "sk-abcd1234");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(m.saveKey).toHaveBeenCalledWith("claude", "sk-abcd1234");
+    expect(m.saveKey).toHaveBeenCalledWith("anthropic", "sk-abcd1234");
     expect(screen.getByText("••••1234")).toBeInTheDocument();
     expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
 
@@ -230,10 +224,25 @@ describe("SettingsDialog 조작", () => {
     m.removeKey.mockResolvedValueOnce(EXAMPLE);
     await userEvent.click(screen.getByTestId("keyDel_claude"));
     await userEvent.click(screen.getByTestId("keyDelYes_claude"));
-    expect(m.removeKey).toHaveBeenCalledWith("claude");
+    expect(m.removeKey).toHaveBeenCalledWith("anthropic");
     expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId("keyAdd_claude"));
     expect(screen.getByTestId("key_claude")).toHaveValue("");
+  });
+
+  it("옛 codex 행 키 저장·삭제는 openai 연결로", async () => {
+    await open(EXAMPLE);
+    m.saveKey.mockResolvedValueOnce(patch("codex", { keyLast4: "5678" }));
+    await userEvent.click(screen.getByTestId("keyAdd_codex"));
+    await userEvent.type(screen.getByTestId("key_codex"), "sk-efgh5678");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(m.saveKey).toHaveBeenCalledWith("openai", "sk-efgh5678");
+    expect(screen.getByText("••••5678")).toBeInTheDocument();
+
+    m.removeKey.mockResolvedValueOnce(EXAMPLE);
+    await userEvent.click(screen.getByTestId("keyDel_codex"));
+    await userEvent.click(screen.getByTestId("keyDelYes_codex"));
+    expect(m.removeKey).toHaveBeenCalledWith("openai");
   });
 
   it("키 삭제 → 확인만 열리고 포커스는 취소, 취소하면 그대로, 삭제하면 1번 호출", async () => {
@@ -256,7 +265,7 @@ describe("SettingsDialog 조작", () => {
     expect(screen.getByTestId("keyDelYes_claude")).toBeDisabled();
     await act(async () => done(EXAMPLE));
     expect(m.removeKey).toHaveBeenCalledTimes(1);
-    expect(m.removeKey).toHaveBeenCalledWith("claude");
+    expect(m.removeKey).toHaveBeenCalledWith("anthropic");
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(screen.getByTestId("keyAdd_claude")).toHaveFocus();
   });
@@ -309,13 +318,12 @@ describe("SettingsDialog 조작", () => {
   });
 
   it("잠김 → 저장·삭제 막힘, 풀기 거절이면 그대로, 풀리면 정상(T2.8)", async () => {
-    const locked = patch("claude", { auth: "apiKey", keyLocked: true, unusableReason: "keyLocked" });
+    const locked = patch("claude", { keyLocked: true, unusableReason: "keyLocked" });
     await open(locked);
     const claude = within(rowOf("Claude"));
     const expectLocked = () => {
       expect(claude.getByText("잠김")).toBeInTheDocument();
       expect(claude.getByText("API 키 잠김")).toBeInTheDocument();
-      expect(screen.getByTestId("auth_claude")).toHaveValue("apiKey");
       expect(screen.queryByTestId("keyDel_claude")).not.toBeInTheDocument();
       expect(screen.queryByTestId("keyAdd_claude")).not.toBeInTheDocument();
       // 저장한 키가 없는 다른 행도 잠긴 동안 저장할 수 없다.
@@ -333,7 +341,7 @@ describe("SettingsDialog 조작", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("unlock_claude")).toBeEnabled();
 
-    m.unlockKeys.mockResolvedValueOnce(patch("claude", { auth: "apiKey", keyLast4: "10cd", unusableReason: null, dot: "green" }));
+    m.unlockKeys.mockResolvedValueOnce(patch("claude", { keyLast4: "10cd", unusableReason: null, dot: "green" }));
     await userEvent.click(screen.getByTestId("unlock_claude"));
     expect(m.unlockKeys).toHaveBeenCalledTimes(2);
     expect(claude.getByText("••••10cd")).toBeInTheDocument();

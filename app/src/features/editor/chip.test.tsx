@@ -20,7 +20,6 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,
@@ -233,7 +232,7 @@ describe("모델 칩 → jobs.edit choice", () => {
     expect(chip()).toBeDisabled();
     const onEvent = editMock.mock.lastCall![1];
     act(() => onEvent({ type: "started", jobId: "j1", provider: { id: "claude", name: "Claude" }, stepped: false }));
-    act(() => onEvent({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: {} }, retryOther: null, retryKey: false }));
+    act(() => onEvent({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: {} }, retryOther: null }));
     await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
     expect(editMock).toHaveBeenCalledTimes(2);
     expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "claude", choice });

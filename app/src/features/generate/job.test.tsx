@@ -43,11 +43,10 @@ const go = () => screen.getByRole("button", { name: "시안 만들기" });
 /** 가짜 Channel: 마지막 generate 호출의 onEvent 로 이벤트를 보낸다. */
 const emit = (ev: JobEvent) => act(() => generateMock.mock.lastCall![1](ev));
 const sent = () => generateMock.mock.lastCall![0];
-const failed = (code: string, params: Record<string, string>, retryOther: ProviderRef | null = null, retryKey = false): JobEvent => ({
+const failed = (code: string, params: Record<string, string>, retryOther: ProviderRef | null = null): JobEvent => ({
   type: "failed",
   error: { code, message: `jobs_generate ${code}`, params },
   retryOther,
-  retryKey,
 });
 const failPanel = () => screen.getByTestId("fail");
 const buttonsIn = (el: HTMLElement) => within(el).getAllByRole("button").map((b) => b.textContent);
@@ -135,49 +134,23 @@ describe("T6.5(화면) 다른 제공자로 재시도", () => {
     expect(within(panel).queryByRole("button", { name: /다른 제공자로 재시도/ })).toBeNull();
   });
 
-  it("대상이 있으면 이름과 함께 보이고, 누르면 그 제공자로 같은 요청(API 키 방식 아님)", async () => {
+  it("대상이 있으면 이름과 함께 보이고, 누르면 그 제공자로 같은 요청", async () => {
     const panel = await failWith(failed("E_LIMIT", { provider: "Claude" }, GEMINI));
     expect(buttonsIn(panel)).toEqual(["다시 시도", "다른 제공자로 재시도 (Gemini/Antigravity)"]);
     const first = sent();
     await user.click(within(panel).getByRole("button", { name: "다른 제공자로 재시도 (Gemini/Antigravity)" }));
     expect(generateMock).toHaveBeenCalledTimes(2);
     expect(sent()).toEqual({ ...first, provider: "agy" });
-    expect(sent().authOverride).toBeUndefined();
     expect(screen.getByTestId("progress")).toBeInTheDocument();
   });
 });
 
-describe("T6.6(화면) API 키로 재시도 표시 조건", () => {
-  it("retryKey 가 false 면 숨긴다", async () => {
-    const panel = await failWith(failed("E_LOGIN", { provider: "Claude" }, null, false));
-    expect(within(panel).queryByRole("button", { name: "API 키로 재시도" })).toBeNull();
-  });
-
-  it("retryKey 가 true 면 보이고, 누르면 실패한 제공자를 그 요청만 API 키로", async () => {
-    const panel = await failWith(failed("E_LOGIN", { provider: "Claude" }, GEMINI, true));
-    expect(buttonsIn(panel)).toEqual(["다시 시도", "다른 제공자로 재시도 (Gemini/Antigravity)", "API 키로 재시도"]);
-    const first = sent();
-    await user.click(within(panel).getByRole("button", { name: "API 키로 재시도" }));
-    expect(sent()).toEqual({ ...first, provider: "claude", authOverride: "apiKey" });
-  });
-
-  it("다시 시도는 같은 요청을 그대로 보낸다", async () => {
+describe("다시 시도", () => {
+  it("같은 요청을 그대로 보낸다", async () => {
     const panel = await failWith(failed("E_TIMEOUT", { provider: "Claude" }));
     const first = sent();
     await user.click(within(panel).getByRole("button", { name: "다시 시도" }));
     expect(sent()).toEqual(first);
-  });
-
-  it("API 키로 재시도가 실패한 뒤 다시 시도는 방금 요청을 API 키 일회 전환 없이 보낸다", async () => {
-    const panel = await failWith(failed("E_LOGIN", { provider: "Claude" }, null, true));
-    const first = sent();
-    await user.click(within(panel).getByRole("button", { name: "API 키로 재시도" }));
-    emit({ type: "started", jobId: "j1", provider: CLAUDE, stepped: false });
-    emit(failed("E_KEY", { provider: "Claude" }));
-    await user.click(within(failPanel()).getByRole("button", { name: "다시 시도" }));
-    expect(generateMock).toHaveBeenCalledTimes(3);
-    expect(sent()).toEqual({ ...first, provider: "claude" });
-    expect(sent().authOverride).toBeUndefined();
   });
 });
 

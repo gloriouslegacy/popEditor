@@ -13,9 +13,9 @@ use super::edit_prompt::{self, EditPromptInput};
 use super::generate::{Failure, Progress, Run};
 use super::prompt::{PromptTooLarge, MAX_BYTES};
 use super::select::Providers;
+use crate::ai::conn::short_name;
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{RunInput, DEADLINE};
-use crate::ai::{self, AuthKind};
 use crate::error::{AppError, ErrorCode};
 
 /// 실패 줄의 개수 칸(적용 수를 모를 때).
@@ -28,10 +28,8 @@ pub(crate) struct EditRequest<'a> {
     pub design: &'a Design,
     pub selected: Option<&'a str>,
     pub message: &'a str,
-    /// 화면이 고른 제공자 id.
+    /// 화면이 고른 연결 id.
     pub provider: &'a str,
-    /// "API 키로 재시도"(그 요청만).
-    pub auth_override: Option<AuthKind>,
     /// 설정의 제공자별 모델·강도(spec F7). 칸이 없는 제공자는 기본값.
     pub choices: BTreeMap<String, ModelChoice>,
     /// 요청 choice(이번 요청만, 경계에서 검사됨). 있으면 설정 대신 이 값. 설정은 바꾸지 않는다.
@@ -103,14 +101,12 @@ pub(crate) fn edit(
     })
 }
 
-/// 실행 전 판정과 입력 조립: 제공자 → 인증(요청 override, 없으면 설정) → 모델·강도 → 요청 문서.
+/// 실행 전 판정과 입력 조립: 연결 → 모델·강도 → 요청 문서.
 fn prepare(
     req: &EditRequest,
     providers: &Providers,
 ) -> Result<(&'static str, &'static str, RunInput), AppError> {
-    let resolved = providers.resolve(req.provider, req.auth_override);
-    let provider = resolved.map_err(|r| r.app_error())?;
-    let auth = req.auth_override.or(providers.auth.get(provider).copied());
+    let provider = providers.resolve(req.provider).map_err(|r| r.app_error())?;
     let choice = (req.choice.or_else(|| req.choices.get(provider).copied()))
         .unwrap_or_else(|| model::normalize(provider, None, None));
     let stdin = edit_prompt::build(&EditPromptInput {
@@ -120,21 +116,16 @@ fn prepare(
         message: req.message,
     })
     .map_err(too_large)?;
-    let spec = ai::PROVIDERS
-        .iter()
-        .map(|p| p.spec())
-        .find(|s| s.id == provider);
     let input = RunInput {
         provider: provider.to_owned(),
         stdin,
         schema: schema_line(),
         attachments: Vec::new(),
-        auth: auth.unwrap_or(AuthKind::Account),
         choice,
         deadline: DEADLINE,
         cancel: Arc::clone(&req.cancel),
     };
-    Ok((provider, spec.map_or(provider, |s| s.display_name), input))
+    Ok((provider, short_name(provider), input))
 }
 
 /// generate 의 `too_large` 와 같은 번역(E_RANGE KiB, 같은 shortcut — 요청 문서 크기 전용 코드 없음).

@@ -8,13 +8,13 @@ export type JobState =
   | { phase: "idle"; cancelled: boolean }
   | { phase: "running"; jobId: string | null; provider: ProviderRef | null; startedAt: number | null; retrying: boolean; cancelling: boolean; cancelError: string | null }
   | { phase: "done"; requested: number; provider: ProviderRef; preset: Preset; designs: Variant[] }
-  | { phase: "failed"; error: JobError; provider: ProviderRef | null; retryOther: ProviderRef | null; retryKey: boolean };
+  | { phase: "failed"; error: JobError; provider: ProviderRef | null; retryOther: ProviderRef | null };
 
 export type RunningState = Extract<JobState, { phase: "running" }>;
 export type FailedState = Extract<JobState, { phase: "failed" }>;
 
-/** 실패 화면 버튼: 다시 시도 · 다른 제공자로 재시도 · API 키로 재시도. */
-export type RetryKind = "same" | "other" | "key";
+/** 실패 화면 버튼: 다시 시도 · 다른 제공자로 재시도. */
+export type RetryKind = "same" | "other";
 
 /** 작업 하나의 구독. 화면 상태와 따로 둔다 — 늦게 온 응답·언마운트 뒤 정리용. */
 type Live = { jobId: string | null; handle: JobHandle | null; ended: boolean };
@@ -33,7 +33,7 @@ function next(s: JobState, ev: JobEvent, now: number): JobState {
     case "done":
       return { phase: "done", requested: ev.requested, provider: ev.provider, preset: ev.preset, designs: ev.designs };
     case "failed":
-      return { phase: "failed", error: ev.error, provider: s.provider, retryOther: ev.retryOther, retryKey: ev.retryKey };
+      return { phase: "failed", error: ev.error, provider: s.provider, retryOther: ev.retryOther };
     case "cancelled":
       return { phase: "idle", cancelled: true };
   }
@@ -72,17 +72,15 @@ function run(request: GenerateRequest, me: Live, live: { current: Live | null },
     (e: unknown) => {
       me.ended = true;
       const error = toError(e, "jobs_generate");
-      if (live.current === me) setState({ phase: "failed", error, provider: null, retryOther: null, retryKey: false });
+      if (live.current === me) setState({ phase: "failed", error, provider: null, retryOther: null });
     },
   );
 }
 
-/** 실패 화면 버튼이 보낼 요청: 방금 요청(API 키 일회 전환은 뺌) / 다른 제공자(API 키 방식 아님, 모델·강도는 그 제공자 설정값) / 실패한 제공자를 그 요청만 API 키로(F6, 설정은 안 바꿈).
- * 다른 제공자 말고는 이번 요청의 모델·강도(choice)를 유지한다. */
+/** 실패 화면 버튼이 보낼 요청(F6): 방금 요청 그대로(모델·강도 유지) / 다른 제공자(모델·강도는 그 제공자 설정값). */
 function retryRequest(req: GenerateRequest, s: FailedState, kind: RetryKind): GenerateRequest | null {
-  if (kind === "same") return { ...req, authOverride: undefined };
-  if (kind === "other") return s.retryOther && { ...req, provider: s.retryOther.id, authOverride: undefined, choice: undefined };
-  return s.provider && { ...req, provider: s.provider.id, authOverride: "apiKey" };
+  if (kind === "same") return req;
+  return s.retryOther && { ...req, provider: s.retryOther.id, choice: undefined };
 }
 
 /** 생성 작업 상태 기계. 앱 상태로 저장하지 않는다(화면을 떠나면 사라짐). */

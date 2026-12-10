@@ -92,7 +92,7 @@ fn spawn_job_panic_sends_ipc_failed_and_frees_slot() {
     let events = collect(&rx);
     assert_eq!(kinds(&events), ["retrying", "failed"], "{events:?}");
     let error = AppError::new(ErrorCode::Ipc, &[("cmd", "jobs_edit")]);
-    let want = json!({ "type": "failed", "error": error, "retryOther": null, "retryKey": false });
+    let want = json!({ "type": "failed", "error": error, "retryOther": null });
     assert_eq!(events[1], want);
     assert!(Slot::take(&store, "edit").is_ok(), "slot freed");
 }

@@ -7,18 +7,21 @@ use popeditor_core::{AssetInfo, Design, DesignWarning, Preset, Template};
 
 use super::attempts::{attempts, Call};
 use super::prompt::{self, PromptInput, PromptTooLarge};
-use super::select::{Providers, AUTO};
+use super::select::Providers;
 use super::Cause;
+use crate::ai::conn::{short_name, CONNS};
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{Attachment, ImageExt, RunError, RunInput, DEADLINE};
-use crate::ai::{self, AuthKind};
 use crate::error::{AppError, ErrorCode};
 use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
-// generate_*_tests 가 `super::*` 로 쓰는 이름(재요청 루프가 attempts 로 옮겨 본문에서는 안 씀).
+// generate_*_tests 가 `super::*` 로 쓰는 이름(재요청 루프가 attempts 로, 자동 판정이 select 로 옮겨 본문에서는 안 씀).
 #[cfg(test)]
-use {crate::ai::run as ai_run, crate::ai::RunErrorKind, std::sync::atomic::Ordering};
+use {
+    super::select::AUTO, crate::ai::run as ai_run, crate::ai::RunErrorKind,
+    std::sync::atomic::Ordering,
+};
 
 /// CLI 실행 한 번. 실제는 `ai::run::run`, 테스트는 대역 클로저(s4-structure §4).
 pub(crate) trait Run: Fn(&RunInput) -> Result<String, RunError> {}
@@ -52,10 +55,8 @@ pub(crate) struct Request<'a> {
     pub count: usize,
     pub prompt: &'a str,
     pub attachments: &'a [Attached],
-    /// `"auto"` 또는 제공자 id.
+    /// `"auto"` 또는 연결 id.
     pub provider: &'a str,
-    /// "API 키로 재시도"(그 요청만). 제공자를 id 로 지정한 요청에만 허용.
-    pub auth_override: Option<AuthKind>,
     /// 설정의 제공자별 모델·강도(`Prefs::choice`). 칸이 없는 제공자는 기본값.
     pub choices: BTreeMap<String, ModelChoice>,
     /// 실행 대상이 `choice.provider` 면 설정 대신 이 값(목록 밖·미지원 = E_FORMAT, 실행 안 함). 설정은 바꾸지 않는다.
@@ -141,8 +142,7 @@ pub(crate) fn generate(
     })
 }
 
-/// 실행 전 판정과 입력 조립. 자동 + API 키 재시도는 거부한다(다른 제공자로 가면 "그 제공자만 API 키로"를 못 지킴).
-/// 실행 인증 방식은 resolve 판정과 같은 값(요청 override, 없으면 설정)이다.
+/// 실행 전 판정과 입력 조립.
 fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     let limits = popeditor_core::limits::get();
     let count = limits.designs_min..=limits.designs_max;
@@ -151,17 +151,12 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         let params = [("field", "count"), ("min", &*min), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params));
     }
-    if req.provider == AUTO && req.auth_override.is_some() {
-        return Err(AppError::new(ErrorCode::Required, &[("field", "provider")]));
-    }
-    let spec_of = |id: &str| ai::PROVIDERS.iter().map(|p| p.spec()).find(|s| s.id == id);
-    if req.choice.is_some_and(|c| spec_of(&c.provider).is_none()) {
+    let conn_of = |id: &str| CONNS.iter().find(|c| c.id == id);
+    if req.choice.is_some_and(|c| conn_of(&c.provider).is_none()) {
         let params = [("field", "provider"), ("example", "claude")];
         return Err(AppError::new(ErrorCode::Format, &params));
     }
-    let resolved = providers.resolve(req.provider, req.auth_override);
-    let provider = resolved.map_err(|r| r.app_error())?;
-    let auth = req.auth_override.or(providers.auth.get(provider).copied());
+    let provider = providers.resolve(req.provider).map_err(|r| r.app_error())?;
     // 실행 대상(자동이면 판정 결과)이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
     let choice = match req.choice {
         Some(c) if c.provider == provider => {
@@ -175,8 +170,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
                 .unwrap_or_else(|| model::normalize(provider, None, None))
         }
     };
-    let spec = spec_of(provider);
-    let image_input = spec.is_some_and(|s| s.image_input);
+    let image_input = conn_of(provider).is_some_and(|c| c.image_input);
     let photos = req.attachments.iter().any(|a| prompt::is_photo(&a.info));
     let (mut used, slots) = assign(req, photos)?;
     let templates = slots.iter().map(|&i| (&*used[i].id, &used[i].design));
@@ -201,14 +195,13 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         stdin,
         schema: schema_line(),
         attachments: copies.collect(),
-        auth: auth.unwrap_or(AuthKind::Account),
         choice,
         deadline: DEADLINE,
         cancel: Arc::clone(&req.cancel),
     };
     Ok(Plan {
         provider,
-        name: spec.map_or(provider, |s| s.display_name),
+        name: short_name(provider),
         templates: used,
         slots,
         image_as_text: !image_input && !req.attachments.is_empty(),

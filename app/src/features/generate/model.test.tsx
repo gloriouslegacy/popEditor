@@ -5,7 +5,7 @@ import type { AiOverview, JobEvent, presets, ProviderRef, ProviderRowDto, settin
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted. settings 의 저장 명령은 불리면 안 된다(이번 요청만).
 const m = vi.hoisted(() => ({
-  settings: { get: vi.fn(), recheck: vi.fn(), setModel: vi.fn(), setOrder: vi.fn(), setAuth: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setModel: vi.fn(), setOrder: vi.fn() },
   jobs: { generate: vi.fn(), cancel: vi.fn() },
 }));
 
@@ -28,7 +28,6 @@ const row = (id: string, displayName: string, choice: settings.ModelChoice): Pro
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,
@@ -60,7 +59,7 @@ const shown = () => [model().value, effort().value];
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 const sent = () => m.jobs.generate.mock.lastCall![0];
 const emit = (ev: JobEvent) => act(() => m.jobs.generate.mock.lastCall![1](ev));
-const saves = () => [m.settings.setModel, m.settings.setOrder, m.settings.setAuth].flatMap((f) => f.mock.calls);
+const saves = () => [m.settings.setModel, m.settings.setOrder].flatMap((f) => f.mock.calls);
 
 /** AI 개요 저장소는 모듈 단위라 테스트마다 새로 불러온다. load = false 면 첫 상태 확인 전. withDialog 는 다시 확인 버튼용. */
 async function renderScreen({ load = true, withDialog = false } = {}) {
@@ -170,15 +169,14 @@ describe("T5.12(화면) 이번 요청만 모델·추론 강도", () => {
 });
 
 describe("T5.12(화면) 재시도·취소 때 모델·강도", () => {
-  const fail = (retryOther: ProviderRef | null, retryKey: boolean): JobEvent => ({
+  const fail = (retryOther: ProviderRef | null): JobEvent => ({
     type: "failed",
     error: { code: "E_LIMIT", message: "jobs_generate E_LIMIT", params: { provider: "Claude" } },
     retryOther,
-    retryKey,
   });
   const failAgain = () => {
     emit({ type: "started", jobId: "j1", provider: CLAUDE, stepped: false });
-    emit(fail(CODEX, true));
+    emit(fail(CODEX));
     return screen.getByTestId("fail");
   };
   const retry = async (name: string) => {
@@ -187,14 +185,12 @@ describe("T5.12(화면) 재시도·취소 때 모델·강도", () => {
     expect(m.jobs.generate).toHaveBeenCalledTimes(before + 1);
   };
 
-  it("다시 시도·API 키로 재시도는 이번 요청 값 유지, 다른 제공자로 재시도는 choice 없이", async () => {
+  it("다시 시도는 이번 요청 값 유지, 다른 제공자로 재시도는 choice 없이", async () => {
     await renderScreen();
     await pickOpusMax();
     await submit();
     await retry("다시 시도");
     expect(sent().choice).toEqual(OPUS_MAX);
-    await retry("API 키로 재시도");
-    expect(sent()).toMatchObject({ authOverride: "apiKey", choice: OPUS_MAX });
     await retry("다른 제공자로 재시도 (ChatGPT/Codex)");
     expect(sent()).toMatchObject({ provider: "codex" });
     expect(sent().choice).toBeUndefined();

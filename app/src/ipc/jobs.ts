@@ -7,8 +7,7 @@ import type { Effort } from "./settings";
  * 강도를 지원하는 제공자는 effort 필수(null 이면 E_FORMAT). */
 export type GenerateChoice = { provider: string; model: string | null; effort: Effort | null };
 
-/** 생성 요청(백엔드 `GenerateRequest`). `provider` = `"auto"` 또는 제공자 id, `authOverride` 는 "API 키로 재시도"(그 요청만).
- * `choice` 가 없으면 실행 대상의 설정값. */
+/** 생성 요청(백엔드 `GenerateRequest`). `provider` = `"auto"` 또는 제공자 id. `choice` 가 없으면 실행 대상의 설정값. */
 export type GenerateRequest = {
   presetId: string;
   prompt: string;
@@ -17,7 +16,6 @@ export type GenerateRequest = {
   templateId: string | null;
   count: number;
   provider: string;
-  authOverride?: "apiKey";
   choice?: GenerateChoice | null;
 };
 
@@ -38,7 +36,7 @@ export type JobEvent =
   | { type: "started"; jobId: string; provider: ProviderRef; stepped: boolean }
   | { type: "retrying"; reason: "badResponse" }
   | { type: "done"; requested: number; provider: ProviderRef; preset: Preset; designs: Variant[] }
-  | { type: "failed"; error: JobError; retryOther: ProviderRef | null; retryKey: boolean }
+  | { type: "failed"; error: JobError; retryOther: ProviderRef | null }
   | { type: "cancelled" };
 
 /** `unsubscribe` 뒤로는 그 작업의 이벤트가 `onEvent` 로 오지 않는다(작업은 계속 — 멈추려면 `cancel`). */
@@ -54,7 +52,6 @@ export type EditRequest = {
   /** 선택 요소 id(시안에 있어야 한다). */
   selected?: string | null;
   provider: string;
-  authOverride?: "apiKey";
   /** 이번 요청만의 모델·강도. `choice.provider` 는 `provider` 와 같아야 한다(다르면 E_FORMAT). 없으면 그 제공자의 설정값. */
   choice?: GenerateChoice | null;
 };

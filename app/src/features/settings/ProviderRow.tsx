@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import type { AppError, AuthMode, ProviderRowDto, settings } from "../../ipc";
+import type { AppError, ProviderRowDto, settings } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
-import { clearError, getAiState, move, removeKey, saveKey, setAuth, setModel, unlockKeys } from "./aiStore";
+import { clearError, getAiState, move, removeKey, saveKey, setModel, unlockKeys } from "./aiStore";
 import { statusKey } from "./ConnBadge";
 import { validateKey } from "./keyInput";
 import styles from "./Settings.module.css";
@@ -20,6 +20,10 @@ const PLAN: Record<Row["plan"], string> = { free: "L_AI_PLAN_FREE", paid: "L_AI_
 
 /** 안내 문구 키는 제공자 id 대문자(L_AI_GUIDE_INSTALL_CLAUDE 등). */
 const guideKey = (kind: "INSTALL" | "INSTALL_HELP" | "LOGIN", id: string) => `L_AI_GUIDE_${kind}_${id.toUpperCase()}`;
+
+/** 옛 행의 키는 같은 키링 항목을 쓰는 키 연결 id 로 저장·삭제한다(F12 과도기, F6 에서 이 표와 함께 지움). */
+const KEY_CONN: Record<string, string> = { claude: "anthropic", codex: "openai" };
+const keyConn = (id: string) => KEY_CONN[id] ?? id;
 
 /** locked: 저장한 키가 하나라도 잠겨 모든 행의 키 저장·삭제가 막힘. */
 type Props = { row: Row; index: number; count: number; busy: boolean; locked: boolean };
@@ -65,28 +69,13 @@ export function ProviderRow({ row, index, count, busy, locked }: Props) {
         <td>{format(PLAN[row.plan])}</td>
         <td>{format(row.imageInput ? "L_AI_IMAGE_YES" : "L_AI_IMAGE_TEXT")}</td>
         <td>
-          <select
-            data-testid={`auth_${row.id}`}
-            className={styles.input}
-            aria-label={format("L_AI_COL_AUTH")}
-            value={row.auth}
-            disabled={busy}
-            onChange={(e) => void setAuth(row.id, e.target.value as AuthMode)}
-          >
-            <option value="account">{format("L_AI_AUTH_ACCOUNT")}</option>
-            <option value="apiKey" disabled={!row.keySupported || row.keyLast4 === null}>
-              {format("L_AI_AUTH_API_KEY")}
-            </option>
-          </select>
-        </td>
-        <td>
           <KeyCell row={row} busy={busy} locked={locked} expanded={form || ask} onToggle={toggleMore} buttonRef={keyButton} />
         </td>
       </tr>
       <ModelRow row={row} busy={busy} />
       {(!row.installed || guide || form || ask) && (
         <tr>
-          <td className={styles.more} colSpan={8}>
+          <td className={styles.more} colSpan={7}>
             {!row.installed && (
               <div>
                 <p>{format(guideKey("INSTALL", row.id))}</p>
@@ -127,7 +116,7 @@ function ModelRow({ row, busy }: { row: Row; busy: boolean }) {
   return (
     <tr className={styles.opts}>
       <td />
-      <td colSpan={7}>
+      <td colSpan={6}>
         <label>
           {format("L_AI_MODEL")}
           <select {...common} data-testid={`model_${row.id}`} value={model ?? ""} disabled={busy} onChange={(e) => void save(e.target.value || null, effort)}>
@@ -212,7 +201,7 @@ function KeyDelete({ row, busy, onClose }: { row: Row; busy: boolean; onClose: (
           data-testid={`keyDelYes_${row.id}`}
           className={`${styles.btn} ${styles.danger}`}
           disabled={busy}
-          onClick={() => void removeKey(row.id).then(onClose)}
+          onClick={() => void removeKey(keyConn(row.id)).then(onClose)}
         >
           {format("L_REMOVE")}
         </button>
@@ -234,7 +223,7 @@ function KeyForm({ row, busy, onClose }: { row: Row; busy: boolean; onClose: () 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setFailed(null);
-    if (await saveKey(row.id, key)) {
+    if (await saveKey(keyConn(row.id), key)) {
       onClose();
       return;
     }

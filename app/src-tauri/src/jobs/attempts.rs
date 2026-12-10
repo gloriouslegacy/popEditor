@@ -116,7 +116,6 @@ mod tests {
     use super::*;
     use crate::ai::model;
     use crate::ai::run::{RunError, DEADLINE};
-    use crate::ai::AuthKind;
     use std::cell::Cell;
     use std::sync::{atomic::AtomicBool, Arc};
 
@@ -126,7 +125,6 @@ mod tests {
             stdin: String::new(),
             schema: String::new(),
             attachments: Vec::new(),
-            auth: AuthKind::Account,
             choice: model::normalize("claude", None, None),
             deadline: DEADLINE,
             cancel: Arc::new(AtomicBool::new(false)),

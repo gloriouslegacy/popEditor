@@ -15,11 +15,12 @@ use super::events::JobEvent;
 use super::generate::{generate, Attached, Request, Run};
 use super::select::Providers;
 use super::JobStore;
+use crate::ai::conn::CONNS;
 use crate::ai::keys::{self, KeyState};
 use crate::ai::model::ModelChoice;
-use crate::ai::{self, AuthKind, StatusCache, StatusRow};
+use crate::ai::{self, Board, StatusCache};
 use crate::error::{AppError, ErrorCode};
-use crate::settings::{AuthMode, SettingsStore};
+use crate::settings::SettingsStore;
 use crate::{logging, presets, templates};
 
 /// 잡은 작업 자리(JobStore 동시 1개, 생성·수정 공용): 작업 ID(16hex)·시드·취소 플래그.
@@ -50,7 +51,6 @@ pub(super) struct Accepted {
     /// 앞뒤 공백을 뺀 프롬프트.
     pub(super) prompt: String,
     pub(super) attachments: Vec<Attached>,
-    pub(super) auth_override: Option<AuthKind>,
     pub(super) seed: u64,
     pub(super) cancel: Arc<AtomicBool>,
 }
@@ -61,21 +61,15 @@ pub(super) struct Inputs {
     /// 자동 배정 후보(템플릿을 직접 골랐으면 비움).
     pub(super) templates: Vec<Template>,
     pub(super) chosen: Option<Template>,
-    pub(super) rows: Vec<StatusRow>,
-    pub(super) order: Vec<String>,
-    pub(super) auth: BTreeMap<String, AuthKind>,
-    pub(super) keys: BTreeMap<String, KeyState>,
-    /// 설정의 제공자별 모델·강도.
+    pub(super) board: Board,
+    /// 설정의 연결별 모델·강도.
     pub(super) choices: BTreeMap<String, ModelChoice>,
 }
 
 /// 제공자 재료(생성·수정 공용).
 pub(super) struct ProviderInputs {
-    pub(super) rows: Vec<StatusRow>,
-    pub(super) order: Vec<String>,
-    pub(super) auth: BTreeMap<String, AuthKind>,
-    pub(super) keys: BTreeMap<String, KeyState>,
-    /// 설정의 제공자별 모델·강도.
+    pub(super) board: Board,
+    /// 설정의 연결별 모델·강도(연결 8종).
     pub(super) choices: BTreeMap<String, ModelChoice>,
 }
 
@@ -97,15 +91,14 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
         preset,
         templates,
         chosen,
-        rows: p.rows,
-        order: p.order,
-        auth: p.auth,
-        keys: p.keys,
+        board: p.board,
         choices: p.choices,
     })
 }
 
 /// 상태 행은 캐시(자동 재확인 없음), 첫 확인 전이면 끝날 때까지 기다린다. 설정은 스냅샷이라 락 밖에서 읽는다.
+/// 키 상태는 키링 항목이 있는 연결만 읽는다. '구독이 아닌 방식' 판별·로그인 세션은 아직 없어 비워 넘긴다
+/// (settings `board_dto` 와 같은 입력, P17·P23).
 pub(super) fn providers(app: &AppHandle) -> ProviderInputs {
     let prefs = app.state::<SettingsStore>().get();
     let cache = app.state::<StatusCache>();
@@ -113,27 +106,25 @@ pub(super) fn providers(app: &AppHandle) -> ProviderInputs {
         keys::start_once();
         cache.refresh()
     });
-    let auth = prefs.auth.iter().map(|(id, mode)| {
-        let kind = match mode {
-            AuthMode::Account => AuthKind::Account,
-            AuthMode::ApiKey => AuthKind::ApiKey,
-        };
-        (id.clone(), kind)
+    let keys: BTreeMap<String, KeyState> = (CONNS.iter().filter(|c| c.key_target.is_some()))
+        .map(|c| (c.id.to_owned(), key_state(c.id)))
+        .collect();
+    let board = ai::board(&ai::Inputs {
+        rows: Some(&rows),
+        keys: &keys,
+        non_sub: &[],
+        logging_in: None,
+        disabled: &prefs.disabled,
+        order: &prefs.order,
     });
-    let ids = ai::PROVIDERS.iter().map(|p| p.spec().id);
+    let choices = CONNS.iter().map(|c| (c.id.to_owned(), prefs.choice(c.id)));
     ProviderInputs {
-        rows,
-        order: prefs.order.clone(),
-        auth: auth.collect(),
-        keys: ids
-            .clone()
-            .map(|id| (id.to_owned(), key_state(id)))
-            .collect(),
-        choices: ids.map(|id| (id.to_owned(), prefs.choice(id))).collect(),
+        board,
+        choices: choices.collect(),
     }
 }
 
-/// 키 상태 조회 실패는 그 제공자를 키 없음으로 본다(오류를 반환하지 않는 복구라 여기서 WARN + 원인).
+/// 키 상태 조회 실패는 그 연결을 키 없음으로 본다(오류를 반환하지 않는 복구라 여기서 WARN + 원인).
 fn key_state(id: &str) -> KeyState {
     keys::status(id).unwrap_or_else(|e| {
         log::warn!(target: "jobs", "key state unreadable, treated as missing provider={id} {}", e.for_log());
@@ -220,10 +211,7 @@ fn execute(
     emit: &mut dyn FnMut(JobEvent),
 ) -> JobEvent {
     let providers = Providers {
-        rows: &inputs.rows,
-        order: &inputs.order,
-        auth: &inputs.auth,
-        keys: &inputs.keys,
+        board: &inputs.board,
     };
     let request = Request {
         preset: &inputs.preset,
@@ -233,7 +221,6 @@ fn execute(
         prompt: &job.prompt,
         attachments: &job.attachments,
         provider: &req.provider,
-        auth_override: job.auth_override,
         choices: inputs.choices,
         choice: req.choice.as_ref(),
         seed: job.seed,
@@ -242,14 +229,13 @@ fn execute(
     let mut notify = |p| emit(JobEvent::progress(&job.id, p));
     let result = generate(request, &providers, run, &mut notify);
     let preset = inputs.preset;
-    JobEvent::finished(result, req.count, preset, &providers, job.auth_override)
+    JobEvent::finished(result, req.count, preset, &providers)
 }
 
 fn failed(error: AppError) -> JobEvent {
     JobEvent::Failed {
         error,
         retry_other: None,
-        retry_key: false,
     }
 }
 

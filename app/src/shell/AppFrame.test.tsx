@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
   app: { version: vi.fn() },
   update: { check: vi.fn(), install: vi.fn() },
   smoke: { ready: vi.fn() },
-  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), setAuth: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn() },
 }));
 
 vi.mock("../ipc", async (importOriginal) => ({
@@ -189,7 +189,6 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,

@@ -13,7 +13,6 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,
@@ -161,7 +160,7 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
   });
 
   it("실패 → FailPanel 문구·다시 시도 → onRetry(same)", async () => {
-    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: { provider: "Claude", sec: "180" } }, provider: CLAUDE, retryOther: null, retryKey: false };
+    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: { provider: "Claude", sec: "180" } }, provider: CLAUDE, retryOther: null };
     const { props } = renderPane({ fail, text: "배경을 더 밝게" });
     const panel = within(screen.getByTestId("fail"));
     expect(panel.getByText(/^E_TIMEOUT: /)).toBeInTheDocument();
@@ -171,7 +170,7 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
   });
 
   it("실패 묶음은 수정용 제목·안내, 생성 문구 없음", () => {
-    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null, retryKey: false };
+    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null };
     renderPane({ fail });
     const panel = within(screen.getByTestId("fail"));
     expect(panel.getByRole("heading", { name: "수정하지 못했습니다" })).toBeInTheDocument();
@@ -187,7 +186,7 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
   });
 
   it("작업 중이면 실패 묶음 대신 진행", () => {
-    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null, retryKey: false };
+    const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null };
     renderPane({ fail, busy: true });
     expect(screen.queryByTestId("fail")).toBeNull();
     expect(screen.getByTestId("edit-progress")).toBeInTheDocument();

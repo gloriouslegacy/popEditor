@@ -56,9 +56,7 @@ pub(crate) fn write(tag: &str, name: &str, action: &str) -> Option<PathBuf> {
 /// `run::run` 과 같은 실행이되 폴더 `dir` 의 가짜 CLI 만 찾고 저장된 키는 없다(다른 모듈 테스트용, 실제 CLI·키링 안 씀).
 pub(crate) fn run_in(dir: &Path, input: &RunInput) -> Result<String, RunError> {
     let dirs = [dir.to_path_buf()];
-    run_with(input, &|cmd| discover::find(cmd, None, &dirs), &|_| {
-        Ok(None)
-    })
+    run_with(input, &|cmd| discover::find(cmd, None, &dirs))
 }
 
 /// 기록 파일 내용(없으면 빈 문자열).

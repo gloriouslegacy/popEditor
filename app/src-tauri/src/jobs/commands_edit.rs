@@ -1,5 +1,5 @@
 // jobs_edit 명령(spec F7, s5-structure 결정 4): 작업 ID 를 바로 돌려주고 진행은 Channel. 경계 검사는 accept_edit,
-// CLI 실행은 spawn_blocking 에서 JobStore 락 밖으로. 공용 경계 도우미(text·auth_override·format_error·clip)는 commands.
+// CLI 실행은 spawn_blocking 에서 JobStore 락 밖으로. 공용 경계 도우미(text·format_error·clip)는 commands.
 use std::sync::Arc;
 
 use popeditor_core::{validate_design, validate_preset, Design, Preset};
@@ -9,15 +9,16 @@ use serde_json::value::RawValue;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
-use super::commands::{auth_override, clip, format_error, text};
+use super::commands::{clip, format_error, text};
 use super::edit::{edit, EditRequest};
 use super::events::JobEvent;
 use super::generate::{ChoiceRequest, Run};
 use super::lifecycle::{finish, providers, spawn_job, ProviderInputs, Slot};
 use super::select::Providers;
 use super::JobStore;
+use crate::ai;
+use crate::ai::conn::CONNS;
 use crate::ai::model::{self, ModelChoice};
-use crate::ai::{self, AuthKind};
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
 
@@ -33,10 +34,8 @@ pub(crate) struct EditJobRequest {
     pub(super) message: String,
     /// 선택 요소 id(시안에 있어야 한다).
     pub(super) selected: Option<String>,
-    /// 화면이 고른 제공자 id(자동 없음).
+    /// 화면이 고른 연결 id(자동 없음).
     pub(super) provider: String,
-    /// `"apiKey"` 만 허용(그 요청만).
-    pub(super) auth_override: Option<String>,
     /// 모델·추론 강도(이번 요청만, provider 와 같은 제공자만). 없으면 그 제공자의 설정값.
     pub(super) choice: Option<ChoiceRequest>,
 }
@@ -46,7 +45,6 @@ pub(super) struct EditAccepted {
     pub(super) slot: Slot,
     /// 앞뒤 공백을 뺀 문장.
     pub(super) message: String,
-    pub(super) auth_override: Option<AuthKind>,
     pub(super) choice: Option<ModelChoice>,
     pub(super) preset: Preset,
     pub(super) design: Design,
@@ -98,19 +96,13 @@ pub(super) fn run_edit(
 ) {
     let Slot { id, seed, cancel } = &job.slot;
     let work = |p: ProviderInputs, emit: &mut dyn FnMut(JobEvent)| {
-        let providers = Providers {
-            rows: &p.rows,
-            order: &p.order,
-            auth: &p.auth,
-            keys: &p.keys,
-        };
+        let providers = Providers { board: &p.board };
         let request = EditRequest {
             preset: &job.preset,
             design: &job.design,
             selected: req.selected.as_deref(),
             message: &job.message,
             provider: &req.provider,
-            auth_override: job.auth_override,
             choices: p.choices,
             choice: job.choice,
             seed: *seed,
@@ -118,13 +110,13 @@ pub(super) fn run_edit(
         };
         let mut notify = |progress| emit(JobEvent::progress(id, progress));
         let result = edit(request, &providers, run, &mut notify);
-        JobEvent::edited(result, &providers, job.auth_override)
+        JobEvent::edited(result, &providers)
     };
     finish(store, id, cancel, "edit", Ok(inputs), work, emit);
 }
 
-/// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → projectId 형식 → 제공자 id(알려진 id 만, auto 없음) →
-/// authOverride → choice(provider 와 같음, 그 카탈로그 = generate 와 같은 `model::validate`) → 프리셋·시안 바이트 상한·
+/// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → projectId 형식 → 연결 id(연결 표에 있는 id 만, auto 없음) →
+/// choice(provider 와 같음, 그 카탈로그 = generate 와 같은 `model::validate`) → 프리셋·시안 바이트 상한·
 /// 파싱·검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개). 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
 pub(super) fn accept_edit(
     store: &JobStore,
@@ -135,10 +127,9 @@ pub(super) fn accept_edit(
     if !is_project_id(&req.project_id) {
         return Err(format_error("projectId", "0123456789abcdef"));
     }
-    if !ai::PROVIDERS.iter().any(|p| p.spec().id == req.provider) {
+    if !CONNS.iter().any(|c| c.id == req.provider) {
         return Err(format_error("provider", "claude"));
     }
-    let auth_override = auth_override(req.auth_override.as_deref())?;
     let choice = (req.choice.as_ref()).map(|c| match c.provider == req.provider {
         true => model::validate(&c.provider, c.model.as_deref(), c.effort.as_deref()),
         false => Err(format_error("provider", "claude")),
@@ -162,7 +153,6 @@ pub(super) fn accept_edit(
     Ok(EditAccepted {
         slot: Slot::take(store, "edit")?,
         message: message.to_owned(),
-        auth_override,
         choice,
         preset,
         design,

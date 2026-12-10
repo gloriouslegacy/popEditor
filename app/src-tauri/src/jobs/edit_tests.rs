@@ -1,7 +1,6 @@
 use super::*;
-use crate::ai::keys::KeyState;
 use crate::ai::run::{Cause as RunCause, RunError};
-use crate::ai::{Login, Plan, RunErrorKind, StatusRow};
+use crate::ai::{self, Board, Login, Plan, RunErrorKind, StatusRow};
 use crate::jobs::events::JobEvent;
 use crate::jobs::Cause;
 use serde_json::{json, Value};
@@ -37,12 +36,9 @@ fn design() -> Design {
     d
 }
 
-/// claude·codex 둘 다 로그인됨, 계정 방식, claude 키 저장됨.
+/// claude·codex 둘 다 로그인됨, 키링 항목 없음.
 struct Env {
-    rows: Vec<StatusRow>,
-    order: Vec<String>,
-    auth: BTreeMap<String, AuthKind>,
-    keys: BTreeMap<String, KeyState>,
+    board: Board,
 }
 
 impl Env {
@@ -55,21 +51,19 @@ impl Env {
             image_input: true,
         };
         let ids = ["claude", "codex"];
-        Self {
-            rows: ids.map(row).to_vec(),
-            order: ids.map(String::from).to_vec(),
-            auth: ids.map(|id| (id.to_owned(), AuthKind::Account)).into(),
-            keys: [("claude".to_owned(), KeyState::Readable)].into(),
-        }
+        let board = ai::board(&ai::Inputs {
+            rows: Some(&ids.map(row)),
+            keys: &BTreeMap::new(),
+            non_sub: &[],
+            logging_in: None,
+            disabled: &[],
+            order: &ids.map(String::from),
+        });
+        Self { board }
     }
 
     fn p(&self) -> Providers<'_> {
-        Providers {
-            rows: &self.rows,
-            order: &self.order,
-            auth: &self.auth,
-            keys: &self.keys,
-        }
+        Providers { board: &self.board }
     }
 }
 
@@ -112,7 +106,6 @@ fn request<'a>(p: &'a Preset, d: &'a Design, message: &'a str) -> EditRequest<'a
         selected: None,
         message,
         provider: "claude",
-        auth_override: None,
         choices: BTreeMap::new(),
         choice: None,
         seed: 0x1234_5678_9abc_def0,
@@ -151,7 +144,7 @@ fn go(req: EditRequest, fake: &Fake) -> (Value, Result<(), Failure>, Vec<Progres
         Failure::Refused(e) => Failure::Refused(e.clone()),
         Failure::Failed(id, cause, e) => Failure::Failed(id, *cause, e.clone()),
     });
-    let event = serde_json::to_value(JobEvent::edited(result, &env.p(), None)).unwrap();
+    let event = serde_json::to_value(JobEvent::edited(result, &env.p())).unwrap();
     (event, summary, events)
 }
 
@@ -287,10 +280,7 @@ fn result_failing_validation_is_refused_without_retry() {
     assert_eq!(result, Err(Failure::Refused(error)));
     assert_eq!(fake.calls(), 1);
     assert_eq!(event["error"]["code"], "E_FORMAT");
-    assert_eq!(
-        (&event["retryOther"], &event["retryKey"]),
-        (&Value::Null, &json!(false))
-    );
+    assert_eq!(event["retryOther"], Value::Null);
 }
 
 /// 결과 요소 0 개는 생성의 "남은 시안 없음"과 같은 형식 오류 → 1회 재요청 뒤 E_BAD_RESPONSE.

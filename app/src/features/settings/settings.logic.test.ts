@@ -8,7 +8,6 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
   setOrder: vi.fn(),
-  setAuth: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
 }));
@@ -25,7 +24,6 @@ const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => 
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,
@@ -156,35 +154,6 @@ describe("move", () => {
     expect(s.getAiState().error?.code).toBe("E_IPC");
     expect(errSpy).toHaveBeenCalledExactlyOnceWith("settings E_IPC");
     errSpy.mockRestore();
-  });
-});
-
-describe("setAuth", () => {
-  it("T2.6 키 없는 행의 API 키 방식은 ipc 호출 없이 거부(E_FORMAT)", async () => {
-    const s = await loaded();
-    await s.setAuth("claude", "apiKey");
-    expect(m.setAuth).not.toHaveBeenCalled();
-    expect(s.getAiState().overview).toBe(OVERVIEW);
-    expect(s.getAiState().error?.code).toBe("E_FORMAT");
-  });
-
-  it("키 있는 행은 낙관 갱신 뒤 응답으로 교체한다", async () => {
-    const s = await loaded();
-    const reply = { ...OVERVIEW, rows: [OVERVIEW.rows[0], row("codex", { keyLast4: "7f3a", auth: "apiKey" }), OVERVIEW.rows[2]] };
-    m.setAuth.mockResolvedValueOnce(reply);
-    const p = s.setAuth("codex", "apiKey");
-    expect(s.getAiState().overview?.rows[1].auth).toBe("apiKey");
-    await p;
-    expect(m.setAuth).toHaveBeenCalledWith("codex", "apiKey");
-    expect(s.getAiState().overview).toBe(reply);
-  });
-
-  it("E_SAVE 실패면 인증 방식을 원복하고 error 를 남긴다", async () => {
-    const s = await loaded();
-    m.setAuth.mockRejectedValueOnce(new s.AppError("E_SAVE", "settings_set_auth E_SAVE", { path: "settings.json" }));
-    await s.setAuth("codex", "apiKey");
-    expect(s.getAiState().overview?.rows[1].auth).toBe("account");
-    expect(s.getAiState().error?.code).toBe("E_SAVE");
   });
 });
 

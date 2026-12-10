@@ -90,7 +90,7 @@ describe("useEditJob (F7)", () => {
   it("T7.3 실패 → 시안 불변·recordEdit failed(code·message)·문장 유지", async () => {
     const { result } = await sent();
     const error = { code: "E_TIMEOUT", message: "x", params: { provider: "Claude", sec: "180" } };
-    await emit({ type: "failed", error, retryOther: null, retryKey: false });
+    await emit({ type: "failed", error, retryOther: null });
     await flush();
     expect(onApply).not.toHaveBeenCalled();
     expect(recordMock).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ describe("useEditJob (F7)", () => {
     const { result } = renderHook(() => useEditJob(PROPS));
     act(() => result.current.send("a", "claude"));
     await flush();
-    await emit({ type: "failed", error: { code: "E_PROVIDER_UNUSABLE", message: "x", params: {} }, retryOther: null, retryKey: false });
+    await emit({ type: "failed", error: { code: "E_PROVIDER_UNUSABLE", message: "x", params: {} }, retryOther: null });
     editMock.mockRejectedValueOnce(new AppError("E_TOO_MANY", "jobs_edit E_TOO_MANY"));
     act(() => result.current.send("a", "claude"));
     await flush();
@@ -229,18 +229,13 @@ describe("useEditJob (F7)", () => {
     expect(result.current.elapsed).toBe(3);
   });
 
-  it("실패 버튼: 다른 제공자·API 키 재시도는 지금 시안으로 다시 보낸다", async () => {
+  it("실패 버튼: 다른 제공자 재시도는 지금 시안으로 다시 보낸다", async () => {
     const { result, rerender } = await sent();
     const other = { id: "codex", name: "Codex" };
-    await emit({ type: "failed", error: { code: "E_KEY", message: "x", params: {} }, retryOther: other, retryKey: true });
+    await emit({ type: "failed", error: { code: "E_KEY", message: "x", params: {} }, retryOther: other });
     rerender({ ...PROPS, design: EDITED, rev: 4 });
     act(() => result.current.retry("other"));
-    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex", design: EDITED, message: "제목 더 크게, 가격은 빨간색", authOverride: undefined });
-    await flush();
-    await started();
-    await emit({ type: "failed", error: { code: "E_KEY", message: "x", params: {} }, retryOther: null, retryKey: true });
-    act(() => result.current.retry("key"));
-    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "claude", authOverride: "apiKey" });
+    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex", design: EDITED, message: "제목 더 크게, 가격은 빨간색" });
   });
 });
 

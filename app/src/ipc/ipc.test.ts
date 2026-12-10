@@ -146,7 +146,6 @@ describe("settings", () => {
     ["get", () => settings.get(), "settings_get", undefined],
     ["recheck", () => settings.recheck(), "settings_recheck", undefined],
     ["setOrder", () => settings.setOrder(["codex", "claude", "agy"]), "settings_set_order", { order: ["codex", "claude", "agy"] }],
-    ["setAuth", () => settings.setAuth("claude", "apiKey"), "settings_set_auth", { id: "claude", mode: "apiKey" }],
     ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
     ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
     ["setModel", () => settings.setModel("claude", null, "high"), "settings_set_model", { provider: "claude", model: null, effort: "high" }],

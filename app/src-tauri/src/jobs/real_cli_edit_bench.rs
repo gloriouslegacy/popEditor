@@ -13,10 +13,9 @@ use super::edit::{edit, EditRequest};
 use super::generate::Failure;
 use super::select::Providers;
 use super::Cause;
-use crate::ai::keys::KeyState;
 use crate::ai::model::{Effort, ModelChoice};
 use crate::ai::run::{self as ai_run, RunError, RunInput};
-use crate::ai::{AuthKind, Login, Plan, StatusRow};
+use crate::ai::{board, Inputs, Login, Plan, StatusRow};
 
 const BASIC: &str = include_str!("../../../shared/fixtures/design/v1/basic.json");
 const MESSAGE: &str = "제목을 더 크게 하고 가격을 빨간색으로";
@@ -57,15 +56,15 @@ fn real_cli_edit_bench() {
         plan: Plan::Paid,
         image_input: true,
     }];
-    let order = ["claude".to_owned()];
-    let auth = [("claude".to_owned(), AuthKind::Account)].into();
-    let keys = [("claude".to_owned(), KeyState::Missing)].into();
-    let providers = Providers {
-        rows: &rows,
-        order: &order,
-        auth: &auth,
-        keys: &keys,
-    };
+    let board = board(&Inputs {
+        rows: Some(&rows),
+        keys: &BTreeMap::new(),
+        non_sub: &[],
+        logging_in: None,
+        disabled: &[],
+        order: &["claude".to_owned()],
+    });
+    let providers = Providers { board: &board };
     // 실행 예산: 넘으면 CLI 를 띄우지 않고 취소로 끝낸다.
     let runs = Cell::new(0);
     let budgeted = |input: &RunInput| {
@@ -87,7 +86,6 @@ fn real_cli_edit_bench() {
             selected: None,
             message: MESSAGE,
             provider: "claude",
-            auth_override: None,
             choices: BTreeMap::new(),
             choice: Some(ModelChoice {
                 model: None,

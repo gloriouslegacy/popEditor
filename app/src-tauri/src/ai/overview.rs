@@ -245,7 +245,6 @@ impl Board {
 
     /// `다른 제공자로 재시도` 대상(D3, F6): `current` 를 뺀 우선순위상 `연결됨` 구독 → `구독이 아닌 방식으로 로그인됨`
     /// 구독 → 키 있는 API 키 연결(Anthropic→OpenAI→Google) → OpenRouter. 없으면 None.
-    #[cfg_attr(not(test), expect(dead_code, reason = "P23 이 호출"))]
     pub(crate) fn retry_target(&self, current: &str) -> Option<&'static str> {
         let sub = |want: SubState| (self.subs.iter()).find(|(id, s)| *id != current && *s == want);
         let key = || (self.keys.iter()).find(|(id, k)| *id != current && *k == KeyState::Readable);

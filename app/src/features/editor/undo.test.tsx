@@ -278,7 +278,7 @@ describe("결과 적용과 자동 저장·안내", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("일부 변경을 적용하지 못했습니다"));
     recordMock.mockRejectedValueOnce({ code: "E_SAVE", message: "projects_record_edit E_SAVE", params: { path: "chat.json" } });
     await send("다시");
-    await emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: { provider: "Claude", sec: "180" } }, retryOther: null, retryKey: false });
+    await emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: { provider: "Claude", sec: "180" } }, retryOther: null });
     const alerts = await screen.findAllByRole("alert");
     expect(alerts.some((a) => a.textContent?.startsWith("E_SAVE:"))).toBe(true);
   });

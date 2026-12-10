@@ -9,7 +9,6 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
   login: "loggedIn",
   plan: "paid",
   imageInput: true,
-  auth: "account",
   keySupported: true,
   keyLast4: null,
   keyLocked: false,

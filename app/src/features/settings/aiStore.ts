@@ -76,19 +76,6 @@ export async function move(id: string, dir: -1 | 1): Promise<void> {
   await run(() => settings.setOrder(order), { ...ov, order });
 }
 
-/** 키가 없는 행의 API 키 방식은 호출 없이 거부(백엔드와 같은 E_FORMAT field=auth). */
-export async function setAuth(id: string, mode: settings.AuthMode): Promise<void> {
-  const ov = state.overview;
-  const row = ov?.rows.find((r) => r.id === id);
-  if (!ov || !row) return;
-  if (mode === "apiKey" && row.keyLast4 === null) {
-    set({ error: new AppError("E_FORMAT", "settings_set_auth E_FORMAT", { field: "auth", example: "account" }) });
-    return;
-  }
-  const rows = ov.rows.map((r) => (r.id === id ? { ...r, auth: mode } : r));
-  await run(() => settings.setAuth(id, mode), { ...ov, rows });
-}
-
 /** 모델(null = CLI 기본값)·강도를 함께 보낸다. 값 검사는 백엔드(E_FORMAT). 요청이 성공했을 때만 true. */
 export async function setModel(id: string, model: string | null, effort: settings.Effort | null): Promise<boolean> {
   const ov = state.overview;

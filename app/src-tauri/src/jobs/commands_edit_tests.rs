@@ -1,7 +1,8 @@
 // jobs_edit 명령 테스트(commands_tests.rs 의 `mod edit`): 경계 검사(T7.8·F7 무결성)·가짜 CLI 이벤트 순서·사용 불가·
-// authOverride·취소(T7.6)·생성과 같은 자리(E_TOO_MANY). 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
+// 취소(T7.6)·생성과 같은 자리(E_TOO_MANY). 키링·데이터 폴더·실제 CLI 는 쓰지 않는다.
 use super::super::super::lifecycle::ProviderInputs;
 use super::*;
+use crate::ai::SubState;
 use serde_json::value::{to_raw_value, RawValue};
 
 const NOTE: &str = include_str!("../../../shared/fixtures/design/v1/image-note.json");
@@ -16,21 +17,13 @@ fn edit_request() -> EditJobRequest {
         message: "  제목을 더 크게  ".to_owned(),
         selected: Some(TITLE.to_owned()),
         provider: "claude".to_owned(),
-        auth_override: None,
         choice: None,
     }
 }
 
 fn provider_inputs() -> ProviderInputs {
-    let i = inputs();
-    let (rows, order, auth, keys, choices) = (i.rows, i.order, i.auth, i.keys, i.choices);
-    ProviderInputs {
-        rows,
-        order,
-        auth,
-        keys,
-        choices,
-    }
+    let Inputs { board, choices, .. } = inputs();
+    ProviderInputs { board, choices }
 }
 
 /// 수정 작업 한 번을 끝까지 돌리고 이벤트를 JSON 으로 모은다.
@@ -51,7 +44,7 @@ fn ops() -> Value {
 }
 
 /// T7.8·F7 무결성: 문장 0(공백만)·1001 → E_REQUIRED·E_RANGE, 1·1000(코드포인트) 통과. 없는 선택 id·깨진 시안·auto·
-/// 형식 밖 제공자·authOverride 형식 → E_FORMAT, 생성 중이면 E_TOO_MANY. 거부는 자리를 잡지 않는다(작업·CLI 없음).
+/// 형식 밖 제공자 → E_FORMAT, 생성 중이면 E_TOO_MANY. 거부는 자리를 잡지 않는다(작업·CLI 없음).
 #[test]
 fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
     use ErrorCode as E;
@@ -88,10 +81,6 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
             with(&|r| r.provider = "c".repeat(300)),
             format("provider", "claude"),
         ),
-        (
-            with(&|r| r.auth_override = Some("account".into())),
-            format("authOverride", "apiKey"),
-        ),
     ];
     let store = JobStore::new();
     for (req, want) in rows {
@@ -100,13 +89,9 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
     for message in ["가".to_owned(), "😀".repeat(1000)] {
         let job = accept_edit(&store, &with(&|r| r.message = format!(" {message}\n")));
         let job = job.expect("accepted, slot still free");
-        assert_eq!((job.message, job.auth_override), (message, None));
+        assert_eq!(job.message, message);
         store.end(&job.slot.id);
     }
-    let key = accept_edit(&store, &with(&|r| r.auth_override = Some("apiKey".into())));
-    let key = key.expect("apiKey accepted");
-    assert_eq!(key.auth_override, Some(AuthKind::ApiKey));
-    store.end(&key.slot.id);
     let generating = accept(&store, &request(), &no_tmp).expect("generate running");
     let busy = AppError::new(E::TooMany, &[("field", "job"), ("n", "1")]);
     assert_eq!(
@@ -229,30 +214,22 @@ fn t7_edit_events_are_started_retrying_edited_in_order() {
     assert!(accept_edit(&store, &req).is_ok(), "slot freed after edited");
 }
 
-/// F7(F6 표): 고른 제공자가 사용 불가면 CLI 없이 failed E_PROVIDER_UNUSABLE 하나. authOverride "apiKey" 는 그 요청만
-/// 키 방식으로 판정·실행한다(Run 대역 — 실제 키링 안 씀).
+/// F7(F6 표): 고른 제공자가 사용 불가면 CLI 없이 failed E_PROVIDER_UNUSABLE 하나(Run 대역).
 #[test]
-fn t7_unusable_provider_fails_without_cli_and_api_key_override_runs_with_key() {
-    let expired = || {
-        let mut p = provider_inputs();
-        p.rows[0].login = Login::Expired;
-        p
-    };
-    let seen = Cell::new(None);
-    let run = |input: &RunInput| {
-        seen.set(Some(input.auth));
+fn t7_unusable_provider_fails_without_cli() {
+    let mut expired = provider_inputs();
+    let claude = expired.board.subs.iter_mut().find(|s| s.0 == "claude");
+    claude.expect("claude on board").1 = SubState::LoginNeeded;
+    let ran = Cell::new(false);
+    let run = |_: &RunInput| {
+        ran.set(true);
         Ok(ops().to_string())
     };
     let store = JobStore::new();
-    let events = go_edit(&store, &edit_request(), expired(), &run);
+    let events = go_edit(&store, &edit_request(), expired, &run);
     assert_eq!(kinds(&events), ["failed"], "{events:?}");
     assert_eq!(events[0]["error"]["code"], "E_PROVIDER_UNUSABLE");
-    assert_eq!(seen.get(), None, "CLI not run");
-    let mut req = edit_request();
-    req.auth_override = Some("apiKey".into());
-    let events = go_edit(&store, &req, expired(), &run);
-    assert_eq!(kinds(&events), ["started", "edited"], "{events:?}");
-    assert_eq!(seen.get(), Some(AuthKind::ApiKey));
+    assert!(!ran.get(), "CLI not run");
 }
 
 /// T7.6 백엔드: 수정 중 jobs_cancel → 1초 안 cancelled, CLI·손자 프로세스가 남지 않는다. 수정 중 생성 요청은 E_TOO_MANY.
