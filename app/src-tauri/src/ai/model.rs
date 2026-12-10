@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 use super::catalog as fixed;
-use super::conn::{Transport, CONNS};
+use super::conn::CONNS;
 use crate::error::{AppError, ErrorCode};
 
 /// 추론 강도. 화면 `낮음`·`보통`·`높음`·`매우 높음`·`최대` = CLI 값 low·medium·high·xhigh·max.
@@ -47,21 +47,23 @@ pub(crate) struct Catalog {
     pub efforts: &'static [Effort],
 }
 
-struct CliList {
+struct ConnList {
     id: &'static str,
     models: Vec<&'static str>,
     efforts: Vec<Effort>,
 }
 
-// CLI 연결만 catalog.json 에서 읽는다(argv 로 가므로 고정 목록만, HTTP 연결 규칙은 V-9). claude 는 전체 ID 만(별칭은
-// 사용자 env 로 다른 모델이 될 수 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09).
+// 연결 8종 모두 catalog.json 고정 목록만(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
+// 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09). HTTP 연결의 조회 모델은 V-9(P14).
 // 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
-static CLI: LazyLock<Vec<CliList>> = LazyLock::new(|| {
-    (CONNS.iter().filter(|c| c.transport == Transport::Cli))
+// shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.
+static LISTS: LazyLock<Vec<ConnList>> = LazyLock::new(|| {
+    CONNS
+        .iter()
         .map(|c| {
             let list = fixed::models(c.id);
             let all = |e: &Effort| !list.is_empty() && list.iter().all(|m| m.efforts.contains(e));
-            CliList {
+            ConnList {
                 id: c.id,
                 models: list.iter().map(|m| m.id).collect(),
                 efforts: ALL_EFFORTS.into_iter().filter(all).collect(),
@@ -71,7 +73,7 @@ static CLI: LazyLock<Vec<CliList>> = LazyLock::new(|| {
 });
 
 pub(crate) fn catalog(id: &str) -> Catalog {
-    let found = CLI.iter().find(|c| c.id == id);
+    let found = LISTS.iter().find(|c| c.id == id);
     let (models, efforts) = found.map_or((&[][..], &[][..]), |c| (&c.models[..], &c.efforts[..]));
     Catalog { models, efforts }
 }

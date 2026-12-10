@@ -9,6 +9,7 @@ mod discover;
 mod exec;
 #[cfg(test)]
 pub(crate) mod fake_cli;
+mod http;
 pub(crate) mod keys;
 pub(crate) mod model;
 mod overview;
@@ -18,7 +19,10 @@ pub(crate) mod run;
 mod status;
 mod workdir;
 
-pub(crate) use overview::{compute as overview, usable, AuthKind, Badge, Dot, Unusable};
+pub(crate) use overview::{
+    board, compute as overview, usable, AuthKind, Badge, Board, Dot, Inputs, Lamp, SubState,
+    Unusable,
+};
 pub(crate) use provider::{Login, Plan, RunErrorKind, RunRequest, SCHEMA_FILE};
 use provider::{Provider, ProviderSpec};
 pub(crate) use status::{StatusCache, StatusRow};

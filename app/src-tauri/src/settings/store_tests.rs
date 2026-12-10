@@ -312,10 +312,12 @@ fn saved_model_survives_reload() {
     assert!(text.starts_with(r#"{"formatVersion":2,"ai":{"#), "{text}");
     let claude = r#""claude":{"model":"claude-sonnet-5-5","effort":"high"}"#;
     assert!(text.contains(claude), "{text}");
-    for id in ["codex", "anthropic", "openrouter"] {
+    for id in ["codex", "openrouter"] {
         let null = format!(r#""{id}":{{"model":null,"effort":null}}"#);
         assert!(text.contains(&null), "{text}");
     }
+    let anthropic = r#""anthropic":{"model":null,"effort":"low"}"#;
+    assert!(text.contains(anthropic), "{text}");
 }
 
 /// T2.9: 옛 파일(models 칸 없음)은 CLI 기본값·낮음(강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.

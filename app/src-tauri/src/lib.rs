@@ -88,6 +88,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         settings::settings_get,
         settings::settings_recheck,
         settings::settings_set_order,
+        settings::settings_set_enabled,
         settings::settings_set_auth,
         settings::settings_set_model,
         settings::settings_save_key,

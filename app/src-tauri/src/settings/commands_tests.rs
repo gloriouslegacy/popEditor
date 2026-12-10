@@ -224,7 +224,9 @@ fn key_read_failure_hides_only_that_row() {
     let ov = save_key(&f.ctx(), "claude", "sk-cmd-test-1c2d").expect("saved");
     assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("1c2d"));
     assert_eq!(row(&ov, "codex").key_last4, None);
-    let order = vec!["codex".to_owned(), "claude".to_owned()];
+    let order = ["codex", "claude", "chatgpt", "agy"]
+        .map(str::to_owned)
+        .to_vec();
     let ov = set_order(&f.ctx(), order).expect("ordered");
     assert_eq!(row(&ov, "codex").key_last4, None);
     assert_eq!(ov.order, ["codex", "claude", "chatgpt", "agy"]);
@@ -411,7 +413,7 @@ fn inputs_are_checked_at_command_boundary() {
     assert_eq!(err, unknown);
     assert_eq!(delete_key(&f.ctx(), "x").expect_err("unknown id"), unknown);
     let order = vec!["claude".to_owned(); 17];
-    let err = format_error("order", r#"["claude","codex","agy"]"#);
+    let err = format_error("order", r#"["claude","chatgpt","codex","agy"]"#);
     assert_eq!(set_order(&f.ctx(), order).expect_err("long"), err);
 }
 
@@ -470,3 +472,6 @@ fn t2_9_overview_rows_carry_choice_and_catalog() {
         (sonnet, Some(Effort::High))
     );
 }
+
+#[path = "conn_tests.rs"]
+mod conn;

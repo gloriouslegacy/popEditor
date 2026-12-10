@@ -1,0 +1,288 @@
+// settings 연결 명령 테스트(commands_tests.rs 의 하위 모듈 — Fixture·FakeKeys·FakeStatus 를 같이 쓴다).
+// T12.25 우선순위·쓰지 않음·연결별 모델 저장 뒤 get 반영 / T12.26 저장 경계 E_FORMAT / 상태 9종·배지 DTO.
+use super::super::conn_commands::set_enabled;
+use super::super::dto::{self, ConnRowDto};
+use super::super::model_commands::set_model;
+use super::*;
+use crate::ai::SubState;
+use serde_json::json;
+
+fn conn<'a>(ov: &'a AiOverview, id: &str) -> &'a ConnRowDto {
+    let conns = &ov.board.conns;
+    conns.iter().find(|r| r.id == id).expect("conn row")
+}
+
+/// (배지 상태, 자동 대상).
+fn badge(ov: &AiOverview) -> (&'static str, Option<&'static str>) {
+    (ov.board.conn_badge.state, ov.board.auto)
+}
+
+fn ids(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+fn order_err() -> AppError {
+    format_error("order", r#"["claude","chatgpt","codex","agy"]"#)
+}
+
+fn cli(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow {
+    StatusRow {
+        id,
+        installed,
+        login,
+        plan,
+        image_input: true,
+    }
+}
+
+type View = (Option<&'static str>, Option<&'static str>, bool, bool);
+
+/// (상태, 점, 자동 후보, 직접 선택).
+fn view(ov: &AiOverview, id: &str) -> View {
+    let r = conn(ov, id);
+    (r.state, r.lamp, r.auto, r.direct)
+}
+
+/// 구독 행 기대값: 상태·점, 자동·직접은 `connected` 만 예.
+fn sub(state: &'static str, lamp: &'static str) -> View {
+    let ok = state == "connected";
+    (Some(state), Some(lamp), ok, ok)
+}
+
+/// T12.25: 우선순위·쓰지 않음·연결별 모델(CLI·HTTP) 저장 → 응답과 재시작(새 Store) 뒤 get 에 같은 값.
+#[test]
+fn t12_25_order_disabled_models_saved_and_shown() {
+    let f = Fixture::new("conn-t12-25");
+    let order = ids(&["codex", "agy", "claude", "chatgpt"]);
+    let ov = set_order(&f.ctx(), order.clone()).expect("ordered");
+    assert_eq!(ov.order, order);
+    let ov = set_enabled(&f.ctx(), "agy", false).expect("disabled");
+    assert_eq!(ov.board.disabled, ["agy"]);
+    assert_eq!(view(&ov, "agy").0, Some("disabled"));
+    let opus = Some("claude-opus-5-5");
+    set_model(&f.ctx(), "claude", opus, Some("max")).expect("claude model");
+    let neon = Some("gemini-4-neon");
+    let ov = set_model(&f.ctx(), "google", neon, Some("medium")).expect("google");
+    let google = serde_json::to_value(&conn(&ov, "google").choice).unwrap();
+    assert_eq!(google["model"], json!(neon));
+    assert_eq!(google["effort"], "medium");
+
+    let reloaded = SettingsStore::load(&f.dir);
+    let ctx = Ctx {
+        store: &reloaded,
+        ..f.ctx()
+    };
+    let ov = current(&ctx).expect("overview");
+    assert_eq!((&ov.order, &ov.board.disabled), (&order, &ids(&["agy"])));
+    let dots: Vec<_> = ov.board.conn_badge.dots.iter().map(|d| d.id).collect();
+    assert_eq!(dots, order, "badge dots follow order");
+    let claude = &conn(&ov, "claude").choice;
+    let effort = claude.effort.map(|e| e.as_str());
+    assert_eq!((claude.model, effort), (opus, Some("max")));
+    assert_eq!(conn(&ov, "google").choice.model, neon);
+
+    let ov = set_enabled(&ctx, "agy", true).expect("enabled again");
+    assert!(ov.board.disabled.is_empty());
+    assert_eq!(view(&ov, "agy").0, Some("checking"));
+    assert!(SettingsStore::load(&f.dir).get().disabled.is_empty());
+}
+
+/// T12.26: 우선순위는 구독 4개 정확히 한 번씩, 쓰지 않음은 구독만 — 어기면 E_FORMAT(INFO)·파일을 쓰지 않음.
+#[test]
+fn t12_26_order_and_enabled_boundary() {
+    let f = Fixture::new("conn-t12-26");
+    let bad = [
+        ids(&["claude", "claude", "codex", "agy"]),
+        ids(&["claude", "chatgpt", "codex"]),
+        ids(&["claude", "chatgpt", "codex", "x"]),
+        ids(&["claude", "chatgpt", "codex", "anthropic"]),
+        ids(&["claude", "chatgpt", "codex", "agy", "agy"]),
+        ids(&["claude", "chatgpt", "codex", "agy", "openrouter"]),
+        vec![],
+    ];
+    for order in bad {
+        let err = set_order(&f.ctx(), order.clone()).expect_err("rejected");
+        assert_eq!(err, order_err(), "{order:?}");
+        assert_eq!(err.level(), Level::Info);
+    }
+    for id in ["anthropic", "openrouter", "x", ""] {
+        let err = set_enabled(&f.ctx(), id, false).expect_err("not a subscription");
+        assert_eq!(err, format_error("provider", "claude"), "{id}");
+    }
+    assert_eq!(f.file(), "", "nothing written");
+    f.break_dir();
+    let err = set_enabled(&f.ctx(), "codex", false).expect_err("write fails");
+    assert_eq!(err, save_failed());
+    assert!(f.store.get().disabled.is_empty(), "memory kept on E_SAVE");
+}
+
+/// T12.26: set_model 은 연결 8종 — CLI 3종은 지금 규칙, HTTP 연결은 그 연결의 고정 목록 모델·공통 강도만.
+#[test]
+fn t12_26_set_model_eight_connections() {
+    let f = Fixture::new("conn-model");
+    let c = f.ctx();
+    let ok = [
+        ("claude", Some("claude-haiku-5-5"), Some("low")),
+        ("chatgpt", Some("gpt-6.2-sol"), None),
+        ("codex", None, None),
+        ("agy", None, None),
+        ("anthropic", Some("claude-fable-5-2"), Some("xhigh")),
+        ("openai", None, Some("high")),
+        ("google", Some("gemini-4-carbon"), Some("high")),
+        ("openrouter", Some("google/gemma-4-31b-it:free"), None),
+    ];
+    for (id, model, effort) in ok {
+        let ov = set_model(&c, id, model, effort).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+        assert_eq!(conn(&ov, id).choice.model, model, "{id}");
+    }
+    let model_err = format_error("model", "CLI 기본값");
+    let effort_err = format_error("effort", "low");
+    let no_effort = format_error("effort", "null");
+    let bad = [
+        ("anthropic", Some("claude-x"), Some("low"), &model_err),
+        ("chatgpt", Some("claude-opus-5-5"), None, &model_err),
+        ("openrouter", Some("meta/muse-ember-1.1"), None, &model_err),
+        ("google", Some("gemini-4-neon"), Some("max"), &effort_err),
+        ("anthropic", None, None, &effort_err),
+        ("openrouter", None, Some("low"), &no_effort),
+    ];
+    let before = f.file();
+    for (id, model, effort, want) in bad {
+        let err = set_model(&c, id, model, effort).expect_err("rejected");
+        assert_eq!(&err, want, "{id} {model:?} {effort:?}");
+    }
+    let unknown = format_error("id", "claude");
+    for id in ["auto", "gemini", "ANTHROPIC", ""] {
+        let err = set_model(&c, id, None, None).expect_err("unknown id");
+        assert_eq!(err, unknown, "{id}");
+    }
+    assert_eq!(f.file(), before, "rejections write nothing");
+}
+
+/// 키 명령은 API 키 연결 id 도 받고(끝 4자리는 그 연결 행에), 키를 갖지 않는 연결 id 는 E_FORMAT.
+#[test]
+fn key_commands_take_key_connection_ids() {
+    let f = Fixture::new("conn-keys");
+    let saved = [
+        ("anthropic", "sk-conn-a1b2"),
+        ("openai", "sk-conn-c3d4"),
+        ("google", "g-conn-e5f6"),
+    ];
+    for (id, key) in saved {
+        let ov = save_key(&f.ctx(), id, key).expect("saved");
+        let r = conn(&ov, id);
+        let want = (Some(&key[key.len() - 4..]), true, false);
+        assert_eq!((r.key_last4.as_deref(), r.direct, r.auto), want);
+    }
+    let ov = delete_key(&f.ctx(), "google").expect("deleted");
+    let r = conn(&ov, "google");
+    assert_eq!((r.key_last4.as_deref(), r.direct), (None, false));
+    let unknown = format_error("id", "claude");
+    for id in ["chatgpt", "openrouter", "x"] {
+        let err = save_key(&f.ctx(), id, "sk-conn-0000").expect_err("no key");
+        assert_eq!(err, unknown, "{id}");
+        assert_eq!(delete_key(&f.ctx(), id).expect_err("no key"), unknown);
+    }
+    let wire = serde_json::to_string(&current(&f.ctx()).unwrap()).unwrap();
+    assert!(!wire.contains("sk-conn"), "{wire}");
+}
+
+/// 상태 9종·점·자동/직접·배지가 DTO 에 실린다(첫 확인 전 → 확인 뒤 → 쓰지 않음).
+#[test]
+fn board_states_and_badge_in_dto() {
+    let f = Fixture::new("conn-board");
+    let status = FakeStatus::default();
+    let ctx = Ctx {
+        cache: &status,
+        ..f.ctx()
+    };
+    let ov = current(&ctx).expect("before first check");
+    assert_eq!(badge(&ov), ("checking", None));
+    assert_eq!(view(&ov, "claude"), sub("checking", "gray"));
+    assert_eq!(view(&ov, "chatgpt"), sub("loginNeeded", "gray"));
+    assert_eq!(view(&ov, "anthropic"), (None, None, false, false));
+
+    *status.rows.lock().unwrap() = Some(vec![
+        cli("claude", true, Login::LoggedIn, Plan::Free),
+        cli("codex", true, Login::LoggedIn, Plan::Unknown),
+        cli("agy", true, Login::CheckFailed, Plan::Unknown),
+    ]);
+    let ov = current(&ctx).expect("checked");
+    assert_eq!(view(&ov, "claude"), sub("freeBlocked", "red"));
+    assert_eq!(view(&ov, "codex"), sub("connected", "green"));
+    assert_eq!(view(&ov, "agy"), sub("checkFailed", "red"));
+    assert_eq!(badge(&ov), ("conn", Some("codex")));
+    let wire = serde_json::to_value(&ov).unwrap();
+    let dots = json!([
+        {"id": "claude", "lamp": "red"}, {"id": "chatgpt", "lamp": "gray"},
+        {"id": "codex", "lamp": "green"}, {"id": "agy", "lamp": "red"},
+    ]);
+    assert_eq!(wire["connBadge"], json!({"state": "conn", "dots": dots}));
+    assert_eq!(wire["auto"], "codex");
+    assert_eq!(wire["keyLocked"], false);
+    let ids: Vec<_> = ov.board.conns.iter().map(|r| r.id).collect();
+    let subs = ["claude", "chatgpt", "codex", "agy"];
+    let rest = ["anthropic", "openai", "google", "openrouter"];
+    assert_eq!(ids, [subs, rest].concat());
+    let codex = json!({
+        "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
+        "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
+        "choice": {"model": null, "effort": null, "models": [], "efforts": []},
+    });
+    assert_eq!(wire["conns"][2], codex);
+    assert_eq!(wire["conns"][7]["group"], "free");
+
+    *status.rows.lock().unwrap() = Some(vec![
+        cli("claude", false, Login::LoggedOut, Plan::Unknown),
+        cli("codex", true, Login::Expired, Plan::Unknown),
+        cli("agy", true, Login::LoggedIn, Plan::Free),
+    ]);
+    let ov = set_enabled(&ctx, "agy", false).expect("disabled");
+    assert_eq!(view(&ov, "claude"), sub("notInstalled", "gray"));
+    assert_eq!(view(&ov, "codex"), sub("loginNeeded", "gray"));
+    assert_eq!(view(&ov, "agy"), sub("disabled", "gray"));
+    assert_eq!(badge(&ov), ("none", None));
+}
+
+/// 상태 9종·점 5색의 화면 문자열(로그인 중·구독이 아닌 방식은 P17·P23 이 입력을 채우면 나옴).
+#[test]
+fn nine_state_strings() {
+    use SubState::*;
+    let want = [
+        (Checking, "checking", "gray"),
+        (NotInstalled, "notInstalled", "gray"),
+        (LoginNeeded, "loginNeeded", "gray"),
+        (LoggingIn, "loggingIn", "blue"),
+        (Connected, "connected", "green"),
+        (NotSubscription, "notSubscription", "yellow"),
+        (CheckFailed, "checkFailed", "red"),
+        (FreeBlocked, "freeBlocked", "red"),
+        (Disabled, "disabled", "gray"),
+    ];
+    for (s, state, lamp) in want {
+        assert_eq!((dto::state_str(s), dto::lamp_str(s.lamp())), (state, lamp));
+    }
+}
+
+/// 키링 잠김 → keyLocked·그 연결 직접 선택 불가, 잠금 풀기 뒤 정상(T2.8 와 같은 잠김 흉내).
+#[test]
+fn locked_keyring_marks_key_connections() {
+    let _store = keys::tests::store_lock();
+    let f = Fixture::new("conn-locked");
+    let ctx = Ctx {
+        keys: &OsKeys,
+        ..f.ctx()
+    };
+    save_key(&ctx, "anthropic", "sk-conn-lock-77ee").expect("saved");
+    crate::platform::cred_test_lock(false);
+    let ov = current(&ctx).expect("locked view");
+    let r = conn(&ov, "anthropic");
+    assert_eq!((ov.board.key_locked, r.key_locked), (true, true));
+    assert_eq!((r.key_last4.as_deref(), r.direct), (None, false));
+    crate::platform::cred_test_lock(true);
+    let ov = unlock_keys(&ctx).expect("unlocked");
+    let r = conn(&ov, "anthropic");
+    let got = (ov.board.key_locked, r.key_last4.as_deref(), r.direct);
+    assert_eq!(got, (false, Some("77ee"), true));
+    delete_key(&ctx, "anthropic").expect("cleanup");
+}

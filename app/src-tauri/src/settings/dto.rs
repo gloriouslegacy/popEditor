@@ -2,19 +2,73 @@
 // 키 원문은 DTO 타입에 칸이 없다(끝 4자리만).
 use serde::Serialize;
 
+use crate::ai::conn::{Group, Transport};
 use crate::ai::model::{self, Effort};
-use crate::ai::{AuthKind, Dot, Login, Plan};
+use crate::ai::{AuthKind, Badge, Dot, Lamp, Login, Plan, SubState};
 use crate::settings::{AuthMode, Prefs};
 
 /// 설정 창 전체. 첫 확인 전이면 rows 의 login `checking`·dot `gray`, badge `checking`.
+/// rows·badge·defaultProvider 는 단계 5 화면(CLI 3행)용, 화면 발주가 conns·connBadge 로 옮기면 지운다.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AiOverview {
     pub(super) rows: Vec<ProviderRowDto>,
+    /// 구독 우선순위 4개.
     pub(super) order: Vec<String>,
     /// `checking` | `none` | `provider`(기본 제공자 id 는 `default_provider`).
     pub(super) badge: &'static str,
     pub(super) default_provider: Option<&'static str>,
+    #[serde(flatten)]
+    pub(super) board: BoardDto,
+}
+
+/// 연결 8종 칸(`AiOverview` 에 펼쳐 실림).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BoardDto {
+    /// 연결 8종(표 순서).
+    pub(super) conns: Vec<ConnRowDto>,
+    /// '이 앱에서 쓰지 않음' 구독 id.
+    pub(super) disabled: Vec<String>,
+    /// 자동 대상(우선순위상 첫 `connected` 구독). 앞 순위가 확인 중이거나 없으면 null.
+    pub(super) auto: Option<&'static str>,
+    pub(super) conn_badge: ConnBadgeDto,
+    /// 키링 잠김(잠금 풀기 대상).
+    pub(super) key_locked: bool,
+}
+
+/// 연결 한 행. 구독만 state(9종 `checking`|`notInstalled`|`loginNeeded`|`loggingIn`|`connected`|`notSubscription`|
+/// `checkFailed`|`freeBlocked`|`disabled`)·lamp(`gray`|`blue`|`green`|`yellow`|`red`)가 있고, 키·무료 연결은 null.
+/// keyLast4 는 API 키 연결만(4자 이하 키는 빈 문자열), keyLocked 는 키링 항목을 가진 연결만 true 가 될 수 있다.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConnRowDto {
+    pub(super) id: &'static str,
+    pub(super) group: Group,
+    pub(super) transport: Transport,
+    pub(super) state: Option<&'static str>,
+    pub(super) lamp: Option<&'static str>,
+    /// 자동 선택 후보.
+    pub(super) auto: bool,
+    /// 생성·편집기에서 직접 고를 수 있음.
+    pub(super) direct: bool,
+    pub(super) key_last4: Option<String>,
+    pub(super) key_locked: bool,
+    pub(super) image_input: bool,
+    pub(super) choice: ChoiceDto,
+}
+
+/// 배지: state `checking`|`conn`(자동 대상 = `AiOverview.auto`)|`none`, dots = 구독 점(우선순위 순).
+#[derive(Debug, Serialize)]
+pub(crate) struct ConnBadgeDto {
+    pub(super) state: &'static str,
+    pub(super) dots: Vec<SubDotDto>,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct SubDotDto {
+    pub(super) id: &'static str,
+    pub(super) lamp: &'static str,
 }
 
 /// 제공자 한 행(기능 표 순서). login `loggedIn`|`expired`|`loggedOut`|`checkFailed`|`checking`,
@@ -92,5 +146,46 @@ pub(super) fn dot_str(d: Dot) -> &'static str {
         Dot::Green => "green",
         Dot::Red => "red",
         Dot::Gray => "gray",
+    }
+}
+
+pub(super) fn state_str(s: SubState) -> &'static str {
+    match s {
+        SubState::Checking => "checking",
+        SubState::NotInstalled => "notInstalled",
+        SubState::LoginNeeded => "loginNeeded",
+        SubState::LoggingIn => "loggingIn",
+        SubState::Connected => "connected",
+        SubState::NotSubscription => "notSubscription",
+        SubState::CheckFailed => "checkFailed",
+        SubState::FreeBlocked => "freeBlocked",
+        SubState::Disabled => "disabled",
+    }
+}
+
+pub(super) fn lamp_str(l: Lamp) -> &'static str {
+    match l {
+        Lamp::Gray => "gray",
+        Lamp::Blue => "blue",
+        Lamp::Green => "green",
+        Lamp::Yellow => "yellow",
+        Lamp::Red => "red",
+    }
+}
+
+/// 단계 5 배지 칸 (`badge`, `defaultProvider`).
+pub(super) fn old_badge(b: Badge) -> (&'static str, Option<&'static str>) {
+    match b {
+        Badge::Checking => ("checking", None),
+        Badge::None => ("none", None),
+        Badge::Provider(id) => ("provider", Some(id)),
+    }
+}
+
+pub(super) fn badge_str(b: Badge) -> &'static str {
+    match b {
+        Badge::Checking => "checking",
+        Badge::None => "none",
+        Badge::Provider(_) => "conn",
     }
 }

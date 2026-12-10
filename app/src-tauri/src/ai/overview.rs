@@ -131,7 +131,6 @@ fn dot(usable: Result<(), Unusable>) -> Dot {
 
 /// 구독 카드 상태 9종(spec F12 표). 문구는 화면 몫.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 pub(crate) enum SubState {
     Checking,
     NotInstalled,
@@ -146,7 +145,6 @@ pub(crate) enum SubState {
 
 /// 구독 카드·배지 점 색(spec F12 표). 단계 5 의 3색 `Dot` 은 settings 화면 값이 P6 까지 쓴다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 pub(crate) enum Lamp {
     Gray,
     Blue,
@@ -155,7 +153,6 @@ pub(crate) enum Lamp {
     Red,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 impl SubState {
     pub(crate) fn lamp(self) -> Lamp {
         match self {
@@ -179,7 +176,6 @@ impl SubState {
 }
 
 /// 연결 상태 계산 입력.
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 pub(crate) struct Inputs<'a> {
     /// CLI 상태 행. None = 첫 확인 전.
     pub rows: Option<&'a [StatusRow]>,
@@ -196,7 +192,6 @@ pub(crate) struct Inputs<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 pub(crate) struct Board {
     /// 구독 (id, 상태), 우선순위 순.
     pub subs: Vec<(&'static str, SubState)>,
@@ -208,7 +203,6 @@ pub(crate) struct Board {
     pub locked: bool,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 pub(crate) fn board(inp: &Inputs) -> Board {
     let subs: Vec<_> = (inp.order.iter())
         .filter_map(|id| CONNS.iter().find(|c| c.group == Group::Sub && c.id == id))
@@ -231,7 +225,6 @@ pub(crate) fn board(inp: &Inputs) -> Board {
 
 /// 우선순위상 첫 `연결됨` 구독. 그보다 앞에 `확인 중` 구독이 있으면 정하지 않고 `Checking`
 /// (확인이 끝나며 자동 대상·배지가 바뀌어 보이는 것을 막음, 메인 결정 2026-12-10).
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 fn lead(subs: &[(&'static str, SubState)]) -> Badge {
     let first = subs
         .iter()
@@ -243,7 +236,6 @@ fn lead(subs: &[(&'static str, SubState)]) -> Badge {
     }
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 impl Board {
     /// 배지 `AI: <자동 대상>`·`AI: 확인 중`·`AI: 없음` + 구독 점(우선순위 순).
     pub(crate) fn badge(&self) -> (Badge, Vec<Lamp>) {
@@ -253,6 +245,7 @@ impl Board {
 
     /// `다른 제공자로 재시도` 대상(D3, F6): `current` 를 뺀 우선순위상 `연결됨` 구독 → `구독이 아닌 방식으로 로그인됨`
     /// 구독 → 키 있는 API 키 연결(Anthropic→OpenAI→Google) → OpenRouter. 없으면 None.
+    #[cfg_attr(not(test), expect(dead_code, reason = "P23 이 호출"))]
     pub(crate) fn retry_target(&self, current: &str) -> Option<&'static str> {
         let sub = |want: SubState| (self.subs.iter()).find(|(id, s)| *id != current && *s == want);
         let key = || (self.keys.iter()).find(|(id, k)| *id != current && *k == KeyState::Readable);
@@ -263,7 +256,6 @@ impl Board {
 }
 
 /// 우선순위: 쓰지 않음 → 로그인 중 → 전송별 판정.
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 fn sub_state(c: &Conn, inp: &Inputs) -> SubState {
     if inp.disabled.iter().any(|d| d == c.id) {
         return SubState::Disabled;
@@ -292,7 +284,6 @@ fn sub_state(c: &Conn, inp: &Inputs) -> SubState {
     }
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "P6·P23 이 호출"))]
 fn key_state(keys: &BTreeMap<String, KeyState>, id: &str) -> KeyState {
     keys.get(id).copied().unwrap_or(KeyState::Missing)
 }

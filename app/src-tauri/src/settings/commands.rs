@@ -11,7 +11,7 @@ use self::boundary::{KeyStore, OsKeys, Status};
 use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
 use super::{check_id, format_error, AuthMode, SettingsStore};
 use crate::ai::keys::KeyState;
-use crate::ai::{self, AuthKind, Badge, StatusCache, StatusRow};
+use crate::ai::{self, AuthKind, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
 /// 명령 경계 사전 검사: 키 바이트 상한(글자 수·공백 규칙은 `keys::validate`).
@@ -149,8 +149,8 @@ fn recheck(c: &Ctx) -> Overview {
     build(c, Some(&c.cache.refresh()))
 }
 
-/// 길이 16 초과·모르는 id 는 store 가 E_FORMAT.
 fn set_order(c: &Ctx, order: Vec<String>) -> Overview {
+    conn_commands::check_order(&order)?;
     c.store.set_order(order)?;
     current(c)
 }
@@ -173,7 +173,7 @@ fn set_auth(c: &Ctx, id: &str, mode: &str) -> Overview {
 
 /// 저장한 키가 잠겨 있으면 거부한다. 저장한 키가 없으면 저장소가 잠겨 있어도 통과(저장이 창을 띄움).
 fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
-    check_id(id)?;
+    conn_commands::check_key_id(id)?;
     if key.len() > MAX_KEY_BYTES {
         return Err(format_error("apiKey", KEY_EXAMPLE));
     }
@@ -186,7 +186,7 @@ fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
 /// 인증 방식 되돌리기(쓰기 실패 E_SAVE, 키 그대로)를 먼저, 그다음 키 삭제(실패 E_KEYSTORE, 키 남음+계정 로그인).
 /// 저장한 키가 잠겨 있으면 인증 방식도 건드리지 않고 거부한다.
 fn delete_key(c: &Ctx, id: &str) -> Overview {
-    check_id(id)?;
+    conn_commands::check_key_id(id)?;
     let _serial = serial();
     reject_locked(c)?;
     if c.store.get().auth.get(id) == Some(&AuthMode::ApiKey) {
@@ -215,12 +215,12 @@ fn current(c: &Ctx) -> Overview {
     build(c, c.cache.snapshot().as_deref())
 }
 
-/// 키 상태와 끝 4자리(읽을 수 있을 때만 읽음). 상태 조회·읽기 실패는 그 행만 키 없음으로 보인다
+/// 키 상태와 끝 4자리(`last4` 이고 읽을 수 있을 때만 읽음). 상태 조회·읽기 실패는 그 행만 키 없음으로 보인다
 /// (오류를 반환하지 않는 복구 경로라 여기서 WARN + 원인).
-fn shown_key(c: &Ctx, id: &str) -> (KeyState, Option<String>) {
+fn shown_key(c: &Ctx, id: &str, last4: bool) -> (KeyState, Option<String>) {
     let read = c.keys.status(id).and_then(|state| match state {
-        KeyState::Readable => Ok((state, c.keys.last4(id)?)),
-        KeyState::Missing | KeyState::Locked => Ok((state, None)),
+        KeyState::Readable if last4 => Ok((state, c.keys.last4(id)?)),
+        _ => Ok((state, None)),
     });
     read.unwrap_or_else(|e| {
         log::warn!(target: "settings", "overview key unreadable, row shown without key provider={id} {}", e.for_log());
@@ -230,7 +230,7 @@ fn shown_key(c: &Ctx, id: &str) -> (KeyState, Option<String>) {
 
 fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
-    let shown = ai::PROVIDERS.map(|p| shown_key(c, p.spec().id));
+    let shown = ai::PROVIDERS.map(|p| shown_key(c, p.spec().id, true));
     let kinds: BTreeMap<String, AuthKind> = prefs
         .auth
         .iter()
@@ -267,12 +267,9 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
             }
         })
         .collect();
-    let (badge, default_provider) = match ov.badge {
-        Badge::Checking => ("checking", None),
-        Badge::None => ("none", None),
-        Badge::Provider(id) => ("provider", Some(id)),
-    };
+    let (badge, default_provider) = dto::old_badge(ov.badge);
     Ok(AiOverview {
+        board: conn_commands::board_dto(c, &prefs, rows),
         rows: rows_dto,
         order: prefs.order,
         badge,
@@ -282,6 +279,8 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
 
 #[path = "boundary.rs"]
 mod boundary;
+#[path = "conn_commands.rs"]
+pub(super) mod conn_commands;
 #[path = "dto.rs"]
 mod dto;
 #[path = "model_commands.rs"]

@@ -6,6 +6,7 @@ mod general;
 mod migrate;
 mod store;
 
+pub(crate) use commands::conn_commands::*;
 pub(crate) use commands::model_commands::*;
 pub(crate) use commands::*; // settings_* 명령(+ tauri 명령 매크로)
 
@@ -16,6 +17,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 
 use self::general::General;
+use crate::ai::conn::CONNS;
 use crate::ai::model::{self, ModelChoice};
 use crate::error::{AppError, ErrorCode};
 
@@ -120,14 +122,16 @@ impl SettingsStore {
         })
     }
 
-    /// 목록 밖 모델·그 CLI 가 지원하지 않는 강도·모르는 id = E_FORMAT(쓰지 않음).
+    /// 목록 밖 모델·그 연결이 지원하지 않는 강도·연결 8종 밖 id = E_FORMAT(쓰지 않음).
     pub(crate) fn set_model(
         &self,
         id: &str,
         model: Option<&str>,
         effort: Option<&str>,
     ) -> Result<(), AppError> {
-        check_id(id)?;
+        if !CONNS.iter().any(|c| c.id == id) {
+            return Err(format_error("id", "claude"));
+        }
         let choice = model::validate(id, model, effort)?;
         self.update(|p| {
             p.models.insert(id.to_owned(), store::pref(choice));

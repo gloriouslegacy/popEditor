@@ -39,6 +39,11 @@ chrono = "0.4"
 tauri-plugin-log = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
+# ai/http HTTPS 직접 호출(connect.md V-5). updater 가 켠 것과 같은 기능만(기본 기능은 aws-lc-rs 를 끌어온다).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "stream"] }
+# reqwest rustls-no-provider 는 프로세스 기본 암호 구현이 있어야 클라이언트를 만든다(ring 설치용).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1", features = ["rt", "time"] }
 
 # platform::fatal_dialog 의 MessageBoxW·limit_own_memory 의 Job Object(Windows 전용, 가벼운 FFI 바인딩).
 [target.'cfg(windows)'.dependencies]

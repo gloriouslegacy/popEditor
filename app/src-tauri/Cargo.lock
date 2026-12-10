@@ -3578,6 +3578,8 @@ dependencies = [
  "pdfium-render",
  "popeditor-core",
  "popeditor-render",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -3586,6 +3588,7 @@ dependencies = [
  "tauri-plugin-log",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tokio",
  "windows-sys 0.61.2",
 ]
 
