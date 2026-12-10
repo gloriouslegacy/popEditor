@@ -84,7 +84,7 @@ fn t12_1_auto_is_subscription_only() {
     let keyed = board_of(&rows, &keys);
     assert_eq!(p(&keyed).resolve(AUTO), NO_PROVIDER);
     assert_eq!(p(&keyed).resolve("anthropic"), Ok("anthropic"));
-    assert_refused(&keyed, "openrouter", "OpenRouter", "아직 지원하지 않음");
+    assert_eq!(p(&keyed).resolve("openrouter"), Ok("openrouter"));
     let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
     assert_eq!(p(&board_of(&rows, &keys)).resolve(AUTO), Ok("claude"));
     let non_sub = board_with(&rows, &keys, &["claude"], None, &[]);
@@ -145,8 +145,9 @@ fn t5_11_named_key_connection_needs_readable_key() {
     let google = board_of(&rows, &[("google", Readable)]);
     assert_eq!(p(&google).resolve("google"), Ok("google"));
     assert_refused(&board, "google", "Google", "API 키 없음");
-    // 방언이 없는 HTTP 연결은 키가 있어도 실행기가 없다.
-    assert_refused(&board, "openrouter", "OpenRouter", "아직 지원하지 않음");
+    let openrouter = board_of(&rows, &[("openrouter", Readable)]);
+    assert_eq!(p(&openrouter).resolve("openrouter"), Ok("openrouter"));
+    assert_refused(&board, "openrouter", "OpenRouter", "API 키 없음");
 }
 
 #[test]
@@ -177,6 +178,9 @@ fn t6_4_retry_other_follows_d3_order() {
     assert_eq!(p(&board).retry_other("openai"), Some("anthropic"));
     let board = board_of(&[], &[("anthropic", Readable)]);
     assert_eq!(p(&board).retry_other("anthropic"), None);
+    // 키 연결 다음이 OpenRouter.
+    let board = board_of(&[], &[("openrouter", Readable), ("anthropic", Readable)]);
+    assert_eq!(p(&board).retry_other("anthropic"), Some("openrouter"));
 }
 
 #[test]
@@ -199,18 +203,14 @@ fn auto_skips_http_connection_without_runner() {
 
 #[test]
 fn named_http_connection_without_runner_is_unusable() {
-    let ids = ["chatgpt", "openrouter"];
-    let keys = ids.map(|id| (id, Readable));
-    let board = board_of(&[row("claude", true, LoggedIn)], &keys);
-    let status = "L_AI_STATUS_NOT_SUPPORTED_YET";
-    for id in ids {
-        assert_eq!(p(&board).resolve(id), Err(Refused::Unusable { id, status }));
-    }
+    let board = board_of(&[row("claude", true, LoggedIn)], &[("chatgpt", Readable)]);
+    let (id, status) = ("chatgpt", "L_AI_STATUS_NOT_SUPPORTED_YET");
+    assert_eq!(p(&board).resolve(id), Err(Refused::Unusable { id, status }));
 }
 
 #[test]
 fn retry_other_skips_http_connection_without_runner() {
-    let keys = ["chatgpt", "openrouter"].map(|id| (id, Readable));
+    let keys = [("chatgpt", Readable)];
     let board = board_of(&[row("claude", true, LoggedIn)], &keys);
     assert_eq!(p(&board).retry_other("claude"), None);
     let rows = [row("claude", true, LoggedIn), row("agy", true, LoggedIn)];

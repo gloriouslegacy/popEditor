@@ -3,8 +3,8 @@ use reqwest::Method;
 
 use super::classify::HttpFail;
 use super::client::{self, Request, Timing};
-use super::sse::{End, Parser, SseEvent};
-use super::{anthropic, gemini, openai};
+use super::sse::{Parser, SseEvent};
+use super::{anthropic, gemini, openai, openrouter};
 use crate::ai::conn::{Conn, Group};
 use crate::ai::model;
 use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
@@ -33,6 +33,7 @@ enum Dialect {
     Anthropic,
     OpenAi,
     Gemini,
+    OpenRouter,
 }
 
 /// 연결 → 방언 표. 방언 판정은 이 표 한 곳이다.
@@ -41,6 +42,7 @@ fn dialect(id: &str) -> Option<Dialect> {
         "anthropic" => Some(Dialect::Anthropic),
         "openai" => Some(Dialect::OpenAi),
         "google" => Some(Dialect::Gemini),
+        "openrouter" => Some(Dialect::OpenRouter),
         _ => None,
     }
 }
@@ -66,7 +68,7 @@ pub(in crate::ai) fn run(
         Ok(None) => return Err((Cause::KeyRead, Some("key missing".to_owned()))),
         Err(e) => return Err((Cause::KeyRead, Some(e.for_log().to_string()))),
     };
-    // shortcut: 첨부 이미지는 아직 본문에 넣지 않는다(P13 이미지 본문에서 넣는다).
+    // shortcut: 첨부 이미지는 아직 본문에 넣지 않는다(P13 이미지 본문에서 넣는다). OpenRouter 는 늘 넣지 않는다(텍스트 대체).
     if !input.attachments.is_empty() {
         let n = input.attachments.len();
         log::debug!(target: "ai", "http attachments dropped conn={} count={n}", conn.id);
@@ -79,17 +81,15 @@ pub(in crate::ai) fn run(
         Dialect::Anthropic => {
             let (headers, body) = (anthropic::headers(key), anthropic::body(model, prompt));
             let req = request(conn, input, route, anthropic::URL, &headers, &body);
-            let mut collect = anthropic::Collect::new(MAX_OUTPUT);
-            let end = stream(&req, &mut |ev| collect.event(ev))?;
-            finish(collect.finish(), end)
+            use anthropic::Collect as C;
+            collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::OpenAi => {
             // shortcut: ChatGPT 연결은 토큰 저장(P21) 전이라 방언 표에 없어 늘 키 모드, P21 에서 표에 넣을 때 모드를 넘긴다.
             let (headers, body) = (openai::headers(key), openai::body(model, prompt));
             let req = request(conn, input, route, openai::URL, &headers, &body);
-            let mut collect = openai::Collect::new(MAX_OUTPUT);
-            let end = stream(&req, &mut |ev| collect.event(ev))?;
-            finish(collect.finish(), end)
+            use openai::Collect as C;
+            collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::Gemini => {
             let (headers, body) = (gemini::headers(key), gemini::body(prompt));
@@ -98,9 +98,14 @@ pub(in crate::ai) fn run(
                 return Err((Cause::Cli(K::BadEnvelope), Some(why)));
             };
             let req = request(conn, input, route, &url, &headers, &body);
-            let mut collect = gemini::Collect::new(MAX_OUTPUT);
-            let end = stream(&req, &mut |ev| collect.event(ev))?;
-            finish(collect.finish(), end)
+            use gemini::Collect as C;
+            collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
+        }
+        Dialect::OpenRouter => {
+            let (headers, body) = (openrouter::headers(key), openrouter::body(model, prompt));
+            let req = request(conn, input, route, openrouter::URL, &headers, &body);
+            use openrouter::Collect as C;
+            collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
     }
 }
@@ -127,23 +132,22 @@ fn request<'a>(
     }
 }
 
-/// 성공 스트림을 SSE 이벤트로 나눠 방언에 넘기고, 스트림이 끝난 모양을 돌려준다.
-fn stream(
+/// 성공 스트림을 SSE 이벤트로 나눠 방언 수집기 `c` 에 넘긴다. 수집기가 끝 이벤트를 못 받았거나
+/// 깨진 조각을 봤으면 BadEnvelope(→ E_BAD_RESPONSE), 사유에 스트림이 끝난 모양을 붙인다.
+fn collect<C>(
     req: &Request,
-    on_event: &mut dyn FnMut(&SseEvent) -> Result<(), HttpFail>,
-) -> Result<End, Fail> {
+    mut c: C,
+    on_event: fn(&mut C, &SseEvent) -> Result<(), HttpFail>,
+    done: fn(C) -> Result<String, &'static str>,
+) -> Result<String, Fail> {
     let mut parser = Parser::default();
     client::stream_lines(req, &mut |line| match parser.line(line)? {
-        Some(ev) => on_event(&ev),
+        Some(ev) => on_event(&mut c, &ev),
         None => Ok(()),
     })
     .map_err(|fail| cause(fail, req.conn))?;
-    Ok(parser.finish())
-}
-
-/// 방언이 끝 이벤트를 못 받았거나 깨진 조각을 봤으면 BadEnvelope(→ E_BAD_RESPONSE).
-fn finish(collected: Result<String, &'static str>, end: End) -> Result<String, Fail> {
-    collected.map_err(|why| {
+    let end = parser.finish();
+    done(c).map_err(|why| {
         let why = format!("{why} end={end:?}");
         (Cause::Cli(K::BadEnvelope), Some(why))
     })

@@ -14,5 +14,6 @@ mod client;
 pub(crate) mod fake_server;
 mod gemini;
 mod openai;
+mod openrouter;
 pub(super) mod run;
 mod sse;
