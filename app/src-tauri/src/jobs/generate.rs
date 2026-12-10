@@ -178,7 +178,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     let photos = req.attachments.iter().any(|a| prompt::is_photo(&a.info));
     let (mut used, slots) = assign(req, photos)?;
     let templates = slots.iter().map(|&i| (&*used[i].id, &used[i].design));
-    let attachments = req.attachments.iter().map(|a| (ext_name(a.ext), &a.info));
+    let attachments = req.attachments.iter().map(|a| (a.ext, &a.info));
     let stdin = prompt::build(&PromptInput {
         preset: req.preset,
         templates: &templates.collect::<Vec<_>>(),
@@ -209,7 +209,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         name: short_name(provider),
         templates: used,
         slots,
-        image_as_text: (req.attachments.iter()).any(|a| !delivery.as_image(ext_name(a.ext))),
+        image_as_text: (req.attachments.iter()).any(|a| !delivery.as_image(a.ext)),
         input,
     })
 }
@@ -219,15 +219,6 @@ fn too_large(e: PromptTooLarge) -> AppError {
     let max = (prompt::MAX_BYTES / 1024).to_string();
     let params = [("field", "request"), ("min", "1"), ("max", &*max)];
     AppError::new(ErrorCode::Range, &params).with_cause(format!("prompt bytes={}", e.bytes))
-}
-
-/// 작업 폴더 복사본 `a<n>.<ext>` 의 ext(ai run 과 같은 이름).
-fn ext_name(ext: ImageExt) -> &'static str {
-    match ext {
-        ImageExt::Png => "png",
-        ImageExt::Jpg => "jpg",
-        ImageExt::Svg => "svg",
-    }
 }
 
 /// 스키마 한 줄. claude 는 argv 로 받는데 Windows `.cmd` 는 인자 속 줄바꿈을 넘기지 못한다.

@@ -37,7 +37,7 @@ fn run(
         h: 600,
     };
     let infos: Vec<_> = names.iter().map(info).collect();
-    let ext = |i: &AssetInfo| ["png", "svg"][usize::from(i.name.ends_with(".svg"))];
+    let ext = |i: &AssetInfo| [ImageExt::Png, ImageExt::Svg][usize::from(i.name.ends_with(".svg"))];
     let attachments: Vec<_> = infos.iter().map(|i| (ext(i), i)).collect();
     build(&PromptInput {
         preset: p,
@@ -94,6 +94,15 @@ fn t5_4_http_inline_images_have_no_files_and_svg_goes_as_text() {
     let png_only = run(&p, 1, &["꽃.png"], Inline, "봄").unwrap();
     for doc in [svg_only, png_only] {
         assert!(!doc.contains("작업 폴더") && !doc.contains("a1."));
+    }
+}
+
+/// 프롬프트의 그림/설명 판정은 http 본문이 거르는 `ImageExt::inline` 과 같다(어긋나면 문구와 본문이 다름).
+#[test]
+fn t5_4_inline_judgment_is_image_ext_inline() {
+    for ext in [ImageExt::Png, ImageExt::Jpg, ImageExt::Svg] {
+        assert_eq!(Inline.as_image(ext), ext.inline(), "{ext:?}");
+        assert!(Files.as_image(ext) && !Text.as_image(ext), "{ext:?}");
     }
 }
 
@@ -196,7 +205,7 @@ fn photo_doc(ids: &[usize], names: &[&str]) -> String {
         h: 600,
     };
     let infos: Vec<_> = names.iter().map(info).collect();
-    let attachments: Vec<_> = infos.iter().map(|i| ("png", i)).collect();
+    let attachments: Vec<_> = infos.iter().map(|i| (ImageExt::Png, i)).collect();
     let p = preset(0, "none", &[], "bottomMargin");
     let input = PromptInput {
         preset: &p,

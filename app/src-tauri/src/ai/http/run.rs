@@ -10,7 +10,7 @@ use super::sse::{Parser, SseEvent};
 use super::{anthropic, gemini, openai, openrouter};
 use crate::ai::conn::{Conn, Group};
 use crate::ai::model;
-use crate::ai::run::{Cause, Fail, ImageExt, RunInput, MAX_OUTPUT};
+use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
 use crate::ai::RunErrorKind as K;
 use crate::error::AppError;
 
@@ -117,9 +117,9 @@ pub(in crate::ai) fn run(
     }
 }
 
-/// 첨부 이미지 조각. SVG 는 본문에 싣지 않는다(글 설명으로 대체, connect.md V-8). `text` 는 이미지 없이 만든 본문.
+/// 첨부 이미지 조각. `ImageExt::inline` 이 아닌 것(SVG)은 본문에 싣지 않는다(글 설명으로 대체, connect.md V-8). `text` 는 이미지 없이 만든 본문.
 fn images(input: &RunInput, shape: Shape, text: &[u8]) -> Result<Vec<Value>, Fail> {
-    let raster = input.attachments.iter().filter(|a| a.ext != ImageExt::Svg);
+    let raster = input.attachments.iter().filter(|a| a.ext.inline());
     image::parts(shape, raster, text.len()).map_err(image_fail)
 }
 

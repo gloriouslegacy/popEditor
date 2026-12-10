@@ -303,7 +303,7 @@ fn http_attachment_errors_give_failed_event_with_file_name() {
     use crate::jobs::Cause;
     let file = "여름 포스터.png".to_owned();
     let size = AppError::new(ErrorCode::FileSize, &[("file", &file), ("limit", "10")]);
-    let params = [("file", file.as_str()), ("limit", "4000만")];
+    let params = [("file", file.as_str()), ("limit", "4천만")];
     let pixels = AppError::new(ErrorCode::ImagePixels, &params);
     let broken = AppError::new(ErrorCode::FileBroken, &[("file", &file)]);
     let codex = json!({ "id": "codex", "name": "Codex" });

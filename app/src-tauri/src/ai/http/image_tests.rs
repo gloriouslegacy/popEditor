@@ -479,7 +479,7 @@ fn http_run_rejects_oversized_and_broken_attachments_without_request() {
     let bad = dir.put("bad.png", b"not a png");
     let limit = mb(image_max).to_string();
     let size = [("file", "여름 포스터.png"), ("limit", &limit)];
-    let pixels = [("file", "큰 사진.jpg"), ("limit", "4000만")];
+    let pixels = [("file", "큰 사진.jpg"), ("limit", "4천만")];
     let broken = [("file", "bad.png")];
     let cases = [
         (big, AppError::new(ErrorCode::FileSize, &size)),

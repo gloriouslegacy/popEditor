@@ -40,12 +40,17 @@ impl ImageExt {
         }
     }
 
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Png => "png",
             Self::Jpg => "jpg",
             Self::Svg => "svg",
         }
+    }
+
+    /// HTTP 요청 본문에 그림으로 싣는가(SVG 는 글 설명만). http 본문과 jobs 프롬프트 문구의 단일 판정.
+    pub(crate) fn inline(self) -> bool {
+        self != Self::Svg
     }
 }
 
@@ -170,13 +175,20 @@ impl RunError {
     }
 }
 
-/// 픽셀 상한 문구 값: 만 단위로 나눠떨어지면 `4000만`, 아니면 숫자 그대로.
+/// 픽셀 상한 문구 값(사람이 읽는 한국어 수): 만 단위로 나눠떨어지고 1억 미만이면 `4천만`·`2천5백만`·`50만`,
+/// 아니면 숫자 그대로.
 fn pixels_text(n: u64) -> String {
-    if n.is_multiple_of(10_000) {
-        format!("{}만", n / 10_000)
-    } else {
-        n.to_string()
+    let man = n / 10_000;
+    if !n.is_multiple_of(10_000) || man == 0 || man >= 10_000 {
+        return n.to_string();
     }
+    let part = |d: u64, unit: &str| match d {
+        0 => String::new(),
+        _ => format!("{d}{unit}"),
+    };
+    let cheon = part(man / 1000, "천");
+    let baek = part(man / 100 % 10, "백");
+    format!("{cheon}{baek}{}만", part(man % 100, ""))
 }
 
 type Locate<'a> = &'a dyn Fn(&str) -> Option<PathBuf>;

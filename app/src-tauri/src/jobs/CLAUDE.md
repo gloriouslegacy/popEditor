@@ -6,19 +6,19 @@
 
 의존
 - 들어오는 것: boot(명령·상태 등록)
-- 나가는 것: ai(`board`·실행·`run::runnable`·분류·`conn::short_name`·model, 테스트는 `ai::fake_cli`)·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
+- 나가는 것: ai(`board`·실행·`run::runnable`·`run::ImageExt`·분류·`conn::short_name`·model, 테스트는 `ai::fake_cli`)·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
 - 금지: projects·fonts 참조, settings 쓰기, `#[cfg]`(OS 분기는 platform), 프롬프트·키를 argv 에 두기
 
 | 파일 | 역할 |
 |---|---|
 | select.rs · select_tests.rs · pick.rs | 제공자 결정 `Providers{board}`·`resolve(id)`(auto = board.auto(구독만), 구독 direct·키 Readable, 거부는 E_NO_PROVIDER·E_PROVIDER_UNUSABLE{상태 글자})·`retry_other`(D3). 실행 대상은 실행기가 있는 연결만(`runs` → `ai::run::runnable`, 방언 없는 HTTP 직접 선택은 '아직 지원하지 않음', 방언이 붙으면 자동으로 풀림) / 자동 템플릿 배정 |
-| prompt.rs · edit_prompt.rs (+ *_tests.rs) | 생성 / 수정 stdin 문서, 256KiB 상한(→ E_RANGE). 믿을 수 없는 글은 한 줄 JSON 안에만, 경로·키·자산 키 없음. 첨부 전달 `Delivery`: Files(CLI, 작업 폴더 `file` 칸)·Inline(HTTP 이미지 본문, SVG 만 설명)·Text(설명만). 수정은 시안 요소·선택 요소·이미지 설명(aiNote)만 |
+| prompt.rs · edit_prompt.rs (+ *_tests.rs) | 생성 / 수정 stdin 문서, 256KiB 상한(→ E_RANGE). 믿을 수 없는 글은 한 줄 JSON 안에만, 경로·키·자산 키 없음. 첨부 전달 `Delivery`: Files(CLI, 작업 폴더 `file` 칸)·Inline(HTTP 이미지 본문, `ImageExt::inline` 거짓인 SVG 만 설명)·Text(설명만). 수정은 시안 요소·선택 요소·이미지 설명(aiNote)만 |
 | generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사(CONNS) → 선택 → 모델·강도 → 배정 → 전달 방식(연결 전송·이미지 입력) → 프롬프트 → `Run`(첨부 원래 이름 포함) → from_ai → apply_brand → conform → validate_design → M/N. 하나라도 글 설명이면 `image_as_text` |
 | edit.rs · edit_tests.rs | 수정: 프롬프트 → attempts → parse_ops → apply_ops → validate_design → summarize_diff → `edited{provider, design, changes, skipped}`. 결과 요소 0 이면 거부 |
 | attempts.rs | 생성·수정 공용 재요청 루프(형식 오류·BadEnvelope 만 1회 — HTTP 끝 이벤트 없음·응답 1MiB 초과 포함, `flow_attempts("edit ", …)`) |
 | commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id 그대로, auto 불가 — 기본값 고르기는 화면 몫) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take` |
 | lifecycle.rs · lifecycle_tests.rs | 작업 수명 공용: `Slot`·`providers`(작업마다 `ai::board` 한 번, 키링 항목 5개 상태)·`spawn_job`·`finish`, 마지막 이벤트 전에 자리 비움, 패닉 → E_IPC `failed` |
-| mod.rs · events.rs | `JobStore`·`Cause`(`from_run`, Network → E_NETWORK·AiBusy → E_AI_BUSY·FileSize → E_FILE_SIZE{file,limit}·FileBroken → E_FILE_BROKEN{file}) / JobEvent started → retrying → done·edited / failed(코드·params·retryOther = 연결 id|null) / cancelled |
+| mod.rs · events.rs | `JobStore`·`Cause`(`from_run`, Network → E_NETWORK·AiBusy → E_AI_BUSY·FileSize → E_FILE_SIZE{file,limit}·ImagePixels → E_IMAGE_PIXELS{file,limit '4천만' 꼴}·FileBroken → E_FILE_BROKEN{file}) / JobEvent started → retrying → done·edited / failed(코드·params·retryOther = 연결 id|null, 손상 첨부면 null — 2026-12-10 사용자 확정) / cancelled |
 | real_cli_bench.rs · real_cli_edit_bench.rs | `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
 
 규칙

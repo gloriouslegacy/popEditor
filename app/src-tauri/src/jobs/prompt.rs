@@ -1,6 +1,7 @@
 // jobs prompt: AI 에 stdin 으로 보낼 요청 문서 조립(spec F5, s4-structure §3, 순수).
 // 사용자·파일에서 온 글은 전부 <data>·<user_request> 안 한 줄 JSON 으로만 넣고 `<` 를 < 로 바꿔
 // 구분자를 흉내 낼 수 없게 한다. 자산 키·로컬 경로는 넣지 않는다.
+use crate::ai::run::ImageExt;
 use popeditor_core::{
     apply_brand, AssetInfo, Canvas, Design, Element, ElementKind, Preset, RequiredTextPlacement,
     Role,
@@ -37,7 +38,7 @@ pub(crate) struct PromptInput<'a> {
     /// 시안 순서대로 배정한 템플릿 ID 와 프리셋 크기에 맞춘(`fit_to`) 시안. 길이 = 시안 수.
     pub templates: &'a [(&'a str, &'a Design)],
     /// 번호 순 첨부: 작업 폴더 복사본 `a<n>.<ext>` 의 ext 와 원래 파일 정보.
-    pub attachments: &'a [(&'a str, &'a AssetInfo)],
+    pub attachments: &'a [(ImageExt, &'a AssetInfo)],
     pub delivery: Delivery,
     pub prompt: &'a str,
 }
@@ -54,10 +55,10 @@ pub(crate) enum Delivery {
 }
 
 impl Delivery {
-    pub(crate) fn as_image(self, ext: &str) -> bool {
+    pub(crate) fn as_image(self, ext: ImageExt) -> bool {
         match self {
             Self::Files => true,
-            Self::Inline => ext != "svg",
+            Self::Inline => ext.inline(),
             Self::Text => false,
         }
     }
@@ -169,7 +170,7 @@ fn required_rule(preset: &Preset, bottom: u32) -> String {
 fn attachment_rule(input: &PromptInput) -> &'static str {
     let all = input.attachments.len();
     let images = (input.attachments.iter())
-        .filter(|(ext, _)| input.delivery.as_image(ext))
+        .filter(|(ext, _)| input.delivery.as_image(*ext))
         .count();
     match input.delivery {
         _ if all == 0 => "없다. attachment 번호를 쓰지 않는다.",
@@ -196,7 +197,7 @@ fn data(input: &PromptInput) -> Value {
         .iter()
         .enumerate()
         .map(|(i, (ext, info))| {
-            let n = i + 1;
+            let (n, ext) = (i + 1, ext.as_str());
             let mut a = json!({ "attachment": n, "name": file_name(&info.name), "format": ext,
                 "w": info.w, "h": info.h });
             if input.delivery == Delivery::Files {
