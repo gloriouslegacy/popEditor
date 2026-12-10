@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <title>popEditor - 시안 생성</title>
 <!--
-  버리는 GUI 목업. 왼쪽은 요청 입력(아래에 늘 보이는 시안 만들기 버튼), 오른쪽은 진행·실패·시안 비교와 템플릿 갤러리.
+  버리는 GUI 목업. 왼쪽은 요청 입력(아래에 늘 보이는 연결·모델 칩과 시안 만들기 버튼), 오른쪽은 진행·실패·시안 비교와 템플릿 갤러리.
+  주소 끝 #popup 이면 칩 팝업을 연 채로 시작한다(스크린샷용).
   생성은 타이머로 흉내 낸다. 고른 시안 번호는 localStorage 'pe_pick' 으로 편집 화면에 넘긴다.
   실패 예시 조작(#demoBox)은 앱 창 틀 밖에 있고, 창 옆에 자리가 있는 넓은 브라우저에서만 보인다.
 -->
 <style>
   /* shell:start */
-  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·왼쪽 메뉴·상태줄). 값은 docs/design/ui.md */
+  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·위 가로 메뉴·상태줄). 값은 docs/design/ui.md */
   :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
     --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; accent-color:var(--acc); }
   * { box-sizing:border-box; }
@@ -45,9 +46,8 @@
   dialog .row { display:flex; justify-content:flex-end; gap:8px; }
   #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
 
-  #winFrame { --side:160px; width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
-    grid-template:"title title" 32px "notice notice" auto "side main" minmax(0,1fr) "status status" 29px / var(--side) minmax(0,1fr); }
-  #winFrame.min { --side:56px; }
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "notice" auto "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
   #winFrame > main { grid-area:main; min-width:0; min-height:0; overflow:auto; }
   .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
   .titlebar svg.app { margin:0 8px 0 12px; }
@@ -55,15 +55,11 @@
   .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
   .titlebar .cap:hover { background:var(--raise); }
   .titlebar .cap.x:hover { background:#c42b1c; }
-  #sidebar { grid-area:side; position:relative; z-index:1; display:flex; flex-direction:column; gap:4px; padding:8px; border-right:1px solid var(--line); }
-  #sidebar :is(a, button) { position:relative; display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border:0; border-radius:4px; background:none; color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
-  #sidebar :is(a, button):hover { background:var(--raise); }
-  #sidebar a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
-  #sidebar #menuToggle { margin-bottom:4px; color:var(--dim); }
-  #navSettings { margin-top:auto; }
-  /* 접힌 메뉴: 이름은 마우스 올림·키보드 포커스 때 오른쪽에 뜬다. 투명하게만 숨겨 접근성 이름은 남는다 */
-  .min #sidebar .nm { position:absolute; left:calc(100% + 12px); padding:4px 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); color:var(--text); font-size:12px; line-height:16px; font-weight:400; opacity:0; pointer-events:none; }
-  .min #sidebar :is(:hover, :focus-visible) > .nm { opacity:1; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #navSettings { margin-left:auto; }
   #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
   #statusLeft { flex:1; min-width:0; display:flex; gap:16px; overflow:hidden; }
   #connBadge { display:flex; align-items:center; gap:16px; height:28px; color:inherit; text-decoration:none; }
@@ -88,13 +84,37 @@
   #files .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #files .btn { width:28px; height:28px; padding:0; background:none; }
   #files .btn:hover { background:var(--raise); }
-  .pair { display:flex; gap:16px; }
-  .pair > :last-child { flex:1; min-width:0; }
-  #count { display:flex; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  #count { display:inline-flex; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
   #count button { width:32px; height:30px; border:0; border-radius:3px; background:none; cursor:pointer; }
   #count button:hover { background:var(--raise); }
   #count button[aria-pressed=true] { background:var(--raise); box-shadow:inset 0 0 0 2px var(--acc-text); font-weight:600; }
-  #goBar { flex:none; display:flex; align-items:center; gap:12px; padding:12px 16px; border-top:1px solid var(--line); }
+  #goBar { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 16px; border-top:1px solid var(--line); }
+  #go { margin-left:auto; }
+  #goBar > small { flex-basis:100%; }
+
+  /* 연결·모델 고르기 칩 팝업: connect-flows.html·generate.html 같은 값 */
+  #usage { display:flex; gap:4px; }
+  #usage a { margin:-6px 0; padding:6px 0; }
+  #prov { display:flex; align-items:center; gap:4px; min-width:0; height:28px; padding:0 8px; border:1px solid var(--line); border-radius:4px; background:var(--panel); font-size:12px; cursor:pointer; }
+  #prov:hover { background:var(--raise); }
+  #chipText { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #pop { position:fixed; inset:auto; width:320px; margin:0; padding:4px 0; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:0 4px 16px rgba(0,0,0,.4); }
+  #pop hr { margin:4px 0; border:0; border-top:1px solid var(--line); }
+  #pop h3 { display:flex; align-items:center; gap:8px; margin:8px 12px 4px; font-size:12px; line-height:16px; font-weight:600; color:var(--dim); }
+  #pop .tag { padding:0 4px; border:1px solid var(--field); border-radius:4px; font-weight:400; }
+  .pk { display:flex; align-items:center; gap:8px; width:100%; height:28px; padding:0 12px; border:0; background:none; text-align:left; white-space:nowrap; cursor:pointer; }
+  .pk:hover { background:var(--raise); }
+  .pk:focus-visible { outline-offset:-2px; }
+  .pk span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .pk b { font-weight:600; }
+  .pk small { margin-left:8px; }
+  #model .pk svg { margin-left:auto; visibility:hidden; color:var(--acc-text); }
+  #model .pk[aria-pressed=true] svg { visibility:visible; }
+  #effort { display:flex; flex-wrap:wrap; gap:4px; padding:0 12px 8px; }
+  #effort button { height:28px; padding:0 8px; border:1px solid var(--field); border-radius:14px; background:none; font-size:12px; cursor:pointer; }
+  #effort button[aria-pressed=true] { border-color:var(--acc); background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #effort button:disabled { opacity:.4; cursor:default; }
+  #pkNote { display:block; padding:4px 12px 8px; white-space:pre-line; }
 
   #work { min-width:0; overflow-y:auto; scrollbar-gutter:stable; }
   #work > section { display:grid; gap:12px; padding:16px; }
@@ -133,11 +153,10 @@
     #demoBox label { display:flex; align-items:center; gap:8px; min-height:28px; } }
 </style>
 </head>
-<body>
+<body data-screen="generate">
 <!-- shell:start -->
-<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·가로 메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
 <svg hidden>
-  <symbol id="i-side" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v10.5H1.75zM6 2.75v10.5"/></symbol>
   <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
   <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
   <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
@@ -154,34 +173,20 @@
     <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
     <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
   </div>
-  <nav id="sidebar" aria-label="화면 이동">
-    <button type="button" id="menuToggle"><svg class="ic"><use href="#i-side"/></svg><span class="nm"></span></button>
-    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg><span class="nm">홈</span></a>
-    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg><span class="nm">프로젝트</span></a>
-    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><span class="nm">프리셋</span></a>
-    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><span class="nm">시안 생성</span></a>
-    <a href="editor.html"><svg class="ic"><use href="#i-pen"/></svg><span class="nm">편집</span></a>
-    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg><span class="nm">출력</span></a>
-    <a href="index.html#settings" id="navSettings"><svg class="ic"><use href="#i-gear"/></svg><span class="nm">설정</span></a>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html" data-screen="home"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html" data-screen="projects"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html" data-screen="presets"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html" data-screen="generate"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="editor.html" data-screen="editor"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html" data-screen="export"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="index.html#settings" id="navSettings" data-screen="settings"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
   </nav>
   <script>
-    { // 현재 화면 강조와 제목은 파일 이름으로, 메뉴 접힘은 localStorage 'pe_menu'(open·min)로 정한다. 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
-      const page = location.pathname.split('/').pop() || 'index.html';
-      const cur = document.querySelector(`#sidebar a[href="${page}"]`) || document.querySelector('#sidebar a');
+    { // 현재 화면 강조와 제목은 <body data-screen> 값으로 정한다(없으면 홈). 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
+      const cur = document.querySelector(`#topNav a[data-screen="${document.body.dataset.screen}"]`) || document.querySelector('#topNav a');
       cur.setAttribute('aria-current', 'page');
-      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.querySelector('.nm').textContent;
-      const btn = document.getElementById('menuToggle');
-      const setMenu = open => {
-        document.getElementById('winFrame').classList.toggle('min', !open);
-        btn.setAttribute('aria-expanded', open);
-        btn.querySelector('.nm').textContent = open ? '메뉴 접기' : '메뉴 펼치기';
-      };
-      setMenu(localStorage.getItem('pe_menu') !== 'min');
-      btn.onclick = () => {
-        const open = btn.getAttribute('aria-expanded') === 'false';
-        localStorage.setItem('pe_menu', open ? 'open' : 'min');
-        setMenu(open);
-      };
+      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.textContent;
     }
   </script>
 <!-- shell:end -->
@@ -190,6 +195,7 @@
   <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3.5 3.5L13 4.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
   <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M3.5 10 8 5.5l4.5 4.5"/></symbol>
 </svg>
 <main>
   <span data-status id="state" role="status">시안을 만들 준비가 되었습니다.</span>
@@ -202,6 +208,7 @@
       </div>
       <div class="grow">
         <div class="lbl"><label for="prompt">프롬프트</label></div>
+        <small id="usage">ChatGPT 요금제 사용 중 · <a href="#" onclick="return false">사용량 관리</a></small>
         <textarea id="prompt" maxlength="2000">가을 정기 세일 세로형. 여성 의류 최대 50%, 10월 3일~12일. 고급스럽고 따뜻한 느낌으로.</textarea>
         <p class="err" id="promptErr" role="alert" hidden>프롬프트를 입력하세요.</p>
       </div>
@@ -212,13 +219,13 @@
         <ul id="files"></ul>
         <p class="err" id="fileErr" role="alert" hidden></p>
       </div>
-      <div class="pair">
-        <div><div class="lbl" id="countLbl">시안 수</div>
-          <div id="count" role="group" aria-labelledby="countLbl"><button>1</button><button>2</button><button aria-pressed="true">3</button><button>4</button></div></div>
-        <div><div class="lbl"><label for="prov">제공자</label><a href="index.html#settings">AI 설정</a></div><select id="prov"></select></div>
-      </div>
+      <div><div class="lbl" id="countLbl">시안 수</div>
+        <div id="count" role="group" aria-labelledby="countLbl"><button>1</button><button>2</button><button aria-pressed="true">3</button><button>4</button></div></div>
     </div>
-    <div id="goBar"><button class="btn pri" id="go">시안 만들기</button><small>보통 1분 안에 끝납니다.</small></div>
+    <div id="goBar">
+      <button type="button" id="prov" popovertarget="pop" title="연결과 모델 고르기"><svg class="ic"><use href="#i-spark"/></svg><span id="chipText"></span><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="btn pri" id="go">시안 만들기</button><small>보통 1분 안에 끝납니다.</small>
+    </div>
   </div>
 
   <div id="work">
@@ -258,24 +265,21 @@
 <script>
   document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
 
-  // AI 상태. 아래 이름은 화면 스크립트에서도 쓴다. localStorage 'pe_ai' = { order, inst, login, plan, auth, key } — 값 뜻은 index.html 머리 주석
-  const AI_NAME = { claude:'Claude', codex:'ChatGPT/Codex', agy:'Gemini/Antigravity' };
-  const AI_LOGIN = { ok:'됨', exp:'만료', no:'안 됨', err:'확인 실패' };
-  const aiLoad = () => Object.assign({ order:['claude', 'codex', 'agy'], inst:{ claude:true, codex:true, agy:true }, login:{ claude:'ok', codex:'ok', agy:'exp' },
-    plan:{ claude:'유료', codex:'무료', agy:'알 수 없음' }, auth:{ claude:'acct', codex:'acct', agy:'acct' }, key:{ claude:'', codex:'7f3a', agy:'' } }, JSON.parse(localStorage.getItem('pe_ai') || '{}'));
-  const aiReady = (s, id) => s.inst[id] && (s.auth[id] === 'key' ? !!s.key[id] : s.login[id] === 'ok');
-  const aiDot = (s, id) => !s.inst[id] ? ['var(--field)', '미설치'] : aiReady(s, id) ? ['var(--ok)', '사용 가능'] : s.auth[id] === 'key' ? ['var(--bad)', s.lock?.[id] ? 'API 키 잠김' : 'API 키 없음']
-    : [s.login[id] === 'no' ? 'var(--field)' : 'var(--bad)', `로그인 ${AI_LOGIN[s.login[id]]}`];
-  const aiDefault = s => s.order.find(id => aiReady(s, id)); // 미지정이면 우선순위에서 사용 가능한 첫 제공자
-  function paintBadge() {
-    const s = aiLoad(), d = aiDefault(s);
-    document.getElementById('connBadge').innerHTML = `<span>AI: ${d ? AI_NAME[d] : '없음'}</span>` +
-      Object.keys(AI_NAME).map(id => `<span><i class="dot" style="background:${aiDot(s, id)[0]}"></i>${AI_NAME[id]} ${aiDot(s, id)[1]}</span>`).join('');
+  // AI 배지: 'AI: <자동 선택 연결>' + 구독 4개 점(가짜 상태, 색은 CSS 변수 이름). 상태를 바꾸는 화면은 paintBadge(자동, [[글자, 색], …]) 로 다시 그린다
+  function paintBadge(auto = 'Claude', subs = [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 로그인 필요', 'field'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]) {
+    document.getElementById('connBadge').innerHTML = `<span>AI: ${auto}</span>` + subs.map(([t, c]) => `<span><i class="dot" style="background:var(--${c})"></i>${t}</span>`).join('');
   }
   paintBadge();
 </script>
 <!-- shell:end -->
 
+<!-- 연결·모델 고르기 팝업(connect-flows.html·generate.html 같은 블록): 쓸 수 있는 연결(연결됨·키 있음)만 묶음으로, 고른 값은 이번 요청에만 -->
+<div id="pop" popover>
+  <div id="model" role="group" aria-label="연결과 모델"></div>
+  <hr><h3 id="effortLbl">생각 깊이</h3><div id="effort" role="group" aria-labelledby="effortLbl"></div>
+  <hr><button type="button" class="pk" id="manage"><svg class="ic"><use href="#i-gear"/></svg>모델 관리…</button>
+  <small id="pkNote"></small>
+</div>
 <div id="toast" role="status" hidden></div>
 <!-- 목업 조작: 앱 창 틀 밖 -->
 <div id="demoBox">
@@ -354,11 +358,49 @@
     $('fileInput').value = ''; paintFiles();
   };
 
-  // 이번 요청 제공자: 자동(우선순위에서 사용 가능한 첫 제공자부터) 또는 직접 선택. 사용할 수 없으면 이유를 붙여 비활성
-  const ai = aiLoad();
-  $('prov').innerHTML = `<option value="">자동 (${aiDefault(ai) ? AI_NAME[aiDefault(ai)].split('/')[0] + ' 부터' : '없음'})</option>` +
-    ai.order.map(id => `<option value="${id}" ${aiReady(ai, id) ? '' : 'disabled'}>${AI_NAME[id]}${aiReady(ai, id) ? '' : ` (${aiDot(ai, id)[1]})`}</option>`).join('');
-  let cur = null; // 이번 요청에 실제로 쓰는 제공자 id
+  // 연결·모델 고르기(connect-flows.html·generate.html 같은 코드). 연결·모델은 가짜 목록, 자동은 우선순위 첫 구독(Claude)과 그 설정값 모델
+  const LABEL = { 'claude-opus-5-5':'Opus', 'claude-sonnet-5-5':'Sonnet', 'claude-haiku-5-5':'Haiku' }; // 앱 고정 이름표, 없는 모델은 ID 만
+  const NO_EFFORT = ['gpt-6.1-sol']; // 생각 깊이를 고를 수 없는 모델
+  const CONNS = [
+    { id:'claude', name:'Claude', tag:'구독', def:'claude-opus-5-5', models:['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
+    { id:'chatgpt', name:'ChatGPT', tag:'구독', def:'gpt-6.2-sol', models:['gpt-6.2-sol', 'gpt-6.1-sol'] },
+    { id:'ant', name:'Anthropic 키', tag:'API 키', def:'claude-sonnet-5-5', models:['claude-opus-5-5', 'claude-sonnet-5-5'], note:'사용한 만큼 요금이 나갑니다.' },
+    { id:'free', name:'OpenRouter', tag:'무료', models:['deepseek/deepseek-v4:free', 'qwen/qwen3.5-72b:free'], note:'무료 모델은 느리거나 하루 한도가 있습니다.' },
+  ];
+  const ROWS = [];
+  const nm = m => LABEL[m] ? `<b>${LABEL[m]}</b><small>${m}</small>` : `<b>${m}</b>`;
+  const row = (r, html) => `<button type="button" class="pk" data-i="${ROWS.push(r) - 1}"><span>${html}</span><svg class="ic"><use href="#i-check"/></svg></button>`;
+  $('model').innerHTML = row({ chip:'자동', c:CONNS[0], m:CONNS[0].def }, `<b>자동</b> · Claude · ${LABEL[CONNS[0].def]}`) + '<hr>' +
+    CONNS.map(c => `<h3>${c.name}<span class="tag">${c.tag}</span></h3>` + (c.def ? row({ chip:c.name, c, m:c.def }, '기본 모델 · ' + nm(c.def)) : '') +
+      c.models.map(m => row({ chip:c.name, c, m }, nm(m))).join('')).join('');
+  $('effort').innerHTML = ['기본', '낮음', '보통', '높음', '매우 높음', '최대'].map(e => `<button type="button">${e}</button>`).join('');
+  let pick, effort = '기본';
+  function setPick(r) { // 칩 글자, 입력칸 위 요금제 줄(ChatGPT 일 때만), 팝업 아래 안내
+    pick = r;
+    const off = NO_EFFORT.includes(r.m);
+    if (off) effort = '기본';
+    for (const b of $('model').querySelectorAll('.pk')) b.setAttribute('aria-pressed', ROWS[b.dataset.i] === r);
+    for (const b of $('effort').children) { b.disabled = off && b !== $('effort').firstChild; b.setAttribute('aria-pressed', b.textContent === effort); }
+    $('chipText').textContent = `${r.chip} · ${LABEL[r.m] || r.m}`;
+    $('usage').hidden = r.c.id !== 'chatgpt';
+    $('pkNote').textContent = [r.c.note, '이번 요청에만 적용됩니다.'].filter(Boolean).join('\n');
+  }
+  $('model').onclick = ev => { const b = ev.target.closest('.pk'); if (b) setPick(ROWS[b.dataset.i]); };
+  $('effort').onclick = ev => { if (ev.target.matches('button')) { effort = ev.target.textContent; setPick(pick); } };
+  $('manage').onclick = () => location.href = 'settings-ai.html';
+  $('pop').onbeforetoggle = ev => { // 칩 바로 위로 띄우고, 창 위끝에 닿으면 팝업 안에서 스크롤
+    if (ev.newState !== 'open') return;
+    const r = $('prov').getBoundingClientRect();
+    Object.assign($('pop').style, { left:r.left + 'px', bottom:innerHeight - r.top + 4 + 'px', maxHeight:r.top - 12 + 'px' });
+  };
+  $('pop').ontoggle = ev => { if (ev.newState === 'open') $('model').querySelector('[aria-pressed=true]').focus(); };
+  $('pop').onkeydown = ev => { // 위·아래 화살표로 줄 이동
+    const d = { ArrowDown:1, ArrowUp:-1 }[ev.key], items = [...$('pop').querySelectorAll('.pk')];
+    if (!d) return;
+    ev.preventDefault();
+    items[(items.indexOf(document.activeElement) + d + items.length) % items.length].focus();
+  };
+  let cur = null; // 이번 요청에 실제로 쓰는 연결 이름
 
   const LIMIT = p => ['사용 한도에 도달했습니다', `${p} 사용 한도에 도달했습니다(무료 계정 한도 포함).`];
   const FAIL = {
@@ -366,7 +408,6 @@
     cli:p => ['CLI를 찾을 수 없습니다', `${p} CLI가 설치돼 있지 않습니다.\n설정에서 설치 안내를 확인하세요.`],
     limit:LIMIT, free:LIMIT,
     broken:p => ['응답을 읽지 못했습니다', `${p} 응답을 시안으로 바꾸지 못했습니다.`],
-    none:() => ['사용할 수 있는 AI 제공자가 없습니다', 'AI 설정에서 설치와 로그인 상태를 확인하세요.'],
   };
   function show(id, state) {
     for (const x of ['progress', 'result', 'fail']) $(x).hidden = x !== id;
@@ -374,11 +415,10 @@
     busy = id === 'progress'; syncGo();
   }
   function start(p, how = '') {
-    cur = p || $('prov').value || aiDefault(ai);
-    if (!cur) return fail('none');
+    cur = p || pick.c.name;
     const willFail = $('failOn').checked, t0 = Date.now();
     let step = 0;
-    $('pprov').textContent = AI_NAME[cur] + how;
+    $('pprov').textContent = cur + how;
     show('progress', '시안을 만들고 있습니다.');
     const tick = () => {
       $('pbar').style.width = step * 25 + '%';
@@ -390,11 +430,10 @@
     tick();
   }
   function fail(why) {
-    const [title, msg] = FAIL[why](AI_NAME[cur]);
-    const other = cur && ai.order.find(id => id !== cur && aiReady(ai, id)); // 우선순위에서 다음으로 사용 가능한 제공자
+    const [title, msg] = FAIL[why](cur);
+    const other = cur === 'Claude' ? 'ChatGPT' : 'Claude'; // 쓸 수 있는 다른 구독 연결(가짜)
     $('failTitle').innerHTML = icon('warn') + title; $('failMsg').textContent = msg;
-    $('retry').hidden = !cur; $('retryOther').hidden = !other;
-    $('retryOther').dataset.p = other; $('retryOther').textContent = `다른 제공자로 재시도 (${AI_NAME[other]})`;
+    $('retryOther').dataset.p = other; $('retryOther').textContent = `다른 제공자로 재시도 (${other})`;
     // API 키 재시도: 키가 저장돼 있고 원인이 로그인·한도일 때만
     $('retryKey').hidden = !$('keyOn').checked || !['login', 'limit', 'free'].includes(why);
     show('fail', '시안을 만들지 못했습니다.');
@@ -413,7 +452,7 @@
       '<i style="top:10%;left:8%;color:#1b1b1b;font-size:15cqw">FALL<br>SALE</i><i style="bottom:16%;right:8%;color:#fff;font-size:24cqw">50%</i>' },
   ];
   function done(how) {
-    $('rinfo').textContent = `제공자: ${AI_NAME[cur]}${how}, 38초`;
+    $('rinfo').textContent = `제공자: ${cur}${how}, 38초`;
     $('variants').innerHTML = VARIANTS.slice(0, n).map((v, i) =>
       `<button class="var" data-i="${i}"><span class="mock" style="background:${v.bg}" aria-hidden="true">${v.html}</span><b>${'ABCD'[i]}안</b>${v.name}<small>템플릿: 세일 세로</small></button>`).join('');
     show('result', `시안 ${n}개를 만들었습니다.`);
@@ -432,7 +471,8 @@
     $('toast').textContent = '취소했습니다.'; $('toast').hidden = false;
     setTimeout(() => $('toast').hidden = true, 2500);
   };
-  paintTpls(); paintFiles();
+  paintTpls(); paintFiles(); setPick(ROWS[0]);
+  if (location.hash === '#popup') $('pop').showPopover();
 </script>
 </body>
 </html>
