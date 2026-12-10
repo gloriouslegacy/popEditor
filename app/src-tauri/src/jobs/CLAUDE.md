@@ -16,7 +16,7 @@
 | generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사(CONNS) → 선택 → 모델·강도 → 배정 → 프롬프트 → `Run` → from_ai → apply_brand → conform → validate_design → M/N |
 | edit.rs · edit_tests.rs | 수정: 프롬프트 → attempts → parse_ops → apply_ops → validate_design → summarize_diff → `edited{provider, design, changes, skipped}`. 결과 요소 0 이면 거부 |
 | attempts.rs | 생성·수정 공용 재요청 루프(형식 오류·BadEnvelope 만 1회 — HTTP 끝 이벤트 없음·응답 1MiB 초과 포함, `flow_attempts("edit ", …)`) |
-| commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id, auto 불가) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take` |
+| commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id 그대로, auto 불가 — 기본값 고르기는 화면 몫) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take` |
 | lifecycle.rs · lifecycle_tests.rs | 작업 수명 공용: `Slot`·`providers`(작업마다 `ai::board` 한 번, 키링 항목 5개 상태)·`spawn_job`·`finish`, 마지막 이벤트 전에 자리 비움, 패닉 → E_IPC `failed` |
 | mod.rs · events.rs | `JobStore`·`Cause`(`from_run`, Network → E_NETWORK·AiBusy → E_AI_BUSY 포함) / JobEvent started → retrying → done·edited / failed(코드·params·retryOther = 연결 id|null) / cancelled |
 | real_cli_bench.rs · real_cli_edit_bench.rs | `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
@@ -27,4 +27,4 @@
 - 180초는 시도마다. 판정 순서: 취소 → 시간 초과 → 미설치 → 정상 → 한도 → 인증(CLI E_LOGIN·키 E_KEY) → E_CLI → 형식 오류. 자동 전환 없음
 - 로그: 작업 스레드 `[j=]`, 종단 `jobs: provider= attempt= class= ms=`, 응답 원문은 DEBUG 앞 2KiB 만
 
-테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.8·T12.1(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`
+테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.9·T12.1(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`

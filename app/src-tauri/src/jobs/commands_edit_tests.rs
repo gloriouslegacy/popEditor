@@ -232,6 +232,41 @@ fn t7_unusable_provider_fails_without_cli() {
     assert!(!ran.get(), "CLI not run");
 }
 
+/// T7.9 백엔드: 화면이 넘긴 마지막 사용 연결을 그대로 쓴다(API 키·OpenRouter 포함, 자동 대상 claude 로 바꾸지 않음).
+/// 키가 없으면 실행 없이 failed E_PROVIDER_UNUSABLE 하나 — 자동으로 넘어가기·E_NO_PROVIDER 는 화면 몫(수정은 auto 불가).
+#[test]
+fn t7_9_edit_uses_given_connection_as_is_key_included() {
+    use crate::ai::conn::CONNS;
+    use crate::ai::keys::KeyState;
+    let store = JobStore::new();
+    let with = |id: &str| EditJobRequest {
+        provider: id.to_owned(),
+        ..edit_request()
+    };
+    for c in &CONNS {
+        let job = accept_edit(&store, &with(c.id)).expect(c.id);
+        store.end(&job.slot.id);
+    }
+    let calls = Cell::new(0);
+    let run = |_: &RunInput| {
+        calls.set(calls.get() + 1);
+        Ok(ops().to_string())
+    };
+    let events = go_edit(&store, &with("anthropic"), provider_inputs(), &run);
+    assert_eq!(kinds(&events), ["failed"], "{events:?}");
+    let want = "Anthropic를 사용할 수 없습니다: API 키 없음";
+    assert_eq!(events[0]["error"]["message"], want);
+    assert_eq!(calls.get(), 0, "not run");
+    let mut readable = provider_inputs();
+    let key = readable.board.keys.iter_mut().find(|k| k.0 == "anthropic");
+    key.expect("anthropic on board").1 = KeyState::Readable;
+    let events = go_edit(&store, &with("anthropic"), readable, &run);
+    assert_eq!(kinds(&events), ["started", "edited"], "{events:?}");
+    let anthropic = json!({ "id": "anthropic", "name": "Anthropic" });
+    assert_eq!(events[1]["provider"], anthropic);
+    assert_eq!(calls.get(), 1);
+}
+
 /// T7.6 백엔드: 수정 중 jobs_cancel → 1초 안 cancelled, CLI·손자 프로세스가 남지 않는다. 수정 중 생성 요청은 E_TOO_MANY.
 #[test]
 fn t7_6_edit_cancel_kills_tree_and_generate_is_refused_while_editing() {
