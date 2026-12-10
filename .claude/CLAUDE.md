@@ -5,7 +5,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 
 ## 문서 원천 (읽는 순서)
 - `docs/mem.md`(세션 메모) → `docs/map.md` → `docs/structure.md` → `docs/roadmap.md` → `docs/spec/popeditor.md`(F1~F11) → `docs/design/`
-- 요구사항 `docs/requirements/popeditor.md`, 설계 `docs/design/{baseline,release,design-format,render,ai-cli}.md`, 구조 초안 `docs/nav-drafts/`
+- 요구사항 `docs/requirements/popeditor.md`, 설계 `docs/design/{baseline,release,design-format,render,ai-cli,connect}.md`, 구조 초안 `docs/nav-drafts/`
 - 모듈마다 `CLAUDE.md`(30줄 이하, 전체 재작성만)가 역할·의존·파일 표·테스트 명령을 가진다. 작업 전 해당 폴더의 것을 먼저 읽는다
 - 화면 디자인 기준은 `docs/design/ui.md`, 모양 참고는 `prototype/*.html`(2026-12-09 승인) — 앱에서 import·복사 금지(손으로 다시 씀)
 
