@@ -8,6 +8,7 @@ use reqwest::header::{HeaderMap, RETRY_AFTER};
 use reqwest::{Method, Url};
 
 use super::classify::{classify, request_id, HttpFail};
+use super::sse::{Lines, Sink};
 use crate::ai::conn::Conn;
 
 /// 오류 응답은 분류·첫 줄에만 쓰므로 이만큼만 읽는다.
@@ -62,27 +63,23 @@ pub(super) struct Reply {
 /// 성공 본문을 모아 돌려준다.
 pub(super) fn fetch(req: &Request) -> Result<Reply, HttpFail> {
     let mut body = Vec::new();
-    let status = execute(req, &mut |chunk| body.extend_from_slice(chunk))?;
+    let status = execute(req, &mut |chunk| {
+        body.extend_from_slice(chunk);
+        Ok(())
+    })?;
     Ok(Reply { status, body })
 }
 
-/// 성공 본문을 `\n` 줄 단위(끝 `\r` 제거)로 넘긴다. 줄바꿈 없이 끝난 마지막 줄도 넘긴다.
-pub(super) fn stream_lines(req: &Request, on_line: &mut dyn FnMut(&[u8])) -> Result<u16, HttpFail> {
-    let mut pending = Vec::new();
-    let status = execute(req, &mut |chunk| {
-        pending.extend_from_slice(chunk);
-        while let Some(i) = pending.iter().position(|&b| b == b'\n') {
-            let line: Vec<u8> = pending.drain(..=i).collect();
-            on_line(trim_eol(&line));
-        }
-    })?;
-    if !pending.is_empty() {
-        on_line(trim_eol(&pending));
-    }
+/// 성공 본문을 `\n` 줄 단위(끝 `\r` 제거, 64KiB 넘는 줄은 TooLarge)로 넘긴다.
+/// 줄바꿈 없이 끝난 마지막 줄도 넘긴다. `on_line` 이 Err 를 내면 읽기를 멈추고 그 값을 돌려준다.
+pub(super) fn stream_lines(req: &Request, on_line: Sink) -> Result<u16, HttpFail> {
+    let mut lines = Lines::default();
+    let status = execute(req, &mut |chunk| lines.push(chunk, on_line))?;
+    lines.finish(on_line)?;
     Ok(status)
 }
 
-fn execute(req: &Request, sink: &mut dyn FnMut(&[u8])) -> Result<u16, HttpFail> {
+fn execute(req: &Request, sink: Sink) -> Result<u16, HttpFail> {
     let url = allowed_url(req.conn, req.url)?;
     install_crypto();
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -131,7 +128,7 @@ async fn attempts(
     client: &reqwest::Client,
     url: &Url,
     end: Instant,
-    sink: &mut dyn FnMut(&[u8]),
+    sink: Sink<'_>,
 ) -> Result<u16, HttpFail> {
     let mut retry = 0;
     loop {
@@ -189,7 +186,7 @@ async fn finish(
     req: &Request<'_>,
     end: Instant,
     resp: reqwest::Response,
-    sink: &mut dyn FnMut(&[u8]),
+    sink: Sink<'_>,
 ) -> (usize, Result<u16, HttpFail>) {
     let status = resp.status().as_u16();
     if resp.status().is_success() {
@@ -200,7 +197,8 @@ async fn finish(
     }
     let mut body = Vec::new();
     match read_body(req, end, resp, ERROR_BODY_MAX, &mut |c| {
-        body.extend_from_slice(c)
+        body.extend_from_slice(c);
+        Ok(())
     })
     .await
     {
@@ -210,13 +208,13 @@ async fn finish(
     }
 }
 
-/// 상한을 넘는 조각은 상한까지만 넘기고 TooLarge.
+/// 상한을 넘는 조각은 상한까지만 넘기고 TooLarge. sink 의 Err 는 그대로 돌려준다.
 async fn read_body(
     req: &Request<'_>,
     end: Instant,
     mut resp: reqwest::Response,
     cap: usize,
-    sink: &mut dyn FnMut(&[u8]),
+    sink: Sink<'_>,
 ) -> Result<usize, (usize, HttpFail)> {
     let mut total = 0;
     loop {
@@ -226,13 +224,12 @@ async fn read_body(
             Ok(Err(e)) => return Err((total, network(e))),
             Err(fail) => return Err((total, fail)),
         };
-        let room = cap - total;
-        if chunk.len() > room {
-            sink(&chunk[..room]);
-            return Err((cap, HttpFail::TooLarge));
+        let take = chunk.len().min(cap - total);
+        total += take;
+        sink(&chunk[..take]).map_err(|fail| (total, fail))?;
+        if take < chunk.len() {
+            return Err((total, HttpFail::TooLarge));
         }
-        sink(&chunk);
-        total += chunk.len();
     }
 }
 
@@ -276,11 +273,6 @@ fn network(e: reqwest::Error) -> HttpFail {
         source = s.source();
     }
     HttpFail::Network { cause }
-}
-
-fn trim_eol(line: &[u8]) -> &[u8] {
-    let line = line.strip_suffix(b"\n").unwrap_or(line);
-    line.strip_suffix(b"\r").unwrap_or(line)
 }
 
 /// 시도마다 측정 한 줄. 실패는 jobs 가 종단 한 줄을 남기므로 DEBUG(D6-1).

@@ -5,3 +5,5 @@ mod classify;
 mod client;
 #[cfg(test)]
 pub(crate) mod fake_server;
+#[cfg_attr(not(test), expect(dead_code, reason = "P8b 가 부름"))]
+mod sse;

@@ -330,7 +330,8 @@ fn body_over_limit_rejected() {
     let server = FakeServer::start(vec![Step::status(200).body("z".repeat(2000))]);
     let url = server.url("/");
     let out = stream_lines(&req("anthropic", &url, &cancel), &mut |l| {
-        seen.push(l.len())
+        seen.push(l.len());
+        Ok(())
     });
     assert_eq!(out, Err(HttpFail::TooLarge));
     assert!(seen.iter().sum::<usize>() <= 1024, "{seen:?}");
@@ -374,10 +375,72 @@ fn stream_lines_split_across_chunks() {
     let cancel = AtomicBool::new(false);
     let mut lines = Vec::new();
     let status = stream_lines(&req("openrouter", &url, &cancel), &mut |l| {
-        lines.push(String::from_utf8_lossy(l).into_owned())
+        lines.push(String::from_utf8_lossy(l).into_owned());
+        Ok(())
     });
     assert_eq!(status, Ok(200));
     assert_eq!(lines, ["data: a", "", "data: bb", "last"]);
+}
+
+/// 가짜 서버 본문을 줄로 모은다(본문 상한 1MiB).
+fn collect_lines(step: Step) -> (Result<u16, HttpFail>, Vec<Vec<u8>>) {
+    let server = FakeServer::start(vec![step]);
+    let url = server.url("/");
+    let cancel = AtomicBool::new(false);
+    let mut r = req("anthropic", &url, &cancel);
+    r.limit = 1 << 20;
+    let mut lines = Vec::new();
+    let out = stream_lines(&r, &mut |l| {
+        lines.push(l.to_vec());
+        Ok(())
+    });
+    (out, lines)
+}
+
+#[test]
+fn stream_line_over_64kib_rejected_as_bad_response() {
+    let max = popeditor_core::limits::get().sse_event_max_bytes;
+    let mut body = vec![b'a'; max];
+    body.extend_from_slice(b"\r\nok\n");
+    let (out, lines) = collect_lines(Step::status(200).body(body));
+    assert_eq!(out, Ok(200));
+    assert_eq!(lines.iter().map(Vec::len).collect::<Vec<_>>(), [max, 2]);
+
+    for tail in [&b"\nok\n"[..], b""] {
+        let mut body = vec![b'b'; max + 1];
+        body.extend_from_slice(tail);
+        let (out, lines) = collect_lines(Step::status(200).body(body).chunks(4096, Duration::ZERO));
+        assert_eq!(out, Err(HttpFail::TooLarge));
+        assert!(lines.is_empty(), "{}", lines.len());
+    }
+    assert_eq!(
+        app_error(&HttpFail::TooLarge, conn("anthropic")),
+        AppError::new(ErrorCode::BadResponse, &[provider("anthropic")])
+    );
+}
+
+#[test]
+fn stream_lines_same_when_chunks_are_one_byte() {
+    let body = "event: a\r\ndata: {\"x\":1}\r\n\r\n: ping\ndata: \u{d55c}\u{ae00}\n\nlast";
+    let (whole, whole_lines) = collect_lines(Step::status(200).body(body));
+    let (split, split_lines) =
+        collect_lines(Step::status(200).body(body).chunks(1, Duration::ZERO));
+    assert_eq!((whole, split), (Ok(200), Ok(200)));
+    assert_eq!(whole_lines.len(), 7);
+    assert_eq!(whole_lines, split_lines);
+}
+
+#[test]
+fn stream_lines_stops_when_callback_fails() {
+    let server = FakeServer::start(vec![Step::status(200).body("a\nb\nc\n")]);
+    let url = server.url("/");
+    let cancel = AtomicBool::new(false);
+    let mut seen = 0;
+    let out = stream_lines(&req("anthropic", &url, &cancel), &mut |_| {
+        seen += 1;
+        Err(HttpFail::TooLarge)
+    });
+    assert_eq!((out, seen), (Err(HttpFail::TooLarge), 1));
 }
 
 #[test]

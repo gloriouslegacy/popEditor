@@ -53,6 +53,7 @@ const RUST_LIMIT_KEYS = [
   "editOpsMax",
   "designFileMaxBytes",
   "chatFileMaxBytes",
+  "sseEventMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);
