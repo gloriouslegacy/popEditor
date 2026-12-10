@@ -47,5 +47,11 @@
   "editOpsMax": 1000,
   "designFileMaxBytes": 4194304,
   "chatFileMaxBytes": 4194304,
-  "sseEventMaxBytes": 65536
+  "sseEventMaxBytes": 65536,
+  "attachmentImageMaxPixels": 40000000,
+  "attachmentImageMaxEdgePx": 2048,
+  "anthropicImageMaxBase64Bytes": 10000000,
+  "geminiRequestMaxBytes": 20000000,
+  "openaiRequestMaxBytes": 512000000,
+  "linkUrlMaxBytes": 4096
 }

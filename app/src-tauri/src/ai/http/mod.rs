@@ -13,6 +13,8 @@ mod client;
 #[cfg(test)]
 pub(crate) mod fake_server;
 mod gemini;
+#[cfg_attr(not(test), expect(dead_code, reason = "P13c 가 부름"))]
+mod image;
 mod openai;
 mod openrouter;
 pub(super) mod run;

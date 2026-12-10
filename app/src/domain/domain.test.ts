@@ -54,6 +54,12 @@ const RUST_LIMIT_KEYS = [
   "designFileMaxBytes",
   "chatFileMaxBytes",
   "sseEventMaxBytes",
+  "attachmentImageMaxPixels",
+  "attachmentImageMaxEdgePx",
+  "anthropicImageMaxBase64Bytes",
+  "geminiRequestMaxBytes",
+  "openaiRequestMaxBytes",
+  "linkUrlMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

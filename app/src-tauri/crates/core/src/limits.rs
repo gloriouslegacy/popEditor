@@ -68,6 +68,18 @@ pub struct Limits {
     pub chat_file_max_bytes: usize,
     /// AI HTTPS 응답 SSE 의 줄 하나·이벤트 하나(event + data) 원본 바이트 상한.
     pub sse_event_max_bytes: usize,
+    /// AI 로 보내는 첨부 이미지의 디코딩 전 픽셀 수 상한(connect.md V-8).
+    pub attachment_image_max_pixels: u64,
+    /// AI 로 보내는 첨부 이미지를 이 긴 변 이하로 줄인다(connect.md V-8).
+    pub attachment_image_max_edge_px: u32,
+    /// 연결 한도(회사 문서의 MB 를 10진 바이트로): Anthropic 이미지 하나의 base64 길이.
+    pub anthropic_image_max_base64_bytes: usize,
+    /// Gemini 요청 본문 전체(글 + 이미지).
+    pub gemini_request_max_bytes: usize,
+    /// OpenAI(ChatGPT 포함) 요청 본문 전체(글 + 이미지).
+    pub openai_request_max_bytes: usize,
+    /// 브라우저로 여는 주소 바이트 상한(로그인 주소 4096자 규칙과 같은 값).
+    pub link_url_max_bytes: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -117,6 +129,12 @@ mod tests {
         assert_eq!(get().design_file_max_bytes, 4 << 20);
         assert_eq!(get().chat_file_max_bytes, 4 << 20);
         assert_eq!(get().sse_event_max_bytes, 64 << 10);
+        assert_eq!(get().attachment_image_max_pixels, 40_000_000);
+        assert_eq!(get().anthropic_image_max_base64_bytes, 10_000_000);
+        assert_eq!(get().gemini_request_max_bytes, 20_000_000);
+        assert_eq!(get().openai_request_max_bytes, 512_000_000);
+        assert_eq!(get().attachment_image_max_edge_px, 2048);
+        assert_eq!(get().link_url_max_bytes, 4096);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

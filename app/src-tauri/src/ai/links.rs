@@ -21,6 +21,9 @@ const FIXED_HOSTS: &[&str] = &[
 /// claude CLI 가 출력하는 로그인 주소 호스트(connect.md V-7, 실측).
 const CLAUDE_LOGIN_HOSTS: &[&str] = &["claude.ai", "claude.com"];
 
+/// ChatGPT 로그인 주소 호스트. conn 표의 api.openai.com 은 API 호출용이라 브라우저로 열지 않는다.
+const CHATGPT_LOGIN_HOSTS: &[&str] = &["auth.openai.com"];
+
 /// `target` 이 가리키는 열 수 있는 주소. `login:<연결>` 은 그 연결의 로그인 세션이 얻은 `login_url` 을 검사해 돌려준다.
 /// 모르는 이름·주소 없음·허용 밖이면 None.
 #[cfg_attr(
@@ -37,8 +40,10 @@ pub(crate) fn resolve<'a>(target: &str, login_url: Option<&'a str>) -> Option<&'
 
 /// 키 연결은 로그인이 없다. codex·agy 로그인 주소 호스트는 [모름](V-7 → P1)이라 conn 표의 빈 목록대로 막힌다.
 fn login_hosts(conn: &str) -> &'static [&'static str] {
-    if conn == "claude" {
-        return CLAUDE_LOGIN_HOSTS;
+    match conn {
+        "claude" => return CLAUDE_LOGIN_HOSTS,
+        "chatgpt" => return CHATGPT_LOGIN_HOSTS,
+        _ => {}
     }
     (CONNS.iter())
         .find(|c| c.id == conn && c.group != Group::Key)
@@ -46,13 +51,15 @@ fn login_hosts(conn: &str) -> &'static [&'static str] {
 }
 
 /// https 이고 권한부가 허용 호스트와 글자 그대로 같아야 한다(userinfo·포트·대소문자 변형은 그래서 거부).
-/// 보이는 ASCII 밖 글자(공백·제어·비ASCII)가 있어도 거부.
+/// 보이는 ASCII 밖 글자(공백·제어·비ASCII)가 있거나 limits `linkUrlMaxBytes` 를 넘어도 거부.
 fn allowed(url: &str, hosts: &[&str]) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    url.bytes().all(|b| b.is_ascii_graphic()) && hosts.contains(&authority)
+    url.len() <= popeditor_core::limits::get().link_url_max_bytes
+        && url.bytes().all(|b| b.is_ascii_graphic())
+        && hosts.contains(&authority)
 }
 
 #[cfg(test)]
@@ -131,6 +138,23 @@ mod tests {
         ] {
             assert_eq!(resolve("login:claude", Some(url)), None, "{url:?}");
         }
+    }
+
+    #[test]
+    fn chatgpt_login_allows_only_auth_host() {
+        let ok = "https://auth.openai.com/oauth/authorize";
+        assert_eq!(resolve("login:chatgpt", Some(ok)), Some(ok));
+        let api = "https://api.openai.com/oauth/authorize";
+        assert_eq!(resolve("login:chatgpt", Some(api)), None);
+    }
+
+    #[test]
+    fn url_length_limit_is_inclusive() {
+        let base = "https://claude.ai/";
+        let at = format!("{base}{}", "a".repeat(4096 - base.len()));
+        assert_eq!(resolve("login:claude", Some(&at)), Some(at.as_str()));
+        let over = format!("{at}a");
+        assert_eq!(resolve("login:claude", Some(&over)), None);
     }
 
     #[test]

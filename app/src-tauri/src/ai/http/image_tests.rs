@@ -1,0 +1,317 @@
+// ai http image 테스트: 축소·방언 조각 모양·연결별 한도·원본 불변·거부(spec F12 T12.14).
+// 테스트 이미지는 손으로 만든다(무압축 PNG, 블록당 2비트인 회색 JPEG) — 앱 크레이트에 인코더 의존이 없다.
+use std::fs;
+use std::path::PathBuf;
+
+use popeditor_render::FitError;
+use serde_json::json;
+
+use super::{base64, parts, ImageError, Shape};
+use crate::ai::run::{Attachment, ImageExt};
+
+const MB: usize = 1_000_000;
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> Self {
+        let pid = std::process::id();
+        let dir = std::env::temp_dir().join(format!("popeditor-image-{pid}-{name}"));
+        if dir.exists() {
+            fs::remove_dir_all(&dir).expect("clear stale test dir");
+        }
+        fs::create_dir_all(&dir).expect("create test dir");
+        Self(dir)
+    }
+
+    fn put(&self, name: &str, bytes: &[u8]) -> Attachment {
+        let source = self.0.join(name);
+        fs::write(&source, bytes).expect("write attachment");
+        let ext = name.rsplit('.').next().expect("ext");
+        let ext = ImageExt::parse(ext).expect("known ext");
+        Attachment { source, ext }
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        if let Err(e) = fs::remove_dir_all(&self.0) {
+            eprintln!("test dir cleanup failed {}: {e}", self.0.display());
+        }
+    }
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for &b in data {
+        c ^= u32::from(b);
+        for _ in 0..8 {
+            c = (c >> 1) ^ (0xEDB8_8320 * (c & 1));
+        }
+    }
+    !c
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in data {
+        a = (a + u32::from(x)) % 65_521;
+        b = (b + a) % 65_521;
+    }
+    (b << 16) | a
+}
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&u32::try_from(data.len()).unwrap().to_be_bytes());
+    let start = out.len();
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let crc = crc32(&out[start..]);
+    out.extend_from_slice(&crc.to_be_bytes());
+}
+
+/// 무압축(deflate stored 블록) 8비트 PNG. `channels` 1 = 회색, 4 = RGBA. 메타데이터 청크 없음.
+fn png(w: u32, h: u32, channels: u8) -> Vec<u8> {
+    let row = w as usize * usize::from(channels);
+    let mut raw = Vec::with_capacity((row + 1) * h as usize);
+    for y in 0..h {
+        raw.push(0);
+        raw.extend((0..row).map(|x| (x as u32 ^ y) as u8));
+    }
+    let mut zlib = vec![0x78, 0x01];
+    let last = raw.len().div_ceil(65_535) - 1;
+    for (i, block) in raw.chunks(65_535).enumerate() {
+        let len = u16::try_from(block.len()).unwrap();
+        zlib.push(u8::from(i == last));
+        zlib.extend_from_slice(&len.to_le_bytes());
+        zlib.extend_from_slice(&(!len).to_le_bytes());
+        zlib.extend_from_slice(block);
+    }
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let color = if channels == 4 { 6 } else { 0 };
+    let mut ihdr = w.to_be_bytes().to_vec();
+    ihdr.extend_from_slice(&h.to_be_bytes());
+    ihdr.extend_from_slice(&[8, color, 0, 0, 0]);
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IDAT", &zlib);
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+fn segment(out: &mut Vec<u8>, marker: u8, body: &[u8]) {
+    out.extend_from_slice(&[0xFF, marker]);
+    out.extend_from_slice(&u16::try_from(body.len() + 2).unwrap().to_be_bytes());
+    out.extend_from_slice(body);
+}
+
+/// 회색 기준선 JPEG. 허프만 표가 부호 '0' 하나뿐이라 블록마다 DC 차 0·EOB = 2비트(0).
+fn jpeg(w: u16, h: u16) -> Vec<u8> {
+    let mut out = vec![0xFF, 0xD8];
+    let mut dqt = vec![0];
+    dqt.extend([1u8; 64]);
+    segment(&mut out, 0xDB, &dqt);
+    let ([hh, hl], [wh, wl]) = (h.to_be_bytes(), w.to_be_bytes());
+    segment(&mut out, 0xC0, &[8, hh, hl, wh, wl, 1, 1, 0x11, 0]);
+    for class in [0x00, 0x10] {
+        let mut dht = vec![class, 1];
+        dht.extend([0u8; 15]);
+        dht.push(0);
+        segment(&mut out, 0xC4, &dht);
+    }
+    segment(&mut out, 0xDA, &[1, 1, 0x00, 0, 63, 0]);
+    let blocks = usize::from(w.div_ceil(8)) * usize::from(h.div_ceil(8));
+    out.resize(out.len() + (blocks * 2).div_ceil(8), 0);
+    out.extend_from_slice(&[0xFF, 0xD9]);
+    out
+}
+
+fn unbase64(text: &str) -> Vec<u8> {
+    let value = |c: u8| {
+        let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        alphabet.iter().position(|&a| a == c).expect("base64 char") as u32
+    };
+    let mut out = Vec::new();
+    for quad in text.as_bytes().chunks(4) {
+        let n = quad
+            .iter()
+            .enumerate()
+            .filter(|&(_, &c)| c != b'=')
+            .fold(0u32, |n, (i, &c)| n | (value(c) << (18 - 6 * i)));
+        let keep = quad.iter().filter(|&&c| c != b'=').count() - 1;
+        out.extend_from_slice(&n.to_be_bytes()[1..=keep]);
+    }
+    out
+}
+
+/// Anthropic 조각의 (media_type, 디코드한 바이트).
+fn anthropic_image(part: &serde_json::Value) -> (&str, Vec<u8>) {
+    let source = &part["source"];
+    let mime = source["media_type"].as_str().expect("media_type");
+    (mime, unbase64(source["data"].as_str().expect("data")))
+}
+
+fn size(bytes: &[u8]) -> (usize, usize) {
+    let s = imagesize::blob_size(bytes).expect("image header");
+    (s.width, s.height)
+}
+
+#[test]
+fn base64_matches_rfc4648_vectors() {
+    let cases = [
+        ("", ""),
+        ("f", "Zg=="),
+        ("fo", "Zm8="),
+        ("foo", "Zm9v"),
+        ("foob", "Zm9vYg=="),
+        ("fooba", "Zm9vYmE="),
+        ("foobar", "Zm9vYmFy"),
+    ];
+    for (raw, want) in cases {
+        assert_eq!(base64(raw.as_bytes()), want, "{raw:?}");
+    }
+    assert_eq!(base64(&[0xFB, 0xFF, 0xBF]), "+/+/");
+    assert_eq!(unbase64(&base64(&[0, 1, 2, 250, 251])), [0, 1, 2, 250, 251]);
+}
+
+#[test]
+fn large_png_and_jpeg_shrink_to_2048_long_edge() {
+    let dir = TempDir::new("shrink");
+    let files = [
+        dir.put("wide.png", &png(3000, 1000, 1)),
+        dir.put("tall.jpg", &jpeg(1000, 3000)),
+    ];
+    let got = parts(Shape::Anthropic, &files, 0).expect("parts");
+    let [(png_mime, png_out), (jpg_mime, jpg_out)] = [0, 1].map(|i| anthropic_image(&got[i]));
+    assert_eq!((png_mime, size(&png_out)), ("image/png", (2048, 683)));
+    assert_eq!((jpg_mime, size(&jpg_out)), ("image/jpeg", (683, 2048)));
+}
+
+#[test]
+fn small_images_go_as_original_bytes() {
+    let dir = TempDir::new("small");
+    let (small_png, small_jpg) = (png(100, 50, 4), jpeg(64, 2048));
+    let files = [dir.put("a.png", &small_png), dir.put("b.jpeg", &small_jpg)];
+    let got = parts(Shape::Anthropic, &files, 0).expect("parts");
+    assert_eq!(anthropic_image(&got[0]), ("image/png", small_png));
+    assert_eq!(anthropic_image(&got[1]), ("image/jpeg", small_jpg));
+}
+
+#[test]
+fn original_file_bytes_are_unchanged() {
+    let dir = TempDir::new("original");
+    let (big_png, big_jpg) = (png(2500, 300, 1), jpeg(2100, 100));
+    let files = [dir.put("p.png", &big_png), dir.put("j.jpg", &big_jpg)];
+    parts(Shape::Gemini, &files, 0).expect("parts");
+    assert_eq!(fs::read(&files[0].source).expect("read png"), big_png);
+    assert_eq!(fs::read(&files[1].source).expect("read jpg"), big_jpg);
+}
+
+#[test]
+fn parts_have_dialect_shapes() {
+    let dir = TempDir::new("shapes");
+    let bytes = png(10, 10, 1);
+    let files = [dir.put("s.png", &bytes)];
+    let data = base64(&bytes);
+    let cases = [
+        (
+            Shape::Anthropic,
+            json!({ "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": data } }),
+        ),
+        (
+            Shape::OpenAi,
+            json!({ "type": "input_image", "image_url": format!("data:image/png;base64,{data}"), "detail": "auto" }),
+        ),
+        (
+            Shape::Gemini,
+            json!({ "inline_data": { "mime_type": "image/png", "data": data } }),
+        ),
+    ];
+    for (shape, want) in cases {
+        assert_eq!(parts(shape, &files, 0).expect("parts"), [want], "{shape:?}");
+    }
+    let jpg = [dir.put("s.jpg", &jpeg(8, 8))];
+    let got = parts(Shape::Gemini, &jpg, 0).expect("parts");
+    assert_eq!(got[0]["inline_data"]["mime_type"], "image/jpeg");
+}
+
+/// base64 가 10MB 를 조금 넘는(약 10.9MB) 2048×1000 RGBA PNG. 2048 이하라 원본 그대로 실린다.
+fn heavy(dir: &TempDir, name: &str) -> Attachment {
+    dir.put(name, &png(2048, 1000, 4))
+}
+
+fn too_large(r: Result<Vec<serde_json::Value>, ImageError>) -> (String, usize) {
+    match r {
+        Err(ImageError::TooLarge {
+            file_name,
+            limit_mb,
+        }) => (file_name, limit_mb),
+        other => panic!("want TooLarge, got {:?}", other.map(|v| v.len())),
+    }
+}
+
+#[test]
+fn anthropic_rejects_image_over_10mb_base64() {
+    let dir = TempDir::new("anthropic");
+    let small = dir.put("ok.png", &png(10, 10, 1));
+    let files = [small, heavy(&dir, "big.png")];
+    let got = too_large(parts(Shape::Anthropic, &files, 50 * MB));
+    assert_eq!(got, ("big.png".to_owned(), 10));
+}
+
+#[test]
+fn google_counts_text_and_images_against_20mb() {
+    let dir = TempDir::new("google");
+    let files = [heavy(&dir, "one.png"), heavy(&dir, "two.png")];
+    let got = too_large(parts(Shape::Gemini, &files, 0));
+    assert_eq!(got, ("two.png".to_owned(), 20));
+    let got = too_large(parts(Shape::Gemini, &files[..1], 10 * MB));
+    assert_eq!(got, ("one.png".to_owned(), 20));
+    assert_eq!(parts(Shape::Gemini, &files[..1], 0).expect("fits").len(), 1);
+}
+
+#[test]
+fn openai_allows_requests_up_to_512mb() {
+    let dir = TempDir::new("openai");
+    let files = [heavy(&dir, "one.png"), heavy(&dir, "two.png")];
+    assert_eq!(parts(Shape::OpenAi, &files, 0).expect("fits").len(), 2);
+    let got = too_large(parts(Shape::OpenAi, &files[..1], 505 * MB));
+    assert_eq!(got, ("one.png".to_owned(), 512));
+}
+
+#[test]
+fn unsupported_broken_and_missing_files_are_rejected() {
+    let dir = TempDir::new("reject");
+    let svg = [dir.put("logo.svg", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>")];
+    let r = parts(Shape::Anthropic, &svg, 0);
+    assert!(
+        matches!(&r, Err(ImageError::Unsupported { file_name }) if file_name == "logo.svg"),
+        "{r:?}"
+    );
+    let broken = [dir.put("bad.png", b"not a png")];
+    let r = parts(Shape::OpenAi, &broken, 0);
+    assert!(
+        matches!(&r, Err(ImageError::Fit { file_name, .. }) if file_name == "bad.png"),
+        "{r:?}"
+    );
+    let mut missing = dir.put("gone.jpg", b"");
+    missing.source = dir.0.join("nothing").join("gone.jpg");
+    let r = parts(Shape::Gemini, &[missing], 0);
+    assert!(
+        matches!(&r, Err(ImageError::Read { file_name, source })
+            if file_name == "gone.jpg" && source.kind() == std::io::ErrorKind::NotFound),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn too_many_pixels_is_rejected_before_decoding() {
+    let dir = TempDir::new("pixels");
+    let files = [dir.put("huge.jpg", &jpeg(8000, 6000))];
+    let r = parts(Shape::Anthropic, &files, 0);
+    assert!(
+        matches!(&r, Err(ImageError::Fit { file_name, source: FitError::TooManyPixels { .. } })
+            if file_name == "huge.jpg"),
+        "{r:?}"
+    );
+}
