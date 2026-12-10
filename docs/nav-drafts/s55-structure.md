@@ -415,7 +415,7 @@
 | ChatGPT preview 제한 세부·한국어 버튼 표기 허용 | P1 ② |
 | OpenRouter 127.0.0.1 콜백 허용 | P1 ③ |
 | 방언별 끝 이벤트·구조화 출력 칸·한도 오류 문자열 | P1 ④ (가짜 서버 시나리오에 반영 P8~P11) |
-| codex `login` TTY 없이 동작·주소 호스트·로그아웃 출력 | P1 ⑤ |
+| codex `login` TTY 없이 동작·주소 호스트·로그아웃 출력 | 개발 기계에 codex 미설치(2026-12-10 사용자) → P30 또는 단계 7, 그 전까지 claude 실측과 같은 처리(주소 표시·코드 붙여넣기)로 가정 |
 | `claude auth login` 이 이미 로그인된 상태에서 계정을 바꾸는지·OAuth 완료 뒤 스스로 끝나는지 | P1 ⑤ / P30 실제 확인 |
 | WebKitGTK `prefers-color-scheme`·OS 변경 즉시 반영 | P1 ⑥ (안 되면 F3 에 ThemeChanged 대안) |
 | WebKitGTK textarea 맞춤법 사전 | P1 ⑥ |
