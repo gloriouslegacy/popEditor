@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
 use crate::ai::http::run::Route;
@@ -215,6 +216,17 @@ fn other_errors_are_cli_shaped_with_key_masked() {
     assert_eq!(details[1].chars().count(), 500);
 }
 
+/// 스트림 error 이벤트에 message 가 없으면 detail 은 원문이 아닌 고정 문구.
+#[test]
+fn stream_error_without_message_uses_fixed_detail() {
+    let bare = json!({"type": "error", "error": {"type": "RAW-MARKER-a7"}});
+    let body = sse(&[start(), ev("error", bare)]);
+    let e = go(vec![ok_stream(body)]).0.expect_err("must fail");
+    let params = [("provider", "Anthropic"), ("detail", UNKNOWN_DETAIL)];
+    assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
+    assert!(!format!("{:?}", e.cause).contains("RAW-MARKER"));
+}
+
 /// 끝 이벤트(`message_stop`) 없이 끝남·끊긴 이벤트·깨진 조각·모은 글 1MiB 초과 → E_BAD_RESPONSE.
 #[test]
 fn incomplete_or_oversized_stream_is_bad_response() {
@@ -244,12 +256,12 @@ fn missing_key_is_key_read_without_request() {
 #[test]
 fn dialectless_http_conn_is_no_provider_without_key_read() {
     let server = FakeServer::start(vec![Step::status(200)]);
-    let mut google = input();
-    google.provider = "google".to_owned();
-    let got = call(&server.url("/v1/messages"), &google, |_| {
+    let mut openrouter = input();
+    openrouter.provider = "openrouter".to_owned();
+    let got = call(&server.url("/v1/messages"), &openrouter, |_| {
         panic!("key must not be read")
     });
     assert_eq!(user(got), Err(AppError::new(ErrorCode::NoProvider, &[])));
     assert_eq!(server.requests().len(), 0);
-    assert!(!runnable("google") && runnable("anthropic"));
+    assert!(!runnable("openrouter") && runnable("anthropic"));
 }

@@ -1,7 +1,7 @@
 // ai http anthropic: Anthropic Messages 방언(순수, connect.md V-5) — 요청 본문·헤더, SSE 이벤트 → 모은 글·끝 판정.
 use serde_json::{json, Value};
 
-use super::classify::{classify, HttpFail};
+use super::classify::{classify, HttpFail, UNKNOWN_DETAIL};
 use super::sse::SseEvent;
 
 pub(super) const URL: &str = "https://api.anthropic.com/v1/messages";
@@ -92,6 +92,7 @@ impl Collect {
 }
 
 /// 스트림 도중 오류 종류를 문서상 같은 뜻의 HTTP 상태로 바꿔 상태 분류표(첫 줄 500자·가림 포함)를 그대로 쓴다.
+/// message 가 없으면 날 JSON 대신 고정 문구.
 fn stream_error(data: &str) -> HttpFail {
     let v = serde_json::from_str::<Value>(data).unwrap_or(Value::Null);
     let status = match v["error"]["type"].as_str() {
@@ -102,7 +103,7 @@ fn stream_error(data: &str) -> HttpFail {
         Some("api_error") => 500,
         _ => 400,
     };
-    let message = v["error"]["message"].as_str().unwrap_or(data);
+    let message = v["error"]["message"].as_str().unwrap_or(UNKNOWN_DETAIL);
     classify(status, message.as_bytes())
 }
 

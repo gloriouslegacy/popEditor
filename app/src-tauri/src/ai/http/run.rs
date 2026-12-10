@@ -4,7 +4,7 @@ use reqwest::Method;
 use super::classify::HttpFail;
 use super::client::{self, Request, Timing};
 use super::sse::{End, Parser, SseEvent};
-use super::{anthropic, openai};
+use super::{anthropic, gemini, openai};
 use crate::ai::conn::{Conn, Group};
 use crate::ai::model;
 use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
@@ -32,6 +32,7 @@ impl Route<'static> {
 enum Dialect {
     Anthropic,
     OpenAi,
+    Gemini,
 }
 
 /// 연결 → 방언 표. 방언 판정은 이 표 한 곳이다.
@@ -39,6 +40,7 @@ fn dialect(id: &str) -> Option<Dialect> {
     match id {
         "anthropic" => Some(Dialect::Anthropic),
         "openai" => Some(Dialect::OpenAi),
+        "google" => Some(Dialect::Gemini),
         _ => None,
     }
 }
@@ -89,6 +91,17 @@ pub(in crate::ai) fn run(
             let end = stream(&req, &mut |ev| collect.event(ev))?;
             finish(collect.finish(), end)
         }
+        Dialect::Gemini => {
+            let (headers, body) = (gemini::headers(key), gemini::body(prompt));
+            let Some(url) = gemini::url(model) else {
+                let why = format!("gemini model id rejected model={model:?}");
+                return Err((Cause::Cli(K::BadEnvelope), Some(why)));
+            };
+            let req = request(conn, input, route, &url, &headers, &body);
+            let mut collect = gemini::Collect::new(MAX_OUTPUT);
+            let end = stream(&req, &mut |ev| collect.event(ev))?;
+            finish(collect.finish(), end)
+        }
     }
 }
 
@@ -97,7 +110,7 @@ fn request<'a>(
     conn: &'static Conn,
     input: &'a RunInput,
     route: &Route<'a>,
-    own: &'static str,
+    own: &'a str,
     headers: &'a [(&'static str, String)],
     body: &'a [u8],
 ) -> Request<'a> {

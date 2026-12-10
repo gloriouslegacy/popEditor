@@ -342,7 +342,7 @@
 | P7 | HTTP 클라이언트 핵심 + 가짜 서버 + E_NETWORK·E_AI_BUSY 문구 | Cargo.toml · ai/http/mod.rs · ai/http/client.rs · ai/http/fake_server.rs · shared/messages.ko.json | T12.2·T12.3·T12.18(상태 코드 단위), 취소 1초, 연결 10초, 상한 | P1·P3 | implementer |
 | P8 | SSE + Anthropic 방언 + HTTP 실행 경로 + run 분기 — **완료**(P8a fb8cc82, P8b·P8c 2026-12-10: jobs 실행 대상 = `ai::run::runnable`, 방언 판정 `http::run::supported`) | ai/http/sse.rs · ai/http/anthropic.rs · ai/http/run.rs · ai/run.rs · ai/http/anthropic_tests.rs | anthropic 연결 가짜 서버 생성 성공·T12.17·T12.19 | P7 | implementer |
 | P9 | OpenAI Responses 방언(키·ChatGPT 모드 플래그: system 금지·store false·금지 칸) — **완료**(2026-12-10, openai 만 방언 표에, 키 모드도 store false — 사용자 확정, ChatGPT 차이는 P21) | ai/http/openai.rs · ai/http/openai_tests.rs · ai/http/run.rs | openai 가짜 서버 성공·`response.completed` 없이 끝남 → E_BAD_RESPONSE·스트림 도중 한도 | P8 | implementer |
-| P10 | Gemini 방언 | ai/http/gemini.rs · ai/http/gemini_tests.rs · ai/http/run.rs | google 가짜 서버 성공·오류 분류 | P8 | implementer |
+| P10 | Gemini 방언 — **완료**(2026-12-10, generateContent 스트리밍·STOP 만 성공·모델 ID 허용 문자 `[A-Za-z0-9._-]` 밖은 요청 없이 거부) | ai/http/gemini.rs · ai/http/gemini_tests.rs · ai/http/run.rs | google 가짜 서버 성공·오류 분류 | P8 | implementer |
 | P11 | OpenRouter 방언(chat completions, 이미지 → 텍스트 대체) | ai/http/openrouter.rs · ai/http/openrouter_tests.rs · ai/http/run.rs | openrouter 가짜 서버 성공·T12.14(텍스트 대체) | P8 | implementer |
 | P12 | 이미지 축소 순수 함수 | crates/render/Cargo.toml · crates/render/src/image_fit.rs · crates/render/src/lib.rs · crates/render/tests/image_fit.rs | 긴 변 2048·작으면 원본·픽셀 상한 거부·PNG/JPEG 왕복 | P1 | implementer |
 | P13 | 이미지 본문·연결별 한도 | ai/http/image.rs · ai/http/run.rs · ai/http/image_tests.rs | T12.14(지원 3사·ChatGPT 본문, 한도 초과 E_FILE_SIZE) | P9·P10·P12 | implementer |
