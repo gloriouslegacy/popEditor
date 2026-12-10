@@ -8,13 +8,20 @@ pub(super) const URL: &str = "https://api.openai.com/v1/responses";
 
 /// 프롬프트는 user 입력 항목 하나. system 역할·instructions·temperature 같은 칸은 넣지 않는다(ChatGPT 호출 제약, 명세 F12).
 /// `store: false` — 앱은 저장된 응답을 다시 쓰지 않으므로 회사 쪽에 남기지 않는다(명세 F12).
+/// 이미지 조각(`image::parts`)이 있으면 content 를 `input_text` → `input_image` 순서의 배열로 싣는다 [추정 — P30 실제 확인].
 // shortcut: 추론 강도·출력 토큰 상한은 요청 칸이 [실측]으로 확인되지 않아 보내지 않는다, P14 모델별 표에서 다시 본다.
-pub(super) fn body(model: &str, prompt: &str) -> Vec<u8> {
+pub(super) fn body(model: &str, prompt: &str, images: Vec<Value>) -> Vec<u8> {
+    let content = if images.is_empty() {
+        json!(prompt)
+    } else {
+        let text = json!({ "type": "input_text", "text": prompt });
+        Value::Array(std::iter::once(text).chain(images).collect())
+    };
     json!({
         "model": model,
         "stream": true,
         "store": false,
-        "input": [{ "role": "user", "content": prompt }],
+        "input": [{ "role": "user", "content": content }],
     })
     .to_string()
     .into_bytes()

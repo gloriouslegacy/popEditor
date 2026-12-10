@@ -161,7 +161,7 @@ fn generates_payload_from_stream_with_bearer_header_only() {
 /// 본문은 `store: false` 를 보내고 system 역할·instructions·금지 칸이 없다.
 #[test]
 fn body_sends_store_false_without_forbidden_fields() {
-    let v: Value = serde_json::from_slice(&body("m", PROMPT)).unwrap();
+    let v: Value = serde_json::from_slice(&body("m", PROMPT, Vec::new())).unwrap();
     assert_eq!(v["store"], false);
     assert_eq!(v["stream"], true);
     for field in ["instructions", "temperature", "top_p", "max_output_tokens"] {

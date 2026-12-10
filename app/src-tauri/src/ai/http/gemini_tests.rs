@@ -150,7 +150,7 @@ fn url_has_model_in_path_without_key_query_on_allowed_host() {
 /// 본문은 user 내용 하나, system·생성 설정 칸 없음.
 #[test]
 fn body_has_user_contents_only() {
-    let v: Value = serde_json::from_slice(&body(PROMPT)).unwrap();
+    let v: Value = serde_json::from_slice(&body(PROMPT, Vec::new())).unwrap();
     let want = json!({"contents": [{"role": "user", "parts": [{"text": PROMPT}]}]});
     assert_eq!(v, want);
 }

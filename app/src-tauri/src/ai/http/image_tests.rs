@@ -235,6 +235,56 @@ fn parts_have_dialect_shapes() {
     assert_eq!(got[0]["inline_data"]["mime_type"], "image/jpeg");
 }
 
+const PROMPT: &str = "포스터 시안";
+
+/// PNG 하나·JPEG 하나의 방언 조각(2개).
+fn two_parts(shape: Shape, name: &str) -> Vec<serde_json::Value> {
+    let dir = TempDir::new(name);
+    let (a, b) = (png(10, 10, 1), jpeg(8, 8));
+    let files = [dir.put("a.png", &a), dir.put("b.jpg", &b)];
+    let got = parts(shape, &files, PROMPT.len()).expect("parts");
+    assert_eq!(got.len(), 2);
+    got
+}
+
+fn user_content(body: &[u8], pointer: &str) -> serde_json::Value {
+    let v: serde_json::Value = serde_json::from_slice(body).expect("json body");
+    v.pointer(pointer).cloned().expect(pointer)
+}
+
+#[test]
+fn anthropic_body_puts_images_before_text() {
+    use super::super::anthropic::body;
+    let plain = user_content(&body("m", PROMPT, Vec::new()), "/messages");
+    assert_eq!(plain, json!([{ "role": "user", "content": PROMPT }]));
+    let imgs = two_parts(Shape::Anthropic, "body-anthropic");
+    let got = user_content(&body("m", PROMPT, imgs.clone()), "/messages/0/content");
+    let text = json!({ "type": "text", "text": PROMPT });
+    assert_eq!(got, json!([imgs[0], imgs[1], text]));
+}
+
+#[test]
+fn openai_body_puts_input_text_before_images() {
+    use super::super::openai::body;
+    let plain = user_content(&body("m", PROMPT, Vec::new()), "/input");
+    assert_eq!(plain, json!([{ "role": "user", "content": PROMPT }]));
+    let imgs = two_parts(Shape::OpenAi, "body-openai");
+    let got = user_content(&body("m", PROMPT, imgs.clone()), "/input/0/content");
+    let text = json!({ "type": "input_text", "text": PROMPT });
+    assert_eq!(got, json!([text, imgs[0], imgs[1]]));
+}
+
+#[test]
+fn gemini_body_puts_inline_data_before_text() {
+    use super::super::gemini::body;
+    let plain = user_content(&body(PROMPT, Vec::new()), "/contents");
+    let text = json!({ "text": PROMPT });
+    assert_eq!(plain, json!([{ "role": "user", "parts": [text] }]));
+    let imgs = two_parts(Shape::Gemini, "body-gemini");
+    let got = user_content(&body(PROMPT, imgs.clone()), "/contents/0/parts");
+    assert_eq!(got, json!([imgs[0], imgs[1], text]));
+}
+
 /// base64 가 10MB 를 조금 넘는(약 10.9MB) 2048×1000 RGBA PNG. 2048 이하라 원본 그대로 실린다.
 fn heavy(dir: &TempDir, name: &str) -> Attachment {
     dir.put(name, &png(2048, 1000, 4))

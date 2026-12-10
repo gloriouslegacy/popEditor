@@ -17,9 +17,12 @@ pub(super) fn url(model: &str) -> Option<String> {
 }
 
 /// 프롬프트는 user 내용 하나. system 칸은 쓰지 않는다.
+/// 이미지 조각(`image::parts`)은 같은 `parts` 에 글보다 앞에 싣는다 [추정 — P30 실제 확인].
 // shortcut: 추론 강도·출력 토큰 상한은 보내지 않는다, P14 모델별 표에서 다시 본다.
-pub(super) fn body(prompt: &str) -> Vec<u8> {
-    json!({ "contents": [{ "role": "user", "parts": [{ "text": prompt }] }] })
+pub(super) fn body(prompt: &str, images: Vec<Value>) -> Vec<u8> {
+    let mut parts = images;
+    parts.push(json!({ "text": prompt }));
+    json!({ "contents": [{ "role": "user", "parts": parts }] })
         .to_string()
         .into_bytes()
 }

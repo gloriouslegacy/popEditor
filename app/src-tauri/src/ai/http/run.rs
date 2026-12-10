@@ -79,20 +79,22 @@ pub(in crate::ai) fn run(
     let prompt = &input.stdin;
     match dialect {
         Dialect::Anthropic => {
-            let (headers, body) = (anthropic::headers(key), anthropic::body(model, prompt));
+            let body = anthropic::body(model, prompt, Vec::new());
+            let headers = anthropic::headers(key);
             let req = request(conn, input, route, anthropic::URL, &headers, &body);
             use anthropic::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::OpenAi => {
             // shortcut: ChatGPT 연결은 토큰 저장(P21) 전이라 방언 표에 없어 늘 키 모드, P21 에서 표에 넣을 때 모드를 넘긴다.
-            let (headers, body) = (openai::headers(key), openai::body(model, prompt));
+            let body = openai::body(model, prompt, Vec::new());
+            let headers = openai::headers(key);
             let req = request(conn, input, route, openai::URL, &headers, &body);
             use openai::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::Gemini => {
-            let (headers, body) = (gemini::headers(key), gemini::body(prompt));
+            let (headers, body) = (gemini::headers(key), gemini::body(prompt, Vec::new()));
             let Some(url) = gemini::url(model) else {
                 let why = format!("gemini model id rejected model={model:?}");
                 return Err((Cause::Cli(K::BadEnvelope), Some(why)));

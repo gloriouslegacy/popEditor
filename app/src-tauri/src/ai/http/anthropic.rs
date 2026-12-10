@@ -10,13 +10,21 @@ const VERSION: &str = "2023-06-01";
 const MAX_TOKENS: u32 = 32_000;
 
 /// 프롬프트는 user 메시지 하나. 구조화 출력 칸은 쓰지 않는다(프롬프트 문서에 스키마가 들어 있다).
+/// 이미지 조각(`image::parts`)이 있으면 content 를 블록 배열로 바꿔 이미지 → 글 순서로 싣는다(회사 문서 권장 순서).
 // shortcut: 추론 강도는 요청 칸이 확인되지 않아 보내지 않는다, 회사 문서로 칸을 확인하면 다시 본다.
-pub(super) fn body(model: &str, prompt: &str) -> Vec<u8> {
+pub(super) fn body(model: &str, prompt: &str, images: Vec<Value>) -> Vec<u8> {
+    let content = if images.is_empty() {
+        json!(prompt)
+    } else {
+        let mut blocks = images;
+        blocks.push(json!({ "type": "text", "text": prompt }));
+        Value::Array(blocks)
+    };
     json!({
         "model": model,
         "max_tokens": MAX_TOKENS,
         "stream": true,
-        "messages": [{ "role": "user", "content": prompt }],
+        "messages": [{ "role": "user", "content": content }],
     })
     .to_string()
     .into_bytes()
