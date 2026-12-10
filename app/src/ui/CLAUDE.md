@@ -6,7 +6,7 @@
 공개 진입점
 - `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕, 전역 `.vh` = 화면에선 감추고 읽기 프로그램엔 읽히는 클래스 — live 영역용, `display:none` 대신)
 - `nav.ts` — `ScreenId` · `ScreenProps {title, projectId?, navigate(to, projectId?)}`(shell 이 모든 화면에 넘기는 전환 계약, features 는 shell 대신 이것만 안다)
-- `Icon` — `<Icon name="home" />`. 메뉴 7개 이름은 `ScreenId` 와 같고 나머지는 menu·up·down·plus·close·warning·right. 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
+- `Icon` — `<Icon name="home" />`. 탭 줄 7개 이름은 `ScreenId` 와 같고 나머지는 up·down·plus·close·warning·right(13개). 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
 - `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회) · `formatError({code, params})` → `코드: 문구`
 - `format.ts` — `formatDateTime(rfc3339)` → `YYYY-MM-DD HH:MM`(앞 16자, 오프셋 무시·시간대 변환 없음)
 - `Modal` — `{title, onClose, children, testId}`. 열면 첫 input·button 으로 포커스(입력칸이면 select), Tab 가두기, Esc → onClose, 닫히면 연 요소로 포커스. 제목 id 는 useId. projects·editor(ReapplyDialog·EditConfirm·SaveTemplateDialog) 확인창이 씀(settings 모달은 자체 틀). 배경에 z-index 없음 — 캔버스 선택 테두리가 비치는 문제는 열린 항목
@@ -16,9 +16,10 @@
 규칙
 - 컴포넌트 스타일은 CSS Modules(`*.module.css`), 값은 tokens.css 변수. 입력칸 테두리 `--field`, 포커스 선 `--acc-text`, 대화상자 모서리 `--radius-lg`
 - 문구를 컴포넌트에 하드코딩하지 않는다(오류·안내는 카탈로그 키로)
+- 라이트 테마(단계 5.5 F3)는 tokens.css 에 값 한 벌 + `data-theme` 로 추가 예정(docs/design/connect.md V-10)
 
 의존
 - 허용: `react`, `../../shared/messages.ko.json`
 - 금지: `@tauri-apps/*`, `ipc`, `features`, `shell`, `domain`, `prototype/`
 
-테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·아이콘 14개·Modal(포커스·select·Tab·Esc·복귀)·format
+테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·아이콘 13개·Modal(포커스·select·Tab·Esc·복귀)·format
