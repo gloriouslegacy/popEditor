@@ -318,12 +318,11 @@ describe("SettingsDialog 조작", () => {
   });
 
   it("잠김 → 저장·삭제 막힘, 풀기 거절이면 그대로, 풀리면 정상(T2.8)", async () => {
-    const locked = patch("claude", { keyLocked: true, unusableReason: "keyLocked" });
+    const locked = patch("claude", { keyLocked: true });
     await open(locked);
     const claude = within(rowOf("Claude"));
     const expectLocked = () => {
       expect(claude.getByText("잠김")).toBeInTheDocument();
-      expect(claude.getByText("API 키 잠김")).toBeInTheDocument();
       expect(screen.queryByTestId("keyDel_claude")).not.toBeInTheDocument();
       expect(screen.queryByTestId("keyAdd_claude")).not.toBeInTheDocument();
       // 저장한 키가 없는 다른 행도 잠긴 동안 저장할 수 없다.

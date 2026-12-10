@@ -338,7 +338,7 @@
 | P3 | 연결 표·카탈로그 데이터 | ai/conn.rs · ai/catalog.json · ai/catalog.rs · ai/mod.rs · ai/model.rs | 8종 id·묶음·이름 키·이미지·키 target·허용 호스트 표 테스트, 카탈로그 문자 규칙·짧은 이름 테스트, 기존 T2.9 통과 | P1 | implementer |
 | P4 | 상태 9종·자동·재시도 대상(순수) | ai/overview.rs · ai/overview_tests.rs · ai/keys.rs | T12.1·T12.13(백엔드)·T12.21·T12.22·T12.16(판정) | P2·P3 | implementer |
 | P5 | settings v2 형식·이전 | settings/mod.rs · settings/store.rs · settings/migrate.rs · settings/general.rs · settings/store_tests.rs | T12.9·T12.23·T12.24(저장·기본값)·T12.25(파일 왕복), .bak, 모르는 값 WARN | P3 | implementer |
-| P6 | dto v2·순서·쓰지 않기·키 명령 값 변경·set_auth 삭제 | settings/dto.rs · settings/commands.rs · settings/conn_commands.rs · settings/conn_tests.rs · lib.rs | T12.25·T12.26(순서·쓰지 않기·키)·T2.3·T2.7·T2.8 유지 | P4·P5 | implementer |
+| P6 | dto v2·순서·쓰지 않기·키 명령 값 변경·set_auth 삭제 — **완료**(P6a 9a8d115, P6b 8e7f577·3c5f431·3b7cf02, 2026-12-10) | settings/dto.rs · settings/commands.rs · settings/conn_commands.rs · settings/conn_tests.rs · lib.rs | T12.25·T12.26(순서·쓰지 않기·키)·T2.3·T2.7·T2.8 유지 | P4·P5 | implementer |
 | P7 | HTTP 클라이언트 핵심 + 가짜 서버 + E_NETWORK·E_AI_BUSY 문구 | Cargo.toml · ai/http/mod.rs · ai/http/client.rs · ai/http/fake_server.rs · shared/messages.ko.json | T12.2·T12.3·T12.18(상태 코드 단위), 취소 1초, 연결 10초, 상한 | P1·P3 | implementer |
 | P8 | SSE + Anthropic 방언 + HTTP 실행 경로 + run 분기 | ai/http/sse.rs · ai/http/anthropic.rs · ai/http/run.rs · ai/run.rs · ai/http/anthropic_tests.rs | anthropic 연결 가짜 서버 생성 성공·T12.17·T12.19 | P7 | implementer |
 | P9 | OpenAI Responses 방언(키·ChatGPT 모드 플래그: system 금지·store false·금지 칸) | ai/http/openai.rs · ai/http/openai_tests.rs · ai/http/run.rs | openai 가짜 서버 성공·`response.completed` 없이 끝남 → E_BAD_RESPONSE·스트림 도중 한도 | P8 | implementer |
@@ -355,8 +355,8 @@
 | P20 | ChatGPT 등록·인가·교환·ID 토큰 검증 | ai/auth/chatgpt.rs · ai/auth/jwt.rs · ai/auth/chatgpt_tests.rs · Cargo.toml(base64·ring 여부 §7-4) | T12.5(state·nonce·서명·iss·aud·exp, 발급 id 반환, 거절) | P18 | implementer |
 | P21 | ChatGPT 토큰 저장·갱신 직렬화·회전·폐기 | ai/auth/tokens.rs · ai/auth/tokens_tests.rs · ai/http/openai.rs · ai/keys.rs | T12.5(회전·동시 갱신 1회)·T12.16(잠김)·401 → 갱신 1회 | P9·P20 | implementer |
 | P22 | ChatGPT 로그인 명령·client id/host id/첫 안내 저장 | settings/login_commands.rs · settings/login_tests.rs · settings/mod.rs · settings/conn_commands.rs | T12.5(명령 경계)·`settings_ack_notice`·T12.10(백엔드 1회 저장) | P19·P21 | implementer |
-| P23 | jobs 선택·재시도 대상 | jobs/select.rs · jobs/select_tests.rs(새) · jobs/lifecycle.rs | T12.1·T12.20(백엔드 판정)·T12.21·T5.7·T5.11·T6.4·T6.5 | P4·P6 | implementer |
-| P24 | jobs 요청·이벤트 정리(authOverride·retryKey 삭제, provider = 연결 id) | jobs/commands.rs · jobs/commands_edit.rs · jobs/events.rs · jobs/commands_tests.rs · jobs/commands_edit_tests.rs | T6.1(11종)·T7.9·기존 jobs 테스트 통과 | P23·P8 | implementer |
+| P23 | ~~jobs 선택·재시도 대상~~ → **P6b 에 흡수, 완료**(2026-12-10, 커밋 8e7f577·docs/nav-drafts/s55-p6b-split.md). P8 에서 할 것: jobs/select.rs `runs` 제한·`L_AI_STATUS_NOT_SUPPORTED_YET` 삭제, 키 없음·잠김 직접 선택 단언 다시 넣기 | jobs/select.rs · jobs/select_tests.rs | T12.1·T12.21·T5.7·T5.11·T6.4·T6.5 | P4·P6 | — |
+| P24 | jobs 요청·이벤트 정리 — authOverride·retryKey 삭제·provider = 연결 id 는 **P6b 에서 완료**. 남은 것: T6.1 11종 중 E_NETWORK·E_AI_BUSY, T7.9 | jobs/commands.rs · jobs/commands_edit.rs · jobs/events.rs · jobs/commands_tests.rs · jobs/commands_edit_tests.rs | T6.1(11종)·T7.9 | P8 | implementer |
 | P25 | 일반 항목 명령·창 테마(boot) | settings/general_commands.rs · settings/general_tests.rs · lib.rs · settings/dto.rs | T12.24(백엔드)·창 생성 때 테마 적용 | P5 | implementer |
 | F1(P26a) | ipc v2 | ipc/settings.ts · ipc/jobs.ts · ipc/ipc.test.ts · ipc/ipc.jobs.test.ts | 새 명령 래퍼·Channel·타입 테스트 | P6·P17·P22·P24·P25 | implementer |
 | F2(P26b) | 상단 탭 줄 | shell/TopNav.tsx · shell/TopNav.module.css · shell/TopNav.test.tsx · shell/AppFrame.tsx · shell/AppFrame.test.tsx (+삭제 Sidebar 3개) | T1.9(새)·T1.10 유지 | — (병렬 가능) | implementer |

@@ -358,7 +358,7 @@ fn inputs_are_checked_at_command_boundary() {
     let long = "k".repeat(MAX_KEY_BYTES + 1);
     let err = save_key(&f.ctx(), "anthropic", &long).expect_err("too long");
     assert_eq!(err, format_error("apiKey", KEY_EXAMPLE));
-    let unknown = format_error("id", "claude");
+    let unknown = format_error("id", "anthropic");
     for id in ["gemini", "claude", "codex", "agy"] {
         let err = save_key(&f.ctx(), id, "k-1234").expect_err("not a key connection");
         assert_eq!(err, unknown, "{id}");

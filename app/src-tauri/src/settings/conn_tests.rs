@@ -1,6 +1,6 @@
 // settings 연결 명령 테스트(commands_tests.rs 의 하위 모듈 — Fixture·FakeKeys·FakeStatus 를 같이 쓴다).
 // T12.25 우선순위·쓰지 않음·연결별 모델 저장 뒤 get 반영 / T12.26 저장 경계 E_FORMAT / 상태 9종·배지 DTO.
-use super::super::conn_commands::set_enabled;
+use super::super::conn_commands::{board_dto, set_enabled, Shown};
 use super::super::dto::{self, ConnRowDto};
 use super::super::model_commands::set_model;
 use super::*;
@@ -177,7 +177,7 @@ fn key_commands_take_key_connection_ids() {
     let ov = delete_key(&f.ctx(), "google").expect("deleted");
     let r = conn(&ov, "google");
     assert_eq!((r.key_last4.as_deref(), r.direct), (None, false));
-    let unknown = format_error("id", "claude");
+    let unknown = format_error("id", "anthropic");
     for id in ["chatgpt", "openrouter", "x"] {
         let err = save_key(&f.ctx(), id, "sk-conn-0000").expect_err("no key");
         assert_eq!(err, unknown, "{id}");
@@ -261,6 +261,23 @@ fn nine_state_strings() {
     ];
     for (s, state, lamp) in want {
         assert_eq!((dto::state_str(s), dto::lamp_str(s.lamp())), (state, lamp));
+    }
+}
+
+/// T12.16: 키 연결의 보드 판정 — 키 Missing·Locked 면 사용 불가, Readable 이면 사용 가능.
+#[test]
+fn t12_16_key_connection_usable_only_when_readable() {
+    use crate::ai::keys::KeyState::*;
+    let prefs = SettingsStore::load(&Fixture::new("conn-keystate").dir).get();
+    for (state, usable, locked) in [
+        (Missing, false, false),
+        (Locked, false, true),
+        (Readable, true, false),
+    ] {
+        let shown = Shown::from([("anthropic", (state, None))]);
+        let b = board_dto(&prefs, None, &shown);
+        let r = (b.conns.iter()).find(|r| r.id == "anthropic").unwrap();
+        assert_eq!((r.direct, r.key_locked), (usable, locked), "{state:?}");
     }
 }
 

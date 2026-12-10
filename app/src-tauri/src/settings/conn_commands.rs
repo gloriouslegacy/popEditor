@@ -62,7 +62,7 @@ pub(super) fn check_key_id(id: &str) -> Result<(), AppError> {
     if CONNS.iter().any(|c| c.id == id && c.group == Group::Key) {
         return Ok(());
     }
-    Err(format_error("id", "claude"))
+    Err(format_error("id", "anthropic"))
 }
 
 /// 연결 id → 키 상태·끝 4자리. 키링 항목을 가진 연결 5개만, 화면 값 한 번에 한 번씩 읽는다.

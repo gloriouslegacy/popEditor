@@ -285,6 +285,21 @@ fn file_has_no_auth_or_key_fields() {
     assert!(!text.contains("last4"), "{text}");
 }
 
+/// 옛 v2 파일의 ai.auth 는 무시한다: 오류·손상 없이 나머지 칸은 그대로, 다음 저장 파일에 auth 가 없다.
+#[test]
+fn old_v2_auth_field_is_ignored_and_dropped_on_save() {
+    let tmp = TempDir::new("v2-auth");
+    let raw = r#"{"formatVersion":2,"ai":{"disabled":["agy"],"auth":{"claude":"apiKey"}}}"#;
+    fs::write(tmp.0.join(FILE), raw).unwrap();
+    let store = SettingsStore::load(&tmp.0);
+    assert_eq!(masked(store.get()), prefs(&SUBS, &["agy"]));
+    assert!(!tmp.0.join(CORRUPT_FILE).exists());
+    store.set_order(ids(&["codex"])).expect("saved");
+    let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
+    assert!(!text.contains("auth"), "{text}");
+    assert!(text.contains(r#""disabled":["agy"]"#), "{text}");
+}
+
 fn choice(model: Option<&'static str>, effort: Option<Effort>) -> ModelChoice {
     ModelChoice { model, effort }
 }

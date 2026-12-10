@@ -1,30 +1,30 @@
 # app/src-tauri/src/jobs — AI 작업 조율 (F5·F6·F7)
 역할: 시안 생성·대화 수정 흐름(제공자 결정·템플릿 배정·프롬프트·실행·정규화·재요청·진행 이벤트·취소)이 바뀔 때 수정된다
-설계: docs/nav-drafts/s4-structure.md §1-1·§3~§5 · docs/nav-drafts/s5-structure.md · docs/design/baseline.md D3·D6-1 · docs/design/ai-cli.md · docs/design/design-format.md F5·F7 · 명세 F5·F6·F7 · 점검 docs/nav-drafts/s5-review.md
+설계: docs/nav-drafts/s4-structure.md §1-1·§3~§5 · docs/nav-drafts/s5-structure.md · docs/nav-drafts/s55-p6b-split.md(auth 제거) · docs/design/baseline.md D3·D6-1 · docs/design/ai-cli.md · docs/design/design-format.md F5·F7 · 명세 F5·F6·F7·F12 · 점검 docs/nav-drafts/s5-review.md
 
 공개 진입점(`mod.rs` 의 pub(crate)만): 명령 `jobs_generate(request, onEvent)`·`jobs_edit(request, onEvent)`(작업 ID 16hex, Channel 이벤트)·`jobs_cancel` · `JobStore`(boot manage, 동시 1개, 2번째는 E_TOO_MANY)
 
 의존
 - 들어오는 것: boot(명령·상태 등록)
-- 나가는 것: ai(실행·분류·usable·model, 테스트는 `ai::fake_cli`)·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
+- 나가는 것: ai(`board`·실행·분류·`conn::short_name`·model, 테스트는 `ai::fake_cli`)·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
 - 금지: projects·fonts 참조, settings 쓰기, `#[cfg]`(OS 분기는 platform), 프롬프트·키를 argv 에 두기
 
 | 파일 | 역할 |
 |---|---|
-| select.rs · pick.rs | 제공자 결정 `resolve`(E_NO_PROVIDER·E_PROVIDER_UNUSABLE)·재시도 대상 / 자동 템플릿 배정(방향·사진 자리·이웃 다름·시드 인자) |
+| select.rs · select_tests.rs · pick.rs | 제공자 결정 `Providers{board}`·`resolve(id)`(auto = board.auto, 구독 direct·키 Readable, 거부는 E_NO_PROVIDER·E_PROVIDER_UNUSABLE{상태 글자})·`retry_other`(D3). P8 전까지 실행 대상은 CLI 연결만(`runs`, HTTP 직접 선택은 '아직 지원하지 않음') / 자동 템플릿 배정 |
 | prompt.rs · edit_prompt.rs (+ *_tests.rs) | 생성 / 수정 stdin 문서, 256KiB 상한(→ E_RANGE). 믿을 수 없는 글은 한 줄 JSON 안에만, 경로·키·자산 키 없음. 수정은 시안 요소·선택 요소·이미지 설명(aiNote)만 |
-| generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사 → 선택 → 모델·강도 → 배정 → 프롬프트 → `Run` → from_ai → apply_brand → conform → validate_design → M/N |
+| generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사(CONNS) → 선택 → 모델·강도 → 배정 → 프롬프트 → `Run` → from_ai → apply_brand → conform → validate_design → M/N |
 | edit.rs · edit_tests.rs | 수정: 프롬프트 → attempts → parse_ops → apply_ops → validate_design → summarize_diff → `edited{provider, design, changes, skipped}`. 결과 요소 0 이면 거부 |
 | attempts.rs | 생성·수정 공용 재요청 루프(형식 오류·BadEnvelope 만 1회, `flow_attempts("edit ", …)`) |
-| commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(auto 불가) → authOverride → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take` |
-| lifecycle.rs · lifecycle_tests.rs | 작업 수명 공용: `Slot`·`providers`·`spawn_job`·`finish`, 마지막 이벤트 전에 자리 비움, 패닉 → E_IPC `failed` |
-| mod.rs · events.rs | `JobStore`·`Cause` / JobEvent started → retrying → done·edited / failed(코드·params·retryOther·retryKey) / cancelled |
+| commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id, auto 불가) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take` |
+| lifecycle.rs · lifecycle_tests.rs | 작업 수명 공용: `Slot`·`providers`(작업마다 `ai::board` 한 번, 키링 항목 5개 상태)·`spawn_job`·`finish`, 마지막 이벤트 전에 자리 비움, 패닉 → E_IPC `failed` |
+| mod.rs · events.rs | `JobStore`·`Cause` / JobEvent started → retrying → done·edited / failed(코드·params·retryOther = 연결 id|null) / cancelled |
 | real_cli_bench.rs · real_cli_edit_bench.rs | `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
 
 규칙
-- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs(500줄)에 더하지 않는다
+- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs(500줄 가까움)에 더하지 않는다. 선택 판정 테스트는 select_tests.rs
 - 요청 `choice?: {provider, model|null, effort|null}` — 이번 요청만, 설정 저장 안 함. 수정은 provider 가 요청과 다르면 E_FORMAT. 사용자 문자열은 카탈로그와 비교만
-- 180초는 시도마다. 판정 순서: E_KEY_READ → 취소 → 시간 초과 → 미설치 → 정상 → 한도 → 인증(E_KEY·E_LOGIN) → E_CLI → 형식 오류. 자동 전환 없음
-- `authOverride:"apiKey"` 는 제공자 id 지정 요청에만. 로그: 작업 스레드 `[j=]`, 종단 `jobs: provider= attempt= class= ms=`, 응답 원문은 DEBUG 앞 2KiB 만
+- 180초는 시도마다. 판정 순서: 취소 → 시간 초과 → 미설치 → 정상 → 한도 → 인증(E_LOGIN) → E_CLI → 형식 오류. 자동 전환 없음
+- 로그: 작업 스레드 `[j=]`, 종단 `jobs: provider= attempt= class= ms=`, 응답 원문은 DEBUG 앞 2KiB 만
 
-테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.8(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`
+테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.8·T12.1(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`

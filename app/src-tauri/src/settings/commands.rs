@@ -30,10 +30,10 @@ struct Ctx<'a> {
 type Overview = Result<AiOverview, AppError>;
 
 /// 키를 바꾸는 명령(save_key·delete_key)의 검사~저장을 한 구간으로 직렬화한다.
-static KEY_AUTH: Mutex<()> = Mutex::new(());
+static KEY_WRITE: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
-    KEY_AUTH.lock().unwrap_or_else(PoisonError::into_inner)
+    KEY_WRITE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// 설정 창 열기. 첫 확인이 진행 중이면 끝날 때까지 기다린다.
@@ -175,7 +175,7 @@ fn reject_locked(c: &Ctx) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 키를 바꾸지 않아 `KEY_AUTH` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
+/// 키를 바꾸지 않아 `KEY_WRITE` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
 fn unlock_keys(c: &Ctx) -> Overview {
     c.keys.unlock()?;
     current(c)

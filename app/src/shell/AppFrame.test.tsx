@@ -271,8 +271,6 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
   it.each([
     ["loggedOut", "로그인 안 됨"],
     ["checkFailed", "확인 실패"],
-    ["keyMissing", "API 키 없음"],
-    ["keyLocked", "API 키 잠김"],
     ["freePlan", "무료 계정 사용 불가"],
   ] as const)("사용 불가 이유 %s → %s", async (unusableReason, text) => {
     m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, rows: [row("claude", "Claude", { unusableReason, dot: "red" }), ...EXAMPLE.rows.slice(1)] });

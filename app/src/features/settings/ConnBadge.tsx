@@ -6,8 +6,6 @@ import badgeStyles from "./ConnBadge.module.css";
 
 const UNUSABLE: Record<NonNullable<ProviderRowDto["unusableReason"]>, string> = {
   notInstalled: "L_AI_STATUS_NOT_INSTALLED",
-  keyMissing: "L_AI_STATUS_KEY_MISSING",
-  keyLocked: "L_AI_STATUS_KEY_LOCKED",
   checkFailed: "L_AI_STATUS_CHECK_FAILED",
   expired: "L_AI_STATUS_EXPIRED",
   loggedOut: "L_AI_STATUS_LOGGED_OUT",

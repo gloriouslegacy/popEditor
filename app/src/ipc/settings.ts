@@ -20,7 +20,7 @@ export type ProviderRowDto = {
   keySupported: boolean;
   keyLast4: string | null;
   keyLocked: boolean;
-  unusableReason: "notInstalled" | "keyMissing" | "keyLocked" | "checkFailed" | "expired" | "loggedOut" | "freePlan" | null;
+  unusableReason: "notInstalled" | "checkFailed" | "expired" | "loggedOut" | "freePlan" | null;
   dot: "green" | "red" | "gray";
   choice: ModelChoice;
 };
