@@ -1,21 +1,21 @@
 .frame {
   display: grid;
   grid-template:
-    "notice notice" auto
-    "side main" 1fr
-    "status status" var(--statusbar-height)
-    / auto 1fr;
+    "nav" auto
+    "notice" auto
+    "main" minmax(0, 1fr)
+    "status" var(--statusbar-height)
+    / minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
 }
 
-.notice {
-  grid-area: notice;
+.nav {
+  grid-area: nav;
 }
 
-.side {
-  grid-area: side;
-  min-height: 0;
+.notice {
+  grid-area: notice;
 }
 
 .main {

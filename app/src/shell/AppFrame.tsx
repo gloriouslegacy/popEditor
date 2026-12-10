@@ -5,8 +5,8 @@ import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
 import { SCREENS, type ScreenId } from "./screens";
-import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
+import { TopNav } from "./TopNav";
 import { UpdateBar } from "./UpdateBar";
 import styles from "./AppFrame.module.css";
 
@@ -36,7 +36,7 @@ function useCancelWindowDrop() {
   }, []);
 }
 
-/** 앱 창 껍데기(명세 공통 "앱 창"): 알림줄·사이드바·현재 화면·상태줄. */
+/** 앱 창 껍데기(명세 공통 "앱 창"): 탭 줄·알림줄·현재 화면·상태줄. */
 export function AppFrame() {
   useCancelWindowDrop();
   const [screen, setScreen] = useState<ScreenId>("home");
@@ -72,7 +72,7 @@ export function AppFrame() {
   }, []);
 
   const navigate = (to: ScreenId, openId?: string) => {
-    // 설정은 화면 전환이 아니라 모달(명세 F2·목업 #navSettings). 등록표 항목은 사이드바 버튼 자리로만 쓴다.
+    // 설정은 화면 전환이 아니라 모달(명세 F2·목업 #navSettings). 등록표 항목은 탭 줄 버튼 자리로만 쓴다.
     if (to === "settings") {
       setSettingsOpen(true);
       return;
@@ -86,11 +86,11 @@ export function AppFrame() {
 
   return (
     <div className={styles.frame}>
+      <div className={styles.nav}>
+        <TopNav current={screen} onSelect={navigate} />
+      </div>
       <div className={styles.notice}>
         {updateCheck?.status === "available" && <UpdateBar version={updateCheck.version} />}
-      </div>
-      <div className={styles.side}>
-        <Sidebar current={screen} onSelect={navigate} />
       </div>
       <main className={styles.main}>
         <Screen title={current.label} projectId={projectId} navigate={navigate} />

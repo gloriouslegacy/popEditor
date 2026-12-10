@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
 import { AppFrame } from "./AppFrame";
@@ -115,12 +115,15 @@ describe("AppFrame 화면·상태줄", () => {
     checkMock.mockResolvedValue({ status: "none" });
   });
 
-  it("사이드바 클릭 → 화면 제목이 바뀐다", async () => {
+  it("탭 클릭 → 화면 제목이 바뀌고 그 탭만 aria-current (T1.9)", async () => {
     render(<AppFrame />);
+    const nav = within(screen.getByRole("navigation", { name: "화면 이동" }));
     expect(screen.getByRole("heading", { name: "홈" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    expect(nav.getByRole("button", { current: "page" })).toHaveTextContent("홈");
+    await userEvent.click(nav.getByRole("button", { name: "편집" }));
     expect(screen.getByRole("heading", { name: "편집" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "홈" })).not.toBeInTheDocument();
+    expect(nav.getByRole("button", { current: "page" })).toHaveTextContent("편집");
   });
 
   it("상태줄에 v 접두 버전과 connBadge", async () => {
@@ -139,7 +142,7 @@ describe("AppFrame 화면·상태줄", () => {
     expect(screen.queryByText("프로젝트를 먼저 여세요.")).not.toBeInTheDocument();
   });
 
-  it("navigate(editor, id) → 편집 화면에 projectId 전달, 사이드바로 옮겨도 유지", async () => {
+  it("navigate(editor, id) → 편집 화면에 projectId 전달, 탭으로 옮겨도 유지", async () => {
     swapScreen("home", ({ navigate }) => <button onClick={() => navigate("editor", "p1")}>열기</button>);
     swapScreen("editor", ({ projectId }) => <p>편집 중 {projectId}</p>);
     swapScreen("export", ({ projectId }) => <p>출력할 것 {projectId}</p>);
@@ -290,12 +293,13 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
   });
 
-  it("사이드바 설정 → 화면 전환 없이 설정 모달", async () => {
+  it("탭 줄 설정 → 화면 전환 없이 설정 모달, 강조는 그대로 (T1.9)", async () => {
     const Frame = await freshFrame();
     render(<Frame />);
     await userEvent.click(screen.getByRole("button", { name: "설정" }));
     expect(screen.getByTestId("settings")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "홈" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "홈", current: "page" })).toBeInTheDocument();
   });
 
   it("StrictMode 에서도 settings_get 은 1회", async () => {
