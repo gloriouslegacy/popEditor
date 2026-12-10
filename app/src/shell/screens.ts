@@ -16,7 +16,7 @@ export interface Screen {
   labelKey: string;
   /** labelKey 를 format 으로 읽은 표시 문구(읽을 때마다 카탈로그 조회). */
   readonly label: string;
-  /** 사이드바 위 그룹(main) 또는 아래 그룹(bottom, 등록표 끝에 둔다). */
+  /** 탭 줄 왼쪽(main) 또는 오른쪽 끝(bottom, 등록표 끝에 둔다). */
   group: "main" | "bottom";
   /** true 면 열린 프로젝트가 있어야 component 를 보인다(없으면 NoProject 안내). */
   needsProject?: boolean;
