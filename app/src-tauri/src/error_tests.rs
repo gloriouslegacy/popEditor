@@ -68,6 +68,25 @@ fn data_dir_message_and_wire_shape() {
 }
 
 #[test]
+fn network_and_ai_busy_wire_shape() {
+    let network = serde_json::to_value(AppError::new(ErrorCode::Network, &[])).expect("serializes");
+    let expected = serde_json::json!({
+        "code": "E_NETWORK",
+        "message": "AI 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요",
+        "params": {},
+    });
+    assert_eq!(network, expected);
+    let busy = AppError::new(ErrorCode::AiBusy, &[("provider", "OpenRouter")]);
+    let expected = serde_json::json!({
+        "code": "E_AI_BUSY",
+        "message": "OpenRouter AI 서버가 바쁩니다. 잠시 뒤 다시 시도하세요",
+        "params": { "provider": "OpenRouter" },
+    });
+    assert_eq!(serde_json::to_value(&busy).expect("serializes"), expected);
+    assert_eq!(busy.level(), log::Level::Error);
+}
+
+#[test]
 fn render_is_single_pass_and_keeps_unknown_names() {
     let params = BTreeMap::from([
         ("a".to_owned(), "{b}".to_owned()),

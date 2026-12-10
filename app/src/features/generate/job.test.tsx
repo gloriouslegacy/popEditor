@@ -74,7 +74,7 @@ describe("T6.1(화면) 원인별 코드·메시지", () => {
   const RETRY_SETTINGS = ["다시 시도", "설정 열기"];
   it.each([
     ["E_CLI_MISSING", {}, "Claude CLI 가 설치돼 있지 않습니다. 설정에서 설치 안내를 확인하세요", RETRY_SETTINGS],
-    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 터미널에서 로그인한 뒤 다시 시도하세요", RETRY],
+    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 설정에서 로그인한 뒤 다시 시도하세요", RETRY],
     ["E_LIMIT", {}, "Claude 사용 한도에 도달했습니다(무료 계정 한도 포함)", RETRY],
     ["E_BAD_RESPONSE", {}, "Claude 응답을 시안으로 바꾸지 못했습니다", RETRY],
     ["E_TIMEOUT", {}, "Claude 응답이 180초 안에 오지 않았습니다", RETRY],
