@@ -24,16 +24,6 @@ use crate::error::{AppError, ErrorCode};
 /// 외부 입력 사전 검사 상한: 우선순위 길이.
 const MAX_ORDER_LEN: usize = 16;
 
-/// 제공자별 인증 방식(화면 값 `"account"` | `"apiKey"`), 기본 계정 로그인.
-/// shortcut: v2 파일에 칸이 없어 메모리에만 있고 재시작하면 계정 로그인, P6 에서 set_auth 와 함께 지움.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum AuthMode {
-    #[default]
-    Account,
-    ApiKey,
-}
-
 /// 정규화한 설정. order 는 구독 4개 전부(빠지면 기본 순서로 채움), disabled 는 구독 id, models 는 연결마다 한 값.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Prefs {
@@ -43,7 +33,6 @@ pub(crate) struct Prefs {
     pub(crate) models: BTreeMap<String, ModelPref>,
     pub(crate) chatgpt: Chatgpt,
     pub(crate) general: General,
-    pub(crate) auth: BTreeMap<String, AuthMode>,
 }
 
 /// 파일의 `ai.chatgpt`. host_id 는 처음 만들 때 한 번 정하고 바꾸지 않는다(로그인 등록에 씀).
@@ -114,14 +103,6 @@ impl SettingsStore {
         self.update(|p| p.order = order)
     }
 
-    /// 모르는 id = E_FORMAT(쓰지 않음).
-    pub(crate) fn set_auth(&self, id: &str, mode: AuthMode) -> Result<(), AppError> {
-        check_id(id)?;
-        self.update(|p| {
-            p.auth.insert(id.to_owned(), mode);
-        })
-    }
-
     /// 목록 밖 모델·그 연결이 지원하지 않는 강도·연결 8종 밖 id = E_FORMAT(쓰지 않음).
     pub(crate) fn set_model(
         &self,
@@ -166,13 +147,6 @@ impl SettingsStore {
         *prefs = next;
         Ok(())
     }
-}
-
-fn check_id(id: &str) -> Result<(), AppError> {
-    if !store::is_known(id) {
-        return Err(format_error("id", "claude"));
-    }
-    Ok(())
 }
 
 fn format_error(field: &str, example: &str) -> AppError {

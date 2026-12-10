@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::super::general::{ChatFont, Theme};
-use super::super::{AuthMode, SettingsStore};
+use super::super::SettingsStore;
 use super::*;
 use crate::ai::model::Effort;
 
@@ -123,10 +123,7 @@ fn host_id_random_failure_is_none_and_null_is_remade() {
 #[test]
 fn normalizes_unknown_duplicate_and_missing_ids() {
     let order = ["x", "codex", "codex", "anthropic", "claude"];
-    let input = Prefs {
-        auth: [("x".to_owned(), AuthMode::ApiKey)].into(),
-        ..prefs(&order, &["agy", "agy", "zz"])
-    };
+    let input = prefs(&order, &["agy", "agy", "zz"]);
     let expected = prefs(&["codex", "claude", "chatgpt", "agy"], &["agy"]);
     assert_eq!(normalize(input), expected);
 
@@ -266,12 +263,10 @@ fn invalid_input_is_e_format_and_not_saved() {
     );
     let id_err = AppError::new(ErrorCode::Format, &[("field", "id"), ("example", "claude")]);
     assert_eq!(store.set_order(vec!["claude".into(); 17]), Err(order_err));
-    assert_eq!(store.set_order(vec![long.clone()]), Err(id_err.clone()));
-    assert_eq!(store.set_auth(&long, AuthMode::ApiKey), Err(id_err.clone()));
+    assert_eq!(store.set_order(vec![long]), Err(id_err.clone()));
     // 모르는 id·구독이 아닌 연결은 정규화로 버리지 않고 거부한다(파일을 쓰지 않음).
     assert_eq!(store.set_order(ids(&["agy", "x"])), Err(id_err.clone()));
-    assert_eq!(store.set_order(ids(&["anthropic"])), Err(id_err.clone()));
-    assert_eq!(store.set_auth("x", AuthMode::ApiKey), Err(id_err));
+    assert_eq!(store.set_order(ids(&["anthropic"])), Err(id_err));
     assert!(!tmp.0.join(FILE).exists());
     assert_eq!(masked(store.get()), masked(defaults()));
     store
@@ -279,18 +274,15 @@ fn invalid_input_is_e_format_and_not_saved() {
         .expect("16 is allowed");
 }
 
-/// v2 파일에는 인증 방식 칸도 키 관련 칸·값도 없다(인증 방식은 메모리에만, P6 에서 삭제).
+/// v2 파일에는 인증 방식 칸도 키 관련 칸·값도 없다.
 #[test]
 fn file_has_no_auth_or_key_fields() {
     let tmp = TempDir::new("no-key");
     let store = SettingsStore::load(&tmp.0);
-    store.set_auth("claude", AuthMode::ApiKey).unwrap();
-    store.set_auth("codex", AuthMode::ApiKey).unwrap();
-    assert_eq!(store.get().auth["claude"], AuthMode::ApiKey);
+    store.set_order(ids(&["codex"])).unwrap();
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap().to_lowercase();
     assert!(!text.contains("key") && !text.contains("auth"), "{text}");
     assert!(!text.contains("last4"), "{text}");
-    assert_eq!(load(&tmp.0).auth["claude"], AuthMode::Account);
 }
 
 fn choice(model: Option<&'static str>, effort: Option<Effort>) -> ModelChoice {
@@ -400,8 +392,6 @@ fn v1_file_migrates_and_first_save_keeps_bak() {
     let store = SettingsStore::load(&tmp.0);
     let got = store.get();
     assert_eq!(got.order, ["codex", "claude", "chatgpt", "agy"]);
-    let account = got.auth.values().all(|m| *m == AuthMode::Account);
-    assert!(account, "{got:?}");
     let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
     assert_eq!(got.choice("claude"), sonnet);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);

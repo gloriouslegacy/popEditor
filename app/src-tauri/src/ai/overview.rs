@@ -1,16 +1,10 @@
-// ai overview: 연결 8종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 3제공자 판정(spec F2,
-// settings·jobs 가 P6·P23 까지 씀). 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
+// ai overview: 연결 8종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 CLI 3행 판정(spec F2,
+// settings 화면의 옛 행이 씀). 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
 use super::conn::{Conn, Group, Transport, CONNS};
 use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
 use std::collections::BTreeMap;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AuthKind {
-    Account,
-    ApiKey,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Dot {
@@ -38,8 +32,6 @@ pub(crate) struct Overview {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unusable {
     NotInstalled,
-    KeyMissing,
-    KeyLocked,
     CheckFailed,
     Expired,
     LoggedOut,
@@ -51,8 +43,6 @@ impl Unusable {
     pub(crate) fn code(self) -> &'static str {
         match self {
             Self::NotInstalled => "notInstalled",
-            Self::KeyMissing => "keyMissing",
-            Self::KeyLocked => "keyLocked",
             Self::CheckFailed => "checkFailed",
             Self::Expired => "expired",
             Self::LoggedOut => "loggedOut",
@@ -61,50 +51,25 @@ impl Unusable {
     }
 }
 
-/// `rows` 가 None 이면 첫 확인 전(`Badge::Checking`). `auth`·`keys` 에 없는 id 는 계정 로그인·키 없음.
-pub(crate) fn compute(
-    rows: Option<&[StatusRow]>,
-    order: &[String],
-    auth: &BTreeMap<String, AuthKind>,
-    keys: &BTreeMap<String, KeyState>,
-) -> Overview {
+/// `rows` 가 None 이면 첫 확인 전(`Badge::Checking`).
+pub(crate) fn compute(rows: Option<&[StatusRow]>, order: &[String]) -> Overview {
     let Some(rows) = rows else {
         return Overview {
             dots: Vec::new(),
             badge: Badge::Checking,
         };
     };
-    let check = |r: &StatusRow| usable(r, auth.get(r.id).copied(), keys.get(r.id).copied());
     let default = order
         .iter()
-        .find_map(|id| rows.iter().find(|r| r.id == id && check(r).is_ok()));
+        .find_map(|id| rows.iter().find(|r| r.id == id && usable(r).is_ok()));
     Overview {
-        dots: rows.iter().map(|r| (r.id, dot(check(r)))).collect(),
+        dots: rows.iter().map(|r| (r.id, dot(usable(r)))).collect(),
         badge: default.map_or(Badge::None, |r| Badge::Provider(r.id)),
     }
 }
 
-/// 사용 가능 판정(spec F2 출력 칸, 이유는 점 색 순서대로 첫 번째). `auth`·`key` 가 None 이면 계정 로그인·키 없음.
-/// API 키 방식은 키를 읽을 수 있어야 하고(계정 로그인으로 바꿔 보지 않음), 확인 실패면 키가 있어도 사용 불가.
-pub(crate) fn usable(
-    row: &StatusRow,
-    auth: Option<AuthKind>,
-    key: Option<KeyState>,
-) -> Result<(), Unusable> {
-    if auth != Some(AuthKind::ApiKey) {
-        return account(row);
-    }
-    match key.unwrap_or(KeyState::Missing) {
-        _ if !row.installed => Err(Unusable::NotInstalled),
-        KeyState::Missing => Err(Unusable::KeyMissing),
-        KeyState::Locked => Err(Unusable::KeyLocked),
-        _ if row.login == Login::CheckFailed => Err(Unusable::CheckFailed),
-        KeyState::Readable => Ok(()),
-    }
-}
-
-/// CLI 계정 로그인 판정(F2·F12 공통).
-fn account(row: &StatusRow) -> Result<(), Unusable> {
+/// CLI 계정 로그인 판정(spec F2 출력 칸·F12 공통, 이유는 점 색 순서대로 첫 번째). CLI 는 구독 방식이라 키를 보지 않는다.
+pub(crate) fn usable(row: &StatusRow) -> Result<(), Unusable> {
     match row.login {
         _ if !row.installed => Err(Unusable::NotInstalled),
         Login::CheckFailed => Err(Unusable::CheckFailed),
@@ -125,7 +90,7 @@ fn dot(usable: Result<(), Unusable>) -> Dot {
     match usable {
         Ok(()) => Dot::Green,
         Err(NotInstalled | LoggedOut) => Dot::Gray,
-        Err(KeyMissing | KeyLocked | CheckFailed | Expired | FreePlan) => Dot::Red,
+        Err(CheckFailed | Expired | FreePlan) => Dot::Red,
     }
 }
 
@@ -273,7 +238,7 @@ fn sub_state(c: &Conn, inp: &Inputs) -> SubState {
     let Some(row) = inp.rows.and_then(|rows| rows.iter().find(|r| r.id == c.id)) else {
         return SubState::Checking;
     };
-    match account(row) {
+    match usable(row) {
         Ok(()) if inp.non_sub.contains(&c.id) => SubState::NotSubscription,
         Ok(()) => SubState::Connected,
         Err(Unusable::NotInstalled) => SubState::NotInstalled,

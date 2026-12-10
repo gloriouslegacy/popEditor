@@ -4,8 +4,8 @@ use serde::Serialize;
 
 use crate::ai::conn::{Group, Transport};
 use crate::ai::model::{self, Effort};
-use crate::ai::{AuthKind, Badge, Dot, Lamp, Login, Plan, SubState};
-use crate::settings::{AuthMode, Prefs};
+use crate::ai::{Badge, Dot, Lamp, Login, Plan, SubState};
+use crate::settings::Prefs;
 
 /// 설정 창 전체. 첫 확인 전이면 rows 의 login `checking`·dot `gray`, badge `checking`.
 /// rows·badge·defaultProvider 는 단계 5 화면(CLI 3행)용, 화면 발주가 conns·connBadge 로 옮기면 지운다.
@@ -72,7 +72,7 @@ pub(crate) struct SubDotDto {
 }
 
 /// 제공자 한 행(기능 표 순서). login `loggedIn`|`expired`|`loggedOut`|`checkFailed`|`checking`,
-/// plan `free`|`paid`|`unknown`, auth `account`|`apiKey`, dot `green`|`red`|`gray`.
+/// plan `free`|`paid`|`unknown`, dot `green`|`red`|`gray`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProviderRowDto {
@@ -82,14 +82,13 @@ pub(crate) struct ProviderRowDto {
     pub(super) login: &'static str,
     pub(super) plan: &'static str,
     pub(super) image_input: bool,
-    pub(super) auth: AuthMode,
-    /// 키 방식 지원 = 그 제공자 spec 의 `key_env` 가 Some(false 면 화면이 키 입력 대신 안내).
+    /// 같은 키링 항목을 쓰는 키 연결이 있음(agy 는 false, 화면이 키 입력 대신 안내).
     pub(super) key_supported: bool,
     /// 키 없음 = None. 4자 이하 키는 빈 문자열(전부 가림).
     pub(super) key_last4: Option<String>,
-    /// 저장한 키가 잠겨 읽을 수 없음(Linux 키링, `key_last4` 는 None). 인증 방식과 무관하다.
+    /// 저장한 키가 잠겨 읽을 수 없음(Linux 키링, `key_last4` 는 None).
     pub(super) key_locked: bool,
-    /// 사용 불가 이유 `notInstalled`|`keyMissing`|`keyLocked`|`checkFailed`|`expired`|`loggedOut`|`freePlan`.
+    /// 사용 불가 이유 `notInstalled`|`checkFailed`|`expired`|`loggedOut`|`freePlan`.
     /// 사용 가능하거나 첫 확인 전이면 None.
     pub(super) unusable_reason: Option<&'static str>,
     pub(super) dot: &'static str,
@@ -114,13 +113,6 @@ pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
         effort: now.effort,
         models: cat.models,
         efforts: cat.efforts,
-    }
-}
-
-pub(super) fn auth_kind(m: AuthMode) -> AuthKind {
-    match m {
-        AuthMode::Account => AuthKind::Account,
-        AuthMode::ApiKey => AuthKind::ApiKey,
     }
 }
 

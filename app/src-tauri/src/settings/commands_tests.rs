@@ -2,6 +2,7 @@
 use super::*;
 use crate::ai::{keys, Login, Plan};
 use crate::error::ErrorCode;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -18,7 +19,7 @@ struct FakeKeys {
 }
 
 impl FakeKeys {
-    /// 명령을 거치지 않고 키를 심는다(옛 id 의 set_auth 검사용 — 키 명령은 옛 id 를 받지 않는다).
+    /// 명령을 거치지 않고 키를 심는다.
     fn plant(&self, id: &str, key: &str) {
         self.map
             .lock()
@@ -146,57 +147,24 @@ fn save_failed() -> AppError {
 }
 
 #[test]
-fn t2_6_api_key_mode_without_key_is_rejected() {
-    let f = Fixture::new("nokey");
-    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("rejected");
-    assert_eq!(err, format_error("auth", "account"));
-    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
-    assert_eq!(f.file(), "", "nothing written");
-    let err = set_auth(&f.ctx(), "agy", "apiKey").expect_err("agy has no key");
-    assert_eq!(err, format_error("auth", "account"));
-}
-
-#[test]
-fn t2_6_save_key_keeps_auth_then_api_key_mode_allowed() {
-    let f = Fixture::new("savekey");
-    let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-9f3a").expect("saved");
-    let r = row(&ov, "claude");
-    assert_eq!(r.key_last4.as_deref(), Some("9f3a"));
-    assert_eq!(r.auth, AuthMode::Account, "save does not switch auth");
-    f.keys.plant("claude", "sk-cmd-test-9f3a");
-    let ov = set_auth(&f.ctx(), "claude", "apiKey").expect("allowed");
-    assert_eq!(row(&ov, "claude").auth, AuthMode::ApiKey);
-}
-
-#[test]
-fn delete_key_in_account_mode_writes_nothing() {
-    let f = Fixture::new("delete-account");
+fn delete_key_writes_no_settings() {
+    let f = Fixture::new("delete-key");
     save_key(&f.ctx(), "anthropic", "sk-cmd-test-a9c0").expect("saved");
     f.break_dir();
     let ov = delete_key(&f.ctx(), "anthropic").expect("no write needed");
-    let r = row(&ov, "claude");
-    assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
+    assert_eq!(row(&ov, "claude").key_last4, None);
     assert!(!f.dir.exists(), "no settings write");
 }
 
 #[test]
-fn set_auth_write_failure_is_e_save_and_keeps_auth() {
-    let f = Fixture::new("auth-savefail");
-    f.keys.plant("claude", "sk-cmd-test-5e21");
+fn settings_write_failure_is_e_save_error_with_cause() {
+    let f = Fixture::new("order-savefail");
     f.break_dir();
-    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("write fails");
+    let order = ["codex", "claude", "chatgpt", "agy"].map(str::to_owned);
+    let err = set_order(&f.ctx(), order.to_vec()).expect_err("write fails");
     assert_eq!(err, save_failed());
-    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
     assert_eq!(err.level(), Level::Error, "종단이 ERROR 로 남김");
     assert!(err.cause().is_some_and(|c| c.contains("kind=")), "{err:?}");
-}
-
-/// 입력 거부는 INFO, 원인 없음(D6-1).
-#[test]
-fn format_rejection_is_info() {
-    let f = Fixture::new("format-info");
-    let err = set_auth(&f.ctx(), "claude", "token").expect_err("bad mode");
-    assert_eq!(err.level(), Level::Info);
 }
 
 /// 다른 행의 키 읽기 실패는 명령을 막지 않고 그 행만 키 없음으로 보인다.
@@ -214,18 +182,6 @@ fn key_read_failure_hides_only_that_row() {
     let ov = set_order(&f.ctx(), order).expect("ordered");
     assert_eq!(row(&ov, "codex").key_last4, None);
     assert_eq!(ov.order, ["codex", "claude", "chatgpt", "agy"]);
-}
-
-/// "키 있음" 검사는 읽기 실패를 키 없음으로 보지 않고 E_KEYSTORE(API 키 방식 허용 안 함).
-#[test]
-fn key_read_failure_rejects_api_key_mode_with_e_keystore() {
-    let f = Fixture::new("readfail-auth");
-    f.keys.plant("claude", "sk-cmd-test-3b4e");
-    *f.keys.fail_last4.lock().unwrap() = Some("claude");
-    let err = set_auth(&f.ctx(), "claude", "apiKey").expect_err("rejected");
-    assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
-    assert_eq!(f.store.get().auth["claude"], AuthMode::Account);
-    assert_eq!(f.file(), "", "nothing written");
 }
 
 /// 첫 확인 전 get 은 snapshot 대신 refresh 를 거쳐(기다려) 확인 결과로 만든다. 확인 뒤에는 다시 확인하지 않는다.
@@ -248,14 +204,13 @@ fn get_before_first_check_refreshes_then_uses_snapshot() {
 }
 
 #[test]
-fn keystore_failure_is_e_keystore_and_auth_kept() {
+fn keystore_failure_is_e_keystore() {
     let f = Fixture::new("keystore");
     f.keys.fail_next_save.store(true, Ordering::SeqCst);
     let err = save_key(&f.ctx(), "anthropic", "sk-cmd-test-fa11").expect_err("failed");
     assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
     let ov = current(&f.ctx()).expect("overview");
-    let r = row(&ov, "claude");
-    assert_eq!((r.auth, r.key_last4.as_deref()), (AuthMode::Account, None));
+    assert_eq!(row(&ov, "claude").key_last4, None);
 }
 
 /// (키 잠김, 끝 4자리, 사용 불가 이유, 점).
@@ -269,7 +224,7 @@ fn key_view<'a>(ov: &'a AiOverview, id: &str) -> (bool, Option<&'a str>, Option<
     )
 }
 
-/// 창 닫음 → 잠김·API 키 방식 사용 불가·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
+/// 창 닫음 → 잠김(CLI 행은 계정 로그인이라 그대로 사용 가능)·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
 /// 실제 `ai::keys` 와 잠김 흉내(이 스레드만)를 쓴다.
 #[test]
 fn t2_8_closed_window_locks_keys_until_unlock_command() {
@@ -282,15 +237,14 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
         keys: &OsKeys,
     };
     save_key(&ctx, "anthropic", "sk-cmd-test-10cd").expect("saved");
-    f.store.set_auth("claude", AuthMode::ApiKey).expect("auth");
 
     crate::platform::cred_test_lock(false);
-    let locked = (true, None, Some("keyLocked"), "red");
+    let locked = (true, None, None, "green");
     for ov in [get(&ctx), unlock_keys(&ctx)] {
         let ov = ov.expect("refusal is not an error");
         assert_eq!(key_view(&ov, "claude"), locked);
         assert_eq!(key_view(&ov, "codex"), (false, None, None, "green"));
-        assert_eq!(ov.default_provider, Some("codex"));
+        assert_eq!(ov.default_provider, Some("claude"));
     }
 
     // 창이 뜨면 풀리도록 두고, 거부가 창을 띄우지 않았음을 잠김이 남은 것으로 확인한다.
@@ -303,7 +257,6 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
         let err = result.expect_err("locked");
         assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
     }
-    assert_eq!(f.store.get().auth["claude"], AuthMode::ApiKey, "auth kept");
     assert_eq!(key_view(&current(&ctx).unwrap(), "claude"), locked);
 
     let ov = unlock_keys(&ctx).expect("unlocked");
@@ -340,8 +293,8 @@ fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
     let f = Fixture::new("sentinel");
     let key = "popeditor-dto-test-SENTINEL-7c1d";
     save_key(&f.ctx(), "anthropic", key).expect("saved");
-    f.keys.plant("claude", key);
-    let ov = set_auth(&f.ctx(), "claude", "apiKey").expect("api key");
+    let order = ["codex", "claude", "chatgpt", "agy"].map(str::to_owned);
+    let ov = set_order(&f.ctx(), order.to_vec()).expect("settings written");
     let wire = serde_json::to_string(&ov).expect("serializes");
     assert!(!wire.contains(key) && !wire.contains("SENTINEL"), "{wire}");
     assert!(wire.contains(r#""keyLast4":"7c1d""#), "{wire}");
@@ -361,7 +314,7 @@ fn before_first_check_badge_and_rows_are_checking() {
     assert_eq!(ov["order"], order);
     let first = serde_json::json!({
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
-        "plan": "unknown", "imageInput": true, "auth": "account", "keySupported": true,
+        "plan": "unknown", "imageInput": true, "keySupported": true,
         "keyLast4": null, "keyLocked": false, "unusableReason": null, "dot": "gray",
         "choice": {
             "model": null, "effort": "low",
@@ -405,8 +358,6 @@ fn inputs_are_checked_at_command_boundary() {
     let long = "k".repeat(MAX_KEY_BYTES + 1);
     let err = save_key(&f.ctx(), "anthropic", &long).expect_err("too long");
     assert_eq!(err, format_error("apiKey", KEY_EXAMPLE));
-    let err = set_auth(&f.ctx(), "claude", "token").expect_err("bad mode");
-    assert_eq!(err, format_error("mode", "account"));
     let unknown = format_error("id", "claude");
     for id in ["gemini", "claude", "codex", "agy"] {
         let err = save_key(&f.ctx(), id, "k-1234").expect_err("not a key connection");

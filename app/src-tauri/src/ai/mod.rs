@@ -20,7 +20,7 @@ mod status;
 mod workdir;
 
 pub(crate) use overview::{
-    board, compute as overview, usable, AuthKind, Badge, Board, Dot, Inputs, Lamp, SubState,
+    board, compute as overview, usable, Badge, Board, Dot, Inputs, Lamp, SubState,
 };
 pub(crate) use provider::{Login, Plan, RunErrorKind, RunRequest, SCHEMA_FILE};
 use provider::{Provider, ProviderSpec};

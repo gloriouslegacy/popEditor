@@ -1,6 +1,5 @@
-// settings 명령: `settings_*` 7개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
+// settings 명령: `settings_*` 6개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
 // 키 원문은 DTO 타입에 칸이 없다(DTO 는 dto.rs, 끝 4자리만). 로그에는 키를 넣지 않는다.
-use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -9,11 +8,11 @@ use tauri::{AppHandle, Manager};
 
 use self::boundary::{KeyStore, OsKeys, Status};
 use self::conn_commands::Shown;
-use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
-use super::{check_id, format_error, AuthMode, SettingsStore};
+use self::dto::{dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
+use super::{format_error, SettingsStore};
 use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
-use crate::ai::{self, AuthKind, StatusCache, StatusRow};
+use crate::ai::{self, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
 /// 명령 경계 사전 검사: 키 바이트 상한(글자 수·공백 규칙은 `keys::validate`).
@@ -30,7 +29,7 @@ struct Ctx<'a> {
 
 type Overview = Result<AiOverview, AppError>;
 
-/// 키·인증을 바꾸는 명령(set_auth·save_key·delete_key)의 검사~저장을 한 구간으로 직렬화한다.
+/// 키를 바꾸는 명령(save_key·delete_key)의 검사~저장을 한 구간으로 직렬화한다.
 static KEY_AUTH: Mutex<()> = Mutex::new(());
 
 fn serial() -> MutexGuard<'static, ()> {
@@ -58,17 +57,7 @@ pub(crate) async fn settings_set_order(app: AppHandle, order: Vec<String>) -> Ov
     .await
 }
 
-/// mode `account`|`apiKey`. 키가 없으면 API 키 방식 거부(E_FORMAT field=`auth`).
-#[tauri::command]
-pub(crate) async fn settings_set_auth(app: AppHandle, id: String, mode: String) -> Overview {
-    let ctx = format!("provider={:?} mode={:?}", short(&id), short(&mode));
-    blocking(app, "set_auth", Level::Info, ctx, move |c| {
-        set_auth(c, &id, &mode)
-    })
-    .await
-}
-
-/// 키 저장. 성공해도 인증 방식은 바꾸지 않는다. 저장 실패 E_KEYSTORE.
+/// 키 저장. 저장 실패 E_KEYSTORE.
 #[tauri::command]
 pub(crate) async fn settings_save_key(app: AppHandle, id: String, key: String) -> Overview {
     let ctx = format!("provider={:?}", short(&id));
@@ -78,7 +67,7 @@ pub(crate) async fn settings_save_key(app: AppHandle, id: String, key: String) -
     .await
 }
 
-/// 키 삭제. 그 제공자가 API 키 방식이었으면 먼저 계정 로그인으로 되돌려 저장(쓰기 실패 E_SAVE, 키 유지).
+/// 키 삭제. 삭제 실패 E_KEYSTORE.
 #[tauri::command]
 pub(crate) async fn settings_delete_key(app: AppHandle, id: String) -> Overview {
     let ctx = format!("provider={:?}", short(&id));
@@ -157,22 +146,6 @@ fn set_order(c: &Ctx, order: Vec<String>) -> Overview {
     current(c)
 }
 
-/// 키 읽기 실패면 API 키 방식을 허용하지 않고 E_KEYSTORE.
-fn set_auth(c: &Ctx, id: &str, mode: &str) -> Overview {
-    check_id(id)?;
-    let mode = match mode {
-        "account" => AuthMode::Account,
-        "apiKey" => AuthMode::ApiKey,
-        _ => return Err(format_error("mode", "account")),
-    };
-    let _serial = serial();
-    if mode == AuthMode::ApiKey && c.keys.last4(id)?.is_none() {
-        return Err(format_error("auth", "account"));
-    }
-    c.store.set_auth(id, mode)?;
-    current(c)
-}
-
 /// 저장한 키가 잠겨 있으면 거부한다. 저장한 키가 없으면 저장소가 잠겨 있어도 통과(저장이 창을 띄움).
 fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
     conn_commands::check_key_id(id)?;
@@ -185,15 +158,11 @@ fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
     current(c)
 }
 
-/// 인증 방식 되돌리기(쓰기 실패 E_SAVE, 키 그대로)를 먼저, 그다음 키 삭제(실패 E_KEYSTORE, 키 남음+계정 로그인).
-/// 저장한 키가 잠겨 있으면 인증 방식도 건드리지 않고 거부한다.
+/// 저장한 키가 잠겨 있으면 거부한다.
 fn delete_key(c: &Ctx, id: &str) -> Overview {
     conn_commands::check_key_id(id)?;
     let _serial = serial();
     reject_locked(c)?;
-    if c.store.get().auth.get(id) == Some(&AuthMode::ApiKey) {
-        c.store.set_auth(id, AuthMode::Account)?;
-    }
     c.keys.delete(id)?;
     current(c)
 }
@@ -206,7 +175,7 @@ fn reject_locked(c: &Ctx) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 키·인증 방식을 바꾸지 않아 `KEY_AUTH` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
+/// 키를 바꾸지 않아 `KEY_AUTH` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
 fn unlock_keys(c: &Ctx) -> Overview {
     c.keys.unlock()?;
     current(c)
@@ -241,22 +210,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
     let keyed = conn_commands::shown_keys(c);
     let shown = ai::PROVIDERS.map(|p| old_key(&keyed, p.spec().id));
-    let kinds: BTreeMap<String, AuthKind> = prefs
-        .auth
-        .iter()
-        .map(|(id, m)| (id.clone(), auth_kind(*m)))
-        .collect();
-    let states = ai::PROVIDERS
-        .iter()
-        .zip(&shown)
-        .map(|(p, k)| {
-            (
-                p.spec().id.to_owned(),
-                k.as_ref().map_or(KeyState::Missing, |k| k.0),
-            )
-        })
-        .collect();
-    let ov = ai::overview(rows, &prefs.order, &kinds, &states);
+    let ov = ai::overview(rows, &prefs.order);
     let rows_dto = ai::PROVIDERS
         .iter()
         .zip(shown)
@@ -265,7 +219,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
             let key_supported = k.is_some();
             let (key, key_last4) = k.unwrap_or((KeyState::Missing, None));
             let status = rows.and_then(|r| r.iter().find(|r| r.id == s.id));
-            let usable = status.map(|r| ai::usable(r, kinds.get(s.id).copied(), Some(key)));
+            let usable = status.map(ai::usable);
             let dot = ov.dots.iter().find(|(id, _)| *id == s.id);
             ProviderRowDto {
                 id: s.id,
@@ -274,7 +228,6 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
                 login: status.map_or("checking", |r| login_str(r.login)),
                 plan: status.map_or("unknown", |r| plan_str(r.plan)),
                 image_input: s.image_input,
-                auth: prefs.auth.get(s.id).copied().unwrap_or_default(),
                 key_supported,
                 key_last4,
                 key_locked: key == KeyState::Locked,

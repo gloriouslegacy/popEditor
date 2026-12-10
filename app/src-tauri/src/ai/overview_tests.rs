@@ -1,6 +1,6 @@
 // ai overview 테스트(overview.rs 의 `mod tests`): 단계 5 3제공자 판정(F2) + 연결 8종 상태·자동·재시도(F12).
 use super::*;
-use KeyState::{Locked, Missing, Readable};
+use KeyState::{Locked, Readable};
 use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
 use Plan::{Free, Paid, Unknown};
 
@@ -17,12 +17,9 @@ fn row(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow
     }
 }
 
-/// `api` 에 든 id 만 API 키 방식이고 그 키 상태를 가진다. 나머지는 계정 로그인.
-fn run(rows: Option<&[StatusRow]>, order: &[&str], api: &[(&str, KeyState)]) -> Overview {
-    let auth = api.iter().map(|(id, _)| (id.to_string(), AuthKind::ApiKey));
-    let keys = api.iter().map(|(id, key)| (id.to_string(), *key));
+fn run(rows: Option<&[StatusRow]>, order: &[&str]) -> Overview {
     let order: Vec<String> = order.iter().map(|s| s.to_string()).collect();
-    compute(rows, &order, &auth.collect(), &keys.collect())
+    compute(rows, &order)
 }
 
 #[test]
@@ -32,7 +29,7 @@ fn t2_1_spec_example_expired_missing_free_picks_agy() {
         row("codex", false, LoggedOut, Unknown),
         row("agy", true, LoggedIn, Free),
     ];
-    let got = run(Some(&rows), &ORDER, &[]);
+    let got = run(Some(&rows), &ORDER);
     assert_eq!(got.badge, Badge::Provider("agy"));
     let want = [
         ("claude", Dot::Red),
@@ -45,7 +42,7 @@ fn t2_1_spec_example_expired_missing_free_picks_agy() {
 #[test]
 fn t2_1_free_account_blocks_only_claude_account_login() {
     let rows = ORDER.map(|id| row(id, true, LoggedIn, Free));
-    let got = run(Some(&rows), &ORDER, &[]);
+    let got = run(Some(&rows), &ORDER);
     assert_eq!(got.badge, Badge::Provider("codex"));
     let want = [
         ("claude", Dot::Red),
@@ -53,101 +50,63 @@ fn t2_1_free_account_blocks_only_claude_account_login() {
         ("agy", Dot::Green),
     ];
     assert_eq!(got.dots, want);
-    let keyed = run(Some(&rows), &ORDER, &[("claude", Readable)]);
-    assert_eq!(keyed.badge, Badge::Provider("claude"));
 }
 
 #[test]
 fn none_installed_is_badge_none() {
     let rows = ORDER.map(|id| row(id, false, LoggedOut, Unknown));
-    let got = run(Some(&rows), &ORDER, &[]);
+    let got = run(Some(&rows), &ORDER);
     assert_eq!(got.badge, Badge::None);
     assert!(got.dots.iter().all(|(_, d)| *d == Dot::Gray));
 }
 
 #[test]
 fn before_first_check_is_checking() {
-    let got = run(None, &ORDER, &[]);
+    let got = run(None, &ORDER);
     assert_eq!((got.badge, got.dots.len()), (Badge::Checking, 0));
 }
 
 #[test]
-fn t2_1_api_key_mode_needs_readable_key_and_never_falls_back_to_login() {
-    for login in [LoggedIn, LoggedOut, Expired] {
-        let rows = [
-            row("claude", true, login, Paid),
-            row("codex", true, LoggedIn, Paid),
-        ];
-        for (key, default, dot) in [
-            (Readable, "claude", Dot::Green),
-            (Missing, "codex", Dot::Red),
-            (Locked, "codex", Dot::Red),
-        ] {
-            let got = run(Some(&rows), &ORDER, &[("claude", key)]);
-            assert_eq!(got.badge, Badge::Provider(default), "{login:?} {key:?}");
-            assert_eq!(got.dots[0], ("claude", dot), "{login:?} {key:?}");
-        }
-    }
-}
-
-/// 계정 로그인 방식은 저장한 키가 잠겨도 그대로다.
-#[test]
-fn locked_key_does_not_affect_account_login() {
-    let r = row("claude", true, LoggedIn, Paid);
-    assert_eq!(usable(&r, Some(AuthKind::Account), Some(Locked)), Ok(()));
-}
-
-#[test]
-fn api_key_with_key_but_check_failed_is_not_default() {
+fn check_failed_is_not_default() {
     let rows = [
         row("claude", true, CheckFailed, Paid),
         row("codex", true, LoggedIn, Paid),
     ];
-    let got = run(Some(&rows), &ORDER, &[("claude", Readable)]);
+    let got = run(Some(&rows), &ORDER);
     assert_eq!(got.badge, Badge::Provider("codex"));
     assert_eq!(got.dots[0], ("claude", Dot::Red));
-    let alone = run(Some(&rows[..1]), &ORDER, &[("claude", Readable)]);
+    let alone = run(Some(&rows[..1]), &ORDER);
     assert_eq!(alone.badge, Badge::None);
 }
 
 #[test]
 fn order_decides_default_among_usable() {
     let rows = ORDER.map(|id| row(id, true, LoggedIn, Paid));
-    let got = run(Some(&rows), &["agy", "claude", "codex"], &[]);
+    let got = run(Some(&rows), &["agy", "claude", "codex"]);
     assert_eq!(got.badge, Badge::Provider("agy"));
 }
 
 #[test]
 fn t2_1_claude_dot_color_by_state() {
-    // (설치, 로그인, 계정, API 키 방식+읽을 수 있는 키) → 점 색.
+    // (설치, 로그인, 계정) → 점 색.
     let table = [
-        (false, LoggedIn, Paid, false, Dot::Gray),
-        (false, LoggedOut, Unknown, false, Dot::Gray),
-        (false, Expired, Unknown, true, Dot::Gray),
-        (false, CheckFailed, Free, true, Dot::Gray),
-        (true, LoggedIn, Free, false, Dot::Red),
-        (true, LoggedIn, Paid, false, Dot::Green),
-        (true, LoggedIn, Unknown, false, Dot::Green),
-        (true, LoggedIn, Free, true, Dot::Green),
-        (true, Expired, Paid, false, Dot::Red),
-        (true, CheckFailed, Unknown, false, Dot::Red),
-        (true, LoggedOut, Free, false, Dot::Gray),
-        (true, Expired, Free, true, Dot::Green),
-        (true, CheckFailed, Free, true, Dot::Red),
-        (true, CheckFailed, Paid, true, Dot::Red),
-        (true, LoggedOut, Free, true, Dot::Green),
+        (false, LoggedIn, Paid, Dot::Gray),
+        (false, LoggedOut, Unknown, Dot::Gray),
+        (false, Expired, Unknown, Dot::Gray),
+        (false, CheckFailed, Free, Dot::Gray),
+        (true, LoggedIn, Free, Dot::Red),
+        (true, LoggedIn, Paid, Dot::Green),
+        (true, LoggedIn, Unknown, Dot::Green),
+        (true, Expired, Paid, Dot::Red),
+        (true, CheckFailed, Unknown, Dot::Red),
+        (true, LoggedOut, Free, Dot::Gray),
     ];
-    for (installed, login, plan, api, want) in table {
+    for (installed, login, plan, want) in table {
         let rows = [row("claude", installed, login, plan)];
-        let keys: &[_] = if api { &[("claude", Readable)] } else { &[] };
-        let got = run(Some(&rows), &ORDER, keys);
-        let case = (installed, login, plan, api);
+        let got = run(Some(&rows), &ORDER);
+        let case = (installed, login, plan);
         assert_eq!(got.dots, [("claude", want)], "{case:?}");
     }
-    // 미설치가 키보다 먼저다.
-    let rows = [row("claude", false, LoggedOut, Unknown)];
-    let got = run(Some(&rows), &ORDER, &[("claude", Locked)]);
-    assert_eq!(got.dots, [("claude", Dot::Gray)]);
 }
 
 /// F12 입력. 기본은 CLI 3개 모두 설치·유료 로그인, 키링 비어 있음, 기본 우선순위.

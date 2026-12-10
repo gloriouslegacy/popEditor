@@ -1,7 +1,7 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
 // 형식 formatVersion 2 `{ai:{order,disabled,models,chatgpt}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
-// 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표, 인증 방식 id 는 ai::PROVIDERS.
+// 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +13,6 @@ use serde_json::Value;
 
 use super::general::{self, General};
 use super::{migrate, Chatgpt, ModelPref, Prefs};
-use crate::ai;
 use crate::ai::conn::{Group, CONNS};
 use crate::ai::model::ModelChoice;
 use crate::error::{AppError, ErrorCode};
@@ -122,7 +121,6 @@ fn from_v2(root: &Value) -> Prefs {
         models,
         chatgpt: chatgpt(&ai["chatgpt"]),
         general: general::from_value(&root["general"]),
-        auth: BTreeMap::new(),
     })
 }
 
@@ -225,15 +223,6 @@ pub(super) fn save_error() -> AppError {
     AppError::new(ErrorCode::Save, &[("path", FILE)])
 }
 
-/// 인증 방식을 가진 CLI 제공자 id(기본 순서).
-fn known_ids() -> Vec<&'static str> {
-    ai::PROVIDERS.iter().map(|p| p.spec().id).collect()
-}
-
-pub(super) fn is_known(id: &str) -> bool {
-    known_ids().contains(&id)
-}
-
 /// 구독 연결 id(기본 우선순위 = 표 순서).
 fn subs() -> Vec<&'static str> {
     (CONNS.iter().filter(|c| c.group == Group::Sub))
@@ -257,22 +246,17 @@ fn sub_list(ids: impl IntoIterator<Item = String>, subs: &[&str]) -> Vec<String>
 }
 
 /// order·disabled 는 구독 id 만·중복 제거, order 는 빠진 구독을 기본 순서대로 뒤에 붙임.
-/// models 는 연결마다 하나(목록 밖·미지원·빠진 값은 기본, `ai::model::normalize`). auth 는 CLI 제공자마다 하나.
+/// models 는 연결마다 하나(목록 밖·미지원·빠진 값은 기본, `ai::model::normalize`).
 pub(super) fn normalize(prefs: Prefs) -> Prefs {
     let subs = subs();
     let models = (CONNS.iter())
         .map(|c| (c.id.to_owned(), pref(prefs.choice(c.id))))
-        .collect();
-    let auth_of = |id: &str| prefs.auth.get(id).copied().unwrap_or_default();
-    let auth = (known_ids().into_iter())
-        .map(|id| (id.to_owned(), auth_of(id)))
         .collect();
     let all = subs.iter().map(|&s| s.to_owned());
     Prefs {
         order: sub_list(prefs.order.into_iter().chain(all), &subs),
         disabled: sub_list(prefs.disabled, &subs),
         models,
-        auth,
         ..prefs
     }
 }
