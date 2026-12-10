@@ -13,7 +13,7 @@ use crate::ai::conn::{Conn, Group, CONNS};
 use crate::ai::keys::KeyState;
 use crate::ai::{board, Board, Inputs, StatusRow, SubState};
 use crate::error::AppError;
-use crate::settings::{check_id, format_error, Prefs};
+use crate::settings::{format_error, Prefs};
 
 const ORDER_EXAMPLE: &str = r#"["claude","chatgpt","codex","agy"]"#;
 
@@ -57,21 +57,27 @@ pub(super) fn check_order(order: &[String]) -> Result<(), AppError> {
     Err(format_error("order", ORDER_EXAMPLE))
 }
 
-/// 키 명령 id: API 키 연결 또는 옛 CLI 제공자 id(키링 항목이 같다, P6b 에서 지움). 아니면 E_FORMAT(field=`id`).
+/// 키 명령 id: API 키 연결만. 아니면 E_FORMAT(field=`id`).
 pub(super) fn check_key_id(id: &str) -> Result<(), AppError> {
     if CONNS.iter().any(|c| c.id == id && c.group == Group::Key) {
         return Ok(());
     }
-    check_id(id)
+    Err(format_error("id", "claude"))
 }
 
-/// 연결 8종 화면 값. 키 상태는 키링 항목을 가진 연결만 읽는다. 끝 4자리는 API 키 연결만(ChatGPT·OpenRouter
-/// 토큰은 상태만). '구독이 아닌 방식' 판별·로그인 세션은 아직 없어 비워 넘긴다(P17·P23).
-pub(super) fn board_dto(c: &Ctx, prefs: &Prefs, rows: Option<&[StatusRow]>) -> BoardDto {
-    let shown: BTreeMap<&str, (KeyState, Option<String>)> = (CONNS.iter())
+/// 연결 id → 키 상태·끝 4자리. 키링 항목을 가진 연결 5개만, 화면 값 한 번에 한 번씩 읽는다.
+pub(super) type Shown = BTreeMap<&'static str, (KeyState, Option<String>)>;
+
+/// 끝 4자리는 API 키 연결만(ChatGPT·OpenRouter 토큰은 상태만).
+pub(super) fn shown_keys(c: &Ctx) -> Shown {
+    (CONNS.iter())
         .filter(|k| k.key_target.is_some())
         .map(|k| (k.id, shown_key(c, k.id, k.group == Group::Key)))
-        .collect();
+        .collect()
+}
+
+/// 연결 8종 화면 값. '구독이 아닌 방식' 판별·로그인 세션은 아직 없어 비워 넘긴다(P17·P23).
+pub(super) fn board_dto(prefs: &Prefs, rows: Option<&[StatusRow]>, shown: &Shown) -> BoardDto {
     let keys = (shown.iter())
         .map(|(id, (state, _))| (id.to_string(), *state))
         .collect();

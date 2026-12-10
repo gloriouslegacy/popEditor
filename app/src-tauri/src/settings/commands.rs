@@ -8,8 +8,10 @@ use log::Level;
 use tauri::{AppHandle, Manager};
 
 use self::boundary::{KeyStore, OsKeys, Status};
+use self::conn_commands::Shown;
 use self::dto::{auth_kind, dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
 use super::{check_id, format_error, AuthMode, SettingsStore};
+use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
 use crate::ai::{self, AuthKind, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
@@ -228,9 +230,17 @@ fn shown_key(c: &Ctx, id: &str, last4: bool) -> (KeyState, Option<String>) {
     })
 }
 
+/// 옛 행의 키는 같은 키링 항목을 쓰는 연결에서 가져온다(claude=anthropic, codex=openai). 그런 연결이 없으면(agy) None.
+fn old_key(keyed: &Shown, id: &str) -> Option<(KeyState, Option<String>)> {
+    let t = format!("popeditor:{id}");
+    let k = CONNS.iter().find(|k| k.key_target == Some(&*t))?;
+    keyed.get(k.id).cloned()
+}
+
 fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
-    let shown = ai::PROVIDERS.map(|p| shown_key(c, p.spec().id, true));
+    let keyed = conn_commands::shown_keys(c);
+    let shown = ai::PROVIDERS.map(|p| old_key(&keyed, p.spec().id));
     let kinds: BTreeMap<String, AuthKind> = prefs
         .auth
         .iter()
@@ -239,14 +249,21 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let states = ai::PROVIDERS
         .iter()
         .zip(&shown)
-        .map(|(p, (state, _))| (p.spec().id.to_owned(), *state))
+        .map(|(p, k)| {
+            (
+                p.spec().id.to_owned(),
+                k.as_ref().map_or(KeyState::Missing, |k| k.0),
+            )
+        })
         .collect();
     let ov = ai::overview(rows, &prefs.order, &kinds, &states);
     let rows_dto = ai::PROVIDERS
         .iter()
         .zip(shown)
-        .map(|(p, (key, key_last4))| {
+        .map(|(p, k)| {
             let s = p.spec();
+            let key_supported = k.is_some();
+            let (key, key_last4) = k.unwrap_or((KeyState::Missing, None));
             let status = rows.and_then(|r| r.iter().find(|r| r.id == s.id));
             let usable = status.map(|r| ai::usable(r, kinds.get(s.id).copied(), Some(key)));
             let dot = ov.dots.iter().find(|(id, _)| *id == s.id);
@@ -258,7 +275,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
                 plan: status.map_or("unknown", |r| plan_str(r.plan)),
                 image_input: s.image_input,
                 auth: prefs.auth.get(s.id).copied().unwrap_or_default(),
-                key_supported: s.key_env.is_some(),
+                key_supported,
                 key_last4,
                 key_locked: key == KeyState::Locked,
                 unusable_reason: usable.and_then(Result::err).map(|why| why.code()),
@@ -269,7 +286,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         .collect();
     let (badge, default_provider) = dto::old_badge(ov.badge);
     Ok(AiOverview {
-        board: conn_commands::board_dto(c, &prefs, rows),
+        board: conn_commands::board_dto(&prefs, rows, &keyed),
         rows: rows_dto,
         order: prefs.order,
         badge,

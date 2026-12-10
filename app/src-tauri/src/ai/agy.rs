@@ -4,10 +4,9 @@ use std::ffi::OsString;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
-use super::overview::AuthKind;
 use super::provider::{
-    auth_error, classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec,
-    RunErrorKind, RunRequest,
+    classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
+    RunRequest,
 };
 
 pub(super) struct Agy;
@@ -48,16 +47,16 @@ impl Provider for Agy {
     }
 
     // 종료 41 = 인증 없음(gemini 실측). 그 밖은 문구로.
-    fn classify(&self, out: &CliOutput, auth: AuthKind) -> RunErrorKind {
+    fn classify(&self, out: &CliOutput) -> RunErrorKind {
         if out.code == Some(41) {
-            return auth_error(auth);
+            return RunErrorKind::Login;
         }
         let v = serde_json::from_str::<Value>(out.stdout.trim()).unwrap_or_default();
         let reported = match &v["error"] {
             Value::String(s) => Some(s.as_str()),
             e => e["message"].as_str(),
         };
-        classify_failure(out, auth, reported, &PHRASES)
+        classify_failure(out, reported, &PHRASES)
     }
 }
 
@@ -115,8 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn classify_table_by_auth_kind() {
-        use AuthKind::{Account, ApiKey};
+    fn classify_table() {
         use RunErrorKind::*;
         // 41·Auth method 는 gemini 실측 본뜸, quota 는 참고 문구.
         let no_auth = "Please set an Auth method in your settings.json or GEMINI_API_KEY\n";
@@ -125,7 +123,7 @@ mod tests {
         let overloaded = Cli {
             detail: Some("overloaded".into()),
         };
-        // (종료, stdout, stderr, 계정 로그인일 때). API 키 방식이면 Login 만 Key 로 바뀐다.
+        // (종료, stdout, stderr, 원인)
         let cases = [
             (Some(41), "", "", Login),
             (Some(1), "", no_auth, Login),
@@ -134,11 +132,9 @@ mod tests {
             (Some(1), "", "", Cli { detail: None }),
             (Some(0), "not json", "", BadEnvelope),
         ];
-        for (code, stdout, stderr, account) in cases {
+        for (code, stdout, stderr, want) in cases {
             let out = CliOutput::new(code, stdout, stderr);
-            let api_key = Some(account.clone()).filter(|k| *k != Login).unwrap_or(Key);
-            assert_eq!(Agy.classify(&out, Account), account, "{stdout}{stderr}");
-            assert_eq!(Agy.classify(&out, ApiKey), api_key, "{stdout}{stderr}");
+            assert_eq!(Agy.classify(&out), want, "{stdout}{stderr}");
         }
     }
 }

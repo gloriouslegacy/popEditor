@@ -4,7 +4,6 @@ use std::ffi::OsString;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
-use super::overview::AuthKind;
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
     RunRequest, SCHEMA_FILE,
@@ -53,8 +52,8 @@ impl Provider for Codex {
             .ok_or("no agent message")
     }
 
-    fn classify(&self, out: &CliOutput, auth: AuthKind) -> RunErrorKind {
-        classify_failure(out, auth, reported(&out.stdout).as_deref(), &PHRASES)
+    fn classify(&self, out: &CliOutput) -> RunErrorKind {
+        classify_failure(out, reported(&out.stdout).as_deref(), &PHRASES)
     }
 }
 
@@ -134,8 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn classify_table_by_auth_kind() {
-        use AuthKind::{Account, ApiKey};
+    fn classify_table() {
         use RunErrorKind::*;
         // 한도 문구: 실제(U+2019)·ASCII. 401 은 실측 문구 본뜸.
         let curly = r#"{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro"}"#;
@@ -145,7 +143,7 @@ mod tests {
         let cli = |d: &str| Cli {
             detail: Some(d.into()),
         };
-        // (종료, stdout, stderr, 계정 로그인일 때). API 키 방식이면 Login 만 Key 로 바뀐다.
+        // (종료, stdout, stderr, 원인)
         let cases = [
             (Some(1), curly, "", Limit),
             (Some(1), "", ascii, Limit),
@@ -155,11 +153,9 @@ mod tests {
             (Some(1), STARTED, "boom\n", cli("boom")),
             (Some(0), STARTED, "", BadEnvelope),
         ];
-        for (code, stdout, stderr, account) in cases {
+        for (code, stdout, stderr, want) in cases {
             let out = CliOutput::new(code, stdout, stderr);
-            let api_key = Some(account.clone()).filter(|k| *k != Login).unwrap_or(Key);
-            assert_eq!(Codex.classify(&out, Account), account, "{stdout}{stderr}");
-            assert_eq!(Codex.classify(&out, ApiKey), api_key, "{stdout}{stderr}");
+            assert_eq!(Codex.classify(&out), want, "{stdout}{stderr}");
         }
     }
 }

@@ -5,7 +5,6 @@ use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use super::model::ModelChoice;
-use super::overview::AuthKind;
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
     RunRequest,
@@ -70,9 +69,9 @@ impl Provider for Claude {
         }
     }
 
-    fn classify(&self, out: &CliOutput, auth: AuthKind) -> RunErrorKind {
+    fn classify(&self, out: &CliOutput) -> RunErrorKind {
         let env = serde_json::from_str::<Value>(out.stdout.trim()).ok();
-        classify_failure(out, auth, env.as_ref().and_then(reported), &PHRASES)
+        classify_failure(out, env.as_ref().and_then(reported), &PHRASES)
     }
 }
 
@@ -237,8 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn classify_table_by_auth_kind() {
-        use AuthKind::{Account, ApiKey};
+    fn classify_table() {
         use RunErrorKind::*;
         // 실측: 로그인 안 됨 → 종료 1, 봉투 is_error. 나머지 문구는 추정 고정본.
         let not_logged_in = envelope(true, "Not logged in · Please run /login");
@@ -250,7 +248,7 @@ mod tests {
         let cli = |d: &str| Cli {
             detail: Some(d.into()),
         };
-        // (종료, stdout, stderr, 계정 로그인일 때). API 키 방식이면 Login 만 Key 로 바뀐다.
+        // (종료, stdout, stderr, 원인)
         let cases = [
             (Some(1), not_logged_in.as_str(), "", Login),
             (Some(1), bad_key.as_str(), "", Login),
@@ -262,11 +260,9 @@ mod tests {
             (Some(1), "", "", Cli { detail: None }),
             (Some(0), "not json", "", BadEnvelope),
         ];
-        for (code, stdout, stderr, account) in cases {
+        for (code, stdout, stderr, want) in cases {
             let out = CliOutput::new(code, stdout, stderr);
-            let api_key = Some(account.clone()).filter(|k| *k != Login).unwrap_or(Key);
-            assert_eq!(Claude.classify(&out, Account), account, "{stdout}{stderr}");
-            assert_eq!(Claude.classify(&out, ApiKey), api_key, "{stdout}{stderr}");
+            assert_eq!(Claude.classify(&out), want, "{stdout}{stderr}");
         }
     }
 }

@@ -286,7 +286,7 @@
 - CLI 로그인·로그아웃 명령(`claude auth login/logout`·`codex login/logout`)도 키 env 를 지우고 실행한다
 - ~~'브라우저를 띄울 수 없는 환경' 판별 방법은 ADR 에서~~ → 판별하지 않음(claude 는 브라우저를 열면서 늘 주소를 출력하고 코드 입력을 기다림 — 실측 2026-12-10) 정한다
 - 테마 시스템 설정 따라가기·맞춤법 사전의 Linux WebKitGTK 지원은 [모름] → 첫 발주에서 확인
-- auth 제거(P6b) 과도기 결정(2026-12-10 사용자 확정): 직접 고른 연결을 못 쓸 때(E_PROVIDER_UNUSABLE) 구독은 위 상태 글자 9종(`L_SUB_*`)을, 키 연결은 `API 키 없음`·`API 키 잠김` 을 보여 준다 · 옛 설정 행(claude·codex)의 키 칸은 F6 전까지 화면 상수로 anthropic·openai 키 연결에 저장한다 · 키 읽기 실패 종류는 P8 HTTP 연결이 다시 쓸 때까지 코드에 남긴다
+- auth 제거(P6b) 과도기 결정(2026-12-10 사용자 확정): 직접 고른 연결을 못 쓸 때(E_PROVIDER_UNUSABLE) 구독은 위 상태 글자 9종(`L_SUB_*`)을, 키 연결은 `API 키 없음`·`API 키 잠김` 을 보여 준다 · 옛 설정 행(claude·codex)의 키 칸은 F6 전까지 화면 상수로 anthropic·openai 키 연결에 저장한다 · 키 읽기 실패 종류는 P8 HTTP 연결이 다시 쓸 때까지 코드에 남긴다 · P8 전까지 HTTP 연결(ChatGPT·키·OpenRouter)은 실행 대상이 아니다 — 자동·재시도 대상에서 빠지고, 직접 고르면 E_PROVIDER_UNUSABLE 의 이유 글자를 `아직 지원하지 않음`(`L_AI_STATUS_NOT_SUPPORTED_YET`)으로 보여 주며, P8 에서 이 제한과 문구를 함께 지운다
 화면: prototype/settings-ai.html(큰 설정 창 AI 절) · prototype/settings-general.html(일반·정보·테마) · prototype/connect-flows.html(편집기 연결·모델 고르기 칩·ChatGPT 요금제 줄·첫 사용 안내·새 실패 묶음) · prototype/generate.html(생성 폼 칩) · 상단 탭 줄은 모든 prototype 파일 #topNav (2026-12-10 사용자 승인). 스킬 절 prototype/settings-skills.html 은 단계 5.6. settings-general.html 테마는 다크·라이트만 있고 `시스템 설정` 은 구현 때 추가(메인 결정 2026-12-10)
 완료 기준: 가짜 HTTP 서버·가짜 CLI 로 연결 ~~7종~~ → 8종(구독 4·API 키 3·무료 1, 메인 결정 2026-12-10)의 상태·자동 선택·직접 선택 실행·실패 코드가 위 규칙대로 나오고, 키·토큰 원문이 설정 파일·로그·명령줄·화면 데이터에 없으며, CLI 로그인 버튼의 시간 제한·취소 뒤 남은 프로세스가 0개이고, T12.1~T12.26 이 통과한다(메인 결정 2026-12-10)
 상태: 확정(2026-12-10 사용자 확인 — 목업 승인·spec-reviewer 2회, 결함 높음 0)

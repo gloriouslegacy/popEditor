@@ -240,6 +240,7 @@
   "L_AI_STATUS_KEY_MISSING": "API 키 없음",
   "L_AI_STATUS_KEY_LOCKED": "API 키 잠김",
   "L_AI_STATUS_FREE_PLAN": "무료 계정 사용 불가",
+  "L_AI_STATUS_NOT_SUPPORTED_YET": "아직 지원하지 않음",
   "L_SUB_CHECKING": "확인 중…",
   "L_SUB_NOT_INSTALLED": "설치되지 않음",
   "L_SUB_LOGIN_NEEDED": "로그인 필요",

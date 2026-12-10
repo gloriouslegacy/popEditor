@@ -69,10 +69,12 @@ impl Providers<'_> {
         let sub = self.board.subs.iter().find(|e| e.0 == requested);
         let key = self.board.keys.iter().find(|e| e.0 == requested);
         let (id, status) = match (sub, key) {
-            (Some(&(id, s)), _) if s.direct() && runs(id) => return Ok(id),
+            (Some(&(id, _)), _) | (None, Some(&(id, _))) if !runs(id) => {
+                (id, "L_AI_STATUS_NOT_SUPPORTED_YET")
+            }
+            (Some(&(id, s)), _) if s.direct() => return Ok(id),
             (Some(&(id, s)), _) => (id, sub_key(s)),
-            (_, Some(&(id, KeyState::Readable))) if runs(id) => return Ok(id),
-            (_, Some(&(id, KeyState::Readable))) => (id, "L_AI_STATUS_USABLE"),
+            (_, Some(&(id, KeyState::Readable))) => return Ok(id),
             (_, Some(&(id, KeyState::Missing))) => (id, "L_AI_STATUS_KEY_MISSING"),
             (_, Some(&(id, KeyState::Locked))) => (id, "L_AI_STATUS_KEY_LOCKED"),
             (None, None) => return Err(Refused::NoProvider(NoProvider)),

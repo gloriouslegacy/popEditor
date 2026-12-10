@@ -84,8 +84,8 @@ fn t12_1_auto_is_subscription_only() {
     let keyed = board_of(&rows, &keys);
     assert_eq!(p(&keyed).resolve(AUTO), NO_PROVIDER);
     // P8 전 과도기: HTTP 실행이 없어 직접 골라도 사용 불가.
-    assert_refused(&keyed, "anthropic", "Anthropic", "사용 가능");
-    assert_refused(&keyed, "openrouter", "OpenRouter", "사용 가능");
+    assert_refused(&keyed, "anthropic", "Anthropic", "아직 지원하지 않음");
+    assert_refused(&keyed, "openrouter", "OpenRouter", "아직 지원하지 않음");
     let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
     assert_eq!(p(&board_of(&rows, &keys)).resolve(AUTO), Ok("claude"));
     let non_sub = board_with(&rows, &keys, &["claude"], None, &[]);
@@ -125,12 +125,10 @@ fn t5_11_named_unusable_subscription_shows_card_status() {
     let checking = board_of(&others, &[]);
     assert_refused(&checking, "claude", "Claude", "확인 중…");
     assert_eq!(p(&checking).resolve(AUTO), NO_PROVIDER);
-    for (key, status) in [(Missing, login), (Locked, fail)] {
+    for key in [Missing, Locked] {
         let board = board_of(&others, &[("chatgpt", key)]);
-        assert_refused(&board, "chatgpt", "ChatGPT", status);
+        assert_refused(&board, "chatgpt", "ChatGPT", "아직 지원하지 않음");
     }
-    let connected = board_of(&others, &[("chatgpt", Readable)]);
-    assert_refused(&connected, "chatgpt", "ChatGPT", "연결됨");
 }
 
 #[test]
@@ -139,13 +137,13 @@ fn t5_11_named_key_connection_needs_readable_key() {
     let keys = [("anthropic", Readable), ("openai", Locked)];
     let board = board_of(&rows, &keys);
     let cases = [
-        ("anthropic", "Anthropic", "사용 가능"),
-        ("openai", "OpenAI", "API 키 잠김"),
-        ("google", "Google", "API 키 없음"),
-        ("openrouter", "OpenRouter", "API 키 없음"),
+        ("anthropic", "Anthropic"),
+        ("openai", "OpenAI"),
+        ("google", "Google"),
+        ("openrouter", "OpenRouter"),
     ];
-    for (id, name, status) in cases {
-        assert_refused(&board, id, name, status);
+    for (id, name) in cases {
+        assert_refused(&board, id, name, "아직 지원하지 않음");
     }
 }
 
@@ -193,11 +191,8 @@ fn auto_skips_http_connection_without_runner() {
 fn named_http_connection_without_runner_is_unusable() {
     let keys = [("chatgpt", Readable), ("anthropic", Readable)];
     let board = board_of(&[row("claude", true, LoggedIn)], &keys);
-    let cases = [
-        ("chatgpt", "L_SUB_CONNECTED"),
-        ("anthropic", "L_AI_STATUS_USABLE"),
-    ];
-    for (id, status) in cases {
+    let status = "L_AI_STATUS_NOT_SUPPORTED_YET";
+    for id in ["chatgpt", "anthropic"] {
         assert_eq!(p(&board).resolve(id), Err(Refused::Unusable { id, status }));
     }
 }

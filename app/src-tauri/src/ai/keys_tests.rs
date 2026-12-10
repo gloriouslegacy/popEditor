@@ -2,7 +2,7 @@
 use super::*;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// 키를 저장할 수 있는 실제 id 가 claude·codex 둘뿐이라 저장소를 쓰는 테스트(settings T2.8 포함)는 이 락으로 차례로 돈다.
+/// 저장소를 쓰는 테스트(settings T2.8 포함)는 같은 키링 항목을 다투므로 이 락으로 차례로 돈다.
 static STORE: Mutex<()> = Mutex::new(());
 
 pub(crate) fn store_lock() -> MutexGuard<'static, ()> {
@@ -66,19 +66,24 @@ fn unknown_id_is_rejected_before_touching_store() {
 }
 
 /// 연결 id 는 conn 표의 키링 항목을 쓴다(anthropic·openai = 옛 claude·codex 항목), 저장은 API 키 연결만.
+/// 구독 연결 claude·codex 는 키링 항목이 없어 그 항목을 읽지 않는다.
 #[test]
 fn conn_ids_use_table_targets_and_save_only_api_keys() {
     let _guard = store_lock();
     let key = "popeditor-keys-test-CONN-1d1d";
     assert_eq!(save("anthropic", key), Ok("1d1d".to_owned()));
-    assert_eq!(load("claude"), Ok(Some(key.to_owned())));
-    assert_eq!(save("codex", key), Ok("1d1d".to_owned()));
+    let entry = platform::cred_read(&target("claude")).expect("read");
+    assert_eq!(entry, Some(key.to_owned()));
+    assert_eq!(load("claude"), Ok(None));
+    assert_eq!(status("claude"), Ok(KeyState::Missing));
+    assert_eq!(save("openai", key), Ok("1d1d".to_owned()));
     assert_eq!(status("openai"), Ok(KeyState::Readable));
+    assert_eq!(status("codex"), Ok(KeyState::Missing));
     assert_eq!(save("google", key), Ok("1d1d".to_owned()));
     let google = platform::cred_read(&target("google")).expect("read");
     assert_eq!(google, Some(key.to_owned()));
     let err = Err(format_err("provider", "claude"));
-    for id in ["chatgpt", "openrouter", "agy"] {
+    for id in ["chatgpt", "openrouter", "agy", "claude", "codex"] {
         assert_eq!(save(id, key), err.clone(), "{id}");
     }
     platform::cred_write(&target("chatgpt"), key).expect("write");
@@ -113,35 +118,35 @@ fn save_load_redact_overwrite_delete() {
     let _guard = store_lock();
     let key = "popeditor-keys-test-SENTINEL-9f3a";
     let bad = Err(format_err("apiKey", KEY_EXAMPLE));
-    assert_eq!(save("claude", "bad key"), bad);
-    assert_eq!(load("claude"), Ok(None));
-    assert_eq!(save("claude", key), Ok("9f3a".to_owned()));
-    assert_eq!(load("claude"), Ok(Some(key.to_owned())));
+    assert_eq!(save("anthropic", "bad key"), bad);
+    assert_eq!(load("anthropic"), Ok(None));
+    assert_eq!(save("anthropic", key), Ok("9f3a".to_owned()));
+    assert_eq!(load("anthropic"), Ok(Some(key.to_owned())));
     let line = redact::redact_registered(&format!("cli stderr: {key}"));
     assert!(!line.contains(key), "{line}");
     assert!(line.ends_with(&redact::mask(key)), "{line}");
     let next = "popeditor-keys-test-NEXT-77b1";
-    assert_eq!(save("claude", next), Ok("77b1".to_owned()));
-    assert_eq!(load("claude"), Ok(Some(next.to_owned())));
+    assert_eq!(save("anthropic", next), Ok("77b1".to_owned()));
+    assert_eq!(load("anthropic"), Ok(Some(next.to_owned())));
     assert!(!redact::redact_registered(key).contains(key), "old masked");
-    assert_eq!(delete("claude"), Ok(()));
-    assert_eq!(load("claude"), Ok(None));
-    assert_eq!(delete("claude"), Ok(()), "missing key is Ok");
+    assert_eq!(delete("anthropic"), Ok(()));
+    assert_eq!(load("anthropic"), Ok(None));
+    assert_eq!(delete("anthropic"), Ok(()), "missing key is Ok");
 }
 
 #[test]
 fn status_tells_missing_readable_locked() {
     let _guard = store_lock();
-    assert_eq!(status("claude"), Ok(KeyState::Missing));
-    save("claude", "popeditor-keys-test-STATUS-4d4d").expect("saved");
-    assert_eq!(status("claude"), Ok(KeyState::Readable));
+    assert_eq!(status("anthropic"), Ok(KeyState::Missing));
+    save("anthropic", "popeditor-keys-test-STATUS-4d4d").expect("saved");
+    assert_eq!(status("anthropic"), Ok(KeyState::Readable));
     platform::cred_test_lock(true);
-    assert_eq!(status("claude"), Ok(KeyState::Locked));
-    assert_eq!(status("codex"), Ok(KeyState::Missing));
+    assert_eq!(status("anthropic"), Ok(KeyState::Locked));
+    assert_eq!(status("openai"), Ok(KeyState::Missing));
     assert_eq!(status("agy"), Ok(KeyState::Missing));
     assert_eq!(status("x"), Err(format_err("provider", "claude")));
     assert!(platform::cred_unlock().expect("unlock"));
-    delete("claude").expect("cleanup");
+    delete("anthropic").expect("cleanup");
 }
 
 #[test]
@@ -150,14 +155,14 @@ fn write_failure_is_keystore_and_not_registered() {
     let key = "popeditor-keys-test-FAIL-c0de";
     platform::cred_fail_next_write(&target("codex"));
     let keystore = Err(AppError::new(ErrorCode::Keystore, &[]));
-    let err = save("codex", key);
+    let err = save("openai", key);
     assert_eq!(err, keystore);
     let err = err.expect_err("failed");
     assert_eq!(err.level(), log::Level::Error);
     let cause = err.cause().expect("cause");
     assert!(!cause.contains(key), "{cause}");
     assert!(cause.contains("credential write failed"), "{cause}");
-    assert_eq!(load("codex"), Ok(None));
+    assert_eq!(load("openai"), Ok(None));
     assert_eq!(redact::redact_registered(key), key);
 }
 
@@ -169,7 +174,7 @@ fn register_all_registers_stored_keys() {
     assert_eq!(redact::redact_registered(key), key);
     register_all();
     assert_eq!(redact::redact_registered(key), redact::mask(key));
-    delete("codex").expect("delete");
+    delete("openai").expect("delete");
 }
 
 #[test]
@@ -177,9 +182,9 @@ fn load_registers_key_for_masking() {
     let _guard = store_lock();
     let key = "popeditor-keys-test-LOAD-6b6b";
     platform::cred_write(&target("claude"), key).expect("write");
-    assert_eq!(load("claude"), Ok(Some(key.to_owned())));
+    assert_eq!(load("anthropic"), Ok(Some(key.to_owned())));
     assert_eq!(redact::redact_registered(key), redact::mask(key));
-    delete("claude").expect("delete");
+    delete("anthropic").expect("delete");
 }
 
 /// 시작 때 잠긴 키가 있으면 창을 띄우고 등록한다. 다시 불러도 창은 또 뜨지 않는다.
@@ -191,13 +196,13 @@ fn start_once_prompts_once_then_registers() {
     platform::cred_write(&target("codex"), key).expect("write");
     platform::cred_test_lock(true);
     start_once();
-    assert_eq!(status("codex"), Ok(KeyState::Readable), "window accepted");
+    assert_eq!(status("openai"), Ok(KeyState::Readable), "window accepted");
     assert_eq!(redact::redact_registered(key), redact::mask(key));
     platform::cred_test_lock(true);
     start_once();
-    assert_eq!(status("codex"), Ok(KeyState::Locked), "no second window");
+    assert_eq!(status("openai"), Ok(KeyState::Locked), "no second window");
     assert_eq!(unlock(), Ok(()));
-    delete("codex").expect("delete");
+    delete("openai").expect("delete");
 }
 
 /// 저장한 키가 없으면 잠긴 저장소라도 창을 띄우지 않는다(떴으면 잠김이 풀려 새 키가 Readable 로 보인다).
@@ -211,9 +216,9 @@ fn unlock_without_stored_key_shows_no_window() {
         .join()
         .expect("join")
         .expect("write from unlocked thread");
-    assert_eq!(status("claude"), Ok(KeyState::Locked));
+    assert_eq!(status("anthropic"), Ok(KeyState::Locked));
     assert_eq!(unlock(), Ok(()));
-    delete("claude").expect("delete");
+    delete("anthropic").expect("delete");
 }
 
 #[test]
@@ -231,16 +236,16 @@ fn permission_denied_is_refusal_and_other_errors_stay() {
 fn unlock_failure_is_key_unlock_and_refusal_is_ok() {
     use std::io::ErrorKind::{PermissionDenied, TimedOut};
     let _guard = store_lock();
-    save("claude", "popeditor-keys-test-UNLOCK-3c3c").expect("saved");
+    save("anthropic", "popeditor-keys-test-UNLOCK-3c3c").expect("saved");
     platform::cred_test_lock(true);
     let err = unlock_with(|| Err(TimedOut.into())).expect_err("failed");
     let refused = [
         unlock_with(|| Ok(false)),
         unlock_with(|| Err(PermissionDenied.into())),
     ];
-    let left = status("claude");
+    let left = status("anthropic");
     assert_eq!(unlock(), Ok(()));
-    delete("claude").expect("cleanup");
+    delete("anthropic").expect("cleanup");
     let text = "E_KEY_UNLOCK: 잠금을 풀지 못했습니다. 잠시 뒤 다시 시도하세요";
     assert_eq!(err.to_string(), text);
     let cause = err.cause().expect("cause");

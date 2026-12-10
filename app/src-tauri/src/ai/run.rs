@@ -5,7 +5,7 @@ use super::exec::{self, ExecResult, ExecSpec};
 use super::model::{self, ModelChoice};
 use super::provider::{CliOutput, Provider};
 use super::workdir::WorkDir;
-use super::{discover, AuthKind, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
+use super::{discover, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
 use crate::error::{AppError, ErrorCode};
 use std::io;
 use std::path::PathBuf;
@@ -228,7 +228,7 @@ fn payload(p: &dyn Provider, out: &CliOutput) -> Result<String, Fail> {
             Err(reason) => why = Some(reason.to_owned()),
         }
     }
-    Err((Cause::Cli(p.classify(out, AuthKind::Account)), why))
+    Err((Cause::Cli(p.classify(out)), why))
 }
 
 /// 작업 폴더·실행 실패는 원문 없는 E_CLI(`알 수 없는 오류`)로, 단계·OS 코드·종류는 why 로(로그에만).

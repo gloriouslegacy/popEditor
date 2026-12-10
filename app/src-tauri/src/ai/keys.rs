@@ -29,14 +29,7 @@ fn target(id: &str) -> String {
 }
 
 /// id 검사(저장소 호출 전, 모든 진입점 공통). 연결 id 8종을 conn 표에서 찾고, 모르는 id 는 E_FORMAT(field=`provider`).
-/// shortcut: 옛 제공자 id claude·codex 는 같은 키링 항목을 쓰는 anthropic·openai 키 연결로 읽는다(V-4) — 구독 연결
-/// claude·codex 는 키를 갖지 않아 겹치지 않는다. settings·jobs 가 연결 id 를 넘기게 되면(P6·P23) 이 대응을 지운다.
 fn conn(id: &str) -> Result<&'static Conn, AppError> {
-    let id = match id {
-        "claude" => "anthropic",
-        "codex" => "openai",
-        other => other,
-    };
     CONNS.iter().find(|c| c.id == id).ok_or_else(provider_error)
 }
 
