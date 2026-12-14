@@ -149,6 +149,13 @@ describe("settings", () => {
     ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
     ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
     ["setModel", () => settings.setModel("claude", null, "high"), "settings_set_model", { provider: "claude", model: null, effort: "high" }],
+    ["usage", () => settings.usage("codex", true), "settings_usage", { provider: "codex", force: true }],
+    [
+      "setUsage",
+      () => settings.setUsage({ subUsage: false, usageDisplay: "remaining", usageFormat: "verbose", usageHidden: ["agy"] }),
+      "settings_set_usage",
+      { subUsage: false, usageDisplay: "remaining", usageFormat: "verbose", usageHidden: ["agy"] },
+    ],
   ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
     const result = { marker: cmd };
     invokeMock.mockResolvedValueOnce(result);
