@@ -11,6 +11,11 @@ mod claude;
     expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
 )]
 mod codex;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
+)]
+mod codex_server;
 #[expect(
     dead_code,
     reason = "cache 에 OpenRouter 조회(F13 T13.5)를 이으면 부름"
