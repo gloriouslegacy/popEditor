@@ -98,6 +98,23 @@ pub struct Limits {
     pub usage_output_max_bytes: usize,
     /// 모델별 사용량 창에 보이는 모델 이름 글자 수.
     pub usage_model_name_max_chars: usize,
+    /// 성공한 사용량 값을 자동 조회가 그대로 쓰는 시간.
+    pub usage_auto_fresh_secs: u64,
+    /// 직접 새로고침 최소 간격.
+    pub usage_force_gap_secs: u64,
+    /// 조회가 실패했을 때 옛 값을 보이는 시간.
+    pub usage_stale_max_secs: u64,
+    /// 429·401 로 거절됐을 때 옛 값을 보이는 시간.
+    pub usage_stale_refused_max_secs: u64,
+    /// 실패한 뒤 자동 조회를 쉬는 시간의 처음 값. 실패가 이어지면 두 배씩 는다.
+    pub usage_retry_min_secs: u64,
+    pub usage_retry_max_secs: u64,
+    /// `Retry-After` 없는 429 뒤 자동 조회를 쉬는 시간.
+    pub usage_rate_limit_default_secs: u64,
+    /// `Retry-After` 상한.
+    pub usage_rate_limit_max_secs: u64,
+    /// 앱 종료 때 도는 사용량 조회가 프로세스를 정리하기를 기다리는 시간.
+    pub usage_exit_wait_secs: u64,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -162,6 +179,15 @@ mod tests {
         assert_eq!(get().usage_cli_deadline_secs, 30);
         assert_eq!(get().usage_output_max_bytes, 64 << 10);
         assert_eq!(get().usage_model_name_max_chars, 40);
+        assert_eq!(get().usage_auto_fresh_secs, 300);
+        assert_eq!(get().usage_force_gap_secs, 3);
+        assert_eq!(get().usage_stale_max_secs, 1800);
+        assert_eq!(get().usage_stale_refused_max_secs, 86400);
+        assert_eq!(get().usage_retry_min_secs, 30);
+        assert_eq!(get().usage_retry_max_secs, 900);
+        assert_eq!(get().usage_rate_limit_default_secs, 300);
+        assert_eq!(get().usage_rate_limit_max_secs, 3600);
+        assert_eq!(get().usage_exit_wait_secs, 3);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

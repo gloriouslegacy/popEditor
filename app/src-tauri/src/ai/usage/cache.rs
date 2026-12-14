@@ -1,0 +1,270 @@
+// ai usage cache: 연결별 마지막 사용량을 메모리에 두고 조회 간격·동시 1건·취소를 맡는다(spec F13).
+// 시각은 벽시계 하나로 잰다: 절전한 시간도 지난 시간에 들어가야 옛 값이 남지 않는다.
+use super::{claude, Failure, UsageWindow};
+use chrono::{DateTime, Utc};
+use popeditor_core::limits;
+use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+type Fetched = Result<Vec<UsageWindow>, Failure>;
+type Source = (
+    &'static str,
+    Box<dyn Fn(Arc<AtomicBool>) -> Fetched + Send + Sync>,
+);
+
+/// 화면으로 줄 한 연결의 사용량.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Usage {
+    /// 초기화 시각이 지난 창은 빠져 있다.
+    pub windows: Vec<UsageWindow>,
+    /// 마지막 성공 시각. 옛 값을 쓰는 시간이 지났으면 None.
+    pub fetched_at: Option<DateTime<Utc>>,
+    /// 마지막 조회가 실패했으면 그 종류.
+    pub failure: Option<Failure>,
+}
+
+pub(crate) struct UsageCache {
+    sources: Vec<Source>,
+    now: Box<dyn Fn() -> DateTime<Utc> + Send + Sync>,
+    state: Mutex<State>,
+    /// 조회가 끝나거나 취소될 때마다 알린다.
+    changed: Condvar,
+}
+
+struct State {
+    /// `sources` 와 같은 순서.
+    conns: Vec<Conn>,
+    /// 아직 안 끝난 조회 수(취소돼 정리 중인 것 포함).
+    active: usize,
+    closed: bool,
+}
+
+#[derive(Default)]
+struct Conn {
+    value: Option<(DateTime<Utc>, Vec<UsageWindow>)>,
+    failure: Option<Failure>,
+    last_done: Option<DateTime<Utc>>,
+    /// `last_done` 부터 자동 조회를 쉬는 초.
+    rest: u64,
+    /// 이어진 실패의 마지막 대기 초. 성공하면 0.
+    backoff: u64,
+    /// 도는 조회의 취소 표시. 취소된 조회는 여기서 빠진다.
+    running: Option<Arc<AtomicBool>>,
+    /// 조회가 도는 동안 `resume` 이 불렸다.
+    resumed: bool,
+}
+
+impl UsageCache {
+    pub(crate) fn new() -> Self {
+        Self::with(vec![("claude", Box::new(claude::fetch))], Utc::now)
+    }
+
+    fn with(sources: Vec<Source>, now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static) -> Self {
+        let conns = sources.iter().map(|_| Conn::default()).collect();
+        Self {
+            sources,
+            now: Box::new(now),
+            state: Mutex::new(State {
+                conns,
+                active: 0,
+                closed: false,
+            }),
+            changed: Condvar::new(),
+        }
+    }
+
+    /// 조회할 때가 됐으면 조회하고 아니면 보관 값을 돌려준다. `force` 는 직접 새로고침(최소 간격만 지킴).
+    /// 도는 조회가 있으면 그 결과를 기다린다. 조회 방법이 없는 연결이면 None.
+    pub(crate) fn get(&self, id: &str, force: bool) -> Option<Usage> {
+        let i = self.index(id)?;
+        let mut state = self.lock();
+        loop {
+            let now = (self.now)();
+            let conn = &state.conns[i];
+            if conn.running.is_some() {
+                state = self
+                    .changed
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+            } else if state.closed || conn.resting(now, force) {
+                return Some(conn.usage(now));
+            } else {
+                self.fetch(state, i);
+                state = self.lock();
+            }
+        }
+    }
+
+    /// 값을 버리고 도는 조회를 취소한다(로그인·로그아웃·계정 바꾸기 등). 취소된 조회를 기다리던 요청은 새로 조회한다.
+    pub(crate) fn invalidate(&self, id: &str) {
+        if let Some(i) = self.index(id) {
+            let old = std::mem::take(&mut self.lock().conns[i]);
+            if let Some(cancel) = old.running {
+                cancel.store(true, Ordering::Relaxed);
+            }
+            self.changed.notify_all();
+        }
+    }
+
+    /// 토큰 거절로 쉬던 자동 조회를 다시 허용한다(그 연결로 생성이 성공한 뒤).
+    pub(crate) fn resume(&self, id: &str) {
+        if let Some(i) = self.index(id) {
+            let conn = &mut self.lock().conns[i];
+            conn.resumed = conn.running.is_some();
+            if conn.failure == Some(Failure::Unauthorized) {
+                conn.rest = 0;
+            }
+        }
+    }
+
+    /// 앱 종료용. 도는 조회를 모두 취소하고 정리되기를 기다린다. 그 뒤로는 조회하지 않는다.
+    pub(crate) fn cancel_all(&self) {
+        let mut state = self.lock();
+        state.closed = true;
+        for cancel in state.conns.iter_mut().filter_map(|c| c.running.take()) {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        self.changed.notify_all();
+        let limit = Duration::from_secs(limits::get().usage_exit_wait_secs);
+        let (state, _) = self
+            .changed
+            .wait_timeout_while(state, limit, |s| s.active > 0)
+            .unwrap_or_else(PoisonError::into_inner);
+        if state.active > 0 {
+            log::warn!(target: "ai", "usage fetch still running at exit count={}", state.active);
+        }
+    }
+
+    fn fetch(&self, mut state: MutexGuard<'_, State>, i: usize) {
+        let cancel = Arc::new(AtomicBool::new(false));
+        state.conns[i].running = Some(Arc::clone(&cancel));
+        state.active += 1;
+        drop(state);
+        let mut landing = Landing {
+            cache: self,
+            i,
+            cancel: Arc::clone(&cancel),
+            started: Instant::now(),
+            fetched: Err(Failure::Exec(io::ErrorKind::Other)),
+        };
+        landing.fetched = (self.sources[i].1)(cancel);
+    }
+
+    fn index(&self, id: &str) -> Option<usize> {
+        self.sources.iter().position(|(known, _)| *known == id)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Conn {
+    fn resting(&self, now: DateTime<Utc>, force: bool) -> bool {
+        let rest = if force {
+            limits::get().usage_force_gap_secs
+        } else {
+            self.rest
+        };
+        self.last_done.is_some_and(|at| age(at, now) < rest)
+    }
+
+    fn usage(&self, now: DateTime<Utc>) -> Usage {
+        let limits = limits::get();
+        let keep = match self.failure {
+            Some(Failure::RateLimited(_) | Failure::Unauthorized) => {
+                limits.usage_stale_refused_max_secs
+            }
+            _ => limits.usage_stale_max_secs,
+        };
+        let value = self.value.as_ref().filter(|(at, _)| age(*at, now) <= keep);
+        Usage {
+            windows: value
+                .into_iter()
+                .flat_map(|(_, windows)| windows)
+                .filter(|w| w.resets_at.is_none_or(|at| at > now))
+                .cloned()
+                .collect(),
+            fetched_at: value.map(|(at, _)| *at),
+            failure: self.failure,
+        }
+    }
+
+    fn land(&mut self, fetched: &Fetched, now: DateTime<Utc>) {
+        let limits = limits::get();
+        self.running = None;
+        self.last_done = Some(now);
+        self.failure = fetched.as_ref().err().copied();
+        let resumed = std::mem::take(&mut self.resumed);
+        self.rest = match fetched {
+            Ok(windows) => {
+                self.value = Some((now, windows.clone()));
+                self.backoff = 0;
+                limits.usage_auto_fresh_secs
+            }
+            // 0초면 기다리던 요청이 저마다 다시 조회하므로 최소 간격은 둔다.
+            Err(Failure::RateLimited(secs)) => {
+                secs.unwrap_or(limits.usage_rate_limit_default_secs).clamp(
+                    limits.usage_force_gap_secs,
+                    limits.usage_rate_limit_max_secs,
+                )
+            }
+            Err(Failure::Unauthorized) if resumed => 0,
+            Err(Failure::Unauthorized) => u64::MAX,
+            Err(_) => {
+                self.backoff = (self.backoff * 2)
+                    .clamp(limits.usage_retry_min_secs, limits.usage_retry_max_secs);
+                self.backoff
+            }
+        };
+    }
+}
+
+/// 두 시각 사이의 초. 시계가 크게 뒤로 가도 오래된 것으로 보이게 절댓값으로 잰다.
+fn age(at: DateTime<Utc>, now: DateTime<Utc>) -> u64 {
+    (now - at).num_seconds().unsigned_abs()
+}
+
+/// 조회가 끝나거나 패닉해도 도는 중 표시를 풀고 기다리는 쪽을 깨운다. 취소된 조회의 결과는 버린다.
+struct Landing<'a> {
+    cache: &'a UsageCache,
+    i: usize,
+    cancel: Arc<AtomicBool>,
+    started: Instant,
+    /// 조회가 패닉하면 처음 값(실행 실패)이 남는다.
+    fetched: Fetched,
+}
+
+impl Drop for Landing<'_> {
+    fn drop(&mut self) {
+        let now = (self.cache.now)();
+        let mut state = self.cache.lock();
+        state.active -= 1;
+        let cancelled = self.cancel.load(Ordering::Relaxed);
+        if !cancelled {
+            state.conns[self.i].land(&self.fetched, now);
+        }
+        drop(state);
+        self.cache.changed.notify_all();
+
+        let conn = self.cache.sources[self.i].0;
+        let ms = self.started.elapsed().as_millis();
+        match &self.fetched {
+            _ if cancelled => {
+                log::debug!(target: "ai", "usage fetch finished conn={conn} result=cancelled elapsed_ms={ms}");
+            }
+            Ok(_) => {
+                log::info!(target: "ai", "usage fetch finished conn={conn} result=ok elapsed_ms={ms}");
+            }
+            Err(f) => {
+                log::warn!(target: "ai", "usage fetch finished conn={conn} result={f:?} elapsed_ms={ms}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "cache_tests.rs"]
+mod tests;

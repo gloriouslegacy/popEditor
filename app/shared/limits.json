@@ -62,5 +62,14 @@
   "clipboardReadTimeoutSecs": 5,
   "usageCliDeadlineSecs": 30,
   "usageOutputMaxBytes": 65536,
-  "usageModelNameMaxChars": 40
+  "usageModelNameMaxChars": 40,
+  "usageAutoFreshSecs": 300,
+  "usageForceGapSecs": 3,
+  "usageStaleMaxSecs": 1800,
+  "usageStaleRefusedMaxSecs": 86400,
+  "usageRetryMinSecs": 30,
+  "usageRetryMaxSecs": 900,
+  "usageRateLimitDefaultSecs": 300,
+  "usageRateLimitMaxSecs": 3600,
+  "usageExitWaitSecs": 3
 }

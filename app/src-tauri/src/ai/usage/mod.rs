@@ -1,6 +1,7 @@
 // ai usage: 연결별 AI 사용량을 읽어 공통 값으로 바꾼다(spec F13). 해석은 순수 함수, 실행은 연결 파일마다 하나.
-// 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 부르는 쪽).
-#![cfg_attr(not(test), expect(dead_code, reason = "사용량 캐시(F13 T13.6)가 부름"))]
+// 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 cache).
+#![cfg_attr(not(test), expect(dead_code, reason = "settings_usage(F13)가 부름"))]
+mod cache;
 mod claude;
 
 use chrono::{DateTime, Utc};
@@ -38,6 +39,10 @@ pub(crate) enum Failure {
     Exec(io::ErrorKind),
     /// 출력에서 쓸 수 있는 창을 찾지 못함(구독 로그인이 아닌 경우 포함).
     Unreadable,
+    /// 429. 회사가 쉬라고 한 초(`Retry-After`), 없으면 None.
+    RateLimited(Option<u64>),
+    /// 토큰 거절(401).
+    Unauthorized,
 }
 
 /// 숫자가 아니면 값 없음, 범위를 벗어나면 0~100 으로 자른다.
