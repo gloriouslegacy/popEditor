@@ -106,6 +106,13 @@ impl UsageCache {
         }
     }
 
+    /// 조회하거나 기다리지 않고 보관 값만 돌려준다. 조회 방법이 없는 연결이면 None.
+    pub(crate) fn kept(&self, id: &str) -> Option<Usage> {
+        let i = self.index(id)?;
+        let state = self.lock();
+        Some(state.conns[i].usage((self.now)()))
+    }
+
     /// 값을 버리고 도는 조회를 취소한다(로그인·계정 바꾸기·키 교체). 취소된 조회를 기다리던 요청은 새로 조회한다.
     pub(crate) fn invalidate(&self, id: &str) {
         self.reset(id, 0);
@@ -285,6 +292,22 @@ impl Drop for Landing<'_> {
                 log::warn!(target: "ai", "usage fetch finished conn={conn} result={f:?} elapsed_ms={ms}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+impl UsageCache {
+    /// Claude 조회가 폴더 `dir` 의 가짜 CLI 만 실행하는 캐시(settings 명령 테스트용).
+    pub(crate) fn fake(
+        dir: std::path::PathBuf,
+        now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static,
+    ) -> Self {
+        let fetch = move |cancel| {
+            let locate =
+                |cmd: &str| crate::ai::discover::find(cmd, None, std::slice::from_ref(&dir));
+            claude::fetch_with(locate, Duration::from_secs(10), cancel)
+        };
+        Self::with(vec![("claude", Box::new(fetch))], now)
     }
 }
 

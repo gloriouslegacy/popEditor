@@ -10,7 +10,7 @@ use super::{discover, keys, RunErrorKind, RunRequest, PROVIDERS, SCHEMA_FILE};
 use crate::error::{pixels_text, AppError, ErrorCode};
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -246,6 +246,30 @@ fn dispatch(
     }
 }
 
+/// CLI 를 실행하는 중인 생성·수정 수(HTTP 연결은 세지 않는다).
+static CLI_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+/// CLI 로 시안을 만들거나 고치는 중인가.
+pub(crate) fn cli_busy() -> bool {
+    CLI_RUNS.load(Ordering::Relaxed) > 0
+}
+
+/// 실행 하나를 센다. 패닉해도 되돌린다.
+struct Counted<'a>(&'a AtomicUsize);
+
+impl<'a> Counted<'a> {
+    fn new(count: &'a AtomicUsize) -> Self {
+        count.fetch_add(1, Ordering::Relaxed);
+        Self(count)
+    }
+}
+
+impl Drop for Counted<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String, Fail> {
     let spec = p.spec();
     let program = locate(spec.command).ok_or((Cause::Missing, None))?;
@@ -265,6 +289,7 @@ fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String,
         max_output: MAX_OUTPUT,
         cancel: Some(Arc::clone(&input.cancel)),
     };
+    let _running = Counted::new(&CLI_RUNS);
     match exec::run(&exec_spec) {
         ExecResult::Cancelled => Err((Cause::Cancelled, None)),
         ExecResult::NotFound => Err((Cause::Missing, None)),

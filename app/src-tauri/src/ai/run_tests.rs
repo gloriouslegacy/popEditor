@@ -145,6 +145,38 @@ fn cancel_flag_kills_tree_and_is_cancelled() {
     assert!(after_cancel < Duration::from_secs(1), "{after_cancel:?}");
 }
 
+/// 다른 테스트의 실행도 같은 수에 들어가므로 `cli_busy` 는 도는 동안 참인 것만 보고, 되돌림은 따로 만든 수로 본다.
+#[test]
+fn running_cli_is_counted_and_panic_gives_the_count_back() {
+    let pid_file = std::env::temp_dir().join(format!("popeditor-busy-{}.pid", std::process::id()));
+    let Some(dir) = write("busy", "claude", &tree(&pid_file)) else {
+        return;
+    };
+    let req = input("claude");
+    let cancel = Arc::clone(&req.cancel);
+    let busy = std::thread::scope(|s| {
+        let running = s.spawn(|| go(&dir, &req));
+        while !pid_file.is_file() && !running.is_finished() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let busy = cli_busy();
+        cancel.store(true, Ordering::Relaxed);
+        busy
+    });
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    std::fs::remove_file(&pid_file).expect("cleanup");
+    assert!(busy);
+
+    let count = AtomicUsize::new(0);
+    let panicked = std::panic::catch_unwind(|| {
+        let _running = Counted::new(&count);
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+        panic!("injected run panic");
+    });
+    assert!(panicked.is_err());
+    assert_eq!(count.load(Ordering::Relaxed), 0);
+}
+
 #[test]
 fn payload_has_prompt_on_stdin_only_and_no_key_env() {
     let envelope = format!(r#"{{"structured_output":{DESIGNS}}}"#);

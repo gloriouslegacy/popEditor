@@ -49,9 +49,17 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                if let Some(logins) = app.try_state::<settings::Logins>() {
-                    logins.close();
-                }
+                // 두 정리의 대기 시간이 더해지지 않게 함께 돌린다.
+                std::thread::scope(|s| {
+                    s.spawn(|| {
+                        if let Some(logins) = app.try_state::<settings::Logins>() {
+                            logins.close();
+                        }
+                    });
+                    if let Some(usage) = app.try_state::<ai::usage::UsageCache>() {
+                        usage.cancel_all();
+                    }
+                });
                 if let Some(tmp) = app.try_state::<assets::TmpAssets>() {
                     clear_tmp(&tmp, "exit");
                 }
@@ -95,6 +103,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         settings::settings_set_enabled,
         settings::settings_set_model,
         settings::settings_set_usage,
+        settings::settings_usage,
         settings::settings_save_key,
         settings::settings_delete_key,
         settings::settings_unlock_keys,
@@ -140,6 +149,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(settings::SettingsStore::load(&dir));
     app.manage(settings::Logins::default());
     app.manage(ai::StatusCache::new());
+    app.manage(ai::usage::UsageCache::new());
     app.manage(jobs::JobStore::new());
     let projects = projects::ProjectStore::new(&dir);
     // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).

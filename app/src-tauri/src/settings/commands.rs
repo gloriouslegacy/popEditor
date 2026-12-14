@@ -267,6 +267,8 @@ pub(super) mod login_commands;
 pub(super) mod login_session;
 #[path = "model_commands.rs"]
 pub(super) mod model_commands;
+#[path = "usage_commands.rs"]
+pub(super) mod usage_commands;
 #[path = "usage_prefs.rs"]
 pub(super) mod usage_prefs;
 

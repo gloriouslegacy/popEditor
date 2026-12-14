@@ -1,6 +1,9 @@
 // ai usage: 연결별 AI 사용량을 읽어 공통 값으로 바꾼다(spec F13). 해석은 순수 함수, 실행은 연결 파일마다 하나.
 // 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 cache).
-#![cfg_attr(not(test), expect(dead_code, reason = "settings_usage(F13)가 부름"))]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "값 버리기·조회 재개(F13 T13.8)가 부름")
+)]
 mod cache;
 mod claude;
 
@@ -9,14 +12,19 @@ use popeditor_core::limits;
 use serde_json::Value;
 use std::io;
 
-/// 사용량 창 종류. `ModelWeekly` 는 `Weekly` 와 섞이지 않게 따로 둔다(상태줄에는 넣지 않음).
-#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) use cache::{Usage, UsageCache};
+
+/// 사용량 창 종류(선언 순서 = 화면 순서). `ModelWeekly` 는 `Weekly` 와 섞이지 않게 따로 둔다(상태줄에는 넣지 않음).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum WindowKind {
     FiveHour,
     Weekly,
     /// `model_name` 을 거친 모델 이름.
     ModelWeekly(String),
-    #[cfg_attr(test, expect(dead_code, reason = "OpenRouter 조회(F13 T13.5)가 만듦"))]
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "OpenRouter 조회(F13 T13.5)가 만듦")
+    )]
     FreeToday,
 }
 
@@ -40,8 +48,10 @@ pub(crate) enum Failure {
     /// 출력에서 쓸 수 있는 창을 찾지 못함(구독 로그인이 아닌 경우 포함).
     Unreadable,
     /// 429. 회사가 쉬라고 한 초(`Retry-After`), 없으면 None.
+    #[cfg_attr(not(test), expect(dead_code, reason = "HTTP 조회(F13 T13.13)가 만듦"))]
     RateLimited(Option<u64>),
     /// 토큰 거절(401).
+    #[cfg_attr(not(test), expect(dead_code, reason = "HTTP 조회(F13 T13.13)가 만듦"))]
     Unauthorized,
 }
 

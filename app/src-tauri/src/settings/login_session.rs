@@ -107,6 +107,11 @@ impl Logins {
         }
     }
 
+    /// 로그인이나 로그아웃이 도는 중인가(끝난 뒤 재확인까지).
+    pub(super) fn busy(&self) -> bool {
+        *self.turn() != Turn::Free
+    }
+
     pub(super) fn closed(&self) -> bool {
         self.0.closing.load(Ordering::Relaxed)
     }

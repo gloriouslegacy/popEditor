@@ -33,7 +33,7 @@ pub(crate) fn fetch(cancel: Arc<AtomicBool>) -> Result<Vec<UsageWindow>, Failure
     fetch_with(discover::locate, deadline, cancel)
 }
 
-fn fetch_with(
+pub(super) fn fetch_with(
     locate: impl Fn(&str) -> Option<PathBuf>,
     deadline: Duration,
     cancel: Arc<AtomicBool>,
