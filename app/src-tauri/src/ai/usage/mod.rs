@@ -1,0 +1,79 @@
+// ai usage: 연결별 AI 사용량을 읽어 공통 값으로 바꾼다(spec F13). 해석은 순수 함수, 실행은 연결 파일마다 하나.
+// 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 부르는 쪽).
+#![cfg_attr(not(test), expect(dead_code, reason = "사용량 캐시(F13 T13.6)가 부름"))]
+mod claude;
+
+use chrono::{DateTime, Utc};
+use popeditor_core::limits;
+use serde_json::Value;
+use std::io;
+
+/// 사용량 창 종류. `ModelWeekly` 는 `Weekly` 와 섞이지 않게 따로 둔다(상태줄에는 넣지 않음).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WindowKind {
+    FiveHour,
+    Weekly,
+    /// `model_name` 을 거친 모델 이름.
+    ModelWeekly(String),
+    #[cfg_attr(test, expect(dead_code, reason = "OpenRouter 조회(F13 T13.5)가 만듦"))]
+    FreeToday,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct UsageWindow {
+    pub kind: WindowKind,
+    /// 사용한 %(0~100, 반올림 전).
+    pub used_percent: f64,
+    pub resets_at: Option<DateTime<Utc>>,
+}
+
+/// 조회 실패 종류.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Failure {
+    Missing,
+    Timeout,
+    Cancelled,
+    TooLarge,
+    /// 작업 폴더 생성·CLI 실행 실패.
+    Exec(io::ErrorKind),
+    /// 출력에서 쓸 수 있는 창을 찾지 못함(구독 로그인이 아닌 경우 포함).
+    Unreadable,
+}
+
+/// 숫자가 아니면 값 없음, 범위를 벗어나면 0~100 으로 자른다.
+fn percent(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .filter(|n| n.is_finite())
+        .map(|n| n.clamp(0.0, 100.0))
+}
+
+/// 제어 문자를 빼고 상한 글자 수로 자른다. 남는 글자가 없으면 None.
+fn model_name(raw: &str) -> Option<String> {
+    let name: String = raw
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(limits::get().usage_model_name_max_chars)
+        .collect();
+    (!name.trim().is_empty()).then_some(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn percent_is_clamped_and_rejects_non_numbers() {
+        let got =
+            [json!(-3), json!(41.5), json!(250), json!("9"), json!(null)].map(|v| percent(&v));
+        assert_eq!(got, [Some(0.0), Some(41.5), Some(100.0), None, None]);
+    }
+
+    #[test]
+    fn model_name_drops_control_chars_and_is_cut_at_40_chars() {
+        assert_eq!(model_name("가\u{1b}나\n다").as_deref(), Some("가나다"));
+        assert_eq!(model_name(&"모".repeat(41)), Some("모".repeat(40)));
+        assert_eq!(model_name("\n \t"), None);
+    }
+}

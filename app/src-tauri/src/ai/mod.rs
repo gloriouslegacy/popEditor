@@ -19,6 +19,7 @@ mod provider;
 #[cfg_attr(not(test), allow(dead_code))] // F6 jobs 에서 사용
 pub(crate) mod run;
 mod status;
+mod usage;
 mod workdir;
 
 pub(crate) use overview::{

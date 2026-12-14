@@ -92,6 +92,12 @@ pub struct Limits {
     pub cli_login_code_max_writes: usize,
     /// 클립보드 읽기 한 번의 시간 제한(spec F5). 넘기면 E_CLIPBOARD_READ, 남은 읽기 스레드의 결과는 버린다.
     pub clipboard_read_timeout_secs: u64,
+    /// CLI 사용량 조회 한 번의 마감(spec F13).
+    pub usage_cli_deadline_secs: u64,
+    /// 사용량 조회 CLI 출력 바이트 상한. 넘으면 실패.
+    pub usage_output_max_bytes: usize,
+    /// 모델별 사용량 창에 보이는 모델 이름 글자 수.
+    pub usage_model_name_max_chars: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -153,6 +159,9 @@ mod tests {
         assert_eq!(get().cli_login_code_max_chars, 2048);
         assert_eq!(get().cli_login_code_max_writes, 5);
         assert_eq!(get().clipboard_read_timeout_secs, 5);
+        assert_eq!(get().usage_cli_deadline_secs, 30);
+        assert_eq!(get().usage_output_max_bytes, 64 << 10);
+        assert_eq!(get().usage_model_name_max_chars, 40);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.
