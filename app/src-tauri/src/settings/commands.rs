@@ -94,13 +94,17 @@ where
         f(&os_ctx(&store, &cache))
     })
     .await
-    .unwrap_or_else(|e| {
-        let cmd = format!("settings_{op}");
-        let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
-        Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)])
-            .with_cause(format!("task join failed panic={panic}")))
-    });
+    .unwrap_or_else(|e| Err(join_error(op, &e)));
     finish(op, level, ctx, started, result)
+}
+
+fn join_error(op: &str, e: &tauri::Error) -> AppError {
+    let panic = matches!(e, tauri::Error::JoinError(j) if j.is_panic());
+    ipc_error(op).with_cause(format!("task join failed panic={panic}"))
+}
+
+fn ipc_error(op: &str) -> AppError {
+    AppError::new(ErrorCode::Ipc, &[("cmd", &format!("settings_{op}"))])
 }
 
 fn os_ctx<'a>(store: &'a SettingsStore, cache: &'a StatusCache) -> Ctx<'a> {
@@ -253,6 +257,8 @@ mod boundary;
 pub(super) mod conn_commands;
 #[path = "dto.rs"]
 mod dto;
+#[path = "login_commands.rs"]
+pub(super) mod login_commands;
 #[path = "model_commands.rs"]
 pub(super) mod model_commands;
 

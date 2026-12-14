@@ -26,10 +26,6 @@ const CHATGPT_LOGIN_HOSTS: &[&str] = &["auth.openai.com"];
 
 /// `target` 이 가리키는 열 수 있는 주소. `login:<연결>` 은 그 연결의 로그인 세션이 얻은 `login_url` 을 검사해 돌려준다.
 /// 모르는 이름·주소 없음·허용 밖이면 None.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "P17 settings_open_link 가 부름")
-)]
 pub(crate) fn resolve<'a>(target: &str, login_url: Option<&'a str>) -> Option<&'a str> {
     let (url, hosts) = match target.strip_prefix("login:") {
         Some(conn) => (login_url?, login_hosts(conn)),

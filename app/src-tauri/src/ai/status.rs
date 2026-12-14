@@ -79,7 +79,7 @@ impl StatusCache {
     /// 다시 확인한다. 이미 도는 확인이 있으면 CLI 를 또 띄우지 않고 그 결과를 기다려 돌려준다.
     /// 마지막 확인 완료 후 `min_recheck` 안이면 캐시를 돌려준다(첫 확인은 항상 실행).
     pub(crate) fn refresh(&self) -> Vec<StatusRow> {
-        let mut state = self.lock();
+        let state = self.lock();
         if state.running {
             let seen = state.finished;
             let state = self
@@ -95,6 +95,20 @@ impl StatusCache {
         if let (true, Some(rows)) = (recent, &state.rows) {
             return rows.clone();
         }
+        self.run_check(state)
+    }
+
+    /// 캐시도, 이미 도는 확인의 결과도 쓰지 않고 새로 확인한다(로그아웃 전에 시작된 확인은 옛 상태를 볼 수 있다).
+    /// 도는 확인이 있으면 끝나길 기다린다(겹쳐 돌면 늦게 끝난 옛 결과가 새 결과를 덮는다).
+    pub(crate) fn refresh_now(&self) -> Vec<StatusRow> {
+        let state = self
+            .done
+            .wait_while(self.lock(), |s| s.running)
+            .unwrap_or_else(PoisonError::into_inner);
+        self.run_check(state)
+    }
+
+    fn run_check(&self, mut state: MutexGuard<'_, Flight>) -> Vec<StatusRow> {
         state.running = true;
         drop(state);
         let _landing = Landing(self);

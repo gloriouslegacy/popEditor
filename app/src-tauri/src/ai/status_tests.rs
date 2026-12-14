@@ -1,5 +1,6 @@
 use super::*;
 use crate::platform;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 
 const OK: [(&str, &str); 3] = [
@@ -172,6 +173,52 @@ fn refresh_within_min_recheck_returns_cache_without_cli() {
     assert_eq!(first, again);
     assert_eq!(after_gap, 6, "first check always runs, second is cached");
     assert_eq!(log.len(), 18, "zero gap reruns every time: {log:?}");
+}
+
+/// T12.15: 로그아웃 전에 시작된 확인이 로그아웃 뒤에 끝나도 그 옛 결과도, 3초 캐시도 돌려주지 않는다.
+#[test]
+fn refresh_now_ignores_check_started_before_logout() {
+    let logged_out = Arc::new(AtomicBool::new(false));
+    let checks = Arc::new(AtomicUsize::new(0));
+    let (started_tx, started) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let gate = Mutex::new((started_tx, released));
+    let (seen, count) = (Arc::clone(&logged_out), Arc::clone(&checks));
+    let hour = Duration::from_secs(3600);
+    let cache = Arc::new(StatusCache::with_check(hour, move || {
+        let login = match seen.load(Ordering::SeqCst) {
+            true => Login::LoggedOut,
+            false => Login::LoggedIn,
+        };
+        if count.fetch_add(1, Ordering::SeqCst) == 0 {
+            let (started, released) = &*gate.lock().unwrap();
+            started.send(()).expect("signal start");
+            released.recv().expect("released");
+        }
+        vec![row(PROVIDERS[0], (true, login, Plan::Paid))]
+    }));
+    let before = {
+        let cache = Arc::clone(&cache);
+        std::thread::spawn(move || cache.refresh())
+    };
+    started.recv().expect("old check started");
+    logged_out.store(true, Ordering::SeqCst);
+    // 아래 refresh_now 가 도는 확인을 만난 뒤에 풀리도록 늦춘다.
+    let releaser = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        release.send(()).expect("release old check");
+    });
+    let after = cache.refresh_now();
+    releaser.join().expect("releaser");
+
+    let logins = |rows: &[StatusRow]| rows.iter().map(|r| r.login).collect::<Vec<_>>();
+    assert_eq!(
+        logins(&before.join().expect("old check")),
+        [Login::LoggedIn]
+    );
+    assert_eq!(logins(&after), [Login::LoggedOut]);
+    assert_eq!(cache.snapshot(), Some(after));
+    assert_eq!(checks.load(Ordering::SeqCst), 2);
 }
 
 #[test]

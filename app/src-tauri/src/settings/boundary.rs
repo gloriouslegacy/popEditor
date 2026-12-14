@@ -54,6 +54,8 @@ impl KeyStore for OsKeys {
 pub(super) trait Status {
     fn snapshot(&self) -> Option<Vec<StatusRow>>;
     fn refresh(&self) -> Vec<StatusRow>;
+    /// 캐시와 이미 도는 확인을 쓰지 않는 재확인.
+    fn refresh_now(&self) -> Vec<StatusRow>;
 }
 
 impl Status for StatusCache {
@@ -65,5 +67,10 @@ impl Status for StatusCache {
     fn refresh(&self) -> Vec<StatusRow> {
         keys::start_once();
         StatusCache::refresh(self)
+    }
+
+    fn refresh_now(&self) -> Vec<StatusRow> {
+        keys::start_once();
+        StatusCache::refresh_now(self)
     }
 }

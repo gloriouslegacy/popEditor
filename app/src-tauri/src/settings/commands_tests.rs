@@ -82,6 +82,10 @@ impl Status for FakeStatus {
         *self.rows.lock().unwrap() = Some(rows.clone());
         rows
     }
+
+    fn refresh_now(&self) -> Vec<StatusRow> {
+        self.refresh()
+    }
 }
 
 /// 테스트마다 다른 데이터 폴더(끝나면 지움). 상태 캐시는 refresh 하지 않는다(실제 CLI 를 띄우지 않음)
@@ -428,3 +432,5 @@ fn t2_9_overview_rows_carry_choice_and_catalog() {
 
 #[path = "conn_tests.rs"]
 mod conn;
+#[path = "login_tests.rs"]
+mod login;

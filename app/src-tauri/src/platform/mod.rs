@@ -66,10 +66,6 @@ pub(crate) fn limit_own_memory(bytes: usize) -> std::io::Result<()> {
 /// 기본 브라우저로 `url` 을 연다(Windows `ShellExecuteW`, 그 밖 `xdg-open` — 셸 해석 없이 인자는 URL 하나).
 /// 호출자는 `ai::links` 로 고른 주소만 넘긴다. 브라우저가 뜨기를 기다리지 않는다.
 /// 셸 실행기가 프로그램·파일로 해석할 수 없게 `https://` 가 아니거나 보이는 ASCII 밖 글자가 있으면 InvalidInput.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "P17 settings_open_link 가 부름")
-)]
 pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
     if !url.starts_with("https://") || !url.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(std::io::Error::new(
