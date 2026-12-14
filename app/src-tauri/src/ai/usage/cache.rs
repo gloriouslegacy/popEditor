@@ -54,6 +54,8 @@ struct Conn {
     running: Option<Arc<AtomicBool>>,
     /// 조회가 도는 동안 `resume` 이 불렸다.
     resumed: bool,
+    /// `discard` 가 불린 수. 기다리는 동안 바뀌었으면 새로 조회하지 않고 끝낸다.
+    discards: u64,
 }
 
 impl UsageCache {
@@ -80,10 +82,17 @@ impl UsageCache {
     pub(crate) fn get(&self, id: &str, force: bool) -> Option<Usage> {
         let i = self.index(id)?;
         let mut state = self.lock();
+        let discards = state.conns[i].discards;
         loop {
             let now = (self.now)();
             let conn = &state.conns[i];
-            if conn.running.is_some() {
+            if conn.discards != discards {
+                return Some(Usage {
+                    windows: Vec::new(),
+                    fetched_at: None,
+                    failure: Some(Failure::Cancelled),
+                });
+            } else if conn.running.is_some() {
                 state = self
                     .changed
                     .wait(state)
@@ -97,11 +106,25 @@ impl UsageCache {
         }
     }
 
-    /// 값을 버리고 도는 조회를 취소한다(로그인·로그아웃·계정 바꾸기 등). 취소된 조회를 기다리던 요청은 새로 조회한다.
+    /// 값을 버리고 도는 조회를 취소한다(로그인·계정 바꾸기·키 교체). 취소된 조회를 기다리던 요청은 새로 조회한다.
     pub(crate) fn invalidate(&self, id: &str) {
+        self.reset(id, 0);
+    }
+
+    /// 값을 버리고 도는 조회를 취소한다(사용량 조회 끔·로그아웃·이 앱에서 쓰지 않기·키 삭제).
+    /// 그때 기다리던 요청은 새로 조회하지 않고 값 없이 `Cancelled` 로 끝난다.
+    pub(crate) fn discard(&self, id: &str) {
+        self.reset(id, 1);
+    }
+
+    fn reset(&self, id: &str, discards: u64) {
         if let Some(i) = self.index(id) {
-            let old = std::mem::take(&mut self.lock().conns[i]);
-            if let Some(cancel) = old.running {
+            let conn = &mut self.lock().conns[i];
+            let fresh = Conn {
+                discards: conn.discards + discards,
+                ..Conn::default()
+            };
+            if let Some(cancel) = std::mem::replace(conn, fresh).running {
                 cancel.store(true, Ordering::Relaxed);
             }
             self.changed.notify_all();

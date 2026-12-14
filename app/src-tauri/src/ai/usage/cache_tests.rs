@@ -352,6 +352,41 @@ fn invalidate_drops_the_value_and_the_rest() {
     assert_eq!((percents(&failed), failed.fetched_at), (vec![], None));
 }
 
+/// T13.8·T13.12: 끔·로그아웃. `invalidate` 가 바로 앞뒤에 겹쳐도 같다.
+#[test]
+fn discard_ends_waiting_requests_without_a_new_fetch() {
+    let (cache, clock, calls) = gated(&["claude"]);
+    let leader = ask(&cache, "claude", false);
+    let first = calls.recv_timeout(LONG).expect("first fetch");
+    cache.invalidate("claude");
+    let waiter = ask(&cache, "claude", false);
+    let second = calls.recv_timeout(LONG).expect("second fetch");
+    let joined = ask(&cache, "claude", true);
+    clock.wait_reads(3);
+
+    cache.discard("claude");
+    cache.invalidate("claude");
+    let dropped = Usage {
+        windows: Vec::new(),
+        fetched_at: None,
+        failure: Some(Failure::Cancelled),
+    };
+    until(|| joined.is_finished());
+    assert_eq!(joined.join().unwrap(), dropped);
+    assert!(second.cancel.load(Ordering::SeqCst));
+    first.reply.send(ok(98.0)).unwrap();
+    second.reply.send(ok(99.0)).unwrap();
+    for asked in [leader, waiter] {
+        assert_eq!(asked.join().unwrap(), dropped);
+    }
+    assert!(calls.try_recv().is_err(), "no new fetch");
+
+    let later = ask(&cache, "claude", false);
+    let call = calls.recv_timeout(LONG).expect("later request fetches");
+    call.reply.send(ok(10.0)).unwrap();
+    assert_eq!(percents(&later.join().unwrap()), [10.0]);
+}
+
 #[test]
 fn panicking_fetch_frees_waiters_and_counts_as_a_failure() {
     let (cache, clock, calls) = gated(&["claude"]);
