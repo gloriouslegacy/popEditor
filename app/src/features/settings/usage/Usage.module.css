@@ -1,0 +1,240 @@
+/* 상태줄의 남은 자리를 모두 차지한다. flex-basis·min-width 는 UsageBar 가 잰 값으로 넣는다. */
+.area {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.group {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.chips {
+  display: flex;
+}
+
+.flat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.flat:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.flat:focus-visible {
+  outline-offset: -2px;
+}
+
+.flat:is(:hover, :focus-visible):not([aria-expanded="true"])::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 320px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+  pointer-events: none;
+}
+
+.refresh[aria-disabled="true"] {
+  cursor: default;
+}
+
+.refresh[aria-disabled="true"] svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh[aria-disabled="true"] svg {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+.pop {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 480px;
+  max-height: calc(100vh - 110px); /* 탭 줄·상태줄과 위 여백을 뺀 높이 */
+  border: 1px solid var(--field);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  color: var(--text);
+  font-size: var(--font-size);
+  word-break: keep-all;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.head button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.head button:hover {
+  background: var(--hover);
+}
+
+.list {
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-4);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.list > li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+}
+
+.list > li + li,
+.list + .links {
+  border-top: 1px solid var(--line);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.who b {
+  font-weight: var(--font-weight-bold);
+}
+
+.sub {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.win {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) auto 128px;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.win > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.win .sub {
+  text-align: right;
+}
+
+.bar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--acc-text);
+}
+
+.pct {
+  min-width: 40px;
+  text-align: right;
+}
+
+.left {
+  min-width: 72px;
+}
+
+.warn .bar > span {
+  background: var(--warn);
+}
+
+.bad .bar > span {
+  background: var(--bad);
+}
+
+.warn .pct {
+  color: var(--warn);
+  font-weight: var(--font-weight-bold);
+}
+
+.bad .pct {
+  color: var(--bad);
+  font-weight: var(--font-weight-bold);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.links button {
+  justify-self: start;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acc-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
