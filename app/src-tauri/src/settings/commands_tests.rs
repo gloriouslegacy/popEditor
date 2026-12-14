@@ -96,6 +96,7 @@ struct Fixture {
     cache: StatusCache,
     keys: FakeKeys,
     logins: Logins,
+    usage: UsageCache,
 }
 
 impl Fixture {
@@ -111,6 +112,7 @@ impl Fixture {
             cache: StatusCache::new(),
             keys: FakeKeys::default(),
             logins: Logins::default(),
+            usage: UsageCache::fake(dir.clone(), chrono::Utc::now),
             dir,
         }
     }
@@ -121,6 +123,7 @@ impl Fixture {
             cache: &self.cache,
             keys: &self.keys,
             logins: &self.logins,
+            usage: &self.usage,
         }
     }
 
@@ -438,3 +441,5 @@ mod conn;
 mod login;
 #[path = "login_session_tests.rs"]
 mod login_session;
+#[path = "usage_flush_tests.rs"]
+mod usage_flush;

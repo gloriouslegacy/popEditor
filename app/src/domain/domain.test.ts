@@ -80,6 +80,10 @@ const RUST_LIMIT_KEYS = [
   "usageRateLimitDefaultSecs",
   "usageRateLimitMaxSecs",
   "usageExitWaitSecs",
+  "usageTokenFileMaxBytes",
+  "usageTokenMaxChars",
+  "usageAccountIdMaxChars",
+  "usageAppServerDeadlineSecs",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

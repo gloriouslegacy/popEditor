@@ -13,6 +13,7 @@ use self::login_session::Logins;
 use super::{format_error, SettingsStore};
 use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
+use crate::ai::usage::UsageCache;
 use crate::ai::{self, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
 
@@ -27,6 +28,7 @@ struct Ctx<'a> {
     cache: &'a dyn Status,
     keys: &'a dyn KeyStore,
     logins: &'a Logins,
+    usage: &'a UsageCache,
 }
 
 type Overview = Result<AiOverview, AppError>;
@@ -93,7 +95,8 @@ where
     let started = Instant::now();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let (store, cache) = (app.state::<SettingsStore>(), app.state::<StatusCache>());
-        f(&os_ctx(&store, &cache, &app.state::<Logins>()))
+        let (logins, usage) = (app.state::<Logins>(), app.state::<UsageCache>());
+        f(&os_ctx(&store, &cache, &logins, &usage))
     })
     .await
     .unwrap_or_else(|e| Err(join_error(op, &e)));
@@ -109,12 +112,18 @@ fn ipc_error(op: &str) -> AppError {
     AppError::new(ErrorCode::Ipc, &[("cmd", &format!("settings_{op}"))])
 }
 
-fn os_ctx<'a>(store: &'a SettingsStore, cache: &'a StatusCache, logins: &'a Logins) -> Ctx<'a> {
+fn os_ctx<'a>(
+    store: &'a SettingsStore,
+    cache: &'a StatusCache,
+    logins: &'a Logins,
+    usage: &'a UsageCache,
+) -> Ctx<'a> {
     Ctx {
         store,
         cache,
         keys: &OsKeys,
         logins,
+        usage,
     }
 }
 

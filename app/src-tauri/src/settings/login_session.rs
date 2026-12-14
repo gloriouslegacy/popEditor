@@ -15,6 +15,7 @@ use super::login_commands::{cli_conn, run_unit};
 use super::{build, join_error, os_ctx, short, Ctx};
 use crate::ai::auth::cli_login::{Action, Event, Sessions};
 use crate::ai::conn::short_name;
+use crate::ai::usage::UsageCache;
 use crate::ai::StatusCache;
 use crate::error::{AppError, ErrorCode};
 use crate::settings::SettingsStore;
@@ -237,8 +238,8 @@ fn relay(app: AppHandle, session: Started, channel: Channel<LoginEvent>) {
     let (on_panic, conn) = (channel.clone(), session.conn);
     let worker = tauri::async_runtime::spawn_blocking(move || {
         let (store, cache) = (app.state::<SettingsStore>(), app.state::<StatusCache>());
-        let logins = app.state::<Logins>();
-        forward(&os_ctx(&store, &cache, &logins), session, &|e| {
+        let (logins, usage) = (app.state::<Logins>(), app.state::<UsageCache>());
+        forward(&os_ctx(&store, &cache, &logins, &usage), session, &|e| {
             send(&channel, conn, e)
         });
     });
@@ -253,10 +254,11 @@ fn relay(app: AppHandle, session: Started, channel: Channel<LoginEvent>) {
 
 /// 세션 이벤트를 화면 이벤트로 옮긴다. 끝나면 어떤 끝이든 재확인하고(`다른 계정으로 로그인` 은 앞 로그아웃만 되고
 /// 끊길 수 있다), 자리를 비운 뒤 끝 이벤트를 만들어 보낸다(받자마자 다시 시작해도 거부되지 않고, 실린 상태가
-/// `loggingIn` 으로 남지 않게).
+/// `loggingIn` 으로 남지 않게). 사용량 값은 `logout` 처럼 앞뒤로 두 번 버린다.
 pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
     let started = Instant::now();
     let Started { conn, held, events } = session;
+    c.usage.discard(conn);
     emit(LoginEvent::Started);
     let end = events.iter().find_map(|e| match e {
         Event::Url(url) => {
@@ -271,6 +273,8 @@ pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
     // 끝난 세션 스레드를 거둔다(남아 있으면 같은 연결의 다음 시작이 '도는 중' 으로 버려진다).
     held.0 .0.sessions.cancel(conn);
     let rows = c.cache.refresh_now();
+    // 자리를 비우기 전에 버린다: 비운 뒤 시작한 새 계정의 조회를 취소하지 않게.
+    c.usage.invalidate(conn);
     drop(held);
     let last = match end {
         Some(Event::Finished) => match build(c, Some(&rows)) {

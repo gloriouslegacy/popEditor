@@ -73,5 +73,9 @@
   "usageRetryMaxSecs": 900,
   "usageRateLimitDefaultSecs": 300,
   "usageRateLimitMaxSecs": 3600,
-  "usageExitWaitSecs": 3
+  "usageExitWaitSecs": 3,
+  "usageTokenFileMaxBytes": 65536,
+  "usageTokenMaxChars": 8192,
+  "usageAccountIdMaxChars": 128,
+  "usageAppServerDeadlineSecs": 40
 }

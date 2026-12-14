@@ -63,7 +63,7 @@ fn four_values_survive_restart() {
     let shown = serde_json::to_value(store.get().usage).unwrap();
     let defaults = json!({"subUsage": true, "usageDisplay": "used", "usageFormat": "compact", "usageHidden": []});
     assert_eq!(shown, defaults);
-    set_usage(&store, changed()).unwrap();
+    set_usage(&store, &UsageCache::new(), changed()).unwrap();
     assert_eq!((store.get().usage, tmp.reload()), (changed(), changed()));
     let root: Value = serde_json::from_slice(&fs::read(tmp.file()).unwrap()).unwrap();
     assert_eq!(root["formatVersion"], 2);
@@ -99,12 +99,14 @@ impl KeyStore for NoKeys {
 fn overview_carries_saved_usage() {
     let tmp = TempDir::new("overview");
     let store = SettingsStore::load(&tmp.0);
-    set_usage(&store, changed()).unwrap();
+    let usage = UsageCache::new();
+    set_usage(&store, &usage, changed()).unwrap();
     let ctx = Ctx {
         store: &store,
         cache: &StatusCache::new(),
         keys: &NoKeys,
         logins: &Logins::default(),
+        usage: &usage,
     };
     let shown = serde_json::to_value(build(&ctx, None).unwrap()).unwrap();
     let want = json!({"subUsage": false, "usageDisplay": "remaining", "usageFormat": "verbose", "usageHidden": ["openrouter", "claude"]});
@@ -162,8 +164,23 @@ fn unreadable_file_keeps_lookup_off_across_restart() {
     assert!(!tmp.file().exists(), "corrupt file is moved aside");
     assert_eq!(tmp.reload(), lost());
     let on = UsagePrefs::default();
-    set_usage(&SettingsStore::load(&tmp.0), on.clone()).unwrap();
+    let store = SettingsStore::load(&tmp.0);
+    set_usage(&store, &UsageCache::new(), on.clone()).unwrap();
     assert_eq!(tmp.reload(), on);
+}
+
+/// 옛 `.corrupt` 가 남아 있어도 settings.json 이 정상이면 그 값을 그대로 쓴다.
+#[test]
+fn leftover_corrupt_file_does_not_affect_a_good_file() {
+    let tmp = TempDir::new("leftover-corrupt");
+    fs::write(tmp.0.join("settings.json.corrupt"), "{broken").unwrap();
+    let raw = r#"{"formatVersion":2,"ai":{"subUsage":true,"usageDisplay":"remaining","usageHidden":["agy"]}}"#;
+    let want = UsagePrefs {
+        usage_display: UsageDisplay::Remaining,
+        usage_hidden: vec![UsageConn::Agy],
+        ..UsagePrefs::default()
+    };
+    assert_eq!(tmp.load(raw), want);
 }
 
 /// T13.10: 자료형이 다른 값·빠진 값(null)·목록 밖·중복은 E_FORMAT(field = 인자 이름), 맞는 값은 그대로.
@@ -210,7 +227,7 @@ fn write_failure_is_e_save_and_keeps_values() {
     fs::create_dir(&dir).unwrap();
     let store = SettingsStore::load(&dir);
     fs::remove_dir_all(&dir).unwrap();
-    let err = set_usage(&store, changed()).unwrap_err();
+    let err = set_usage(&store, &UsageCache::new(), changed()).unwrap_err();
     let want = AppError::new(ErrorCode::Save, &[("path", "settings.json")]);
     assert_eq!(err, want);
     assert_eq!(store.get().usage, UsagePrefs::default());

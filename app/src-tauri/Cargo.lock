@@ -3730,6 +3730,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "toml",
  "windows-sys 0.61.2",
 ]
 

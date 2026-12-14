@@ -41,10 +41,13 @@ pub(super) fn set_enabled(c: &Ctx, provider: &str, enabled: bool) -> Overview {
             p.disabled.push(provider.to_owned());
         }
     })?;
+    if !enabled {
+        c.usage.discard(provider);
+    }
     current(c)
 }
 
-fn subs() -> impl Iterator<Item = &'static str> {
+pub(super) fn subs() -> impl Iterator<Item = &'static str> {
     (CONNS.iter().filter(|c| c.group == Group::Sub)).map(|c| c.id)
 }
 

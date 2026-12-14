@@ -2,11 +2,22 @@
 // 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 cache).
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "값 버리기·조회 재개(F13 T13.8)가 부름")
+    expect(dead_code, reason = "401 뒤 조회 재개(F13 T13.3)가 부름")
 )]
 mod cache;
 mod claude;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
+)]
+mod codex;
+#[expect(
+    dead_code,
+    reason = "cache 에 OpenRouter 조회(F13 T13.5)를 이으면 부름"
+)]
+mod openrouter;
 
+use super::http::usage::UsageFail;
 use chrono::{DateTime, Utc};
 use popeditor_core::limits;
 use serde_json::Value;
@@ -21,10 +32,6 @@ pub(crate) enum WindowKind {
     Weekly,
     /// `model_name` 을 거친 모델 이름.
     ModelWeekly(String),
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "OpenRouter 조회(F13 T13.5)가 만듦")
-    )]
     FreeToday,
 }
 
@@ -48,11 +55,33 @@ pub(crate) enum Failure {
     /// 출력에서 쓸 수 있는 창을 찾지 못함(구독 로그인이 아닌 경우 포함).
     Unreadable,
     /// 429. 회사가 쉬라고 한 초(`Retry-After`), 없으면 None.
-    #[cfg_attr(not(test), expect(dead_code, reason = "HTTP 조회(F13 T13.13)가 만듦"))]
     RateLimited(Option<u64>),
-    /// 토큰 거절(401).
-    #[cfg_attr(not(test), expect(dead_code, reason = "HTTP 조회(F13 T13.13)가 만듦"))]
+    /// 토큰 거절(401·403).
     Unauthorized,
+    /// 서버에 연결하지 못했거나 도중에 끊김.
+    Network,
+    /// 그 밖 응답 상태 코드.
+    Status(u16),
+    /// CLI 가 저장한 파일을 읽지 못함(일반 파일이 아니면 `InvalidInput`).
+    File(io::ErrorKind),
+    /// 저장된 API 키가 없음.
+    KeyMissing,
+    /// 키 저장소가 잠겨 API 키를 읽지 못함.
+    KeyLocked,
+    /// 잠김이 아닌 키 저장소 실패.
+    KeyStore,
+}
+
+fn failure(fail: UsageFail) -> Failure {
+    match fail {
+        UsageFail::Refused => Failure::Unauthorized,
+        UsageFail::Limited(secs) => Failure::RateLimited(secs),
+        UsageFail::Timeout => Failure::Timeout,
+        UsageFail::Cancelled => Failure::Cancelled,
+        UsageFail::TooLarge => Failure::TooLarge,
+        UsageFail::Connect { .. } => Failure::Network,
+        UsageFail::Status(code) => Failure::Status(code),
+    }
 }
 
 /// 숫자가 아니면 값 없음, 범위를 벗어나면 0~100 으로 자른다.

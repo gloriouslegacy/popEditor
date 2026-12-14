@@ -119,6 +119,14 @@ pub struct Limits {
     pub usage_rate_limit_max_secs: u64,
     /// 앱 종료 때 도는 사용량 조회가 프로세스를 정리하기를 기다리는 시간.
     pub usage_exit_wait_secs: u64,
+    /// CLI 가 저장한 로그인·설정 파일 바이트 상한. 넘으면 실패.
+    pub usage_token_file_max_bytes: usize,
+    /// 로그인 파일의 접근 토큰 글자 수(1 이상). 밖이면 토큰 없음.
+    pub usage_token_max_chars: usize,
+    /// 로그인 파일의 계정 ID 글자 수(1 이상). 밖이면 계정 ID 없음.
+    pub usage_account_id_max_chars: usize,
+    /// `codex app-server` 사용량 조회 한 번의 마감.
+    pub usage_app_server_deadline_secs: u64,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -194,6 +202,10 @@ mod tests {
         assert_eq!(get().usage_rate_limit_default_secs, 300);
         assert_eq!(get().usage_rate_limit_max_secs, 3600);
         assert_eq!(get().usage_exit_wait_secs, 3);
+        assert_eq!(get().usage_token_file_max_bytes, 64 << 10);
+        assert_eq!(get().usage_token_max_chars, 8192);
+        assert_eq!(get().usage_account_id_max_chars, 128);
+        assert_eq!(get().usage_app_server_deadline_secs, 40);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

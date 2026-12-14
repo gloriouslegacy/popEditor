@@ -44,6 +44,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 # reqwest rustls-no-provider 는 프로세스 기본 암호 구현이 있어야 클라이언트를 만든다(ring 설치용).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", features = ["rt", "time"] }
+# ai/usage 가 Codex config.toml 의 서버 설정만 봄(MIT OR Apache-2.0 — tauri 경유로 이미 잠금 파일에 있음).
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 # assets 클립보드 첨부: 파일 목록(Windows CF_HDROP·Linux text/uri-list)·그림(RGBA). MIT OR Apache-2.0.
 # image-data = 그림 읽기(image png 경유), wayland-data-control = Wayland(못 쓰면 X11 로 대체).
 arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }

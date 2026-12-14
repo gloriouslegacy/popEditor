@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
+use super::conn_commands::subs;
 use super::login_commands::run_unit;
+use crate::ai::usage::UsageCache;
 use crate::error::AppError;
 use crate::settings::{format_error, SettingsStore};
 
@@ -137,14 +139,25 @@ pub(crate) async fn settings_set_usage(
     let usage = from_args(&sub, &display, &format, &hidden);
     let next = usage.clone();
     run_unit("set_usage", String::new(), move || {
-        set_usage(&app.state::<SettingsStore>(), next?)
+        let (store, cache) = (app.state::<SettingsStore>(), app.state::<UsageCache>());
+        set_usage(&store, &cache, next?)
     })
     .await?;
     usage
 }
 
-pub(super) fn set_usage(store: &SettingsStore, usage: UsagePrefs) -> Result<(), AppError> {
-    store.update(|p| p.usage = usage)
+/// 저장한 뒤 조회가 꺼져 있으면 구독 연결의 사용량 값을 버린다.
+pub(super) fn set_usage(
+    store: &SettingsStore,
+    cache: &UsageCache,
+    usage: UsagePrefs,
+) -> Result<(), AppError> {
+    let off = !usage.sub_usage;
+    store.update(|p| p.usage = usage)?;
+    if off {
+        subs().for_each(|id| cache.discard(id));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

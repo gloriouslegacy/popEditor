@@ -36,6 +36,7 @@ pub(crate) async fn settings_logout(app: AppHandle, provider: String) -> Overvie
 
 /// 실패해도 CLI 쪽 로그인은 이미 풀렸을 수 있어 성공·실패 모두 재확인한 뒤 실패를 돌려준다.
 /// 앱이 끝나는 중이면 `run` 이 취소되고 재확인(CLI 실행)도 하지 않는다.
+/// 사용량 값은 앞뒤로 두 번 버린다: 도는 사이 앞 계정으로 끝난 조회가 남지 않게.
 pub(super) fn logout(
     c: &Ctx,
     provider: &str,
@@ -43,11 +44,13 @@ pub(super) fn logout(
 ) -> Overview {
     let conn = cli_conn(provider)?;
     let _held = c.logins.begin(Turn::Logout, |_| Ok(()))?;
+    c.usage.discard(conn);
     let result = run(conn, c.logins.closing());
     let rows = match c.logins.closed() {
         true => c.cache.snapshot(),
         false => Some(c.cache.refresh_now()),
     };
+    c.usage.invalidate(conn);
     result?;
     build(c, rows.as_deref())
 }

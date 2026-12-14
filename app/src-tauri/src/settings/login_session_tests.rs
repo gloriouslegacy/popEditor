@@ -32,7 +32,7 @@ fn hanging() -> String {
 }
 
 /// `file` 에 적힌 pid 가 /proc 에 있고 좀비가 아닌지.
-fn alive(dir: &Path, file: &str) -> bool {
+pub(super) fn alive(dir: &Path, file: &str) -> bool {
     let pid = std::fs::read_to_string(dir.join(file)).expect("pid file");
     std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| {
         !s.rsplit_once(") ")
