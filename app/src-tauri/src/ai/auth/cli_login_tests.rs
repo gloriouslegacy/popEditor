@@ -1,7 +1,9 @@
 // ai auth cli_login 테스트(cli_login.rs 의 `mod tests`). 가짜 CLI 는 platform `write_fake_cli`(Linux 만, Windows 는 단계 7 .cmd 판).
 use super::super::super::exec;
 use super::super::cli_logout::{logout, logout_with};
-use super::super::cli_plan::{code_example, conn_error, login_command, provider, Plan, ARGS};
+use super::super::cli_plan::{
+    code_example, conn_error, find_url, login_command, provider, Plan, ARGS,
+};
 use super::{Action, Event, Sessions};
 use crate::error::{self, AppError, ErrorCode};
 use crate::platform;
@@ -316,6 +318,57 @@ fn args_are_fixed_without_options_and_agy_has_none() {
     assert_eq!(table, expected);
     let mut all = ARGS.iter().flat_map(|a| a.1.iter().chain(a.2));
     assert!(all.all(|s| !s.starts_with('-')));
+}
+
+#[test]
+fn find_url_reads_codex_login_host_only() {
+    let url = "https://auth.openai.com/oauth/authorize?client_id=x&state=s";
+    assert_eq!(find_url("codex", &format!("  {url}\r\n")), Some(url));
+    for other in [
+        "https://api.openai.com/oauth",
+        "https://auth.openai.com.evil.example/",
+        "https://auth.openai.com:443/oauth",
+        "https://user@auth.openai.com/oauth",
+    ] {
+        assert_eq!(find_url("codex", other), None, "{other}");
+    }
+}
+
+/// 색·OSC 8 링크가 붙은 줄: 제어 문자에서 끊긴 주소만 나온다.
+#[test]
+fn find_url_skips_terminal_control_sequences() {
+    let url = "https://claude.ai/oauth/authorize?code=true&state=s1";
+    for line in [
+        format!("visit: \x1b[1;34m{url}\x1b[0m\n"),
+        format!("\x1b]8;;{url}\x07sign in\x1b]8;;\x07\n"),
+        format!("\x1b]8;id=1;{url}\x1b\\{url}\x1b]8;;\x1b\\\n"),
+        format!("{url}\0tail"),
+        format!("{url}\u{7f}tail"),
+        format!("\x1b]0;{}\x07\x1b[34m{url}\x1b[0m", "t".repeat(5000)),
+    ] {
+        assert_eq!(find_url("claude", &line), Some(url), "{line:?}");
+    }
+}
+
+#[test]
+fn find_url_still_rejects_bad_addresses_inside_control_sequences() {
+    let max = limits::get().link_url_max_bytes;
+    let long = format!("https://claude.ai/{}", "a".repeat(max));
+    for bad in [
+        "https://evil.example/https://claude.ai/",
+        "https://claude.ai.evil.example/",
+        "https://user@claude.ai/",
+        "https://claude.ai:443/",
+        "https://cla\0ude.ai/",
+        "http://claude.ai/",
+        &long,
+    ] {
+        let colored = format!("\x1b[34m{bad}\x1b[0m");
+        let linked = format!("\x1b]8;;{bad}\x07link\x1b]8;;\x07");
+        for line in [bad, &colored, &linked] {
+            assert_eq!(find_url("claude", line), None, "{line:?}");
+        }
+    }
 }
 
 #[test]

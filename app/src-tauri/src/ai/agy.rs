@@ -60,9 +60,16 @@ impl Provider for Agy {
     }
 }
 
-// `exhausted your quota`(ai-cli.md 참고 문구)·`Auth method`(gemini 실측) [단계 7 agy 재확인].
+// `exhausted your quota`(ai-cli.md 참고 문구)·`Auth method`(gemini 실측), 나머지 [추정] [단계 7 agy 재확인].
 const PHRASES: Phrases = Phrases {
-    limit: &["exhausted your quota"],
+    limit: &[
+        "exhausted your quota",
+        "individual quota reached",
+        "weekly quota reached",
+        "third-party quota reached",
+        "resource_exhausted",
+        "prepaid balance is insufficient",
+    ],
     auth: &["auth method"],
 };
 
@@ -135,6 +142,24 @@ mod tests {
         for (code, stdout, stderr, want) in cases {
             let out = CliOutput::new(code, stdout, stderr);
             assert_eq!(Agy.classify(&out), want, "{stdout}{stderr}");
+        }
+    }
+
+    #[test]
+    fn quota_lines_are_limit_only_on_failure() {
+        for line in [
+            "Individual quota reached.",
+            "Weekly quota reached.",
+            "Third-party quota reached.",
+            "429 RESOURCE_EXHAUSTED",
+            "Your prepaid balance is insufficient.",
+        ] {
+            let failed = CliOutput::new(Some(1), "", line);
+            assert_eq!(Agy.classify(&failed), RunErrorKind::Limit, "{line}");
+            let ok = format!(r#"{{"response":{line:?}}}"#);
+            assert_eq!(Agy.extract_payload(&ok).unwrap(), line);
+            let ok = CliOutput::new(Some(0), &ok, "");
+            assert_eq!(Agy.classify(&ok), RunErrorKind::BadEnvelope, "{line}");
         }
     }
 }

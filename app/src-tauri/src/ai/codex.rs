@@ -57,12 +57,30 @@ impl Provider for Codex {
     }
 }
 
-const FIXED: [&str; 4] = ["exec", "--json", "--skip-git-repo-check", "--output-schema"];
+// `--ephemeral`(세션 파일 안 남김)·`-s read-only`(쓰기 금지 샌드박스)는 문서 근거 [추정 — 단계 7].
+const FIXED: [&str; 7] = [
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "--ephemeral",
+    "-s",
+    "read-only",
+    "--output-schema",
+];
 
 // 한도 문구는 U+2019·ASCII 아포스트로피 둘 다 걸리도록 그 뒤만 본다. `401 Unauthorized` 실측, 나머지 [추정].
 const PHRASES: Phrases = Phrases {
     limit: &["hit your usage limit"],
-    auth: &["401 unauthorized", "not logged in"],
+    auth: &[
+        "401 unauthorized",
+        "not logged in",
+        "access token could not be refreshed",
+        "refresh token has expired",
+        "refresh token was already used",
+        "refresh token was revoked",
+        "please sign in again",
+        "please log out and sign in again",
+    ],
 };
 
 fn events(stdout: &str) -> impl Iterator<Item = Value> + '_ {
@@ -103,18 +121,29 @@ mod tests {
 
     #[test]
     fn run_args_schema_file_and_images_last() {
-        let req = RunRequest {
+        let mut req = RunRequest {
             workdir: "/w".into(),
             schema: "{}".into(),
-            attachments: vec!["a1.png".into(), "a2.jpg".into()],
+            attachments: vec![],
         };
-        let mut want: Vec<OsString> = ["exec", "--json", "--skip-git-repo-check"]
-            .map(OsString::from)
-            .into();
-        want.push("--output-schema".into());
+        let mut want: Vec<OsString> = [
+            "exec",
+            "--json",
+            "--skip-git-repo-check",
+            "--ephemeral",
+            "-s",
+            "read-only",
+            "--output-schema",
+        ]
+        .map(OsString::from)
+        .into();
         want.push(req.workdir.join("schema.json").into());
-        want.extend(["-i", "a1.png", "-i", "a2.jpg"].map(OsString::from));
         assert_eq!(Codex.run_args(&req), want);
+        req.attachments = vec!["a1.png".into(), "a2.jpg".into()];
+        want.extend(["-i", "a1.png", "-i", "a2.jpg"].map(OsString::from));
+        let got = Codex.run_args(&req);
+        assert_eq!(got, want);
+        assert!(!got.contains(&"danger-full-access".into()));
     }
 
     const STARTED: &str = r#"{"type":"thread.started","thread_id":"t"}"#;
@@ -157,5 +186,31 @@ mod tests {
             let out = CliOutput::new(code, stdout, stderr);
             assert_eq!(Codex.classify(&out), want, "{stdout}{stderr}");
         }
+    }
+
+    #[test]
+    fn expired_login_lines_are_login_only_on_failure() {
+        for line in [
+            "Your access token could not be refreshed.",
+            "Your refresh token has expired.",
+            "Your refresh token was already used.",
+            "Your refresh token was revoked.",
+            "Please sign in again.",
+            "Please log out and sign in again.",
+        ] {
+            let failed = CliOutput::new(Some(1), STARTED, line);
+            assert_eq!(Codex.classify(&failed), RunErrorKind::Login, "{line}");
+            let ok = message(line);
+            assert_eq!(Codex.extract_payload(&ok).unwrap(), line);
+            let ok = CliOutput::new(Some(0), &ok, "");
+            assert_eq!(Codex.classify(&ok), RunErrorKind::BadEnvelope, "{line}");
+        }
+    }
+
+    #[test]
+    fn limit_wins_over_login_phrase() {
+        let both = "Please sign in again.\nYou've hit your usage limit.\n";
+        let out = CliOutput::new(Some(1), "", both);
+        assert_eq!(Codex.classify(&out), RunErrorKind::Limit);
     }
 }

@@ -61,11 +61,12 @@ pub(super) fn login_command(plan: &Plan, cwd: &Path) -> Command {
     cmd
 }
 
-/// 줄의 토큰 중 https·그 CLI 허용 호스트(`links` 단일 원천, codex 는 [모름]이라 빈 목록)·`linkUrlMaxBytes` 이하인 첫 주소.
+/// 공백·제어 문자로 자른 토큰에서 첫 `https://` 부터가 주소 후보(앞은 색·링크 제어 문자열의 나머지). `links` 검사를 통과한 첫 후보.
 pub(super) fn find_url<'a>(conn: &str, line: &'a str) -> Option<&'a str> {
     let target = format!("login:{conn}");
-    let max = popeditor_core::limits::get().link_url_max_bytes;
-    (line.split_whitespace()).find(|t| t.len() <= max && links::resolve(&target, Some(t)).is_some())
+    line.split(|c: char| c.is_whitespace() || c.is_control())
+        .filter_map(|t| t.find("https://").map(|at| &t[at..]))
+        .find_map(|url| links::resolve(&target, Some(url)))
 }
 
 /// 출력 줄마다 `on`. 두 스트림이 `budget` 바이트를 나눠 쓰고, 다 쓰면 나머지는 읽어서 버린다.

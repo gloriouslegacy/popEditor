@@ -71,10 +71,14 @@
 - OpenRouter·GLM·Kimi·Qwen·Mistral(추가 안 함): HTTP API 직접 연결이 필요해 "CLI 실행만" 규칙을 바꿔야 함
 
 ## 단계 4 구현에서 정한 것 (2026-12-05, 메인 결정)
-- 오류 분류 문구(ai/claude·codex·agy.rs `classify`): codex 인증은 넓은 `401` 대신 실측 문구 `401 Unauthorized` 로 좁힌다(다른 숫자 오탐 방지). claude 한도는 `rate_limit`·`usage limit`·`credit balance is too low` 만(`limit reached` 는 `context limit reached` 오분류로 뺌)
+- 오류 분류 문구(ai/claude·codex·agy.rs `classify`): codex 인증은 넓은 `401` 대신 실측 문구 `401 Unauthorized` 로 좁힌다(다른 숫자 오탐 방지). claude 한도는 `rate_limit`·`usage limit`·`credit balance is too low`·`hit your session limit`·`hit your weekly limit`(뒤 둘은 2026-12-14 추가 [추정])만(`limit reached` 는 `context limit reached` 오분류로 뺌). codex 로그인 만료·agy 할당량 문구도 2026-12-14 에 더함 [추정], 목록은 각 파일 `PHRASES` 가 원천
 - codex 실행에 `--skip-git-repo-check`(작업 폴더가 git 저장소가 아님) [추정 — 샌드박스 유지 여부 단계 7 확인]
+- 실행 격리(메인 결정 2026-12-14): 그전에는 시안을 만들 때마다 프롬프트가 사용자 `~/.claude/projects` 에 대화 기록으로 남고 사용자 훅·전역 안내 파일이 섞였다 [실측]
+  - claude: `--no-session-persistence --safe-mode --tools Read --permission-mode dontAsk`. 2.1.346 에서 `--json-schema`·첨부 없음/있음 각 1회 성공, 도구는 Read·StructuredOutput 뿐, 남은 기록 0개 [실측]. `--safe-mode` 를 모르는 옛 CLI 는 E_CLI 로 실패할 수 있다(최소 버전 [모름])
+  - codex: `--ephemeral -s read-only` [추정 — 단계 7]
+- claude 사용량(2026-12-14): `claude -p "/usage" --output-format json --no-session-persistence --safe-mode` 가 3초, 토큰 0·턴 0 으로 `result` 글에 5시간·주간 사용률과 초기화 시각을 준다 [실측 2.1.346]. 사람이 읽는 영어 문장이라 바뀔 수 있다
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
-- 단계 7 확인 추가: claude·agy 도구 제한 옵션(쓰기·셸 금지) 여부, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
+- 단계 7 확인 추가: agy 도구 제한 옵션(쓰기·셸 금지) 여부, claude `dontAsk` 에서 Read 가 작업 폴더 밖 파일을 거부하는지, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
 
 ## AI CLI 실행 때 지우는 env (단계 5 구현, `app/src-tauri/src/ai/exec.rs` `KNOWN_KEY_ENVS` 17개)
 - 상속 env 에서 지운 뒤 앱이 정한 값(`env_set`)만 넣는다. 이름 목록(값 없음):

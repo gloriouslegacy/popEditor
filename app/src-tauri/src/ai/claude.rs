@@ -47,6 +47,7 @@ impl Provider for Claude {
             .map(OsString::from)
             .into();
         args.push(req.schema.clone().into());
+        args.extend(ISOLATION.map(OsString::from));
         if !req.attachments.is_empty() {
             args.push("--add-dir".into());
             args.push(req.workdir.clone().into());
@@ -75,6 +76,17 @@ impl Provider for Claude {
     }
 }
 
+// 대화 기록을 남기지 않고 사용자 훅·전역 안내 파일을 섞지 않으며, 내장 도구는 첨부를 읽을 Read 만 둔다(2.1.346).
+// `--tools` 는 가변 인자라 바로 뒤에 다른 옵션이 와야 한다.
+const ISOLATION: [&str; 6] = [
+    "--no-session-persistence",
+    "--safe-mode",
+    "--tools",
+    "Read",
+    "--permission-mode",
+    "dontAsk",
+];
+
 /// `--model <전체 ID>`·`--effort <값>`(help 실측 2.1.340). None 이면 그 인자를 넣지 않는다(CLI 기본값·지정 안 함).
 pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
     let model = choice.model.map(|m| ["--model", m]);
@@ -89,7 +101,13 @@ pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
 
 // `Not logged in` 은 실측, 나머지는 [추정 — 단계 7](ai-cli.md 참고 문구).
 const PHRASES: Phrases = Phrases {
-    limit: &["rate_limit", "usage limit", "credit balance is too low"],
+    limit: &[
+        "rate_limit",
+        "usage limit",
+        "credit balance is too low",
+        "hit your session limit",
+        "hit your weekly limit",
+    ],
     auth: &["not logged in", "authentication", "invalid api key"],
 };
 
@@ -216,12 +234,28 @@ mod tests {
             schema: "{}".into(),
             attachments: vec![],
         };
-        let base = ["-p", "--output-format", "json", "--json-schema", "{}"];
+        let base = [
+            "-p",
+            "--output-format",
+            "json",
+            "--json-schema",
+            "{}",
+            "--no-session-persistence",
+            "--safe-mode",
+            "--tools",
+            "Read",
+            "--permission-mode",
+            "dontAsk",
+        ];
         assert_eq!(Claude.run_args(&req), base.map(OsString::from));
         req.attachments.push("a1.png".into());
         let mut want: Vec<OsString> = base.map(OsString::from).into();
         want.extend(["--add-dir", "/w"].map(OsString::from));
-        assert_eq!(Claude.run_args(&req), want);
+        let got = Claude.run_args(&req);
+        assert_eq!(got, want);
+        for flag in ["bypassPermissions", "--dangerously-skip-permissions"] {
+            assert!(!got.contains(&flag.into()), "{flag}");
+        }
     }
 
     #[test]
@@ -263,6 +297,21 @@ mod tests {
         for (code, stdout, stderr, want) in cases {
             let out = CliOutput::new(code, stdout, stderr);
             assert_eq!(Claude.classify(&out), want, "{stdout}{stderr}");
+        }
+    }
+
+    #[test]
+    fn hit_limit_lines_are_limit_only_on_failure() {
+        for line in [
+            "You’ve hit your session limit · resets 3pm (America/New_York)",
+            "You've hit your weekly limit · resets Nov 20, 3pm",
+        ] {
+            let failed = CliOutput::new(Some(1), &envelope(true, line), "");
+            assert_eq!(Claude.classify(&failed), RunErrorKind::Limit, "{line}");
+            let ok = envelope(false, line);
+            assert_eq!(Claude.extract_payload(&ok).unwrap(), line);
+            let ok = CliOutput::new(Some(0), &ok, "");
+            assert_eq!(Claude.classify(&ok), RunErrorKind::BadEnvelope, "{line}");
         }
     }
 }

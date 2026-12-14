@@ -8,6 +8,19 @@ use std::sync::atomic::Ordering;
 const PROMPT: &str = "PROMPT-MARKER-run-4b2d";
 const SCHEMA: &str = r#"{"type":"object"}"#;
 const DESIGNS: &str = r#"{"designs":[]}"#;
+const CLAUDE_ARGS: [&str; 11] = [
+    "-p",
+    "--output-format",
+    "json",
+    "--json-schema",
+    SCHEMA,
+    "--no-session-persistence",
+    "--safe-mode",
+    "--tools",
+    "Read",
+    "--permission-mode",
+    "dontAsk",
+];
 
 fn input(provider: &str) -> RunInput {
     RunInput {
@@ -142,8 +155,7 @@ fn payload_has_prompt_on_stdin_only_and_no_key_env() {
     let [argv, env, stdin] = ["argv.log", "env.log", "stdin.log"].map(|f| record(&dir, f));
     std::fs::remove_dir_all(&dir).expect("cleanup");
     assert_eq!(got, Ok(DESIGNS.to_owned()));
-    let want = ["-p", "--output-format", "json", "--json-schema", SCHEMA];
-    assert_eq!(argv.lines().collect::<Vec<_>>(), want);
+    assert_eq!(argv.lines().collect::<Vec<_>>(), CLAUDE_ARGS);
     assert_eq!(env, "", "runs without key env");
     assert_eq!(stdin, PROMPT);
 }
@@ -213,16 +225,8 @@ fn model_and_effort_args_go_before_run_args() {
     let head = ["--model", "claude-sonnet-5-5", "--effort", "high", "-p"];
     assert_eq!(full[..5], head, "{full:?}");
     assert_eq!(full[full.len() - 2], "--add-dir", "{full:?}");
-    let want = [
-        "--effort",
-        "low",
-        "-p",
-        "--output-format",
-        "json",
-        "--json-schema",
-        SCHEMA,
-    ];
-    assert_eq!(default_low, want);
+    assert_eq!(default_low[..2], ["--effort", "low"]);
+    assert_eq!(default_low[2..], CLAUDE_ARGS);
     assert!(
         !codex.iter().any(|a| a == "--model" || a == "--effort"),
         "{codex:?}"

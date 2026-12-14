@@ -21,7 +21,7 @@ const FIXED_HOSTS: &[&str] = &[
 /// claude CLI 가 출력하는 로그인 주소 호스트(connect.md V-7, 실측).
 const CLAUDE_LOGIN_HOSTS: &[&str] = &["claude.ai", "claude.com"];
 
-/// ChatGPT 로그인 주소 호스트. conn 표의 api.openai.com 은 API 호출용이라 브라우저로 열지 않는다.
+/// ChatGPT 계정 로그인(chatgpt·codex) 주소 호스트. conn 표의 api.openai.com 은 API 호출용이라 브라우저로 열지 않는다.
 const CHATGPT_LOGIN_HOSTS: &[&str] = &["auth.openai.com"];
 
 /// `target` 이 가리키는 열 수 있는 주소. `login:<연결>` 은 그 연결의 로그인 세션이 얻은 `login_url` 을 검사해 돌려준다.
@@ -38,11 +38,11 @@ pub(crate) fn resolve<'a>(target: &str, login_url: Option<&'a str>) -> Option<&'
     allowed(url, hosts).then_some(url)
 }
 
-/// 키 연결은 로그인이 없다. codex·agy 로그인 주소 호스트는 [모름](V-7 → P1)이라 conn 표의 빈 목록대로 막힌다.
+/// 키 연결은 로그인이 없다. agy 는 로그인 버튼이 없어(V-7) conn 표의 빈 목록대로 막힌다.
 fn login_hosts(conn: &str) -> &'static [&'static str] {
     match conn {
         "claude" => return CLAUDE_LOGIN_HOSTS,
-        "chatgpt" => return CHATGPT_LOGIN_HOSTS,
+        "chatgpt" | "codex" => return CHATGPT_LOGIN_HOSTS,
         _ => {}
     }
     (CONNS.iter())
@@ -161,7 +161,7 @@ mod tests {
     fn login_without_url_or_known_hosts_is_rejected() {
         assert_eq!(resolve("login:claude", None), None);
         for (conn, url) in [
-            ("codex", "https://auth.openai.com/oauth"),
+            ("codex", "https://api.openai.com/oauth"),
             ("agy", "https://claude.ai/oauth"),
             ("anthropic", "https://api.anthropic.com/"),
             ("google", "https://generativelanguage.googleapis.com/"),
