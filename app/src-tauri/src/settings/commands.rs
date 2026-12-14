@@ -249,6 +249,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         board: conn_commands::board_dto(&prefs, rows, &keyed, c.logins.logging_in()),
         rows: rows_dto,
         order: prefs.order,
+        usage: prefs.usage.clone(),
         badge,
         default_provider,
     })
@@ -266,6 +267,8 @@ pub(super) mod login_commands;
 pub(super) mod login_session;
 #[path = "model_commands.rs"]
 pub(super) mod model_commands;
+#[path = "usage_prefs.rs"]
+pub(super) mod usage_prefs;
 
 #[cfg(test)]
 #[path = "commands_tests.rs"]

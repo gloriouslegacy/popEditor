@@ -1,5 +1,5 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
-// 형식 formatVersion 2 `{ai:{order,disabled,models,chatgpt}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 형식 formatVersion 2 `{ai:{order,disabled,models,chatgpt, 사용량 네 칸(usage_prefs.rs)}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
 // 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
 
@@ -11,8 +11,9 @@ use std::path::Path;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::commands::usage_prefs;
 use super::general::{self, General};
-use super::{migrate, Chatgpt, ModelPref, Prefs};
+use super::{migrate, Chatgpt, ModelPref, Prefs, UsagePrefs};
 use crate::ai::conn::{Group, CONNS};
 use crate::ai::model::ModelChoice;
 use crate::error::{AppError, ErrorCode};
@@ -44,6 +45,8 @@ struct AiOut<'a> {
     disabled: &'a [String],
     models: &'a BTreeMap<String, ModelPref>,
     chatgpt: &'a Chatgpt,
+    #[serde(flatten)]
+    usage: &'a UsagePrefs,
 }
 
 enum Unreadable {
@@ -53,14 +56,18 @@ enum Unreadable {
 
 /// (정규화한 값, 저장 가능 여부, v1 원본 바이트). 없음 → 기본값·저장 가능. 손상 → `.corrupt` 로 옮긴 뒤 기본값
 /// (옮기기 실패면 저장 불가). 더 새 형식·읽기 실패 → 기본값·저장 불가(원본을 덮어쓰지 않음).
+/// 저장된 값을 못 읽은 기본값은 `lost_defaults`. 손상 뒤 저장 없이 다시 켠 경우(`.corrupt` 만 있음)도 같다.
 pub(super) fn read(dir: &Path) -> (Prefs, bool, Option<Vec<u8>>) {
     let path = dir.join(FILE);
     let bytes = match read_capped(&path) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return (defaults(), true, None),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            let lost = dir.join(CORRUPT_FILE).exists();
+            return (if lost { lost_defaults() } else { defaults() }, true, None);
+        }
         Err(e) => {
             log::warn!(target: "settings", "settings read failed, using defaults, saving disabled path={FILE} kind={:?} err={e}", e.kind());
-            return (defaults(), false, None);
+            return (lost_defaults(), false, None);
         }
     };
     match parse(&bytes) {
@@ -70,9 +77,9 @@ pub(super) fn read(dir: &Path) -> (Prefs, bool, Option<Vec<u8>>) {
         }
         Err(Unreadable::Newer(v)) => {
             log::warn!(target: "settings", "settings format newer than app, using defaults, saving disabled path={FILE} formatVersion={v}");
-            (defaults(), false, None)
+            (lost_defaults(), false, None)
         }
-        Err(Unreadable::Corrupt(err)) => (defaults(), backup(dir, &err), None),
+        Err(Unreadable::Corrupt(err)) => (lost_defaults(), backup(dir, &err), None),
     }
 }
 
@@ -120,6 +127,7 @@ fn from_v2(root: &Value) -> Prefs {
         disabled: strings(&ai["disabled"]),
         models,
         chatgpt: chatgpt(&ai["chatgpt"]),
+        usage: usage_prefs::from_value(ai),
         general: general::from_value(&root["general"]),
     })
 }
@@ -211,6 +219,7 @@ pub(super) fn write(dir: &Path, prefs: &Prefs, v1: Option<&[u8]>) -> Result<(), 
             disabled: &prefs.disabled,
             models: &prefs.models,
             chatgpt: &prefs.chatgpt,
+            usage: &prefs.usage,
         },
         general: &prefs.general,
     };
@@ -271,6 +280,14 @@ pub(super) fn pref(choice: ModelChoice) -> ModelPref {
 
 fn defaults() -> Prefs {
     from_v2(&Value::Null)
+}
+
+/// 저장된 설정이 있었지만 못 읽었을 때의 기본값(`구독 사용량 조회` 만 끔).
+fn lost_defaults() -> Prefs {
+    Prefs {
+        usage: usage_prefs::lost(),
+        ..defaults()
+    }
 }
 
 #[cfg(test)]

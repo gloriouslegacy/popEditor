@@ -152,7 +152,7 @@ fn corrupt_file_is_moved_aside_and_defaults_used() {
         let tmp = TempDir::new(&format!("corrupt-{name}"));
         fs::write(tmp.0.join(FILE), &raw).unwrap();
         let store = SettingsStore::load(&tmp.0);
-        assert_eq!(masked(store.get()), masked(defaults()), "{name}");
+        assert_eq!(masked(store.get()), masked(lost_defaults()), "{name}");
         assert!(!tmp.0.join(FILE).exists(), "{name}");
         assert_eq!(fs::read_to_string(tmp.0.join(CORRUPT_FILE)).unwrap(), raw);
         store
@@ -169,7 +169,7 @@ fn newer_format_is_read_only_defaults() {
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
     let before = store.get();
-    assert_eq!(masked(before.clone()), masked(defaults()));
+    assert_eq!(masked(before.clone()), masked(lost_defaults()));
     let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
     assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
     assert_eq!(store.get(), before);
@@ -220,7 +220,11 @@ fn missing_field_is_filled_not_corrupt() {
         ("dis", r#"{"formatVersion":2,"ai":{"disabled":["agy"]}}"#),
         ("aistring", r#"{"formatVersion":2,"ai":"x","general":[]}"#),
     ];
-    let expected = [prefs(&SUBS, &[]), prefs(&SUBS, &["agy"]), prefs(&SUBS, &[])];
+    let expected = [
+        prefs(&SUBS, &[]),
+        prefs(&SUBS, &["agy"]),
+        masked(lost_defaults()),
+    ];
     for ((name, raw), want) in cases.into_iter().zip(expected) {
         let tmp = TempDir::new(&format!("missing-{name}"));
         fs::write(tmp.0.join(FILE), raw).unwrap();
@@ -235,7 +239,7 @@ fn unreadable_path_is_read_only_defaults() {
     let tmp = TempDir::new("unreadable");
     fs::create_dir(tmp.0.join(FILE)).unwrap();
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(masked(store.get()), masked(defaults()));
+    assert_eq!(masked(store.get()), masked(lost_defaults()));
     let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
     assert_eq!(err, save_error());
     assert!(tmp.0.join(FILE).is_dir());

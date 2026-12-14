@@ -10,6 +10,7 @@ pub(crate) use commands::conn_commands::*;
 pub(crate) use commands::login_commands::*;
 pub(crate) use commands::login_session::*;
 pub(crate) use commands::model_commands::*;
+pub(crate) use commands::usage_prefs::*;
 pub(crate) use commands::*; // settings_* 명령(+ tauri 명령 매크로)
 
 use std::collections::BTreeMap;
@@ -34,6 +35,7 @@ pub(crate) struct Prefs {
     pub(crate) disabled: Vec<String>,
     pub(crate) models: BTreeMap<String, ModelPref>,
     pub(crate) chatgpt: Chatgpt,
+    pub(crate) usage: UsagePrefs,
     pub(crate) general: General,
 }
 
@@ -145,7 +147,8 @@ impl SettingsStore {
             })
             .collect();
         let (order, disabled, general) = (&next.order, &next.disabled, &next.general);
-        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} models={models:?} general={general:?}");
+        let usage = &next.usage;
+        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} models={models:?} usage={usage:?} general={general:?}");
         *prefs = next;
         Ok(())
     }
