@@ -98,6 +98,8 @@ pub struct Limits {
     pub usage_output_max_bytes: usize,
     /// 모델별 사용량 창에 보이는 모델 이름 글자 수.
     pub usage_model_name_max_chars: usize,
+    /// 조회 한 번에서 쓰는 사용량 창 수. 넘는 창은 버린다.
+    pub usage_windows_max: usize,
     /// 성공한 사용량 값을 자동 조회가 그대로 쓰는 시간.
     pub usage_auto_fresh_secs: u64,
     /// 직접 새로고침 최소 간격.
@@ -179,6 +181,7 @@ mod tests {
         assert_eq!(get().usage_cli_deadline_secs, 30);
         assert_eq!(get().usage_output_max_bytes, 64 << 10);
         assert_eq!(get().usage_model_name_max_chars, 40);
+        assert_eq!(get().usage_windows_max, 16);
         assert_eq!(get().usage_auto_fresh_secs, 300);
         assert_eq!(get().usage_force_gap_secs, 3);
         assert_eq!(get().usage_stale_max_secs, 1800);

@@ -53,11 +53,17 @@ fn percent(value: &Value) -> Option<f64> {
         .map(|n| n.clamp(0.0, 100.0))
 }
 
-/// 제어 문자를 빼고 상한 글자 수로 자른다. 남는 글자가 없으면 None.
+/// 보이지 않거나 글 방향을 바꾸는 서식 문자와 줄·문단 구분자.
+fn is_hidden(c: char) -> bool {
+    matches!(c, '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+        | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E007F}')
+}
+
+/// 제어·서식 문자를 빼고 상한 글자 수로 자른다. 남는 글자가 없으면 None.
 fn model_name(raw: &str) -> Option<String> {
     let name: String = raw
         .chars()
-        .filter(|c| !c.is_control())
+        .filter(|c| !c.is_control() && !is_hidden(*c))
         .take(limits::get().usage_model_name_max_chars)
         .collect();
     (!name.trim().is_empty()).then_some(name)
@@ -80,5 +86,17 @@ mod tests {
         assert_eq!(model_name("가\u{1b}나\n다").as_deref(), Some("가나다"));
         assert_eq!(model_name(&"모".repeat(41)), Some("모".repeat(40)));
         assert_eq!(model_name("\n \t"), None);
+    }
+
+    #[test]
+    fn model_name_drops_invisible_and_bidi_chars() {
+        let hidden = "\u{AD}\u{61C}\u{180E}\u{200B}\u{200F}\u{2028}\u{2029}\u{202E}\
+            \u{2060}\u{2069}\u{206F}\u{FEFF}\u{FFF9}\u{E0041}";
+        for c in hidden.chars() {
+            let name = format!("{c}No{c}va{c}");
+            assert_eq!(model_name(&name).as_deref(), Some("Nova"), "{c:?}");
+        }
+        assert_eq!(model_name(hidden), None);
+        assert_eq!(model_name("\u{200B} \u{202E}"), None);
     }
 }

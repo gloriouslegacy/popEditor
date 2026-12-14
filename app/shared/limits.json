@@ -63,6 +63,7 @@
   "usageCliDeadlineSecs": 30,
   "usageOutputMaxBytes": 65536,
   "usageModelNameMaxChars": 40,
+  "usageWindowsMax": 16,
   "usageAutoFreshSecs": 300,
   "usageForceGapSecs": 3,
   "usageStaleMaxSecs": 1800,

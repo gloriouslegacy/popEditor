@@ -332,12 +332,12 @@
 - 시안 생성·수정, 로그인·로그아웃이 도는 동안에는 CLI 를 띄우는 조회를 끝날 때까지 미룬다. 그동안 새로고침을 누르면 HTTP 연결만 바로 조회하고 CLI 연결은 옛 값을 둔 채 끝난 뒤 조회하며, 아이콘은 HTTP 조회가 끝나면 멈춘다. 첫 화면과 생성은 조회를 기다리지 않는다. 사용률로 자동 선택·실행 가능 여부를 바꾸지 않는다
 무결성:
 - 저장 경계 / 설정 저장 명령: 켬/끔은 참·거짓만, `usageDisplay`·`usageFormat` 은 고정 선택값만, `usageHidden` 은 4개 id 만·중복 없음, 그 밖은 명령 직접 호출도 E_FORMAT
-- 조회 대상은 4개 연결 id 만(그 밖 E_FORMAT). 퍼센트는 유한한 수만 받아 0~100 으로 자르고, 한도 0·음수·숫자 아님은 값 없음. 초기화 시각을 못 읽으면 그 표시만 뺀다. 모델 이름은 40자로 자르고 제어 문자를 뺀다
+- 조회 대상은 4개 연결 id 만(그 밖 E_FORMAT). 퍼센트는 유한한 수만 받아 0~100 으로 자르고, 한도 0·음수·숫자 아님은 값 없음. 초기화 시각을 못 읽으면 그 표시만 뺀다. 모델 이름은 40자로 자르고 제어·서식 문자(보이지 않는 글자, 글자 방향 바꾸기)를 뺀다. 창은 종류마다(모델별은 이름마다) 첫 건만, 연결마다 16개까지
 - CLI 출력·사용량 응답·토큰 파일은 각각 64KiB 초과면 실패. 토큰은 1~8192자, 계정 ID 는 1~128자, 둘 다 인쇄 가능 ASCII 만(밖이면 없음으로 처리). 토큰 파일은 링크를 따라간 끝이 일반 파일일 때만, 필요한 칸만 읽고, 실패 로그는 종류만 적는다(해석 오류 문구·원문 금지)
 - 연결마다 동시 조회 1건(겹친 요청은 같은 결과를 기다림), 직접 새로고침 최소 간격 3초
 불변: F12 의 연결 상태 9종·자동 선택·배지·`사용량 관리`(ChatGPT) 링크
 가정:
-- Claude: `claude -p "/usage" --output-format json --verbose --no-session-persistence --safe-mode` 의 `usage_report.rate_limits.limits[]`(`kind` session·weekly_all·weekly_scoped, `percent` 0~100·`resets_at`·`scope`) [실측 2026-12-14, 2.1.346 — 약 3초, 토큰·턴 0]. 문서에 없는 칸이라 없으면 실패로 처리. 로그인이 만료됐으면 CLI 가 스스로 갱신하는 중일 수 있어 마감은 30초로 넉넉히 둔다(갱신 도중 끊기면 로그인이 풀릴 수 있음 [추정]. 앱 종료·로그아웃·스위치 끔으로 취소할 때도 같은 위험이 있으나 남은 프로세스 0개를 우선함)
+- Claude: `claude -p "/usage" --output-format json --verbose --no-session-persistence --safe-mode --tools "" --permission-mode dontAsk` 의 `usage_report.rate_limits.limits[]`(`kind` session·weekly_all·weekly_scoped, `percent` 0~100·`resets_at`·`scope`) [실측 2026-12-14, 2.1.346 — 약 3초, 토큰·턴 0]. 문서에 없는 칸이라 없으면 실패로 처리. 로그인이 만료됐으면 CLI 가 스스로 갱신하는 중일 수 있어 마감은 30초로 넉넉히 둔다(갱신 도중 끊기면 로그인이 풀릴 수 있음 [추정]. 앱 종료·로그아웃·스위치 끔으로 취소할 때도 같은 위험이 있으나 남은 프로세스 0개를 우선함)
 - Codex 토큰: `$CODEX_HOME`(없으면 `~/.codex`) 의 `auth.json` → `tokens.access_token`·`tokens.account_id`. `GET https://chatgpt.com/backend-api/wham/usage`, 헤더 `Authorization: Bearer`·`ChatGPT-Account-Id`. 값 `rate_limit.primary_window`·`secondary_window` 의 `used_percent`·`limit_window_seconds`(18000 = 5시간, 604800 = 주간, 모르면 앞이 5시간)·`reset_at`(초), `plan_type` [공개 코드로 확인, 실행은 단계 7]. 마감 10초
 - Codex app-server: 줄 단위 JSON 으로 `initialize` → `initialized` → `account/rateLimits/read`, 응답까지 stdin 을 열어 둠. `usedPercent`·`windowDurationMins`·`resetsAt` [공식 문서, 실행은 단계 7]. 마감 40초
 - Antigravity 칸 이름(`command.data.groups[].buckets[]` 의 `window`·`remaining_fraction`·`reset_time`·`disabled`)은 [추정], 단계 7. 사용 % = 100 − 남은 비율×100, `disabled` 는 뺌. 상태줄과 팝업 모두 Gemini 묶음만 보인다(다른 묶음은 단계 7 확인 뒤). 마감 30초. 로그아웃 상태의 `-p` 는 브라우저를 열 수 있어 **배포 전 필수 확인**(connect.md [모름] 표)
