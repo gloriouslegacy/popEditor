@@ -49,6 +49,9 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                if let Some(logins) = app.try_state::<settings::Logins>() {
+                    logins.close();
+                }
                 if let Some(tmp) = app.try_state::<assets::TmpAssets>() {
                     clear_tmp(&tmp, "exit");
                 }
@@ -94,6 +97,9 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         settings::settings_save_key,
         settings::settings_delete_key,
         settings::settings_unlock_keys,
+        settings::settings_login,
+        settings::settings_login_cancel,
+        settings::settings_login_code,
         settings::settings_logout,
         settings::settings_open_link,
         smoke::smoke_ready,
@@ -131,6 +137,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(presets::PresetStore::new(&dir));
     app.manage(templates::TemplateStore::new(&dir));
     app.manage(settings::SettingsStore::load(&dir));
+    app.manage(settings::Logins::default());
     app.manage(ai::StatusCache::new());
     app.manage(jobs::JobStore::new());
     let projects = projects::ProjectStore::new(&dir);

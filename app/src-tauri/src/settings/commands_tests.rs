@@ -434,3 +434,5 @@ fn t2_9_overview_rows_carry_choice_and_catalog() {
 mod conn;
 #[path = "login_tests.rs"]
 mod login;
+#[path = "login_session_tests.rs"]
+mod login_session;

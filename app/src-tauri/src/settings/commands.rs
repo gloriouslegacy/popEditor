@@ -259,6 +259,8 @@ pub(super) mod conn_commands;
 mod dto;
 #[path = "login_commands.rs"]
 pub(super) mod login_commands;
+#[path = "login_session.rs"]
+pub(super) mod login_session;
 #[path = "model_commands.rs"]
 pub(super) mod model_commands;
 

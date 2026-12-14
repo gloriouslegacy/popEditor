@@ -1,18 +1,19 @@
 // settings 로그아웃·링크 명령 테스트(commands_tests.rs 의 하위 모듈). 실제 CLI·브라우저는 띄우지 않는다.
 // T12.15 로그아웃 실행·재확인 / `settings_open_link` 대상 검사.
 use super::super::login_commands::{logout, open_link};
+use super::super::login_session::Logins;
 use super::*;
 use std::cell::{Cell, RefCell};
 
 /// 로그인된 claude 가 캐시에 있는 상태. 로그아웃하면 `signed_in` 이 꺼지고, 캐시는 `refresh_now` 로만 따라온다.
-struct SignedIn {
-    signed_in: Cell<bool>,
+pub(super) struct SignedIn {
+    pub(super) signed_in: Cell<bool>,
     cached: RefCell<Vec<StatusRow>>,
-    calls: RefCell<Vec<String>>,
+    pub(super) calls: RefCell<Vec<String>>,
 }
 
 impl SignedIn {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             signed_in: Cell::new(true),
             cached: RefCell::new(vec![claude(Login::LoggedIn)]),
@@ -34,7 +35,7 @@ impl Status for SignedIn {
     }
 
     fn refresh(&self) -> Vec<StatusRow> {
-        panic!("logout must not use the cached recheck");
+        panic!("login and logout must not use the cached recheck");
     }
 
     fn refresh_now(&self) -> Vec<StatusRow> {
@@ -58,7 +59,7 @@ fn claude(login: Login) -> StatusRow {
     }
 }
 
-fn claude_state(ov: &AiOverview) -> Option<&'static str> {
+pub(super) fn claude_state(ov: &AiOverview) -> Option<&'static str> {
     let conns = &ov.board.conns;
     conns.iter().find(|r| r.id == "claude").expect("row").state
 }
@@ -73,7 +74,8 @@ fn t12_15_logout_returns_rechecked_state() {
         ..f.ctx()
     };
     assert_eq!(claude_state(&get(&ctx).expect("before")), Some("connected"));
-    let ov = logout(&ctx, "claude", |id| cache.sign_out(id, Ok(()))).expect("logged out");
+    let run = |id: &str| cache.sign_out(id, Ok(()));
+    let ov = logout(&ctx, &Logins::default(), "claude", run).expect("logged out");
     assert_eq!(claude_state(&ov), Some("loginNeeded"));
     assert_eq!(*cache.calls.borrow(), ["logout claude", "recheck"]);
 }
@@ -89,7 +91,8 @@ fn t12_15_failed_logout_rechecks_and_keeps_error() {
     };
     let params = [("provider", "Claude"), ("card", "L_AI_LOGOUT_FAILED")];
     let failed = AppError::new(ErrorCode::Login, &params);
-    let result = logout(&ctx, "claude", |id| cache.sign_out(id, Err(failed.clone())));
+    let run = |id: &str| cache.sign_out(id, Err(failed.clone()));
+    let result = logout(&ctx, &Logins::default(), "claude", run);
     assert_eq!(result.err(), Some(failed));
     assert_eq!(*cache.calls.borrow(), ["logout claude", "recheck"]);
     let ov = get(&ctx).expect("after");
@@ -113,7 +116,8 @@ fn logout_rejects_other_connections_without_running() {
         "Claude",
         "codex ",
     ] {
-        let result = logout(&ctx, id, |id| cache.sign_out(id, Ok(())));
+        let run = |id: &str| cache.sign_out(id, Ok(()));
+        let result = logout(&ctx, &Logins::default(), id, run);
         let want = format_error("provider", "claude");
         assert_eq!(result.err(), Some(want), "{id:?}");
     }
@@ -127,8 +131,9 @@ fn open_link_opens_only_fixed_targets() {
         opened.borrow_mut().push(url.to_owned());
         Ok(())
     };
-    open_link("usage", open).expect("usage");
-    open_link("install:claude", open).expect("install");
+    let logins = Logins::default();
+    open_link(&logins, "usage", open).expect("usage");
+    open_link(&logins, "install:claude", open).expect("install");
     for target in [
         "",
         "login:claude",
@@ -137,7 +142,7 @@ fn open_link_opens_only_fixed_targets() {
         "https://chatgpt.com/settings/usage",
     ] {
         let want = format_error("target", "usage");
-        assert_eq!(open_link(target, open), Err(want), "{target:?}");
+        assert_eq!(open_link(&logins, target, open), Err(want), "{target:?}");
     }
     assert_eq!(
         *opened.borrow(),
@@ -150,7 +155,8 @@ fn open_link_opens_only_fixed_targets() {
 
 #[test]
 fn open_link_failure_is_ipc_error_with_cause() {
-    let err = open_link("source", |_| Err(std::io::Error::other("no opener"))).expect_err("failed");
+    let fail = |_: &str| Err(std::io::Error::other("no opener"));
+    let err = open_link(&Logins::default(), "source", fail).expect_err("failed");
     let want = AppError::new(ErrorCode::Ipc, &[("cmd", "settings_open_link")]);
     assert_eq!((&err, err.cause()), (&want, Some("no opener")));
 }

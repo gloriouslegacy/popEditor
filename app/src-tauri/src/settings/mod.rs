@@ -8,6 +8,7 @@ mod store;
 
 pub(crate) use commands::conn_commands::*;
 pub(crate) use commands::login_commands::*;
+pub(crate) use commands::login_session::*;
 pub(crate) use commands::model_commands::*;
 pub(crate) use commands::*; // settings_* 명령(+ tauri 명령 매크로)
 

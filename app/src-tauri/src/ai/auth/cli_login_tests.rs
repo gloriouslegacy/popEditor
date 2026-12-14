@@ -51,6 +51,18 @@ fn plan(conn: &str, cli: &Path) -> Plan {
     Plan::find(conn, |_| Some(cli.to_path_buf())).expect("plan")
 }
 
+impl Sessions {
+    /// 다른 모듈 테스트용: `start` 와 같되 실제 CLI 를 찾지 않고 가짜 CLI `cli` 를 띄운다.
+    pub(crate) fn start_fake(
+        &self,
+        conn: &str,
+        cli: &Path,
+        on_event: impl Fn(Event) + Send + Sync + 'static,
+    ) {
+        self.start_with(plan(conn, cli), Action::Login, Arc::new(on_event));
+    }
+}
+
 fn start(sessions: &Sessions, plan: Plan, action: Action) -> Log {
     let log = Log::default();
     let sink = Arc::clone(&log);
