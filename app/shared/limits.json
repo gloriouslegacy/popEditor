@@ -61,6 +61,7 @@
   "cliLoginCodeMaxWrites": 5,
   "clipboardReadTimeoutSecs": 5,
   "usageCliDeadlineSecs": 30,
+  "usageHttpDeadlineSecs": 10,
   "usageOutputMaxBytes": 65536,
   "usageModelNameMaxChars": 40,
   "usageWindowsMax": 16,

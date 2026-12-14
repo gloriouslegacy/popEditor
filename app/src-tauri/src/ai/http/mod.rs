@@ -18,3 +18,8 @@ mod openai;
 mod openrouter;
 pub(super) mod run;
 mod sse;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "ai::usage 의 Codex·OpenRouter 조회(F13)가 부름")
+)]
+pub(super) mod usage;

@@ -79,8 +79,52 @@ pub(super) fn stream_lines(req: &Request, on_line: Sink) -> Result<u16, HttpFail
     Ok(status)
 }
 
+/// `once` 의 응답. 성공이 아니면 본문은 읽지 않아 비어 있다.
+#[derive(Default)]
+pub(super) struct Once {
+    pub status: u16,
+    pub retry_after: Option<HeaderValue>,
+    pub body: Vec<u8>,
+}
+
+/// 재시도·상태 분류 없이 한 번. 연결의 허용 호스트 대신 `only` 와 똑같은 주소만 보낸다(다르면 Blocked).
+pub(super) fn once(req: &Request, only: &str) -> Result<Once, HttpFail> {
+    let url = Url::parse(req.url).map_err(|_| HttpFail::Blocked)?;
+    if req.url != only && !is_fake_server(&url) {
+        return Err(HttpFail::Blocked);
+    }
+    let (rt, client) = prepare(&req.timing)?;
+    let started = Instant::now();
+    let end = started + req.deadline;
+    let mut out = Once::default();
+    let result = rt.block_on(async {
+        let resp = send_once(req, &client, &url, end).await?;
+        out.status = resp.status().as_u16();
+        out.retry_after = resp.headers().get(RETRY_AFTER).cloned();
+        if resp.status().is_success() {
+            let sink: Sink = &mut |c| {
+                out.body.extend_from_slice(c);
+                Ok(())
+            };
+            let read = read_body(req, end, resp, req.limit, sink).await;
+            read.map_err(|(_, fail)| fail)?;
+        }
+        Ok(())
+    });
+    let status = (out.status != 0).then_some(out.status);
+    let ok = result.is_ok() && (200..300).contains(&out.status);
+    log_attempt(req.conn, status, started, 0, out.body.len(), "-", ok);
+    result.map(|()| out)
+}
+
 fn execute(req: &Request, sink: Sink) -> Result<u16, HttpFail> {
     let url = allowed_url(req.conn, req.url)?;
+    let (rt, client) = prepare(&req.timing)?;
+    let end = Instant::now() + req.deadline;
+    rt.block_on(attempts(req, &client, &url, end, sink))
+}
+
+fn prepare(timing: &Timing) -> Result<(tokio::runtime::Runtime, reqwest::Client), HttpFail> {
     install_crypto();
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -89,26 +133,25 @@ fn execute(req: &Request, sink: Sink) -> Result<u16, HttpFail> {
             cause: format!("runtime build failed: {e}"),
         })?;
     let client = reqwest::Client::builder()
-        .connect_timeout(req.timing.connect)
+        .connect_timeout(timing.connect)
         // 다른 호스트로 넘어가면 허용 목록을 벗어난다.
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(network)?;
-    let end = Instant::now() + req.deadline;
-    rt.block_on(attempts(req, &client, &url, end, sink))
+    Ok((rt, client))
+}
+
+fn is_fake_server(url: &Url) -> bool {
+    cfg!(test) && url.scheme() == "http" && url.host_str() == Some("127.0.0.1")
 }
 
 /// 운영 빌드는 https + 연결 표의 호스트 + 기본 포트만. 테스트 빌드만 가짜 서버(http://127.0.0.1:<포트>) 허용.
 fn allowed_url(conn: &Conn, raw: &str) -> Result<Url, HttpFail> {
     let url = Url::parse(raw).map_err(|_| HttpFail::Blocked)?;
     let host = url.host_str().unwrap_or("");
-    let allowed = match url.scheme() {
-        // `port()` 는 스킴 기본 포트(443)를 적으면 None 이다.
-        "https" => conn.hosts.contains(&host) && url.port().is_none(),
-        "http" => cfg!(test) && host == "127.0.0.1",
-        _ => false,
-    };
-    if allowed && url.username().is_empty() && url.password().is_none() {
+    // `port()` 는 스킴 기본 포트(443)를 적으면 None 이다.
+    let listed = url.scheme() == "https" && conn.hosts.contains(&host) && url.port().is_none();
+    if (listed || is_fake_server(&url)) && url.username().is_empty() && url.password().is_none() {
         Ok(url)
     } else {
         Err(HttpFail::Blocked)

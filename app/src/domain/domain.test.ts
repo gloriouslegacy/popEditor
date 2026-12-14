@@ -67,6 +67,7 @@ const RUST_LIMIT_KEYS = [
   "cliLoginCodeMaxWrites",
   "clipboardReadTimeoutSecs",
   "usageCliDeadlineSecs",
+  "usageHttpDeadlineSecs",
   "usageOutputMaxBytes",
   "usageModelNameMaxChars",
   "usageWindowsMax",

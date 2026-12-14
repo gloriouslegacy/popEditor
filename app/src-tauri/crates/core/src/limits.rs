@@ -94,7 +94,9 @@ pub struct Limits {
     pub clipboard_read_timeout_secs: u64,
     /// CLI 사용량 조회 한 번의 마감(spec F13).
     pub usage_cli_deadline_secs: u64,
-    /// 사용량 조회 CLI 출력 바이트 상한. 넘으면 실패.
+    /// HTTPS 사용량 조회 한 번의 마감.
+    pub usage_http_deadline_secs: u64,
+    /// 사용량 조회 CLI 출력·HTTPS 응답 바이트 상한. 넘으면 실패.
     pub usage_output_max_bytes: usize,
     /// 모델별 사용량 창에 보이는 모델 이름 글자 수.
     pub usage_model_name_max_chars: usize,
@@ -179,6 +181,7 @@ mod tests {
         assert_eq!(get().cli_login_code_max_writes, 5);
         assert_eq!(get().clipboard_read_timeout_secs, 5);
         assert_eq!(get().usage_cli_deadline_secs, 30);
+        assert_eq!(get().usage_http_deadline_secs, 10);
         assert_eq!(get().usage_output_max_bytes, 64 << 10);
         assert_eq!(get().usage_model_name_max_chars, 40);
         assert_eq!(get().usage_windows_max, 16);
