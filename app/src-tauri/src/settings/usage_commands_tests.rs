@@ -2,7 +2,7 @@
 // T13.6 생성 중 미룸·앱 종료 뒤 프로세스 0개. 가짜 CLI 만 쓴다(sh 를 못 쓰는 OS 는 단계 7).
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::TimeZone;
@@ -11,6 +11,7 @@ use serde_json::json;
 use super::super::login_session::Turn;
 use super::*;
 use crate::ai::fake_cli::{ok, tree, write};
+use crate::ai::usage::Reading;
 use crate::ai::{Login, Plan};
 
 const MIN: i64 = 60;
@@ -30,13 +31,11 @@ impl Fixture {
         let clock = Arc::new(AtomicI64::new(0));
         let now = Arc::clone(&clock);
         let cache = UsageCache::fake(dir.clone(), move || at(now.load(Ordering::SeqCst)));
-        // 설정 파일이 없는 폴더라 기본값이다.
-        let prefs = SettingsStore::load(&dir).get();
         Some(Self {
             dir,
             clock,
             cache,
-            prefs,
+            prefs: default_prefs(),
         })
     }
 
@@ -45,6 +44,7 @@ impl Fixture {
     }
 
     fn read_with(&self, prefs: &Prefs, rows: Option<&[StatusRow]>, id: &str, busy: bool) -> Value {
+        let prefs = || prefs.clone();
         json(&read(&self.cache, prefs, rows, busy, conn(id), true))
     }
 
@@ -59,6 +59,11 @@ impl Drop for Fixture {
             eprintln!("test dir cleanup failed {}: {e}", self.dir.display());
         }
     }
+}
+
+/// 없는 폴더에서 읽어 기본값이다(읽기는 파일을 만들지 않음).
+fn default_prefs() -> Prefs {
+    SettingsStore::load(&std::env::temp_dir().join("popeditor-no-settings")).get()
 }
 
 fn at(secs: i64) -> DateTime<Utc> {
@@ -279,11 +284,8 @@ fn alive(pid: &str) -> bool {
 #[test]
 fn failure_kinds_map_to_error_codes_with_the_old_value() {
     let usage = |failure| Usage {
-        windows: vec![UsageWindow {
-            kind: WindowKind::FreeToday,
-            used_percent: 40.0,
-            resets_at: None,
-        }],
+        windows: free_today().windows,
+        plan: Some("plus".into()),
         fetched_at: Some(at(0)),
         failure,
     };
@@ -295,10 +297,86 @@ fn failure_kinds_map_to_error_codes_with_the_old_value() {
         (Some(Failure::Timeout), Some("failed")),
         (Some(Failure::Missing), Some("failed")),
         (Some(Failure::TooLarge), Some("failed")),
+        (Some(Failure::KeyStore), Some("failed")),
+        (Some(Failure::KeyLocked), Some("keyLocked")),
     ] {
         let row = to_row("claude", Some(usage(failure)), false);
         assert_eq!(row.error, error, "{failure:?}");
         assert_eq!(row.windows[0].kind, "freeToday");
+        assert_eq!(row.plan.as_deref(), Some("plus"));
+    }
+}
+
+/// 오늘 무료 요청 20/50.
+fn free_today() -> Reading {
+    vec![UsageWindow {
+        kind: WindowKind::FreeToday {
+            used: 20,
+            limit: 50,
+        },
+        used_percent: 40.0,
+        resets_at: Some(at(60 * MIN)),
+    }]
+    .into()
+}
+
+/// T13.5: 요청 수, 키 잠김(보관 값이 있을 때와 없을 때), 키 없음.
+#[test]
+fn t13_5_openrouter_row_has_counts_key_locked_and_no_key() {
+    let answers = Mutex::new(
+        [
+            Err(Failure::KeyLocked),
+            Ok(free_today()),
+            Err(Failure::KeyLocked),
+            Err(Failure::KeyMissing),
+        ]
+        .into_iter(),
+    );
+    let fetch = move || answers.lock().unwrap().next().expect("planned fetch");
+    let clock = Arc::new(AtomicI64::new(0));
+    let now = Arc::clone(&clock);
+    let cache =
+        UsageCache::fake_source("openrouter", fetch, move || at(now.load(Ordering::SeqCst)));
+    let ask = || {
+        let row = read(&cache, default_prefs, None, true, conn("openrouter"), true);
+        clock.fetch_add(MIN, Ordering::SeqCst);
+        json(&row)
+    };
+
+    assert_eq!(ask(), no_value("openrouter", json!("keyLocked"), false));
+    let value = json!({
+        "provider": "openrouter",
+        "windows": [{ "kind": "freeToday", "model": null, "usedPercent": 40.0,
+            "resetsAt": "2030-03-17T18:46:40Z", "used": 20, "limit": 50 }],
+        "plan": null,
+        "fetchedAt": "2030-03-17T17:47:40Z",
+        "error": null,
+        "deferred": false,
+    });
+    assert_eq!(ask(), value);
+    assert_eq!(ask(), no_value("openrouter", json!("keyLocked"), false));
+    assert_eq!(ask(), no_value("openrouter", Value::Null, false));
+}
+
+/// T13.8·T13.12: 설정을 읽은 뒤 값 버리기까지 끝나고서야 조회가 시작돼도 값을 남기지 않는다.
+#[test]
+fn t13_12_turned_off_while_reading_returns_and_keeps_no_value() {
+    let off: [fn(&mut Prefs); 2] = [
+        |p| p.usage.sub_usage = false,
+        |p| p.disabled.push("claude".to_owned()),
+    ];
+    for off in off {
+        let prefs = Arc::new(Mutex::new(default_prefs()));
+        let saved = Arc::clone(&prefs);
+        let fetch = move || {
+            off(&mut saved.lock().unwrap());
+            Ok(free_today())
+        };
+        let cache = UsageCache::fake_source("claude", fetch, || at(0));
+        let (get, rows) = (|| prefs.lock().unwrap().clone(), rows(Login::LoggedIn));
+        let row = read(&cache, get, Some(&rows), false, conn("claude"), false);
+        assert_eq!(json(&row), no_value("claude", Value::Null, false));
+        assert_eq!(cache.kept("claude").expect("source").fetched_at, None);
     }
 }
 

@@ -16,10 +16,6 @@ mod codex;
     expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
 )]
 mod codex_server;
-#[expect(
-    dead_code,
-    reason = "cache 에 OpenRouter 조회(F13 T13.5)를 이으면 부름"
-)]
 mod openrouter;
 
 use super::http::usage::UsageFail;
@@ -37,7 +33,11 @@ pub(crate) enum WindowKind {
     Weekly,
     /// `model_name` 을 거친 모델 이름.
     ModelWeekly(String),
-    FreeToday,
+    /// 오늘 무료 요청 수. `used` 는 한도를 넘어도 자르지 않는다.
+    FreeToday {
+        used: u64,
+        limit: u64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +46,23 @@ pub(crate) struct UsageWindow {
     /// 사용한 %(0~100, 반올림 전).
     pub used_percent: f64,
     pub resets_at: Option<DateTime<Utc>>,
+}
+
+/// 성공한 조회 하나의 값.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Reading {
+    pub windows: Vec<UsageWindow>,
+    /// 계정 종류. 모르거나 알려 주지 않는 연결이면 None.
+    pub plan: Option<String>,
+}
+
+impl From<Vec<UsageWindow>> for Reading {
+    fn from(windows: Vec<UsageWindow>) -> Self {
+        Self {
+            windows,
+            plan: None,
+        }
+    }
 }
 
 /// 조회 실패 종류.

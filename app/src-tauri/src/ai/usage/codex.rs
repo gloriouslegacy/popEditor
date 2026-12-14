@@ -1,5 +1,5 @@
 // ai usage codex: Codex CLI 가 저장한 로그인 토큰으로 사용량을 조회한다(spec F13). CLI 파일은 읽기만 한다.
-use super::{model_name, percent, Failure, UsageWindow, WindowKind};
+use super::{failure, model_name, percent, Failure, UsageWindow, WindowKind};
 use crate::ai::http::usage::{self, Target, UsageFail};
 use crate::redact;
 use chrono::DateTime;
@@ -174,18 +174,6 @@ impl Drop for Tokens {
     fn drop(&mut self) {
         redact::unregister_secret(&self.access);
         redact::unregister_secret(&self.account);
-    }
-}
-
-fn failure(fail: UsageFail) -> Failure {
-    match fail {
-        UsageFail::Refused => Failure::Unauthorized,
-        UsageFail::Limited(secs) => Failure::RateLimited(secs),
-        UsageFail::Timeout => Failure::Timeout,
-        UsageFail::Cancelled => Failure::Cancelled,
-        UsageFail::TooLarge => Failure::TooLarge,
-        UsageFail::Connect { .. } => Failure::Network,
-        UsageFail::Status(code) => Failure::Status(code),
     }
 }
 

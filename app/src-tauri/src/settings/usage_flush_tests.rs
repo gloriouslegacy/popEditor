@@ -15,6 +15,7 @@ use std::time::Duration;
 
 const EMPTY: Usage = Usage {
     windows: Vec::new(),
+    plan: None,
     fetched_at: None,
     failure: None,
 };

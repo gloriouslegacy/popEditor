@@ -1,6 +1,6 @@
 // ai usage cache: 연결별 마지막 사용량을 메모리에 두고 조회 간격·동시 1건·취소를 맡는다(spec F13).
 // 시각은 벽시계 하나로 잰다: 절전한 시간도 지난 시간에 들어가야 옛 값이 남지 않는다.
-use super::{claude, Failure, UsageWindow};
+use super::{claude, openrouter, Failure, Reading, UsageWindow};
 use chrono::{DateTime, Utc};
 use popeditor_core::limits;
 use std::io;
@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-type Fetched = Result<Vec<UsageWindow>, Failure>;
+type Fetched = Result<Reading, Failure>;
 type Source = (
     &'static str,
     Box<dyn Fn(Arc<AtomicBool>) -> Fetched + Send + Sync>,
@@ -19,6 +19,8 @@ type Source = (
 pub(crate) struct Usage {
     /// 초기화 시각이 지난 창은 빠져 있다.
     pub windows: Vec<UsageWindow>,
+    /// 마지막 성공 때의 계정 종류. `fetched_at` 과 함께 사라진다.
+    pub plan: Option<String>,
     /// 마지막 성공 시각. 옛 값을 쓰는 시간이 지났으면 None.
     pub fetched_at: Option<DateTime<Utc>>,
     /// 마지막 조회가 실패했으면 그 종류.
@@ -43,7 +45,7 @@ struct State {
 
 #[derive(Default)]
 struct Conn {
-    value: Option<(DateTime<Utc>, Vec<UsageWindow>)>,
+    value: Option<(DateTime<Utc>, Reading)>,
     failure: Option<Failure>,
     last_done: Option<DateTime<Utc>>,
     /// `last_done` 부터 자동 조회를 쉬는 초.
@@ -60,7 +62,14 @@ struct Conn {
 
 impl UsageCache {
     pub(crate) fn new() -> Self {
-        Self::with(vec![("claude", Box::new(claude::fetch))], Utc::now)
+        let sources: Vec<Source> = vec![
+            ("claude", Box::new(|c| claude::fetch(c).map(Reading::from))),
+            (
+                "openrouter",
+                Box::new(|c| openrouter::fetch(c).map(Reading::from)),
+            ),
+        ];
+        Self::with(sources, Utc::now)
     }
 
     fn with(sources: Vec<Source>, now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static) -> Self {
@@ -89,6 +98,7 @@ impl UsageCache {
             if conn.discards != discards {
                 return Some(Usage {
                     windows: Vec::new(),
+                    plan: None,
                     fetched_at: None,
                     failure: Some(Failure::Cancelled),
                 });
@@ -213,10 +223,11 @@ impl Conn {
         Usage {
             windows: value
                 .into_iter()
-                .flat_map(|(_, windows)| windows)
+                .flat_map(|(_, reading)| &reading.windows)
                 .filter(|w| w.resets_at.is_none_or(|at| at > now))
                 .cloned()
                 .collect(),
+            plan: value.and_then(|(_, reading)| reading.plan.clone()),
             fetched_at: value.map(|(at, _)| *at),
             failure: self.failure,
         }
@@ -228,9 +239,12 @@ impl Conn {
         self.last_done = Some(now);
         self.failure = fetched.as_ref().err().copied();
         let resumed = std::mem::take(&mut self.resumed);
+        if let Some(Failure::KeyMissing | Failure::KeyLocked) = self.failure {
+            self.value = None;
+        }
         self.rest = match fetched {
-            Ok(windows) => {
-                self.value = Some((now, windows.clone()));
+            Ok(reading) => {
+                self.value = Some((now, reading.clone()));
                 self.backoff = 0;
                 limits.usage_auto_fresh_secs
             }
@@ -305,9 +319,18 @@ impl UsageCache {
         let fetch = move |cancel| {
             let locate =
                 |cmd: &str| crate::ai::discover::find(cmd, None, std::slice::from_ref(&dir));
-            claude::fetch_with(locate, Duration::from_secs(10), cancel)
+            claude::fetch_with(locate, Duration::from_secs(10), cancel).map(Reading::from)
         };
         Self::with(vec![("claude", Box::new(fetch))], now)
+    }
+
+    /// 연결 `id` 하나만 있고 조회마다 `fetch` 의 결과를 내는 캐시(settings 명령 테스트용).
+    pub(crate) fn fake_source(
+        id: &'static str,
+        fetch: impl Fn() -> Fetched + Send + Sync + 'static,
+        now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static,
+    ) -> Self {
+        Self::with(vec![(id, Box::new(move |_| fetch()))], now)
     }
 }
 

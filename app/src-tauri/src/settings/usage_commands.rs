@@ -26,7 +26,7 @@ pub(crate) struct UsageRow {
     /// 계정 종류(모르면 null).
     plan: Option<String>,
     fetched_at: Option<String>,
-    /// `failed` | `denied` | `limited`.
+    /// `failed` | `denied` | `limited` | `keyLocked`.
     error: Option<&'static str>,
     /// CLI 조회를 미뤄 보관 값만 실었다(화면이 다시 묻는다).
     deferred: bool,
@@ -55,11 +55,11 @@ pub(crate) async fn settings_usage(
     let [provider, force] = [provider, force].map(Option::unwrap_or_default);
     let result = match from_args(&provider, &force) {
         Ok((conn, force)) => tauri::async_runtime::spawn_blocking(move || {
-            let prefs = app.state::<SettingsStore>().get();
+            let store = app.state::<SettingsStore>();
             let rows = app.state::<StatusCache>().snapshot();
             let busy = app.state::<Logins>().busy() || run::cli_busy();
             let cache = app.state::<UsageCache>();
-            read(&cache, &prefs, rows.as_deref(), busy, conn, force)
+            read(&cache, || store.get(), rows.as_deref(), busy, conn, force)
         })
         .await
         .map_err(|e| join_error("usage", &e)),
@@ -91,13 +91,13 @@ fn from_args(provider: &Value, force: &Value) -> Result<(&'static Conn, bool), A
 /// `busy` 는 시안 생성·수정이나 로그인·로그아웃이 도는 중: 그동안 CLI 연결은 조회하지 않고 보관 값만 준다.
 fn read(
     cache: &UsageCache,
-    prefs: &Prefs,
+    prefs: impl Fn() -> Prefs,
     rows: Option<&[StatusRow]>,
     busy: bool,
     conn: &Conn,
     force: bool,
 ) -> UsageRow {
-    if !allowed(prefs, rows, conn) {
+    if !allowed(&prefs(), rows, conn) {
         return empty(conn.id, None);
     }
     let deferred = busy && conn.transport == Transport::Cli;
@@ -105,6 +105,11 @@ fn read(
         true => cache.kept(conn.id),
         false => cache.get(conn.id, force),
     };
+    // 위에서 설정을 읽은 직후 꺼져 값 버리기가 조회보다 먼저 끝났으면 새 값이 남는다.
+    if !allowed(&prefs(), rows, conn) {
+        cache.discard(conn.id);
+        return empty(conn.id, None);
+    }
     to_row(conn.id, usage, deferred)
 }
 
@@ -144,7 +149,7 @@ fn to_row(provider: &'static str, usage: Option<Usage>, deferred: bool) -> Usage
     UsageRow {
         provider,
         windows: usage.windows.into_iter().map(window_row).collect(),
-        plan: None,
+        plan: usage.plan,
         fetched_at: usage.fetched_at.map(rfc3339),
         error: usage.failure.and_then(error_str),
         deferred,
@@ -152,19 +157,20 @@ fn to_row(provider: &'static str, usage: Option<Usage>, deferred: bool) -> Usage
 }
 
 fn window_row(window: UsageWindow) -> WindowRow {
-    let (kind, model) = match window.kind {
-        WindowKind::FiveHour => ("fiveHour", None),
-        WindowKind::Weekly => ("weekly", None),
-        WindowKind::ModelWeekly(name) => ("modelWeekly", Some(name)),
-        WindowKind::FreeToday => ("freeToday", None),
+    let (kind, model, counts) = match window.kind {
+        WindowKind::FiveHour => ("fiveHour", None, None),
+        WindowKind::Weekly => ("weekly", None, None),
+        WindowKind::ModelWeekly(name) => ("modelWeekly", Some(name), None),
+        WindowKind::FreeToday { used, limit } => ("freeToday", None, Some((used, limit))),
     };
+    let (used, limit) = counts.unzip();
     WindowRow {
         kind,
         model,
         used_percent: window.used_percent,
         resets_at: window.resets_at.map(rfc3339),
-        used: None,
-        limit: None,
+        used,
+        limit,
     }
 }
 
@@ -172,7 +178,8 @@ fn error_str(failure: Failure) -> Option<&'static str> {
     match failure {
         Failure::Unauthorized => Some("denied"),
         Failure::RateLimited(_) => Some("limited"),
-        Failure::Cancelled => None,
+        Failure::KeyLocked => Some("keyLocked"),
+        Failure::Cancelled | Failure::KeyMissing => None,
         _ => Some("failed"),
     }
 }

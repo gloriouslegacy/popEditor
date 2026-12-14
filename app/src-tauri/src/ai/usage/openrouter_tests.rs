@@ -37,7 +37,7 @@ fn unasked(_: &str) -> Result<KeyState, AppError> {
 }
 
 /// 저장된 키로 요청해 `answer` 를 받은 조회.
-fn answered(answer: Result<Vec<u8>, UsageFail>) -> Result<FreeUsage, Failure> {
+fn answered(answer: Result<Vec<u8>, UsageFail>) -> Result<Vec<UsageWindow>, Failure> {
     fetch_with(stored, unasked, |_| answer, now())
 }
 
@@ -47,24 +47,23 @@ fn t13_5_reads_todays_free_requests_with_the_stored_key() {
         assert_eq!(auth, [("Authorization", format!("Bearer {KEY}"))]);
         Ok(reply(json!(20), json!(50)))
     };
-    let want = FreeUsage {
-        window: UsageWindow {
-            kind: WindowKind::FreeToday,
-            used_percent: 40.0,
-            resets_at: Some(at("2026-12-15T00:00:00Z")),
+    let want = UsageWindow {
+        kind: WindowKind::FreeToday {
+            used: 20,
+            limit: 50,
         },
-        used: 20,
-        limit: 50,
+        used_percent: 40.0,
+        resets_at: Some(at("2026-12-15T00:00:00Z")),
     };
-    assert_eq!(fetch_with(stored, unasked, get, now()), Ok(want));
+    assert_eq!(fetch_with(stored, unasked, get, now()), Ok(vec![want]));
 }
 
 #[test]
 fn t13_5_percent_is_clamped_but_counts_are_kept() {
     for (used, percent) in [(0, 0.0), (50, 100.0), (61, 100.0)] {
         let got = answered(Ok(reply(json!(used), json!(50)))).expect("usage");
-        let shown = (got.window.used_percent, got.used, got.limit);
-        assert_eq!(shown, (percent, used, 50));
+        assert_eq!(got[0].used_percent, percent);
+        assert_eq!(got[0].kind, WindowKind::FreeToday { used, limit: 50 });
     }
 }
 
@@ -115,7 +114,7 @@ fn reset_time_is_the_next_utc_midnight() {
         ("2026-12-15T08:00:00+09:00", "2026-12-15T00:00:00Z"),
     ] {
         let got = parse(&body, at(now)).expect("usage");
-        assert_eq!(got.window.resets_at, Some(at(want)), "{now}");
+        assert_eq!(got.resets_at, Some(at(want)), "{now}");
     }
 }
 

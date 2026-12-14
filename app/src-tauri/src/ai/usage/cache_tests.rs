@@ -10,6 +10,9 @@ use std::sync::atomic::{AtomicI64, AtomicUsize};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
+#[path = "cache_value_tests.rs"]
+mod value;
+
 const MIN: i64 = 60;
 const HOUR: i64 = 3600;
 const LONG: Duration = Duration::from_secs(10);
@@ -62,7 +65,7 @@ fn window(kind: WindowKind, used_percent: f64, resets_at: Option<i64>) -> UsageW
 }
 
 fn ok(used_percent: f64) -> Fetched {
-    Ok(vec![window(WindowKind::Weekly, used_percent, None)])
+    Ok(vec![window(WindowKind::Weekly, used_percent, None)].into())
 }
 
 fn percents(usage: &Usage) -> Vec<f64> {
@@ -145,7 +148,8 @@ fn auto_keeps_a_success_for_five_minutes() {
     let s = Scripted::new();
     let first = s.fetches(false, ok(10.0));
     let expected = Usage {
-        windows: ok(10.0).unwrap(),
+        windows: ok(10.0).unwrap().windows,
+        plan: None,
         fetched_at: Some(at(0)),
         failure: None,
     };
@@ -168,53 +172,6 @@ fn failures_double_the_rest_up_to_fifteen_minutes_and_success_resets_it() {
     s.rests_for(900, ok(10.0));
     s.rests_for(5 * MIN, Err(Failure::Unreadable));
     s.rests_for(30, ok(10.0));
-}
-
-/// T13.7 옛 값 30분·24시간.
-#[test]
-fn old_value_is_kept_thirty_minutes_or_a_day_by_failure_kind() {
-    let cases = [
-        (Failure::Timeout, 30 * MIN),
-        (Failure::RateLimited(None), 24 * HOUR),
-        (Failure::Unauthorized, 24 * HOUR),
-    ];
-    for (failure, keep) in cases {
-        let s = Scripted::new();
-        s.fetches(true, ok(92.0));
-        s.clock.advance(keep);
-        let old = s.fetches(true, Err(failure));
-        let got = (percents(&old), old.fetched_at, old.failure);
-        assert_eq!(got, (vec![92.0], Some(at(0)), Some(failure)));
-
-        s.clock.advance(1);
-        let expected = Usage {
-            windows: Vec::new(),
-            fetched_at: None,
-            failure: Some(failure),
-        };
-        assert_eq!(s.rests(true), expected);
-    }
-}
-
-/// T13.7 초기화 지난 창.
-#[test]
-fn window_past_its_reset_is_hidden_even_without_a_failure() {
-    let s = Scripted::new();
-    let windows = vec![
-        window(WindowKind::FiveHour, 80.0, Some(60)),
-        window(WindowKind::Weekly, 40.0, Some(HOUR)),
-        window(WindowKind::ModelWeekly("Nova".into()), 7.0, None),
-    ];
-    assert_eq!(percents(&s.fetches(false, Ok(windows))), [80.0, 40.0, 7.0]);
-    s.clock.advance(59);
-    assert_eq!(percents(&s.rests(false)), [80.0, 40.0, 7.0]);
-    s.clock.advance(1);
-    assert_eq!(percents(&s.rests(false)), [40.0, 7.0]);
-    let failed = s.fetches(true, Err(Failure::RateLimited(None)));
-    assert_eq!(percents(&failed), [40.0, 7.0]);
-    s.clock.advance(HOUR);
-    let later = s.fetches(true, Err(Failure::RateLimited(None)));
-    assert_eq!(percents(&later), [7.0]);
 }
 
 /// T13.13: 쉬는 시간·상한, 직접 새로고침은 바로 조회.
@@ -343,15 +300,6 @@ fn invalidated_fetch_is_cancelled_and_its_late_result_is_dropped() {
     assert!(calls.try_recv().is_err(), "no third fetch");
 }
 
-#[test]
-fn invalidate_drops_the_value_and_the_rest() {
-    let s = Scripted::new();
-    s.fetches(false, ok(99.0));
-    s.cache.invalidate("claude");
-    let failed = s.fetches(true, Err(Failure::Timeout));
-    assert_eq!((percents(&failed), failed.fetched_at), (vec![], None));
-}
-
 /// T13.8·T13.12: 끔·로그아웃. `invalidate` 가 바로 앞뒤에 겹쳐도 같다.
 #[test]
 fn discard_ends_waiting_requests_without_a_new_fetch() {
@@ -368,6 +316,7 @@ fn discard_ends_waiting_requests_without_a_new_fetch() {
     cache.invalidate("claude");
     let dropped = Usage {
         windows: Vec::new(),
+        plan: None,
         fetched_at: None,
         failure: Some(Failure::Cancelled),
     };
