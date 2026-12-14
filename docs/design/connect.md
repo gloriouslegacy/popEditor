@@ -123,7 +123,7 @@
   - 검사: state 불일치·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. `error=access_denied` → 조용히 `로그인 필요`. ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용). OpenRouter 는 state·code_verifier 만.
   - 10분 마감·취소: 세션은 전역 하나 [제안], 화면은 다른 로그인 버튼을 끈다. 마감·취소면 수신기를 닫고 `로그인 필요` 로 돌아간다.
   - 포트를 못 열면 E_LOGIN `로그인 창을 열지 못했습니다`.
-  - **브라우저 열기**: `platform::open_url(url)` 신설. Windows 는 `ShellExecuteW`(windows-sys `Win32_UI_Shell` 기능 추가, `cmd /c start` 는 `&` 해석 문제로 금지), Linux 는 `xdg-open`(`prepare_child` 로 AppImage env 정리, T1.7). 호출 전 `ai/links.rs` 허용 목록(https + 허용 호스트)으로 검사. 화면은 URL 을 넘기지 않고 **고정 대상 이름**(`usage`·`install:<연결>`·`source`·`login:<연결>`)만 넘긴다.
+  - **브라우저 열기**: `platform::open_url(url)` 신설. Windows 는 `ShellExecuteW`(windows-sys `Win32_UI_Shell` 기능 추가, `cmd /c start` 는 `&` 해석 문제로 금지), Linux 는 `xdg-open`(`prepare_child` 로 AppImage env 정리, T1.7). 호출 전 `ai/links.rs` 허용 목록(https + 허용 호스트)으로 검사. 화면은 URL 을 넘기지 않고 **고정 대상 이름**(`usage`·`usage:<API 키 연결>`·`install:<연결>`·`source`·`login:<연결>`)만 넘긴다.
 - **대안**: (B) tauri-plugin-opener — ai 가 tauri 를 모르므로 boot 경유 함수 포인터가 필요하다. 직접 구현이 짧다(약 30줄). (C) 고정 포트 — 충돌 때 로그인을 못 한다 → 기각.
 - **포기하는 것**: `::1` 만 쓰는 환경에서 ChatGPT 콜백이 동작하지 않을 수 있다(문서가 127.0.0.1 을 강제함).
 - **되돌리기 비용**: 낮음. 저장 데이터와 관계없다.
@@ -205,7 +205,7 @@
 | `settings_logout` | 새 | `provider`(CLI = CLI 로그아웃, chatgpt = 폐기+키링 삭제, openrouter = 키링 삭제) | `AiOverview` |
 | `settings_ack_notice` | 새 | `notice: "chatgptFirstUse"` | `()` |
 | `settings_set_general` | 새 | `{theme, chatFont, spellcheck, autoUpdate}`(목록 밖 E_FORMAT) | `General`(+ 창 테마 적용) |
-| `settings_usage` | 새(F13) | `provider: claude|codex|agy|openrouter, force: bool` | `UsageRow{provider, windows[{kind: fiveHour|weekly|modelWeekly|freeToday, model: 이름|null, usedPercent: 0~100(반올림 전), resetsAt: RFC3339|null, used: 수|null, limit: 수|null}], plan: 글자|null, fetchedAt: RFC3339|null, error: null|failed|denied|limited|outdated|keyLocked, deferred: bool}`(원문 없음. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 옴. CLI 로 시안을 만들거나 로그인·로그아웃이 도는 동안 CLI 조회는 하지 않고 deferred=true 와 보관 값을 주며, 화면이 10초마다 다시 물음 — 메인 결정 2026-12-14). 연결마다 따로 불러 느린 CLI 가 다른 값을 막지 않게 |
+| `settings_usage` | 새(F13) | `provider: claude|codex|agy|openrouter, force: bool` | `UsageRow{provider, windows[{kind: fiveHour|weekly|modelWeekly|freeToday, model: 이름|null, usedPercent: 0~100(반올림 전), resetsAt: RFC3339|null, used: 수|null, limit: 수|null}], plan: 글자|null, fetchedAt: RFC3339|null, error: null|failed|denied|limited|outdated|keyLocked, deferred: bool}`(원문 없음. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 옴. CLI 로 시안을 만들거나 로그인·로그아웃이 도는 동안 CLI 조회는 하지 않고 deferred=true 와 보관 값을 주며, 화면이 10초마다 다시 물음. 이미 도는 조회는 뒤에 시작한 생성을 막지 않아 잠깐 겹칠 수 있음, 로그인·로그아웃은 그 연결의 조회를 취소 — 메인 결정 2026-12-14). 연결마다 따로 불러 느린 CLI 가 다른 값을 막지 않게 |
 | `settings_set_usage` | 새(F13) | `{subUsage, usageDisplay, usageFormat, usageHidden}`(목록 밖·중복 E_FORMAT) | 저장된 값 |
 | `settings_open_link` | 새 | `target: "usage"|"usage:<API 키 연결>"|"source"|"install:<연결>"|"login:<연결>"` | `()`(모르는 대상 E_FORMAT, 화면은 URL 을 넘기지 않음) |
 | `jobs_generate` | 값 변경 | `provider: "auto"|<연결 id>`, `choice?`, **`authOverride` 삭제** | `failed{code, params, retryOther: <연결 id>|null}`(**`retryKey` 삭제**) |

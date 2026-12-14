@@ -2,9 +2,13 @@
 // 사용자 문자열을 주소에 잇지 않는다: 이름 → 상수 주소, `login:<연결>` 만 그 로그인 세션이 얻은 주소를 호스트로 검사한다.
 use super::conn::{Group, CONNS};
 
-/// 근거: usage = spec F12 ChatGPT 화면 지침, source = 이 저장소, install = design/ai-cli.md(Claude·agy 공식 설치).
-const FIXED: [(&str, &str); 4] = [
+/// 근거: usage = spec F12 ChatGPT 화면 지침, usage:<API 키 연결> = spec F13 링크 주소, source = 이 저장소,
+/// install = design/ai-cli.md(Claude·agy 공식 설치).
+const FIXED: [(&str, &str); 7] = [
     ("usage", "https://chatgpt.com/settings/usage"),
+    ("usage:anthropic", "https://platform.claude.com/usage"),
+    ("usage:openai", "https://platform.openai.com/usage"),
+    ("usage:google", "https://aistudio.google.com/usage"),
     ("source", "https://github.com/gloriouslegacy/popEditor"),
     ("install:claude", "https://code.claude.com/docs/en/setup"),
     ("install:agy", "https://antigravity.google/cli/install"),
@@ -13,6 +17,9 @@ const FIXED: [(&str, &str); 4] = [
 /// FIXED 주소의 호스트. API 접속 호스트가 아니라서 conn.rs 허용 목록에 넣지 않고 여기 둔다.
 const FIXED_HOSTS: &[&str] = &[
     "chatgpt.com",
+    "platform.claude.com",
+    "platform.openai.com",
+    "aistudio.google.com",
     "github.com",
     "code.claude.com",
     "antigravity.google",
@@ -77,12 +84,29 @@ mod tests {
     }
 
     #[test]
+    fn key_connection_usage_pages_are_fixed() {
+        for (target, url) in [
+            ("usage:anthropic", "https://platform.claude.com/usage"),
+            ("usage:openai", "https://platform.openai.com/usage"),
+            ("usage:google", "https://aistudio.google.com/usage"),
+        ] {
+            assert_eq!(resolve(target, None), Some(url), "{target}");
+        }
+    }
+
+    #[test]
     fn unknown_names_are_rejected() {
         let given = Some("https://chatgpt.com/settings/usage");
         for target in [
             "",
             "Usage",
             "usage ",
+            "usage:",
+            "usage:claude",
+            "usage:chatgpt",
+            "usage:openrouter",
+            "usage:OpenAI",
+            "usage:openai ",
             "install:",
             "install:codex",
             "install:anthropic",
