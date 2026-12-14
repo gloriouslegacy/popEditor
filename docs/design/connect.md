@@ -16,6 +16,7 @@
 ## V-1 baseline D7 갱신 — `ai` 안에서만 HTTPS
 - **결정**: AI 연결은 `ai` 모듈 안에서만 한다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(ChatGPT·API 키 3사·OpenRouter)을 함께 쓴다. 다른 모듈(jobs·settings·projects…)과 화면은 네트워크를 직접 쓰지 않는다(예외: `update`, 기존). D4 의 "API 방식 도입 조건"은 충족됐다(2026-12-10 사용자 확정).
   - 허용 호스트는 `ai/conn.rs` 상수 한 곳: `api.anthropic.com`·`api.openai.com`·`auth.openai.com`·`generativelanguage.googleapis.com`·`openrouter.ai`. 운영 빌드는 `https://` 만. 테스트 빌드만 주입한 `http://127.0.0.1:<포트>`(가짜 서버)
+  - 사용량 조회(F13, 2026-12-14 사용자 확정): Claude·Antigravity 는 공식 CLI 로만. Codex 는 `ai/usage/` 만 CLI 가 저장한 토큰을 읽고, 정확히 `https://chatgpt.com/backend-api/wham/usage` 한 주소에만 보낸다. `chatgpt.com` 은 생성 호출의 허용 호스트가 아니다. redirect 는 따라가지 않고, User-Agent 는 우리 앱 이름이다. 토큰 파일은 읽기만(갱신·쓰기 없음), 저장·로그 없음. 약관 위험은 F13 근거 칸
   - 루프백 수신(OAuth 콜백)은 `ai/auth/loopback.rs` 한 곳에서만, 묶는 주소는 127.0.0.1(·::1) 만
   - CSP(connect-src)는 바꾸지 않는다. 화면은 HTTP 를 쓰지 않는다
 - **대안**: (B) 형제 모듈 `api` 신설 — jobs·settings 가 두 모듈을 알아야 하고 usable 판정이 둘로 갈라진다(사용자 기각 2026-12-10). (C) 화면 fetch — 키가 웹뷰에 닿아 보안 규칙 위반 → 기각.
@@ -55,7 +56,8 @@
   "ai": { "order": ["claude","chatgpt","codex","agy"],      // 구독 4개만, 중복 없음
           "disabled": ["agy"],                               // '이 앱에서 쓰지 않음'
           "models": { "<연결 id>": {"model": "…"|null, "effort": "…"|null} },
-          "chatgpt": { "clientId": "…"|null, "hostId": "urn:uuid:…", "noticeSeen": false } },
+          "chatgpt": { "clientId": "…"|null, "hostId": "urn:uuid:…", "noticeSeen": false },
+          "subUsage": true, "usageDisplay": "used"|"remaining", "usageFormat": "compact"|"verbose", "usageHidden": [] },  // F13, 칸 없으면 기본값(2026-12-14)
   "general": { "theme": "system"|"dark"|"light", "chatFont": "small"|"medium"|"large",
                "spellcheck": true, "autoUpdate": true } }
 ```
@@ -188,7 +190,7 @@
 ## 공개 명령 표 (IPC, 같은 릴리스 안 계약 — 호환 기간 없음)
 | 명령 | 상태 | 요청 | 응답 / 이벤트 |
 |---|---|---|---|
-| `settings_get` | 모양 변경 | — | `AiOverview{badge, dots[4], subs[{id, state(9종), plan?, enabled, order, loginBusy}], keys[{id, key:none|last4|locked}], free{id, connected, locked}, conns[{id, group, short, usable, models[{id, short?}], efforts[]}], choiceDefaults{<id>:{model, effort}}, chatgpt{noticeSeen}, keyLocked}` + `general{theme, chatFont, spellcheck, autoUpdate}` |
+| `settings_get` | 모양 변경 | — | `AiOverview{usage{subUsage, usageDisplay, usageFormat, usageHidden}(F13), badge, dots[4], subs[{id, state(9종), plan?, enabled, order, loginBusy}], keys[{id, key:none|last4|locked}], free{id, connected, locked}, conns[{id, group, short, usable, models[{id, short?}], efforts[]}], choiceDefaults{<id>:{model, effort}}, chatgpt{noticeSeen}, keyLocked}` + `general{theme, chatFont, spellcheck, autoUpdate}` |
 | `settings_recheck` | 유지 | — | `AiOverview`(+ 모델 조회 트리거) |
 | `settings_set_order` | 값 변경 | `order: string[4]`(구독 id, 중복·누락 E_FORMAT) | `AiOverview` |
 | `settings_set_enabled` | 새 | `provider, enabled: bool`(구독만) | `AiOverview` |
@@ -203,7 +205,9 @@
 | `settings_logout` | 새 | `provider`(CLI = CLI 로그아웃, chatgpt = 폐기+키링 삭제, openrouter = 키링 삭제) | `AiOverview` |
 | `settings_ack_notice` | 새 | `notice: "chatgptFirstUse"` | `()` |
 | `settings_set_general` | 새 | `{theme, chatFont, spellcheck, autoUpdate}`(목록 밖 E_FORMAT) | `General`(+ 창 테마 적용) |
-| `settings_open_link` | 새 | `target: "usage"|"source"|"install:<연결>"|"login:<연결>"` | `()`(모르는 대상 E_FORMAT, 화면은 URL 을 넘기지 않음) |
+| `settings_usage` | 새(F13) | `provider: claude|codex|agy|openrouter, force: bool` | `UsageRow`(창 목록·갱신 시각·실패 종류, 원문 없음). 연결마다 따로 불러 느린 CLI 가 다른 값을 막지 않게 |
+| `settings_set_usage` | 새(F13) | `{subUsage, usageDisplay, usageFormat, usageHidden}`(목록 밖·중복 E_FORMAT) | 저장된 값 |
+| `settings_open_link` | 새 | `target: "usage"|"usage:<API 키 연결>"|"source"|"install:<연결>"|"login:<연결>"` | `()`(모르는 대상 E_FORMAT, 화면은 URL 을 넘기지 않음) |
 | `jobs_generate` | 값 변경 | `provider: "auto"|<연결 id>`, `choice?`, **`authOverride` 삭제** | `failed{code, params, retryOther: <연결 id>|null}`(**`retryKey` 삭제**) |
 | `jobs_edit` | 값 변경 | `provider: <연결 id>`(auto 불가 유지), **`authOverride` 삭제** | `edited{provider,…}` 그대로 |
 | `update_check` | 유지 | — | `지금 확인` 이 그대로 부른다. 자동 확인은 shell 이 `general.autoUpdate` 를 보고 부를지 정한다(update 모듈은 settings 를 모름) |
@@ -219,7 +223,7 @@
 ## 모듈 경계·의존 변경 (baseline·structure 갱신 대상)
 | # | 바뀌는 것 | 지금 | 바뀐 뒤 |
 |---|---|---|---|
-| B1 | ai 외부 I/O | CLI 프로세스만 | + HTTPS·루프백 수신(ai/http·ai/auth 안에서만) |
+| B1 | ai 외부 I/O | CLI 프로세스만 | + HTTPS·루프백 수신(ai/http·ai/auth 안에서만, 사용량 조회 F13 의 전송도 ai/http client 로) + Codex 토큰 파일 읽기(ai/usage 안에서만) |
 | B2 | ai 의존 | platform·redact·error·chrono | + render(image_fit)·reqwest·tokio·base64·ring |
 | B3 | settings 역할 | settings.json + settings_* | + 로그인 세션 명령·모델 캐시 파일·링크 열기·일반 항목 |
 | B4 | platform | 자격 증명·프로세스·폴더 | + `open_url` |

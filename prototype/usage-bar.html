@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 편집</title>
+<!--
+  버리는 GUI 목업. 상태줄의 AI 사용량 칩(#usage)과 위로 열리는 팝업(#usagePop). 편집 화면 본문은 배경용 그림일 뿐이다.
+  껍데기는 그대로 두고 아래 스크립트가 사용량 묶음을 #connBadge 앞에 끼워 넣는다. 값은 모두 가짜이고 링크는 이동하지 않는다.
+  앱 창 밖 위쪽 단추로 상태를 바꾼다. 주소로도 줄 수 있다: ?state=ok|wait|stale|none|old|one|links&narrow=1&open=1&remaining=1&verbose=1&theme=light
+  연결 아이콘은 단순 도형 자리표시다. 앱 창 아래에는 설정 AI 절에 들어갈 '사용량' 묶음(#piece)을 따로 보이고, 고르면 위 상태줄·팝업이 바로 바뀐다.
+-->
+<style>
+  /* shell:start */
+  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·위 가로 메뉴·상태줄). 값은 docs/design/ui.md */
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; accent-color:var(--acc); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  a { color:var(--acc-text); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.pri:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--acc-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:40px; padding:3px; cursor:pointer; }
+  input:is([type=checkbox], [type=radio]) { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; }
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "notice" auto "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  #winFrame > main { grid-area:main; min-width:0; min-height:0; overflow:auto; }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  #winTitle { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  .titlebar .cap:hover { background:var(--raise); }
+  .titlebar .cap.x:hover { background:#c42b1c; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #navSettings { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusLeft { flex:1; min-width:0; display:flex; gap:16px; overflow:hidden; }
+  #connBadge { display:flex; align-items:center; gap:16px; height:28px; color:inherit; text-decoration:none; }
+  #connBadge:hover { color:var(--text); }
+  #connBadge:focus-visible { outline-offset:-2px; }
+  /* shell:end */
+
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; }
+
+  /* 앱 창 밖: 위 조작 단추, 아래 설정 조각을 세로로 쌓으려고 껍데기의 한 화면 높이만 푼다 */
+  body { height:auto; min-height:100vh; flex-direction:column; gap:16px; padding-bottom:24px; }
+  #winFrame { position:relative; flex:none; width:min(1280px, 100%); height:clamp(700px, 100vh - 64px, 800px); }
+  #winFrame.narrow { width:1024px; height:700px; }
+  #demoBar { align-self:stretch; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 16px; padding:8px; background:var(--panel); }
+  .seg { display:flex; flex:none; }
+  .seg button { height:32px; padding:0 12px; border:1px solid var(--field); background:var(--bg); cursor:pointer; }
+  .seg button + button { margin-left:-1px; }
+  .seg button:first-child { border-radius:4px 0 0 4px; }
+  .seg button:last-child { border-radius:0 4px 4px 0; }
+  .seg button:only-child { border-radius:4px; }
+  .seg button[aria-pressed=true] { position:relative; border-color:var(--acc); background:var(--acc); color:var(--on-acc); font-weight:600; }
+
+  main { display:grid; grid-template-rows:48px minmax(0,1fr); }
+  #bar { display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar small { flex:1; }
+  #stage { display:grid; place-items:center; min-height:0; background:var(--bg); }
+  #poster { height:calc(100% - 48px); aspect-ratio:9/16; container-type:inline-size; padding:24px; background:linear-gradient(#5a0c18, #2a0610); color:#fff; }
+  #poster p { font-size:11cqw; line-height:1.2; font-weight:700; }
+  #poster p + p { margin-top:4cqw; font-size:15cqw; color:#f0b429; }
+
+  #statusLeft { height:18px; align-content:flex-start; } /* 자리가 모자라면 문구를 글자 중간에서 자르지 않고 뒤 문구부터 통째로 감춘다(fit) */
+  #statusLeft > * { flex:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  #usage { position:relative; display:flex; align-items:center; }
+  #chips { display:flex; }
+  #usage button.flat { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; min-width:28px; height:28px; padding:0 4px; border:0; border-radius:4px;
+    background:none; color:inherit; font-variant-numeric:tabular-nums; cursor:pointer; }
+  #usage button.flat:is(:hover, [aria-expanded=true]) { background:var(--raise); color:var(--text); }
+  #usage button.flat:focus-visible { outline-offset:-2px; }
+  #usage button.flat:is(:hover, :focus-visible):not([aria-expanded=true])::after { content:attr(aria-label); position:absolute; bottom:calc(100% + 4px); left:0; padding:4px 8px;
+    border:1px solid var(--field); border-radius:4px; background:var(--panel); color:var(--text); pointer-events:none; }
+  button[aria-disabled=true] { cursor:default; }
+  button[aria-disabled=true] svg { animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce) { button[aria-disabled=true] svg { animation:none; opacity:.5; } }
+
+  #usagePop { position:absolute; left:0; bottom:calc(100% + 4px); width:480px; max-height:calc(clamp(700px, 100vh - 64px, 800px) - 110px); display:flex; flex-direction:column;
+    border:1px solid var(--field); border-radius:8px; background:var(--panel); box-shadow:0 4px 16px rgba(0,0,0,.4); color:var(--text); font-size:14px; white-space:normal; word-break:keep-all; }
+  .narrow #usagePop { max-height:590px; }
+  #usagePop header { display:flex; align-items:center; justify-content:space-between; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line); }
+  #usagePop header .btn { width:32px; padding:0; background:none; }
+  #usagePop header .btn:hover { background:var(--raise); }
+  #usageList { min-height:0; overflow-y:auto; margin:0; padding:0 16px; list-style:none; }
+  #usageList > li { display:grid; gap:4px; padding:12px 0; }
+  #usageList > li + li { border-top:1px solid var(--line); }
+  #usageList:empty + #usageLinks { border-top:0; }
+  .who { display:flex; align-items:center; gap:8px; }
+  .who b { font-weight:600; }
+  .win { display:grid; grid-template-columns:136px minmax(0,1fr) auto 128px; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+  .win > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .win .pct, .win small { text-align:right; }
+  .win i { height:8px; border-radius:4px; overflow:hidden; background:var(--line); }
+  .win i::before { content:""; display:block; width:var(--p); height:100%; background:var(--c, var(--acc-text)); }
+  .win .pct { min-width:40px; color:var(--c, inherit); }
+  .win .pct.left { min-width:72px; }
+  .win.warn { --c:var(--warn); } .win.bad { --c:var(--bad); }
+  .win:is(.warn, .bad) .pct { font-weight:600; }
+  .note { display:flex; align-items:center; gap:4px; }
+  #usageLinks { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; padding:8px 16px; border-top:1px solid var(--line); }
+  #usageLinks a { display:flex; align-items:center; height:28px; }
+
+  #piece { width:744px; max-width:calc(100% - 32px); padding:24px; background:var(--panel); word-break:keep-all; }
+  #piece h3 { margin:0 0 8px; font-size:14px; line-height:20px; font-weight:600; }
+  #piece ul { margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:4px; }
+  #piece li { display:flex; align-items:center; justify-content:space-between; gap:8px 16px; min-height:56px; padding:12px 16px; }
+  #piece li + li { border-top:1px solid var(--line); }
+  #piece small { display:block; }
+  #conns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px 16px; }
+  #conns span { display:flex; align-items:center; gap:4px; }
+  .sw { position:relative; flex:none; width:44px; height:28px; padding:0; border:0; border-radius:14px; background:none; cursor:pointer; }
+  .sw::before { content:""; position:absolute; inset:4px; border:1px solid var(--field); border-radius:10px; background:var(--bg); }
+  .sw::after { content:""; position:absolute; top:8px; left:8px; width:12px; height:12px; border-radius:50%; background:var(--dim); }
+  .sw[aria-checked=true]::before { border-color:var(--acc); background:var(--acc); }
+  .sw[aria-checked=true]::after { left:24px; background:var(--on-acc); }
+</style>
+<script>
+  { // 테마는 화면이 그려지기 전에 정한다. 설정 목업 파일들과 localStorage 'pe_theme' 를 함께 쓴다
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') localStorage.setItem('pe_theme', q);
+    document.documentElement.dataset.theme = localStorage.getItem('pe_theme') || 'dark';
+  }
+</script>
+</head>
+<body data-screen="editor">
+<!-- 목업 조작 단추(실제 앱에는 없음) -->
+<div id="demoBar">
+  <small>목업 전용</small>
+  <div class="seg" id="dState" role="group" aria-label="사용량 상태"></div>
+  <div class="seg"><button type="button" id="dNarrow">좁은 창</button></div>
+  <div class="seg" id="dTheme" role="group" aria-label="테마"><button type="button" data-v="dark">다크</button><button type="button" data-v="light">라이트</button></div>
+</div>
+
+<!-- shell:start -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·가로 메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+</svg>
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span id="winTitle">popEditor</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html" data-screen="home"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html" data-screen="projects"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html" data-screen="presets"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html" data-screen="generate"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="editor.html" data-screen="editor"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html" data-screen="export"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="index.html#settings" id="navSettings" data-screen="settings"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+  <script>
+    { // 현재 화면 강조와 제목은 <body data-screen> 값으로 정한다(없으면 홈). 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
+      const cur = document.querySelector(`#topNav a[data-screen="${document.body.dataset.screen}"]`) || document.querySelector('#topNav a');
+      cur.setAttribute('aria-current', 'page');
+      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.textContent;
+    }
+  </script>
+<!-- shell:end -->
+
+<svg hidden>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.25 8A5.25 5.25 0 1 1 11.5 4.1M11.75 1.5v2.75H9"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+  <symbol id="c-or" viewBox="0 0 16 16"><path d="M2 8a6 6 0 0 1 12 0zM2 11.5h12"/></symbol>
+</svg>
+<main>
+  <span data-status>자동 저장됨 14:20</span><span data-status>화면 배율 33%</span>
+  <div id="bar"><h1>가을정기세일 A안</h1><small>본관 1F 세로 DID, 1080×1920</small><a class="btn pri" href="export.html">출력</a></div>
+  <div id="stage"><div id="poster"><p>가을 정기 세일</p><p>최대 50%</p></div></div>
+</main>
+
+<!-- shell:start -->
+<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 화면별 문구, 오른쪽 AI 상태·버전) + 껍데기 스크립트 -->
+  <footer id="statusBar">
+    <span id="statusLeft"></span>
+    <a id="connBadge" href="index.html#settings" title="AI 설정 열기"></a>
+    <span>v0.1.0</span>
+  </footer>
+</div>
+<script>
+  document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
+
+  // AI 배지: 'AI: <자동 선택 연결>' + 구독 4개 점(가짜 상태, 색은 CSS 변수 이름). 상태를 바꾸는 화면은 paintBadge(자동, [[글자, 색], …]) 로 다시 그린다
+  function paintBadge(auto = 'Claude', subs = [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 로그인 필요', 'field'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]) {
+    document.getElementById('connBadge').innerHTML = `<span>AI: ${auto}</span>` + subs.map(([t, c]) => `<span><i class="dot" style="background:var(--${c})"></i>${t}</span>`).join('');
+  }
+  paintBadge();
+</script>
+<!-- shell:end -->
+
+<!-- 설정 AI 절에 더할 '사용량' 묶음 -->
+<section id="piece">
+  <h3>사용량</h3>
+  <ul>
+    <li><div><span id="l_sub">구독 사용량 조회</span><small id="d_sub">Claude 는 설치된 CLI 로, Codex 는 이 컴퓨터의 로그인 정보로 회사 서버에서 사용량을 확인합니다. 로그인 정보는 저장하지 않습니다.</small></div>
+      <button class="sw" type="button" id="subUsage" role="switch" aria-labelledby="l_sub" aria-describedby="d_sub"></button></li>
+    <li><span id="l_num">숫자</span><div class="seg" role="group" aria-labelledby="l_num" data-opt="remaining"><button type="button" data-v="">사용한 %</button><button type="button" data-v="1">남은 %</button></div></li>
+    <li><span id="l_fmt">표시</span><div class="seg" role="group" aria-labelledby="l_fmt" data-opt="verbose"><button type="button" data-v="">간단히</button><button type="button" data-v="1">자세히</button></div></li>
+    <li><span id="l_conn">상태줄 표시</span><div id="conns" role="group" aria-labelledby="l_conn"></div></li>
+  </ul>
+</section>
+
+<script>
+  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+
+  $('connBadge').insertAdjacentHTML('beforebegin', `<div id="usage"><button class="flat" type="button" id="usageLabel" data-open aria-label="AI 사용량"></button><div id="chips"></div>
+    <button class="flat" type="button" id="moreChips" data-open hidden></button>
+    <button class="flat" type="button" data-refresh aria-label="사용량 새로고침">${icon('i-refresh')}</button>
+    <div id="usagePop" role="dialog" aria-labelledby="usageTitle" tabindex="-1" hidden>
+      <header><h2 id="usageTitle">AI 사용량</h2><button class="btn" type="button" data-refresh aria-label="사용량 새로고침" title="사용량 새로고침">${icon('i-refresh')}</button></header>
+      <ul id="usageList"></ul><div id="usageLinks"></div></div></div>`);
+
+  // 창 한 줄 = [이름, 사용 %, 초기화까지 분, 모델별 창인가]. 모델별 창은 상태줄에 넣지 않는다
+  const CONN = {
+    claude: { name:'Claude', plan:'Max', rows:[['5시간', 9, 215], ['주간', 92, 275], ['주간(Opus)', 71, 275, true]] },
+    codex: { name:'Codex', plan:'Pro', rows:[['5시간', 84, 42], ['주간', 46, 3240]] },
+    agy: { name:'Antigravity', plan:'Pro', rows:[['5시간', 31, 125], ['주간', 18, 7380]] },
+    or: { name:'OpenRouter', plan:'무료', rows:[['오늘 무료 요청 20/50', 40, 1120]] },
+  };
+  const span = m => m < 1 ? '방금' : m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.floor(m / 1440)}일 ${Math.floor(m % 1440 / 60)}시간`;
+  const ago = m => `${span(m)}${m < 1 ? '' : ' 전'} 갱신`;
+  const FAIL = '사용량을 읽지 못했습니다';
+  // 상태마다 [단추 이름, 연결 id → 표시]. null 은 연결 안 됨, wait 첫 조회 중, stale 옛 값, msg 값 없음의 이유
+  const STATES = {
+    ok: ['정상', () => ({})],
+    wait: ['첫 조회 중', () => ({ wait:true })],
+    stale: ['조회 실패, 옛 값', () => ({ stale:true })],
+    none: ['조회 실패, 값 없음', id => ({ msg:{ codex:'Codex 로 시안을 한 번 만들면 다시 읽습니다', or:'API 키 잠김' }[id] || FAIL })],
+    old: ['Antigravity 옛 버전', id => id === 'agy' ? { msg:'Antigravity 를 업데이트하면 사용량을 볼 수 있습니다' } : {}],
+    one: ['하나만 연결됨', id => id === 'claude' ? {} : null],
+    links: ['링크만 있음', () => null],
+  };
+  const OFF = [['Codex 로그인 필요', 'field'], ['Antigravity 설치되지 않음', 'field']];
+  const BADGE = { // 상태줄 배지 = [자동 선택 연결, 구독 4개 점]. 없는 상태는 ok 와 같다
+    ok: ['Claude', [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 연결됨 · Plus', 'ok'], ['Codex 연결됨 · Pro', 'ok'], ['Antigravity 연결됨 · Pro', 'ok']]],
+    one: ['Claude', [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 로그인 필요', 'field'], ...OFF]],
+    links: ['ChatGPT', [['Claude 로그인 필요', 'field'], ['ChatGPT 연결됨 · Plus', 'ok'], ...OFF]],
+  };
+  let state = params.get('state') in STATES ? params.get('state') : 'ok', busy = false, age = 3, timer, opener;
+  const view = { subUsage:true, remaining:params.has('remaining'), verbose:params.has('verbose'), hidden:new Set() }; // 설정 '사용량' 묶음
+
+  const shown = p => view.remaining ? 100 - p : p;
+  const chipText = c => c.wait ? '···' : c.msg ? '--' : view.verbose && c.id !== 'or' ? c.rows.filter(r => !r[3]).map(([n, p]) => `${n} ${shown(p)}%`).join(' · ') : shown(c.top) + '%';
+  const chipName = c => c.wait ? `${c.name} 사용량 확인 중` : c.msg ? `${c.name} 사용량 없음` : `${c.name} ${chipText(c)} ${view.remaining ? '남음' : '사용'}${c.stale ? ', 새로 읽지 못함' : ''}`;
+  function conns() { // 보일 연결을 많이 쓴 순서로. 값 없는 연결은 뒤
+    return Object.entries(CONN).map(([id, c]) => ({ id, ...c, st:STATES[state][1](id) }))
+      .filter(c => c.st && !view.hidden.has(c.id) && (view.subUsage || !['claude', 'codex'].includes(c.id)))
+      .map(c => ({ ...c, ...c.st, top:c.st.wait || c.st.msg ? -1 : Math.max(...c.rows.filter(r => !r[3]).map(r => r[1])) }))
+      .sort((a, b) => b.top - a.top);
+  }
+  const winRow = ([name, p, left]) => `<div class="win ${p >= 90 ? 'bad' : p >= 80 ? 'warn' : ''}" style="--p:${shown(p)}%"><span title="${name}">${name}</span><i></i><span class="pct ${view.remaining ? 'left' : ''}">${view.remaining ? '남음 ' : ''}${shown(p)}%</span><small>${span(left)} 뒤 초기화</small></div>`;
+  function body(c) {
+    if (c.wait) return '<small>사용량을 확인하고 있습니다</small>';
+    if (c.msg) return `<small class="note">${icon('i-warn')}${c.msg}</small>`;
+    return c.rows.map(winRow).join('') + (c.stale ? `<small class="note">${icon('i-warn')}${ago(10)} · 새로 읽지 못했습니다</small>` : `<small>${ago(age)}</small>`);
+  }
+
+  function paint() {
+    const list = conns(), links = state !== 'one';
+    $('usage').hidden = !list.length && !links;
+    if ($('usage').hidden) closePop();
+    $('usageLabel').textContent = list.length && view.remaining ? '남음' : '사용';
+    $('usageLabel').tabIndex = list.length ? -1 : 0; // 칩이 있으면 칩이 같은 팝업을 열어 탭 자리를 겹치지 않는다
+    $('chips').innerHTML = list.map(c => `<button class="flat" type="button" data-open data-id="${c.id}" data-top="${c.top}" aria-label="${chipName(c)}">${icon('c-' + c.id)}${chipText(c)}${c.stale ? icon('i-warn') : ''}</button>`).join('');
+    $('usageList').innerHTML = list.map(c => `<li><div class="who">${icon('c-' + c.id)}<b>${c.name}</b><small>${c.plan}</small></div>${body(c)}</li>`).join('');
+    $('usageLinks').hidden = !links;
+    $('usageLinks').innerHTML = ['ChatGPT', 'Anthropic 키', 'OpenAI 키', 'Google 키'].map(n => `<a href="#">${n} 사용량 페이지 열기</a>`).join('');
+    document.querySelectorAll('[data-refresh]').forEach(b => { b.hidden = !list.length; b.setAttribute('aria-disabled', busy || state === 'wait'); });
+    paintBadge(...(BADGE[state] || BADGE.ok));
+    $('piece').querySelectorAll('[data-opt] button').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.v === view[b.parentElement.dataset.opt]));
+    $('subUsage').setAttribute('aria-checked', view.subUsage);
+    $('conns').querySelectorAll('.sw').forEach(b => b.setAttribute('aria-checked', !view.hidden.has(b.dataset.conn)));
+    $('dState').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state));
+    $('dTheme').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === document.documentElement.dataset.theme));
+    $('dNarrow').setAttribute('aria-pressed', $('winFrame').classList.contains('narrow'));
+    fit(); markOpen();
+  }
+  function fit() { // 왼쪽 문구가 잘리면 덜 쓴 연결(뒤쪽)부터 +n 으로 접는다. 80% 이상 쓴 연결은 맨 앞 저장 문구까지 잘릴 때만 접고, 끝내 모자라면 모두 +n 하나가 된다
+    const chips = [...$('chips').children], more = $('moreChips'), left = $('statusLeft'), save = left.firstElementChild;
+    chips.forEach(c => c.hidden = false); more.hidden = true; left.style.flexWrap = 'nowrap';
+    const cut = el => el.scrollWidth > el.clientWidth;
+    for (let n = chips.length - 1; n >= 0 && cut(chips[n].dataset.top < 80 ? left : save); n--) {
+      chips[n].hidden = true; more.hidden = false;
+      more.textContent = '+' + (chips.length - n);
+      more.setAttribute('aria-label', chips.slice(n).map(c => c.getAttribute('aria-label')).join(', '));
+    }
+    left.style.flexWrap = 'wrap';
+  }
+
+  const markOpen = () => $('usage').querySelectorAll('[data-open]').forEach(b => { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', !$('usagePop').hidden); });
+  function openPop(id) { opener = id; $('usagePop').hidden = false; markOpen(); $('usagePop').focus(); }
+  function closePop() { $('usagePop').hidden = true; markOpen(); }
+  function refresh() { // 조회 흉내: 1.2초 돌고 끝난다. 실패 상태는 그대로 실패한다
+    if (busy || state === 'wait') return;
+    busy = true; paint();
+    timer = setTimeout(() => { busy = false; age = 0; paint(); }, 1200);
+  }
+
+  $('usage').onclick = e => {
+    const chip = e.target.closest('[data-open]');
+    if (e.target.closest('a')) e.preventDefault();
+    if (e.target.closest('[data-refresh]')) refresh();
+    if (chip) $('usagePop').hidden ? openPop(chip.dataset.id) : closePop();
+  };
+  // 조작 단추와 설정 묶음을 누를 때는 팝업을 열어 둔 채 비교할 수 있게 바깥으로 치지 않는다
+  const outside = el => !el.closest('#usage, #demoBar, #piece');
+  document.addEventListener('pointerdown', e => { if (outside(e.target)) closePop(); });
+  $('usage').addEventListener('focusout', e => { if (e.relatedTarget && outside(e.relatedTarget)) closePop(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || $('usagePop').hidden) return;
+    closePop();
+    ($('chips').querySelector(`[data-id="${opener}"]:not([hidden])`) || $('usage').querySelector('[data-open]:not([hidden], [tabindex="-1"])')).focus();
+  });
+
+  $('dState').innerHTML = Object.entries(STATES).map(([k, [t]]) => `<button type="button" data-v="${k}">${t}</button>`).join('');
+  $('dState').onclick = e => { if (e.target.dataset.v) { clearTimeout(timer); state = e.target.dataset.v; busy = false; age = 3; paint(); } };
+  $('dTheme').onclick = e => { if (e.target.dataset.v) { localStorage.setItem('pe_theme', document.documentElement.dataset.theme = e.target.dataset.v); paint(); } };
+  $('dNarrow').onclick = () => { $('winFrame').classList.toggle('narrow'); paint(); };
+  $('conns').innerHTML = Object.entries(CONN).map(([id, c]) => `<span>${icon('c-' + id)}<span id="l_${id}">${c.name}</span><button class="sw" type="button" role="switch" data-conn="${id}" aria-labelledby="l_conn l_${id}"></button></span>`).join('');
+  $('piece').onclick = e => {
+    const b = e.target, opt = b.parentElement.dataset.opt, id = b.dataset.conn;
+    if (b.id === 'subUsage') view.subUsage = !view.subUsage;
+    else if (opt) view[opt] = !!b.dataset.v;
+    else if (id) view.hidden.has(id) ? view.hidden.delete(id) : view.hidden.add(id);
+    else return;
+    paint();
+  };
+
+  $('winFrame').classList.toggle('narrow', params.has('narrow'));
+  paint();
+  new ResizeObserver(fit).observe($('winFrame'));
+  if (params.has('open')) openPop();
+</script>
+</body>
+</html>

@@ -63,7 +63,7 @@
 | Codex | 문서끼리 다름 [모름] | help.openai.com 11369540 은 Free·Go 포함. learn.chatgpt.com/docs/pricing 은 Free 에 desktop app 만, CLI 는 Plus 부터 적음 |
 | Antigravity | 가능, 한도는 주 단위 갱신 | antigravity.google/pricing $0 플랜에 CLI 포함 |
 
-- Claude 이용 조건(code.claude.com/docs/en/legal-and-compliance): 다른 개발자가 사용자를 대신해 Free·Pro·Max·Ultra 계정 자격으로 요청을 보내는 것은 허용하지 않고, 제품 개발자는 API 키를 쓰라고 한다. 사용자가 수정 안 된 Claude Code 에 자기 구독으로 로그인하는 것은 막지 않는다고도 한다. 앱은 사용자가 직접 설치·로그인한 CLI 를 수정 없이 실행하고 자격 증명을 읽거나 저장하지 않는다. 어느 쪽에 드는지 애매함을 알린 뒤 지금 구조(계정 로그인 기본)로 출시하기로 함(2026-12-09 사용자 확정)
+- Claude 이용 조건(code.claude.com/docs/en/legal-and-compliance): 다른 개발자가 사용자를 대신해 Free·Pro·Max·Ultra 계정 자격으로 요청을 보내는 것은 허용하지 않고, 제품 개발자는 API 키를 쓰라고 한다. 사용자가 수정 안 된 Claude Code 에 자기 구독으로 로그인하는 것은 막지 않는다고도 한다. 앱은 사용자가 직접 설치·로그인한 CLI 를 수정 없이 실행하고 자격 증명을 읽거나 저장하지 않는다. 어느 쪽에 드는지 애매함을 알린 뒤 지금 구조(계정 로그인 기본)로 출시하기로 함(2026-12-09 사용자 확정) → 예외는 Codex 사용량 조회뿐(CLI 가 저장한 토큰을 읽음, F13, 약관 위험을 알린 뒤 2026-12-14 사용자 확정). Claude 사용량은 공식 CLI 로만
 
 ## 추가 후보 (2026-12-09 공식 문서 확인, 호출은 안 함)
 - **Grok — v0.1.0 다음 버전에 추가(사용자 확정)**: `grok -p <프롬프트> --output-format json`, 인증은 브라우저 로그인 또는 `XAI_API_KEY`, Windows PowerShell·Linux glibc 2.28 이상(docs.x.ai/build). `--always-approve` 는 쓰지 않는다. 상태 조회 명령·이미지 전달·무료 계정 범위·로그인된 출력 [모름]
@@ -76,7 +76,7 @@
 - 실행 격리(메인 결정 2026-12-14): 그전에는 시안을 만들 때마다 프롬프트가 사용자 `~/.claude/projects` 에 대화 기록으로 남고 사용자 훅·전역 안내 파일이 섞였다 [실측]
   - claude: `--no-session-persistence --safe-mode --tools Read --permission-mode dontAsk`. 2.1.346 에서 `--json-schema`·첨부 없음/있음 각 1회 성공, 도구는 Read·StructuredOutput 뿐, 남은 기록 0개 [실측]. `--safe-mode` 를 모르는 옛 CLI 는 E_CLI 로 실패할 수 있다(최소 버전 [모름])
   - codex: `--ephemeral -s read-only` [추정 — 단계 7]
-- claude 사용량(2026-12-14): `claude -p "/usage" --output-format json --no-session-persistence --safe-mode` 가 3초, 토큰 0·턴 0 으로 `result` 글에 5시간·주간 사용률과 초기화 시각을 준다 [실측 2.1.346]. 사람이 읽는 영어 문장이라 바뀔 수 있다
+- claude 사용량(2026-12-14): `claude -p "/usage" --output-format json --verbose --no-session-persistence --safe-mode` 가 3초, 토큰 0·턴 0 으로 `usage_report.rate_limits.limits[]` 에 창별 %·초기화 시각을 준다 [실측 2.1.346]. `--verbose` 가 없으면 사람이 읽는 영어 문장(`result`)뿐이다. 문서에 없는 칸이라 바뀔 수 있다(명세 F13)
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
 - 단계 7 확인 추가: agy 도구 제한 옵션(쓰기·셸 금지) 여부, claude `dontAsk` 에서 Read 가 작업 폴더 밖 파일을 거부하는지, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
 
