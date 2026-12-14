@@ -10,6 +10,7 @@ use crate::platform;
 use popeditor_core::limits;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -60,6 +61,15 @@ impl Sessions {
         on_event: impl Fn(Event) + Send + Sync + 'static,
     ) {
         self.start_with(plan(conn, cli), Action::Login, Arc::new(on_event));
+    }
+
+    /// 다른 모듈 테스트용: `logout` 과 같되 가짜 CLI `cli` 를 띄운다.
+    pub(crate) fn logout_fake(
+        conn: &str,
+        cli: &Path,
+        cancel: Arc<AtomicBool>,
+    ) -> Result<(), AppError> {
+        logout_with(&plan(conn, cli), cancel)
     }
 }
 
@@ -428,13 +438,13 @@ fn logout_fixed_args_exit_code_and_deadline() {
         return;
     };
     let defaults = plan("codex", &ok_cli);
-    let ok_result = logout_with(&plan("claude", &ok_cli));
+    let ok_result = logout_with(&plan("claude", &ok_cli), Arc::default());
     let argv = read(&d1, "argv.log");
-    let bad_result = logout_with(&plan("claude", &bad_cli));
+    let bad_result = logout_with(&plan("claude", &bad_cli), Arc::default());
     let mut slow = plan("claude", &slow_cli);
     slow.logout_deadline = Duration::from_secs(1);
     let t = Instant::now();
-    let slow_result = logout_with(&slow);
+    let slow_result = logout_with(&slow, Arc::default());
     let took = t.elapsed();
     let (child, gc) = pids(&d3);
     let all_gone = gone(&[child, gc], Duration::from_secs(1));
@@ -469,7 +479,7 @@ fn entry_points_reject_connections_without_cli_login() {
     for conn in ["agy", "anthropic", "chatgpt", ""] {
         let started = sessions.start(conn, Action::Login, |_| {});
         assert_eq!(started, Err(conn_error()));
-        assert_eq!(logout(conn), Err(conn_error()));
+        assert_eq!(logout(conn, Arc::default()), Err(conn_error()));
         assert_eq!(sessions.code(conn, "abc"), Err(conn_error()));
     }
     sessions.cancel("agy");

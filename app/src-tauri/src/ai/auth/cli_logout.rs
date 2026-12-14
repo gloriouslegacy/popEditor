@@ -11,14 +11,14 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-/// 로그아웃 한 번(`plan.logout_deadline` 마감). 상태 재확인은 호출자 몫.
-pub(crate) fn logout(conn: &str) -> Result<(), AppError> {
-    logout_with(&Plan::find(conn, discover::locate)?)
+/// 로그아웃 한 번(`plan.logout_deadline` 마감, `cancel` 이 서면 E_CANCELLED). 상태 재확인은 호출자 몫.
+pub(crate) fn logout(conn: &str, cancel: Arc<AtomicBool>) -> Result<(), AppError> {
+    logout_with(&Plan::find(conn, discover::locate)?, cancel)
 }
 
-pub(super) fn logout_with(plan: &Plan) -> Result<(), AppError> {
+pub(super) fn logout_with(plan: &Plan, cancel: Arc<AtomicBool>) -> Result<(), AppError> {
     let dir = WorkDir::create().map_err(|e| cli_error(plan.conn, "work dir").with_cause(e))?;
-    logout_in(plan, dir.path(), None)
+    logout_in(plan, dir.path(), Some(cancel))
 }
 
 /// `cwd` 에서 로그아웃 한 번. `cancel` 이 서면 트리를 죽이고 E_CANCELLED.

@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager};
 use self::boundary::{KeyStore, OsKeys, Status};
 use self::conn_commands::Shown;
 use self::dto::{dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
+use self::login_session::Logins;
 use super::{format_error, SettingsStore};
 use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
@@ -25,6 +26,7 @@ struct Ctx<'a> {
     store: &'a SettingsStore,
     cache: &'a dyn Status,
     keys: &'a dyn KeyStore,
+    logins: &'a Logins,
 }
 
 type Overview = Result<AiOverview, AppError>;
@@ -91,7 +93,7 @@ where
     let started = Instant::now();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let (store, cache) = (app.state::<SettingsStore>(), app.state::<StatusCache>());
-        f(&os_ctx(&store, &cache))
+        f(&os_ctx(&store, &cache, &app.state::<Logins>()))
     })
     .await
     .unwrap_or_else(|e| Err(join_error(op, &e)));
@@ -107,11 +109,12 @@ fn ipc_error(op: &str) -> AppError {
     AppError::new(ErrorCode::Ipc, &[("cmd", &format!("settings_{op}"))])
 }
 
-fn os_ctx<'a>(store: &'a SettingsStore, cache: &'a StatusCache) -> Ctx<'a> {
+fn os_ctx<'a>(store: &'a SettingsStore, cache: &'a StatusCache, logins: &'a Logins) -> Ctx<'a> {
     Ctx {
         store,
         cache,
         keys: &OsKeys,
+        logins,
     }
 }
 
@@ -243,7 +246,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         .collect();
     let (badge, default_provider) = dto::old_badge(ov.badge);
     Ok(AiOverview {
-        board: conn_commands::board_dto(&prefs, rows, &keyed),
+        board: conn_commands::board_dto(&prefs, rows, &keyed, c.logins.logging_in()),
         rows: rows_dto,
         order: prefs.order,
         badge,

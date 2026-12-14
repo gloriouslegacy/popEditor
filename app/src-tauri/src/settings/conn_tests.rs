@@ -275,7 +275,7 @@ fn t12_16_key_connection_usable_only_when_readable() {
         (Readable, true, false),
     ] {
         let shown = Shown::from([("anthropic", (state, None))]);
-        let b = board_dto(&prefs, None, &shown);
+        let b = board_dto(&prefs, None, &shown, None);
         let r = (b.conns.iter()).find(|r| r.id == "anthropic").unwrap();
         assert_eq!((r.direct, r.key_locked), (usable, locked), "{state:?}");
     }

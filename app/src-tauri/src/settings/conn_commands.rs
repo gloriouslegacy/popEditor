@@ -76,8 +76,13 @@ pub(super) fn shown_keys(c: &Ctx) -> Shown {
         .collect()
 }
 
-/// 연결 8종 화면 값. '구독이 아닌 방식' 판별·로그인 세션은 아직 없어 비워 넘긴다(P17·P23).
-pub(super) fn board_dto(prefs: &Prefs, rows: Option<&[StatusRow]>, shown: &Shown) -> BoardDto {
+/// 연결 8종 화면 값. `logging_in` 은 로그인 중인 연결. '구독이 아닌 방식' 판별은 아직 없어 비워 넘긴다(P23).
+pub(super) fn board_dto(
+    prefs: &Prefs,
+    rows: Option<&[StatusRow]>,
+    shown: &Shown,
+    logging_in: Option<&str>,
+) -> BoardDto {
     let keys = (shown.iter())
         .map(|(id, (state, _))| (id.to_string(), *state))
         .collect();
@@ -85,7 +90,7 @@ pub(super) fn board_dto(prefs: &Prefs, rows: Option<&[StatusRow]>, shown: &Shown
         rows,
         keys: &keys,
         non_sub: &[],
-        logging_in: None,
+        logging_in,
         disabled: &prefs.disabled,
         order: &prefs.order,
     });

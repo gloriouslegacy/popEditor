@@ -95,6 +95,7 @@ struct Fixture {
     store: SettingsStore,
     cache: StatusCache,
     keys: FakeKeys,
+    logins: Logins,
 }
 
 impl Fixture {
@@ -109,6 +110,7 @@ impl Fixture {
             store: SettingsStore::load(&dir),
             cache: StatusCache::new(),
             keys: FakeKeys::default(),
+            logins: Logins::default(),
             dir,
         }
     }
@@ -118,6 +120,7 @@ impl Fixture {
             store: &self.store,
             cache: &self.cache,
             keys: &self.keys,
+            logins: &self.logins,
         }
     }
 
@@ -194,9 +197,8 @@ fn get_before_first_check_refreshes_then_uses_snapshot() {
     let f = Fixture::new("get-refresh");
     let status = FakeStatus::default();
     let ctx = Ctx {
-        store: &f.store,
         cache: &status,
-        keys: &f.keys,
+        ..f.ctx()
     };
     let ov = get(&ctx).expect("overview");
     assert_eq!(status.refreshes.load(Ordering::SeqCst), 1);
@@ -236,9 +238,9 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
     let f = Fixture::new("locked");
     let status = FakeStatus::default();
     let ctx = Ctx {
-        store: &f.store,
         cache: &status,
         keys: &OsKeys,
+        ..f.ctx()
     };
     save_key(&ctx, "anthropic", "sk-cmd-test-10cd").expect("saved");
 

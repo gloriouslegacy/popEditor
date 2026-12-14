@@ -2,12 +2,14 @@
 // commands.rs 의 하위 모듈(`#[path]`), 같은 Ctx·블로킹 실행·종단 `finish`.
 // 로그인 시작·취소·코드는 login_session.rs.
 use std::io;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::Instant;
 
 use log::Level;
 use tauri::{AppHandle, Manager};
 
-use super::login_session::Logins;
+use super::login_session::{Logins, Turn};
 use super::{blocking, build, ipc_error, join_error, short, Ctx, Overview};
 use crate::ai::auth::cli_logout;
 use crate::ai::links;
@@ -26,26 +28,28 @@ pub(super) fn cli_conn(provider: &str) -> Result<&'static str, AppError> {
 #[tauri::command]
 pub(crate) async fn settings_logout(app: AppHandle, provider: String) -> Overview {
     let ctx = format!("provider={:?}", short(&provider));
-    let logins = app.state::<Logins>().inner().clone();
     blocking(app, "logout", Level::Info, ctx, move |c| {
-        logout(c, &logins, &provider, cli_logout::logout)
+        logout(c, &provider, cli_logout::logout)
     })
     .await
 }
 
 /// 실패해도 CLI 쪽 로그인은 이미 풀렸을 수 있어 성공·실패 모두 재확인한 뒤 실패를 돌려준다.
+/// 앱이 끝나는 중이면 `run` 이 취소되고 재확인(CLI 실행)도 하지 않는다.
 pub(super) fn logout(
     c: &Ctx,
-    logins: &Logins,
     provider: &str,
-    run: impl FnOnce(&str) -> Result<(), AppError>,
+    run: impl FnOnce(&str, Arc<AtomicBool>) -> Result<(), AppError>,
 ) -> Overview {
     let conn = cli_conn(provider)?;
-    let _held = logins.begin(|_| Ok(()))?;
-    let result = run(conn);
-    let rows = c.cache.refresh_now();
+    let _held = c.logins.begin(Turn::Logout, |_| Ok(()))?;
+    let result = run(conn, c.logins.closing());
+    let rows = match c.logins.closed() {
+        true => c.cache.snapshot(),
+        false => Some(c.cache.refresh_now()),
+    };
     result?;
-    build(c, Some(&rows))
+    build(c, rows.as_deref())
 }
 
 /// 고정 대상 이름의 주소를 기본 브라우저로 연다(화면은 주소를 넘기지 않는다). `login:<연결>` 은 도는 로그인의 주소.

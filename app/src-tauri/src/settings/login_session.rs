@@ -1,9 +1,10 @@
 // settings 로그인 세션 명령(spec F12 T12.4, design/connect.md V-7): `settings_login`·`settings_login_cancel`·
 // `settings_login_code` 와 앱 전체에 하나뿐인 자리 `Logins`. commands.rs 의 하위 모듈(`#[path]`).
 // 로그인 주소·코드는 로그·오류에 넣지 않는다(주소는 `url` 이벤트로만).
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -17,6 +18,9 @@ use crate::ai::conn::short_name;
 use crate::ai::StatusCache;
 use crate::error::{AppError, ErrorCode};
 use crate::settings::SettingsStore;
+
+/// 앱 종료가 도는 로그아웃의 정리를 기다리는 상한(보통 수십 ms, 재확인 중이면 이만큼 늦을 수 있다).
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
 
 /// 화면으로 가는 로그인 이벤트. 끝 이벤트(url 다음)는 정확히 한 번이고 늘 상태 재확인 뒤다.
 #[derive(Serialize)]
@@ -59,13 +63,18 @@ pub(crate) struct Logins(Arc<Inner>);
 struct Inner {
     sessions: Sessions,
     turn: Mutex<Turn>,
+    freed: Condvar,
+    /// 앱이 끝나는 중: 새로 띄우지 않고 재확인(CLI 실행)도 하지 않는다. 도는 로그아웃은 이것을 보고 끝난다.
+    closing: Arc<AtomicBool>,
 }
 
-#[derive(Default)]
-struct Turn {
-    busy: bool,
-    /// 앱이 끝나는 중: 새로 띄우지 않고 재확인(CLI 실행)도 하지 않는다.
-    closed: bool,
+/// 자리를 잡은 일.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Turn {
+    #[default]
+    Free,
+    Login(&'static str),
+    Logout,
 }
 
 impl Logins {
@@ -73,20 +82,38 @@ impl Logins {
         self.0.turn.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// 자리를 잡고 `start` 를 부른다. 이미 로그인·로그아웃이 돌고 있으면 E_TOO_MANY(login 최대 1개).
+    /// `work` 로 자리를 잡고 `start` 를 부른다. 이미 로그인·로그아웃이 돌고 있으면 E_TOO_MANY(login 최대 1개).
     /// `start` 를 락 안에서 부르는 이유: `close` 가 막 띄우는 세션을 놓치지 않게.
     pub(super) fn begin(
         &self,
+        work: Turn,
         start: impl FnOnce(&Sessions) -> Result<(), AppError>,
     ) -> Result<Held, AppError> {
         let mut turn = self.turn();
-        if turn.busy || turn.closed {
+        if *turn != Turn::Free || self.closed() {
             let params = [("field", "login"), ("n", "1")];
             return Err(AppError::new(ErrorCode::TooMany, &params));
         }
         start(&self.0.sessions)?;
-        turn.busy = true;
+        *turn = work;
         Ok(Held(self.clone()))
+    }
+
+    /// 로그인 중인 연결(끝난 뒤 재확인까지).
+    pub(super) fn logging_in(&self) -> Option<&'static str> {
+        match *self.turn() {
+            Turn::Login(conn) => Some(conn),
+            _ => None,
+        }
+    }
+
+    pub(super) fn closed(&self) -> bool {
+        self.0.closing.load(Ordering::Relaxed)
+    }
+
+    /// 앱 종료 때 서는 취소 플래그.
+    pub(super) fn closing(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.0.closing)
     }
 
     /// `login:<연결>` 이 가리키는 도는 세션의 주소.
@@ -94,9 +121,19 @@ impl Logins {
         self.0.sessions.url(target.strip_prefix("login:")?)
     }
 
-    /// 앱 종료: 새 시작을 막고 남은 로그인 프로세스를 모두 끝낸다.
+    /// 앱 종료: 새 시작을 막고 남은 로그인·로그아웃 프로세스를 모두 끝낸다.
+    /// 로그아웃은 그 명령 스레드가 프로세스를 거두므로 자리가 빌 때까지 `CLOSE_WAIT` 안에서 기다린다.
     pub(crate) fn close(&self) {
-        self.turn().closed = true;
+        let turn = self.turn();
+        self.0.closing.store(true, Ordering::Relaxed);
+        let logging_out = |t: &mut Turn| *t == Turn::Logout;
+        let (turn, wait) = (self.0.freed)
+            .wait_timeout_while(turn, CLOSE_WAIT, logging_out)
+            .unwrap_or_else(PoisonError::into_inner);
+        drop(turn);
+        if wait.timed_out() {
+            log::warn!(target: "settings", "exit while logout still running wait_ms={}", CLOSE_WAIT.as_millis());
+        }
         self.0.sessions.cancel_all();
     }
 }
@@ -106,7 +143,8 @@ pub(super) struct Held(Logins);
 
 impl Drop for Held {
     fn drop(&mut self) {
-        self.0.turn().busy = false;
+        *self.0.turn() = Turn::Free;
+        self.0 .0.freed.notify_all();
     }
 }
 
@@ -185,28 +223,32 @@ pub(super) fn start(
     let (tx, events) = mpsc::channel();
     // 받는 쪽이 먼저 사라지는 경우는 패닉뿐이고 그 실패는 `relay` 가 알린다.
     let on_event = Box::new(move |e| drop(tx.send(e)));
-    let held = logins.begin(|s| run(s, conn, on_event))?;
+    let held = logins.begin(Turn::Login(conn), |s| run(s, conn, on_event))?;
     Ok(Started { conn, held, events })
 }
 
 /// `forward` 를 블로킹 스레드에서 돌린다. 패닉하면 자리는 `Held` 가 놓고 E_IPC `failed` 를 보낸다.
 fn relay(app: AppHandle, session: Started, channel: Channel<LoginEvent>) {
-    let on_panic = channel.clone();
+    let (on_panic, conn) = (channel.clone(), session.conn);
     let worker = tauri::async_runtime::spawn_blocking(move || {
         let (store, cache) = (app.state::<SettingsStore>(), app.state::<StatusCache>());
-        forward(&os_ctx(&store, &cache), session, &|e| send(&channel, e));
+        let logins = app.state::<Logins>();
+        forward(&os_ctx(&store, &cache, &logins), session, &|e| {
+            send(&channel, conn, e)
+        });
     });
     tauri::async_runtime::spawn(async move {
         if let Err(e) = worker.await {
             let error = join_error("login", &e);
             log::log!(target: "settings", error.level(), "login finished event=failed {}", error.for_log());
-            send(&on_panic, LoginEvent::Failed(error));
+            send(&on_panic, conn, LoginEvent::Failed(error));
         }
     });
 }
 
 /// 세션 이벤트를 화면 이벤트로 옮긴다. 끝나면 어떤 끝이든 재확인하고(`다른 계정으로 로그인` 은 앞 로그아웃만 되고
-/// 끊길 수 있다), 자리를 비운 뒤 끝 이벤트를 보낸다(받자마자 다시 시작해도 거부되지 않게).
+/// 끊길 수 있다), 자리를 비운 뒤 끝 이벤트를 만들어 보낸다(받자마자 다시 시작해도 거부되지 않고, 실린 상태가
+/// `loggingIn` 으로 남지 않게).
 pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
     let started = Instant::now();
     let Started { conn, held, events } = session;
@@ -218,12 +260,13 @@ pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
         }
         end => Some(end),
     });
-    if held.0.turn().closed {
+    if held.0.closed() {
         return;
     }
     // 끝난 세션 스레드를 거둔다(남아 있으면 같은 연결의 다음 시작이 '도는 중' 으로 버려진다).
     held.0 .0.sessions.cancel(conn);
     let rows = c.cache.refresh_now();
+    drop(held);
     let last = match end {
         Some(Event::Finished) => match build(c, Some(&rows)) {
             Ok(overview) => LoginEvent::Finished {
@@ -239,16 +282,16 @@ pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
             LoginEvent::Failed(AppError::new(ErrorCode::Login, &params))
         }
     };
-    drop(held);
     let ms = started.elapsed().as_millis();
     log::info!(target: "settings", "login finished event={} provider={conn} ms={ms}", last.kind());
     emit(last);
 }
 
 /// 화면이 닫혀 채널이 끊기면 보낼 곳이 없다. 로그인은 끝까지 간다.
-fn send(channel: &Channel<LoginEvent>, event: LoginEvent) {
+/// 오류 원문은 로그에 넣지 않는다(보내던 값인 로그인 주소가 실릴 수 있다).
+fn send(channel: &Channel<LoginEvent>, conn: &str, event: LoginEvent) {
     let kind = event.kind();
-    if let Err(e) = channel.send(event) {
-        log::warn!(target: "settings", "login event send failed event={kind} err={e}");
+    if channel.send(event).is_err() {
+        log::warn!(target: "settings", "login event send failed event={kind} provider={conn}");
     }
 }

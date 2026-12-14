@@ -1,7 +1,6 @@
 // settings 로그아웃·링크 명령 테스트(commands_tests.rs 의 하위 모듈). 실제 CLI·브라우저는 띄우지 않는다.
 // T12.15 로그아웃 실행·재확인 / `settings_open_link` 대상 검사.
 use super::super::login_commands::{logout, open_link};
-use super::super::login_session::Logins;
 use super::*;
 use std::cell::{Cell, RefCell};
 
@@ -74,8 +73,8 @@ fn t12_15_logout_returns_rechecked_state() {
         ..f.ctx()
     };
     assert_eq!(claude_state(&get(&ctx).expect("before")), Some("connected"));
-    let run = |id: &str| cache.sign_out(id, Ok(()));
-    let ov = logout(&ctx, &Logins::default(), "claude", run).expect("logged out");
+    let run = |id: &str, _| cache.sign_out(id, Ok(()));
+    let ov = logout(&ctx, "claude", run).expect("logged out");
     assert_eq!(claude_state(&ov), Some("loginNeeded"));
     assert_eq!(*cache.calls.borrow(), ["logout claude", "recheck"]);
 }
@@ -91,8 +90,8 @@ fn t12_15_failed_logout_rechecks_and_keeps_error() {
     };
     let params = [("provider", "Claude"), ("card", "L_AI_LOGOUT_FAILED")];
     let failed = AppError::new(ErrorCode::Login, &params);
-    let run = |id: &str| cache.sign_out(id, Err(failed.clone()));
-    let result = logout(&ctx, &Logins::default(), "claude", run);
+    let run = |id: &str, _| cache.sign_out(id, Err(failed.clone()));
+    let result = logout(&ctx, "claude", run);
     assert_eq!(result.err(), Some(failed));
     assert_eq!(*cache.calls.borrow(), ["logout claude", "recheck"]);
     let ov = get(&ctx).expect("after");
@@ -116,8 +115,8 @@ fn logout_rejects_other_connections_without_running() {
         "Claude",
         "codex ",
     ] {
-        let run = |id: &str| cache.sign_out(id, Ok(()));
-        let result = logout(&ctx, &Logins::default(), id, run);
+        let run = |id: &str, _| cache.sign_out(id, Ok(()));
+        let result = logout(&ctx, id, run);
         let want = format_error("provider", "claude");
         assert_eq!(result.err(), Some(want), "{id:?}");
     }

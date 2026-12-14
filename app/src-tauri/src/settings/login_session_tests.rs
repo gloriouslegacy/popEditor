@@ -1,10 +1,10 @@
 // settings 로그인 세션 명령 테스트(commands_tests.rs 의 하위 모듈). 실제 CLI·브라우저는 띄우지 않는다(가짜 CLI 는 Linux sh 만).
 // T12.4(명령 경계) 취소·앱 종료 뒤 프로세스 0개·끝 이벤트마다 재확인·동시 하나 / 로그인 주소 링크·코드 전달.
 use super::super::login_commands::{logout, open_link};
-use super::super::login_session::{cancel, forward, send_code, start, LoginEvent, Logins, Started};
+use super::super::login_session::{cancel, forward, send_code, start, LoginEvent, Started, Turn};
 use super::login::{claude_state, SignedIn};
 use super::*;
-use crate::ai::auth::cli_login::Event;
+use crate::ai::auth::cli_login::{Event, Sessions};
 use crate::platform;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -31,18 +31,20 @@ fn hanging() -> String {
     format!("echo $$ > @/a.pid\nsleep 600 &\necho $! > @/b.pid\necho '{URL}'\nwait")
 }
 
-/// 1초 안에 가짜 CLI 와 손자가 모두 사라졌는지(/proc 에 없거나 좀비).
+/// `file` 에 적힌 pid 가 /proc 에 있고 좀비가 아닌지.
+fn alive(dir: &Path, file: &str) -> bool {
+    let pid = std::fs::read_to_string(dir.join(file)).expect("pid file");
+    std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| {
+        !s.rsplit_once(") ")
+            .is_some_and(|(_, st)| st.starts_with('Z'))
+    })
+}
+
+/// 1초 안에 가짜 CLI 와 손자가 모두 사라졌는지.
 fn all_gone(dir: &Path) -> bool {
-    let alive = |file: &str| {
-        let pid = std::fs::read_to_string(dir.join(file)).expect("pid file");
-        std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| {
-            !s.rsplit_once(") ")
-                .is_some_and(|(_, st)| st.starts_with('Z'))
-        })
-    };
     (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(10));
-        !alive("a.pid") && !alive("b.pid")
+        !alive(dir, "a.pid") && !alive(dir, "b.pid")
     })
 }
 
@@ -83,7 +85,7 @@ fn busy() -> AppError {
 }
 
 fn free(logins: &Logins) -> bool {
-    logins.begin(|_| Ok(())).is_ok()
+    logins.begin(Turn::Logout, |_| Ok(())).is_ok()
 }
 
 /// T12.4: 취소 → 1초 안에 프로세스 0개, 재확인 뒤 `cancelled`. 도는 동안만 `login:claude` 가 그 주소로 열린다.
@@ -96,6 +98,7 @@ fn t12_4_cancel_kills_tree_rechecks_and_sends_cancelled() {
     let (cache, logins) = (SignedIn::new(), Logins::default());
     cache.signed_in.set(false);
     let ctx = Ctx {
+        logins: &logins,
         cache: &cache,
         ..f.ctx()
     };
@@ -143,6 +146,7 @@ fn t12_4_close_kills_tree_without_recheck_and_refuses_new_login() {
     };
     let (cache, logins) = (SignedIn::new(), Logins::default());
     let ctx = Ctx {
+        logins: &logins,
         cache: &cache,
         ..f.ctx()
     };
@@ -157,7 +161,39 @@ fn t12_4_close_kills_tree_without_recheck_and_refuses_new_login() {
     assert!(!free(&logins));
 }
 
+/// T12.15: 로그아웃이 도는 중 앱 종료 → `close` 가 돌아올 때 이미 CLI 가 없고(앱은 바로 끝난다), 재확인(CLI 실행) 없음.
+#[test]
+fn t12_15_close_kills_running_logout_without_recheck() {
+    let f = Fixture::new("session-close-logout");
+    let Some(cli) = fake(&f, &hanging()) else {
+        return;
+    };
+    let (cache, logins) = (SignedIn::new(), Logins::default());
+    let ctx = Ctx {
+        logins: &logins,
+        cache: &cache,
+        ..f.ctx()
+    };
+    let (closer, dir) = (logins.clone(), f.dir.clone());
+    let exit = std::thread::spawn(move || {
+        let ready = (0..500).any(|_| {
+            std::thread::sleep(Duration::from_millis(10));
+            std::fs::read_to_string(dir.join("b.pid")).is_ok_and(|p| p.ends_with('\n'))
+        });
+        assert!(ready, "pids written");
+        closer.close();
+        (alive(&dir, "a.pid"), all_gone(&dir))
+    });
+    let run = |id: &str, cancel| Sessions::logout_fake(id, &cli, cancel);
+    let out = logout(&ctx, "claude", run);
+    let (left_at_close, gone) = exit.join().expect("close");
+    assert!(!left_at_close && gone, "logout process left");
+    assert_eq!(out.err(), Some(AppError::new(ErrorCode::Cancelled, &[])));
+    assert!(cache.calls.borrow().is_empty());
+}
+
 /// 끝 넷 모두 캐시를 건너뛴 재확인 한 번 뒤에 나가고, 그 결과가 다음 settings_get 에 보인다.
+/// T12.13: 도는 동안의 settings_get 은 그 연결이 `loggingIn`.
 #[test]
 fn every_end_event_follows_a_recheck_seen_by_next_get() {
     let f = Fixture::new("session-ends");
@@ -170,13 +206,16 @@ fn every_end_event_follows_a_recheck_seen_by_next_get() {
         let (cache, logins) = (SignedIn::new(), Logins::default());
         cache.signed_in.set(false);
         let ctx = Ctx {
+            logins: &logins,
             cache: &cache,
             ..f.ctx()
         };
         assert_eq!(claude_state(&get(&ctx).expect("before")), Some("connected"));
         let got = events(&ctx, start_with(&logins, vec![end]), |e| {
-            let want = usize::from(e["type"] != "started");
-            assert_eq!(cache.calls.borrow().len(), want, "{kind}");
+            let running = e["type"] == "started";
+            assert_eq!(cache.calls.borrow().len(), usize::from(!running), "{kind}");
+            let state = claude_state(&get(&ctx).expect("during"));
+            assert_eq!(state == Some("loggingIn"), running, "{kind} {state:?}");
         });
         assert_eq!(kinds(&got), ["started", kind]);
         let after = get(&ctx).expect("after");
@@ -207,13 +246,18 @@ fn second_login_and_logout_are_refused_until_recheck_ends() {
         fn refresh_now(&self) -> Vec<StatusRow> {
             let second = start(self.1, "codex", |_, _, _| panic!("second login ran"));
             assert_eq!(second.err(), Some(busy()));
-            let out = logout(&self.0.ctx(), self.1, "codex", |_| panic!("logout ran"));
+            let ctx = Ctx {
+                logins: self.1,
+                ..self.0.ctx()
+            };
+            let out = logout(&ctx, "codex", |_, _| panic!("logout ran"));
             assert_eq!(out.err(), Some(busy()));
             panic!("recheck panicked");
         }
     }
     let (f, logins) = (Fixture::new("session-busy"), Logins::default());
     let ctx = Ctx {
+        logins: &logins,
         cache: &Rechecking(&f, &logins),
         ..f.ctx()
     };
@@ -230,12 +274,15 @@ fn login_during_logout_is_refused_and_failed_start_frees_the_slot() {
     let f = Fixture::new("session-logout");
     let (cache, logins) = (SignedIn::new(), Logins::default());
     let ctx = Ctx {
+        logins: &logins,
         cache: &cache,
         ..f.ctx()
     };
-    let out = logout(&ctx, &logins, "claude", |_| {
+    let out = logout(&ctx, "claude", |_, _| {
         let second = start(&logins, "codex", |_, _, _| panic!("login ran"));
         assert_eq!(second.err(), Some(busy()));
+        let during = get(&ctx).expect("during logout");
+        assert_eq!(claude_state(&during), Some("connected"));
         Ok(())
     });
     assert!(out.is_ok());
@@ -255,6 +302,7 @@ fn login_code_reaches_running_cli_only() {
     };
     let (cache, logins) = (SignedIn::new(), Logins::default());
     let ctx = Ctx {
+        logins: &logins,
         cache: &cache,
         ..f.ctx()
     };
