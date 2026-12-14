@@ -1,4 +1,4 @@
-/* 상태줄의 남은 자리를 모두 차지한다. flex-basis·min-width 는 UsageBar 가 잰 값으로 넣는다. */
+/* 상태줄의 남은 자리만 차지한다. min-width 는 UsageBar 가 잰 값으로 넣는다. */
 .area {
   display: flex;
   flex: 1 1 0;
@@ -91,6 +91,7 @@
   flex-direction: column;
   width: 480px;
   max-height: calc(100vh - 110px); /* 탭 줄·상태줄과 위 여백을 뺀 높이 */
+  overflow-y: auto;
   border: 1px solid var(--field);
   border-radius: var(--radius-lg);
   background: var(--panel);
@@ -102,6 +103,7 @@
 
 .head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
@@ -126,7 +128,7 @@
 }
 
 .list {
-  min-height: 0;
+  min-height: 64px; /* 창이 낮아도 목록이 0 으로 사라지지 않고 팝업 전체가 스크롤된다 */
   margin: 0;
   padding: 0 var(--space-4);
   overflow-y: auto;
@@ -223,6 +225,7 @@
 
 .links {
   display: grid;
+  flex: none;
   grid-template-columns: 1fr 1fr;
   gap: 0 var(--space-2);
   padding: var(--space-2) var(--space-4);

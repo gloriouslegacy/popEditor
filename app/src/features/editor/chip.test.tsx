@@ -37,8 +37,10 @@ const OV: AiOverview = {
     row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
   ],
   order: ["claude", "codex", "agy"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "claude",
+  conns: [],
 };
 const NONE: AiOverview = { ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };

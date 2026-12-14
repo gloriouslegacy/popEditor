@@ -156,6 +156,7 @@ describe("settings", () => {
       "settings_set_usage",
       { subUsage: false, usageDisplay: "remaining", usageFormat: "verbose", usageHidden: ["agy"] },
     ],
+    ["openLink", () => settings.openLink("usage:anthropic"), "settings_open_link", { target: "usage:anthropic" }],
   ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
     const result = { marker: cmd };
     invokeMock.mockResolvedValueOnce(result);

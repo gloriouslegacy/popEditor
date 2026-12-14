@@ -3,7 +3,7 @@ import { Icon } from "../../../ui/Icon";
 import { format } from "../../../ui/messages";
 import { ProviderLogo } from "./ProviderLogo";
 import { RefreshButton, UsagePopup, type UsageData } from "./UsagePopup";
-import { groupLabel, keptChips, usageChips, usageLevel, type Chip } from "./view";
+import { groupLabel, keptChips, usageChips, type Chip } from "./view";
 import styles from "./Usage.module.css";
 
 /** 접힌 칩도 폭을 계속 재야 다시 펼 수 있어 자리만 빼고 남겨 둔다(포커스·화면 읽기에서는 빠짐). */
@@ -11,8 +11,7 @@ const FOLDED: CSSProperties = { position: "absolute", visibility: "hidden" };
 
 /**
  * 잰 폭으로 앞쪽에 남길 칩 수를 정한다. 첫 알림은 그리기 전에 온다.
- * flex-basis 는 80% 이상 쓴 칩까지의 폭, min-width 는 `+<n>` 만 남긴 폭이라
- * 왼쪽에서 먼저 줄어드는 글자(화면 배율)가 80% 이상 칩보다 먼저 자리를 내준다.
+ * min-width 는 `+<n>` 만 남긴 폭이라, 왼쪽 상태 글자는 칩이 모두 접힌 뒤에야 줄어든다.
  */
 function useFold(chips: readonly Chip[]) {
   const area = useRef<HTMLDivElement>(null);
@@ -32,11 +31,8 @@ function useFold(chips: readonly Chip[]) {
   const widths = chips.map((c) => width(c.provider));
   const fixed = width("label") + width("refresh");
   const more = width("more");
-  const urgent = chips.filter((c) => c.used !== null && usageLevel(c.used) !== "normal").length;
-  const basis = widths.slice(0, urgent).reduce((sum, w) => sum + w, fixed + (urgent < chips.length ? more : 0));
   const kept = keptChips(widths, more, (sizes.get("area") ?? Infinity) - fixed);
-  // 화면 배율에 따라 소수 폭이 깎여도 칩이 접히지 않게 1px 넉넉히 잡는다.
-  return [area, kept, { flexBasis: Math.ceil(basis) + 1, minWidth: Math.ceil(fixed + more) }] as const;
+  return [area, kept, { minWidth: Math.ceil(fixed + more) }] as const;
 }
 
 /** 팝업 열고 닫기. 포커스가 묶음 안이거나 갈 곳이 없을 때만 누른 칩으로 돌린다(바깥 입력칸을 눌렀으면 그대로). */
@@ -85,13 +81,14 @@ function UsageGroup({ chips, label, ...data }: UsageData & { chips: readonly Chi
   const [area, kept, areaStyle] = useFold(chips);
   const [group, open, toggle, handlers] = usePopup();
   const folded = chips.slice(kept);
+  const more = format("L_AI_USAGE_MORE", { n: folded.length });
   const trigger = { type: "button", className: styles.flat, "aria-haspopup": "dialog", "aria-expanded": open, onClick: toggle } as const;
 
   return (
     <div ref={area} data-fit="area" className={styles.area} style={areaStyle}>
       <div ref={group} id="usage" className={styles.group} {...handlers}>
         {/* 칩이 있으면 칩이 같은 팝업을 열어 탭 자리를 겹치지 않는다. */}
-        <button {...trigger} id="usageLabel" data-fit="label" tabIndex={chips.length > 0 ? -1 : 0} aria-label={format("L_AI_USAGE_TITLE")}>
+        <button {...trigger} id="usageLabel" data-fit="label" tabIndex={chips.length > 0 ? -1 : 0} aria-label={`${label} · ${format("L_AI_USAGE_TITLE")}`}>
           {label}
         </button>
         <div id="chips" className={styles.chips}>
@@ -103,8 +100,8 @@ function UsageGroup({ chips, label, ...data }: UsageData & { chips: readonly Chi
             </button>
           ))}
         </div>
-        <button {...trigger} id="moreChips" data-fit="more" style={folded.length > 0 ? undefined : FOLDED} aria-label={folded.map((c) => c.name).join(", ")}>
-          {format("L_AI_USAGE_MORE", { n: folded.length })}
+        <button {...trigger} id="moreChips" data-fit="more" style={folded.length > 0 ? undefined : FOLDED} aria-label={`${more} · ${folded.map((c) => c.name).join(", ")}`}>
+          {more}
         </button>
         {chips.length > 0 && <RefreshButton className={styles.flat} data-fit="refresh" refreshing={data.refreshing} onRefresh={data.onRefresh} />}
         {open && <UsagePopup {...data} providers={chips.map((c) => c.provider)} />}

@@ -44,8 +44,10 @@ const OV: AiOverview = {
     row("agy", "Gemini/Antigravity", { model: null, effort: "medium", models: ["gemini-pro"], efforts: ["low", "medium"] }),
   ],
   order: ["claude", "codex", "agy"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "claude",
+  conns: [],
 };
 const AGY_FIRST: AiOverview = { ...OV, order: ["agy", "claude", "codex"], defaultProvider: "agy" };
 const CODEX: ProviderRef = { id: "codex", name: "ChatGPT/Codex" };

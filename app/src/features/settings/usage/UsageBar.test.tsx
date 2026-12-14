@@ -17,6 +17,7 @@ const week = (provider: Provider, usedPercent: number): Row => ({
   plan: null,
   fetchedAt: at(-10),
   error: null,
+  deferred: false,
 });
 const ROWS = { claude: week("claude", 92), codex: week("codex", 84), openrouter: week("openrouter", 40), agy: week("agy", 31) };
 const PREFS: settings.UsagePrefs = { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] };
@@ -86,7 +87,7 @@ describe("T13.9 좁은 창 접기", () => {
 
     setWidth(259);
     expect(chipNames()).toEqual(["Claude 92% 사용", "Codex 84% 사용", "OpenRouter 40% 사용"]);
-    expect(screen.getByRole("button", { name: "Antigravity 31% 사용" })).toHaveTextContent("+1");
+    expect(screen.getByText("+1")).toHaveAccessibleName("+1 · Antigravity 31% 사용");
 
     setWidth(129);
     expect(chipNames()).toEqual([]);
@@ -97,13 +98,21 @@ describe("T13.9 좁은 창 접기", () => {
     expect(chipNames()).toHaveLength(4);
   });
 
-  it("80% 이상 쓴 칩까지의 폭을 먼저 요구하고 +n 만 남긴 폭 아래로는 줄지 않는다", () => {
+  it("칩 폭은 요구하지 않고 +n 만 남긴 폭 아래로는 줄지 않는다", () => {
     render(bar());
     setWidth(260);
     const area = document.getElementById("usage")!.parentElement!;
-    expect(area.style.flexBasis).toBe("181px");
+    expect(area.style.flexBasis).toBe("");
     expect(area.style.minWidth).toBe("80px");
   });
+});
+
+it.each([
+  ["used", "사용"],
+  ["remaining", "남음"],
+] as const)("묶음 앞 글자의 접근성 이름은 보이는 글자로 시작한다(%s)", (usageDisplay, text) => {
+  render(bar({ prefs: { ...PREFS, usageDisplay } }));
+  expect(screen.getByText(text)).toHaveAccessibleName(`${text} · AI 사용량`);
 });
 
 describe("T13.9 팝업 열고 닫기", () => {

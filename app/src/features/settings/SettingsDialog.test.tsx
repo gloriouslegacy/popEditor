@@ -53,8 +53,10 @@ const EXAMPLE: AiOverview = {
     row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
   order: ["claude", "codex", "agy"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "agy",
+  conns: [],
 };
 
 const NONE_INSTALLED: AiOverview = {

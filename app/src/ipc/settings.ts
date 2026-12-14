@@ -25,16 +25,56 @@ export type ProviderRowDto = {
   choice: ModelChoice;
 };
 
-/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. */
+/** 사용량을 조회할 수 있는 연결(F13). */
+export type UsageProvider = "claude" | "codex" | "agy" | "openrouter";
+
+/** API 키 연결. */
+export type KeyConnId = "anthropic" | "openai" | "google";
+
+export type ConnId = UsageProvider | "chatgpt" | KeyConnId;
+
+/** 백엔드 `ConnRowDto`(연결 한 행). state·lamp 는 구독만 있고 키·무료 연결은 null.
+ * keyLast4 는 API 키 연결만(4자 이하 키는 빈 문자열). direct = 생성·편집기에서 직접 고를 수 있음(키·무료 연결은 읽을 수 있는 키가 있음). */
+export type ConnRow = {
+  id: ConnId;
+  group: "sub" | "key" | "free";
+  transport: "cli" | "http";
+  state:
+    | "checking"
+    | "notInstalled"
+    | "loginNeeded"
+    | "loggingIn"
+    | "connected"
+    | "notSubscription"
+    | "checkFailed"
+    | "freeBlocked"
+    | "disabled"
+    | null;
+  lamp: "gray" | "blue" | "green" | "yellow" | "red" | null;
+  auto: boolean;
+  direct: boolean;
+  keyLast4: string | null;
+  keyLocked: boolean;
+  imageInput: boolean;
+  choice: ModelChoice;
+};
+
+export type UsagePrefs = {
+  subUsage: boolean;
+  usageDisplay: "used" | "remaining";
+  usageFormat: "compact" | "verbose";
+  usageHidden: UsageProvider[];
+};
+
+/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 8종(표 순서). */
 export type AiOverview = {
   rows: ProviderRowDto[];
   order: string[];
+  usage: UsagePrefs;
   badge: "checking" | "none" | "provider";
   defaultProvider: string | null;
+  conns: ConnRow[];
 };
-
-/** 사용량을 조회할 수 있는 연결(F13). */
-export type UsageProvider = "claude" | "codex" | "agy" | "openrouter";
 
 /** 사용량 창 하나. usedPercent 는 0~100(반올림 전), resetsAt 은 RFC3339. */
 export type UsageWindow = { usedPercent: number; resetsAt: string | null } & (
@@ -43,20 +83,15 @@ export type UsageWindow = { usedPercent: number; resetsAt: string | null } & (
   | { kind: "freeToday"; model: null; used: number; limit: number }
 );
 
-/** 연결 하나의 사용량. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 온다. */
+/** 연결 하나의 사용량. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 온다.
+ * deferred = 생성·로그인이 도는 동안이라 조회하지 않고 보관 값만 줌(끝난 뒤 다시 물어야 한다). */
 export type UsageRow = {
   provider: UsageProvider;
   windows: UsageWindow[];
   plan: string | null;
   fetchedAt: string | null;
   error: "failed" | "denied" | "limited" | "outdated" | "keyLocked" | null;
-};
-
-export type UsagePrefs = {
-  subUsage: boolean;
-  usageDisplay: "used" | "remaining";
-  usageFormat: "compact" | "verbose";
-  usageHidden: UsageProvider[];
+  deferred: boolean;
 };
 
 /** 첫 확인이 진행 중이면 끝날 때까지 기다린다. */
@@ -84,3 +119,8 @@ export const usage = (provider: UsageProvider, force: boolean): Promise<UsageRow
 
 /** 저장된 값을 돌려준다. */
 export const setUsage = (prefs: UsagePrefs): Promise<UsagePrefs> => call<UsagePrefs>("settings_set_usage", prefs);
+
+/** 기본 브라우저로 열 대상의 이름. 주소는 백엔드만 안다(모르는 대상 E_FORMAT). */
+export type LinkTarget = "usage" | `usage:${KeyConnId}` | "source" | `install:${ConnId}` | `login:${ConnId}`;
+
+export const openLink = (target: LinkTarget): Promise<void> => call<void>("settings_open_link", { target });

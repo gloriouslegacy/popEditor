@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({
   app: { version: vi.fn() },
   update: { check: vi.fn(), install: vi.fn() },
   smoke: { ready: vi.fn() },
-  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn(), usage: vi.fn() },
 }));
 
 vi.mock("../ipc", async (importOriginal) => ({
@@ -206,8 +206,10 @@ const EXAMPLE: AiOverview = {
     row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
   order: ["claude", "codex", "agy"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "agy",
+  conns: [],
 };
 
 const NONE_INSTALLED: AiOverview = {
@@ -216,6 +218,27 @@ const NONE_INSTALLED: AiOverview = {
   badge: "none",
   defaultProvider: null,
 };
+
+const CLAUDE_CONN: AiOverview["conns"][number] = {
+  id: "claude",
+  group: "sub",
+  transport: "cli",
+  state: "connected",
+  lamp: "green",
+  auto: true,
+  direct: true,
+  keyLast4: null,
+  keyLocked: false,
+  imageInput: true,
+  choice: { model: null, effort: null, models: [], efforts: [] },
+};
+
+/** 끝나지 않는 사용량 조회와 jsdom 에 없는 ResizeObserver. */
+function stubUsage() {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  m.settings.usage.mockReset().mockReturnValue(new Promise(() => {}));
+}
 
 /** 배지의 점마다 [옆 글자, 점 색]. */
 const dots = () =>
@@ -297,6 +320,35 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     expect(screen.getByTestId("settings")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "홈" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "홈", current: "page" })).toBeInTheDocument();
+  });
+
+  it("연결된 구독이 있으면 배지 왼쪽에 사용량 묶음, 없으면 묶음 없음 (T13.1)", async () => {
+    stubUsage();
+    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+    const Plain = await freshFrame();
+    const { unmount } = render(<Plain />);
+    await screen.findByText("AI: Gemini/Antigravity");
+    expect(document.getElementById("usage")).toBeNull();
+    unmount();
+
+    m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, conns: [CLAUDE_CONN] });
+    const Frame = await freshFrame();
+    render(<Frame />);
+    const chip = await screen.findByRole("button", { name: "Claude 사용량 확인 중" });
+    expect(chip.compareDocumentPosition(screen.getByTestId("connBadge"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("StrictMode 에서도 사용량 조회는 연결당 1회", async () => {
+    stubUsage();
+    m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, conns: [CLAUDE_CONN] });
+    const Frame = await freshFrame();
+    render(
+      <StrictMode>
+        <Frame />
+      </StrictMode>,
+    );
+    await screen.findByRole("button", { name: "Claude 사용량 확인 중" });
+    expect(m.settings.usage.mock.calls).toEqual([["claude", false]]);
   });
 
   it("StrictMode 에서도 settings_get 은 1회", async () => {

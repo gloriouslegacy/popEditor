@@ -22,8 +22,10 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 const OV: AiOverview = {
   rows: [row("claude", "Claude"), row("codex", "ChatGPT/Codex", { login: "expired", unusableReason: "expired", dot: "red" })],
   order: ["claude", "codex"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "claude",
+  conns: [],
 };
 const NONE: AiOverview = { ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null };
 

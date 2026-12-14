@@ -36,8 +36,10 @@ const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => 
 const OVERVIEW: AiOverview = {
   rows: [row("claude"), row("codex", { keyLast4: "7f3a" }), row("agy")],
   order: ["claude", "codex", "agy"],
+  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   badge: "provider",
   defaultProvider: "claude",
+  conns: [],
 };
 
 const SECRET = "sk-secret-key-1234567890";
