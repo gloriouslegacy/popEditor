@@ -1,6 +1,6 @@
 # P6b(auth 제거) 발주 분할안 — 초안 (2026-12-10, architect)
 
-근거: 명세 F12(D1·D3·D4) · docs/design/connect.md V-2·V-3·공개 명령 표 · s55-structure.md §1 V-2·V-3·§3·§6(P6·P23·P24) · settings·jobs·ai·ipc·features/{settings,generate,editor} 안내 파일. 기준 커밋 9a8d115.
+근거: 명세 F12(D1·D3·D4) · docs/design/connect.md V-2·V-3·공개 명령 표 · s55-structure.md §1 V-2·V-3·§3·§6(P6·P23·P24) · settings·jobs·ai·ipc·features/{settings,generate,editor} 안내 파일. 기준 커밋 53e46f7.
 표시: `[실측]` 파일·명령 근거 · `[추정]` · `[제안]` · `[모름]`.
 
 ## 0. 결론 요약

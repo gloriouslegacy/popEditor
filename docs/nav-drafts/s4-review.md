@@ -6,7 +6,7 @@
 
 ## 0. 결론 (먼저 읽을 것)
 - **심각도 높음 3개**. 의존 방향 위반은 백엔드·화면 모두 **0건** [실측 §2].
-- **N1~N5 는 이미 코드에 들어가 있다** [실측 커밋 b288749 N1 · 2534f90·137c5d0·5b9f40c N1b · 35fe7f6 N2 · 6cacf40 N3 · 1cbb7b8 N4 · `messages.ko.json:226` N5 문구 · 설정 창 `keyLocked`·`L_AI_KEY_UNLOCK`(N1c)]. 그런데 로드맵 16행은 `대기`이고, spec F2 상태 줄은 "Linux 구현 남음 N1~N5"라고 적혀 있다. 그래서 "N1~N5 전에 필수"로 남는 것은 **완료 확인과 문서 상태 갱신 하나**뿐이다(V-1). 구조 쪽에서 N 을 막는 것은 없다.
+- **N1~N5 는 이미 코드에 들어가 있다** [실측 커밋 123fe40 N1 · faf6613·972ed30·143fcbc N1b · 6a8e58f N2 · debf60c N3 · d5f4c68 N4 · `messages.ko.json:226` N5 문구 · 설정 창 `keyLocked`·`L_AI_KEY_UNLOCK`(N1c)]. 그런데 로드맵 16행은 `대기`이고, spec F2 상태 줄은 "Linux 구현 남음 N1~N5"라고 적혀 있다. 그래서 "N1~N5 전에 필수"로 남는 것은 **완료 확인과 문서 상태 갱신 하나**뿐이다(V-1). 구조 쪽에서 N 을 막는 것은 없다.
 - 실제로 비싼 문제는 **단계 5(F8·F7) 첫 발주**에 걸린다. projects/commands.rs 350·jobs/commands.rs 344·generate_tests.rs 500 이 F7 이 손댈 자리다(V-2·V-3). 공용화 1순위는 `Modal` 이다. F7·F8 이 확인창 2개를 더 만들기 때문이다(§5).
 
 ## 1. 줄 수 실측 [실측 `wc -l` + 스크래치 스크립트]
@@ -122,7 +122,7 @@
 
 테스트: `npm test -- features/home` (Vitest, ipc 모의)
 ```
-(초안 근거: HomeScreen.tsx·RecentProjects.tsx import 줄과 커밋 5b06f5e·e0de3f7 메시지 [실측]. prototype 파일 이름은 [추정])
+(초안 근거: HomeScreen.tsx·RecentProjects.tsx import 줄과 커밋 2edb5c0·dde0f5f 메시지 [실측]. prototype 파일 이름은 [추정])
 
 ## 9. 대안 (점검 결론 전체에 대한)
 - **안 A(권장) — 단계 5 직전에 필요한 분할·공용화만**: S1·S2·Modal·home 안내 4건, 나머지는 건드릴 때. 얻는 것은 발주 수가 적고 F8·F7 첫 발주가 막히지 않는다는 점이다. 포기하는 것은 인라인 테스트 초과 11파일과 `limit()` 9벌이 한동안 남는다는 점이다
