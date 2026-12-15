@@ -95,6 +95,8 @@ const RUST_LIMIT_KEYS = [
   "idTokenMaxBytes",
   "jwksMaxBytes",
   "jwksMaxKeys",
+  "oauthTokenMaxBytes",
+  "oauthExpiresMaxSecs",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

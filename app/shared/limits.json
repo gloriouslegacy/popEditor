@@ -88,5 +88,7 @@
   "authExchangeMaxBytes": 65536,
   "idTokenMaxBytes": 16384,
   "jwksMaxBytes": 65536,
-  "jwksMaxKeys": 16
+  "jwksMaxKeys": 16,
+  "oauthTokenMaxBytes": 16384,
+  "oauthExpiresMaxSecs": 86400
 }

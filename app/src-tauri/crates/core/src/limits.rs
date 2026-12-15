@@ -149,6 +149,10 @@ pub struct Limits {
     pub jwks_max_bytes: usize,
     /// JWKS `keys[]` 개수 상한.
     pub jwks_max_keys: usize,
+    /// 토큰 교환 응답의 access·refresh·id 토큰 하나 바이트 상한.
+    pub oauth_token_max_bytes: usize,
+    /// 토큰 교환 응답 `expires_in` 상한(초).
+    pub oauth_expires_max_secs: u64,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -239,6 +243,8 @@ mod tests {
         assert_eq!(get().id_token_max_bytes, 16 << 10);
         assert_eq!(get().jwks_max_bytes, 64 << 10);
         assert_eq!(get().jwks_max_keys, 16);
+        assert_eq!(get().oauth_token_max_bytes, 16 << 10);
+        assert_eq!(get().oauth_expires_max_secs, 86400);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.
