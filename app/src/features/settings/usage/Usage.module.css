@@ -95,7 +95,7 @@
   border: 1px solid var(--field);
   border-radius: var(--radius-lg);
   background: var(--panel);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+  box-shadow: var(--shadow-pop);
   color: var(--text);
   font-size: var(--font-size);
   word-break: keep-all;

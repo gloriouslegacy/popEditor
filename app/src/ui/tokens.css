@@ -42,6 +42,9 @@
 
   /* AI 대화 글자 크기(설정 일반, 기본 보통) */
   --chat-font: 14px;
+
+  /* 팝업·메뉴 그림자 */
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
 /* 라이트 테마. data-theme 은 shell 의 useGeneralAttrs 가 OS 설정까지 풀어서 dark·light 로 단다. */
@@ -60,6 +63,7 @@
   --ok: #1a7f4b;
   --warn: #8a5a00;
   --bad: #c4262e;
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
 
 :root[data-chat-font="small"] {

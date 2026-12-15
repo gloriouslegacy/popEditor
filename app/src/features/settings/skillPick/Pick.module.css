@@ -17,8 +17,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--panel);
-  /* 연결 칩 팝업(chip/Chip.module.css .anchor)과 같은 그림자. */
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-pop);
 }
 
 .down {
