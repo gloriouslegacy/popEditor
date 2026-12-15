@@ -3,6 +3,7 @@ import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Modal } from "./Modal";
+import styles from "./Modal.module.css";
 
 function Opener({ onClose = () => {}, withInput = true }: { onClose?: () => void; withInput?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -60,6 +61,23 @@ describe("Modal", () => {
     expect(input).toHaveFocus();
     await userEvent.tab({ shift: true });
     expect(save).toHaveFocus();
+  });
+
+  it("wide 면 넓은 창 클래스를 더하고, 없으면 기본 폭만", () => {
+    const { rerender } = render(
+      <Modal title="넓은 창" onClose={() => {}} testId="dlg" wide>
+        <button>닫기</button>
+      </Modal>,
+    );
+    expect(styles.wide).toBeTruthy();
+    expect(screen.getByTestId("dlg")).toHaveClass(styles.modal, styles.wide);
+    rerender(
+      <Modal title="넓은 창" onClose={() => {}} testId="dlg">
+        <button>닫기</button>
+      </Modal>,
+    );
+    expect(screen.getByTestId("dlg")).toHaveClass(styles.modal);
+    expect(screen.getByTestId("dlg")).not.toHaveClass(styles.wide);
   });
 
   it("Esc 로 onClose 를 부르고 닫히면 연 버튼으로 포커스를 돌려준다", async () => {

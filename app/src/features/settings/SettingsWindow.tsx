@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { update } from "../../ipc";
+import { useFocusTrap } from "../../ui/focusTrap";
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import { AboutSection } from "./AboutSection";
@@ -28,6 +29,7 @@ function Window({ onClose, section = "ai", onUpdateFound }: Props) {
   const [current, setCurrent] = useState(section);
   const titleId = useId();
   const win = useRef<HTMLDivElement>(null);
+  const onKeyDown = useFocusTrap(win, onClose);
 
   // 열리면 포커스를 창으로 옮기고, 닫히면 연 버튼으로 돌려준다.
   useEffect(() => {
@@ -36,26 +38,19 @@ function Window({ onClose, section = "ai", onUpdateFound }: Props) {
     return () => opener?.focus();
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key !== "Tab" || !win.current) return;
-      // 끝에서 반대쪽 끝으로 돈다. 포커스가 창 자체나 창 밖(-1)이어도 창 안 첫·끝 요소로 보낸다.
-      const items = [...win.current.querySelectorAll<HTMLElement>("button:enabled, select:enabled, input:enabled")];
-      const at = items.indexOf(document.activeElement as HTMLElement);
-      const edge = e.shiftKey ? 0 : items.length - 1;
-      if (at !== -1 && at !== edge) return;
-      e.preventDefault();
-      items[e.shiftKey ? items.length - 1 : 0]?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const label = SECTIONS.find(([id]) => id === current)![1];
   return (
     <div className={styles.veil}>
-      <div ref={win} tabIndex={-1} className={styles.win} role="dialog" aria-modal="true" aria-labelledby={titleId} data-testid="settings">
+      <div
+        ref={win}
+        tabIndex={-1}
+        className={styles.win}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid="settings"
+        onKeyDown={onKeyDown}
+      >
         <div className={styles.head}>
           <h2 id={titleId}>{format("L_SCREEN_SETTINGS")}</h2>
           <button type="button" data-testid="close" className={styles.close} aria-label={format("L_CLOSE")} onClick={onClose}>

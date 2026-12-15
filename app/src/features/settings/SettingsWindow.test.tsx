@@ -189,3 +189,39 @@ describe("SettingsWindow 절 이동(T12.11)", () => {
     expectSection(name, testId);
   });
 });
+
+describe("설정 창 안 대화상자", () => {
+  it("스킬 폼·삭제 확인: Tab 은 그 창 안만 돌고(본문 칸 포함) Esc 는 그 창만 닫는다", async () => {
+    const mine = { name: "brand-tone", title: "우리 매장 말투", description: "", when: "manual", where: ["generate"], enabled: true, builtin: false, bodyBytes: 1 };
+    m.skills.list.mockResolvedValue([mine]);
+    const { onClose } = await show({ section: "skills" });
+    await userEvent.click(await win().findByRole("button", { name: "새로 만들기" }));
+    const form = within(screen.getByTestId("skillForm"));
+    const save = form.getByRole("button", { name: "저장" });
+    act(() => save.focus());
+    await userEvent.tab();
+    expect(form.getByLabelText("이름")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(save).toHaveFocus();
+    act(() => form.getByLabelText("본문").focus());
+    await userEvent.tab();
+    expect(form.getByRole("radio", { name: "부를 때만" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByTestId("skillForm")).not.toBeInTheDocument();
+
+    await userEvent.click(win().getByRole("button", { name: "우리 매장 말투 더 보기" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "삭제" }));
+    const confirm = within(screen.getByTestId("skillDelete"));
+    const cancel = confirm.getByRole("button", { name: "취소" });
+    expect(cancel).toHaveFocus();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(cancel).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(confirm.getByRole("button", { name: "삭제" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByTestId("skillDelete")).not.toBeInTheDocument();
+    expect(screen.getByTestId("settings")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

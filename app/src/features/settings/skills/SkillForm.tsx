@@ -6,7 +6,7 @@ import { format } from "../../../ui/messages";
 import { shownDescription, shownTitle } from "./skillRules";
 import styles from "./Skills.module.css";
 import { refresh, save } from "./skillsStore";
-import { errorText, LABEL, modalKeys, SameName } from "./skillsUi";
+import { errorText, LABEL, SameName } from "./skillsUi";
 
 /** 폼을 여는 방법. 편집·복제는 `skills.get` 으로 받은 본문과 이름 칸에 미리 넣을 이름을 가진다. */
 export type FormStart = { mode: "new" } | { mode: "edit" | "copy"; doc: skills.SkillDoc; name: string };
@@ -67,35 +67,33 @@ export function SkillForm({ start, onSaved, onClose }: Props) {
 
   return (
     <>
-      <div className={styles.wide} onKeyDown={modalKeys(close)}>
-        <Modal title={format(HEAD[start.mode])} onClose={close} testId="skillForm">
-          <form
-            ref={form}
-            className={styles.form}
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit(false);
-            }}
-          >
-            <Fields draft={draft} put={(patch) => setDraft((d) => ({ ...d, ...patch }))} error={bad ? error : null} />
-            {error && !bad && (
-              <div className={`${styles.note} ${styles.bad}`} role="alert">
-                <Icon name="warning" />
-                <p>{errorText(error)}</p>
-              </div>
-            )}
-            <div className={styles.actions}>
-              <button type="button" className={styles.btn} onClick={close}>
-                {format("L_CANCEL")}
-              </button>
-              <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={saving}>
-                {format(saving ? "L_SKILL_SAVING" : "L_SAVE")}
-              </button>
+      <Modal title={format(HEAD[start.mode])} onClose={close} testId="skillForm" wide>
+        <form
+          ref={form}
+          className={styles.form}
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(false);
+          }}
+        >
+          <Fields draft={draft} put={(patch) => setDraft((d) => ({ ...d, ...patch }))} error={bad ? error : null} />
+          {error && !bad && (
+            <div className={`${styles.note} ${styles.bad}`} role="alert">
+              <Icon name="warning" />
+              <p>{errorText(error)}</p>
             </div>
-          </form>
-        </Modal>
-      </div>
+          )}
+          <div className={styles.actions}>
+            <button type="button" className={styles.btn} onClick={close}>
+              {format("L_CANCEL")}
+            </button>
+            <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={saving}>
+              {format(saving ? "L_SKILL_SAVING" : "L_SAVE")}
+            </button>
+          </div>
+        </form>
+      </Modal>
       {asking && <SameName name={name} onYes={() => void submit(true)} onNo={() => setAsking(false)} />}
     </>
   );
