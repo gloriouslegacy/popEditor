@@ -17,14 +17,14 @@ use crate::storage;
 const FILE: &str = "models-cache.json";
 const VERSION: u64 = 1;
 
-/// save 의 읽기~쓰기를 직렬화한다(동시 저장이 서로의 연결 칸을 지우지 않게).
+/// save 의 읽기~쓰기와 load 의 읽기~삭제를 직렬화한다(동시 저장이 서로의 연결 칸을 지우거나 방금 쓴 파일을 지우지 않게).
 static WRITE: Mutex<()> = Mutex::new(());
 
 enum Cached {
     Missing,
     /// 손상·크기 초과 → 지워도 된다. 사유에 파일 내용 없음.
     Broken(String),
-    /// 모르는 v·읽기 실패 → 파일을 그대로 둔다.
+    /// 모르는 v·일반 파일 아님·읽기 실패 → 파일을 그대로 둔다.
     Kept(String),
     Lists(Map<String, Value>),
 }
@@ -36,9 +36,16 @@ struct Entry {
 
 fn read(dir: &Path) -> Cached {
     let max = limits::get().models_cache_max_bytes;
+    let path = dir.join(FILE);
+    match fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Cached::Missing,
+        Ok(meta) if !meta.is_file() => {
+            return Cached::Kept(format!("not a regular file type={:?}", meta.file_type()))
+        }
+        _ => {}
+    }
     let mut bytes = Vec::new();
-    let opened =
-        fs::File::open(dir.join(FILE)).and_then(|f| f.take(max as u64 + 1).read_to_end(&mut bytes));
+    let opened = fs::File::open(&path).and_then(|f| f.take(max as u64 + 1).read_to_end(&mut bytes));
     match opened {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Cached::Missing,
         Err(e) => return Cached::Kept(format!("read kind={:?} err={e}", e.kind())),
@@ -52,18 +59,23 @@ fn read(dir: &Path) -> Cached {
             return Cached::Broken(format!("json {:?} {at}", e.classify()));
         }
     };
-    match root.get("v").and_then(Value::as_u64) {
-        Some(VERSION) => match root.get_mut("lists").map(Value::take) {
-            Some(Value::Object(lists)) => Cached::Lists(lists),
-            _ => Cached::Broken("lists not an object".to_owned()),
-        },
-        v => Cached::Kept(format!("version={v:?}")),
+    let v = match root.get("v") {
+        Some(Value::Number(v)) => v.clone(),
+        _ => return Cached::Broken("v missing or not a number".to_owned()),
+    };
+    if v.as_u64() != Some(VERSION) {
+        return Cached::Kept(format!("version={v}"));
+    }
+    match root.get_mut("lists").map(Value::take) {
+        Some(Value::Object(lists)) => Cached::Lists(lists),
+        _ => Cached::Broken("lists not an object".to_owned()),
     }
 }
 
 /// 연결마다 등록부에 넣는다. 모르는 연결·CLI 연결·모양이 틀리거나 거르기에 실패한 칸은 그 연결만 건너뛴다.
 /// 읽기만 한다 — 손상·크기 초과 파일을 지우는 것 말고는 파일을 쓰지 않는다.
 pub(super) fn load(dir: &Path) {
+    let _write = WRITE.lock().unwrap_or_else(PoisonError::into_inner);
     let lists = match read(dir) {
         Cached::Missing => return,
         Cached::Lists(lists) => lists,
@@ -120,6 +132,11 @@ pub(super) fn save(dir: &Path, conn: &str) {
     lists.insert(conn.to_owned(), json!({ "at": at, "ids": ids }));
     let bytes = serde_json::to_vec(&json!({ "v": VERSION, "lists": lists }))
         .expect("JSON values serialize");
+    let max = limits::get().models_cache_max_bytes;
+    if bytes.len() > max {
+        log::warn!(target: "settings", "models cache not saved, larger than {max} bytes, kept in memory only conn={conn:?} ids={n} bytes={} path={FILE}", bytes.len());
+        return;
+    }
     match storage::write_atomic(&dir.join(FILE), &bytes) {
         Ok(()) => {
             log::debug!(target: "settings", "models cache saved conn={conn:?} ids={n} bytes={} path={FILE}", bytes.len())

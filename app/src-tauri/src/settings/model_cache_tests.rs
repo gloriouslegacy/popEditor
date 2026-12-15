@@ -87,6 +87,79 @@ fn corrupt_file_removed_and_fixed_list_used() {
 }
 
 #[test]
+fn bad_top_level_or_version_removed() {
+    let d = TempDir::new("bad-v");
+    let bad = [
+        json!([]),
+        json!({"lists": {}}),
+        json!({"v": "1", "lists": {}}),
+        json!({"v": null, "lists": {}}),
+    ];
+    for body in bad {
+        fs::write(d.cache(), body.to_string()).expect("write");
+        load(&d.0);
+        assert!(!d.cache().exists(), "{body}");
+    }
+}
+
+#[test]
+fn broken_file_removed_only_after_write_lock() {
+    let d = TempDir::new("lock");
+    fs::write(d.cache(), b"{not json").expect("write");
+    let guard = WRITE.lock().unwrap_or_else(PoisonError::into_inner);
+    let dir = d.0.clone();
+    let loader = thread::spawn(move || load(&dir));
+    thread::sleep(std::time::Duration::from_millis(200));
+    assert!(d.cache().exists(), "load must wait for the write lock");
+    drop(guard);
+    loader.join().expect("load thread");
+    assert!(!d.cache().exists());
+}
+
+#[test]
+fn directory_in_place_of_file_kept() {
+    let d = TempDir::new("dir");
+    fs::create_dir(d.cache()).expect("mkdir");
+    load(&d.0);
+    assert!(d.cache().is_dir());
+    save(&d.0, "openai");
+    assert!(d.cache().is_dir());
+}
+
+#[test]
+fn symlink_not_followed_and_kept() {
+    #[cfg(unix)]
+    {
+        let d = TempDir::new("symlink");
+        let target = d.0.join("real.json");
+        let body =
+            json!({"v": 1, "lists": {"openai": {"at": "2026-12-15T00:00:00Z", "ids": [MODEL]}}});
+        fs::write(&target, body.to_string()).expect("write");
+        std::os::unix::fs::symlink(&target, d.cache()).expect("symlink");
+        load(&d.0);
+        assert!(fetched::ids("openai").is_empty());
+        assert!(fs::symlink_metadata(d.cache()).expect("link").is_symlink());
+        assert!(target.exists());
+    }
+}
+
+#[test]
+fn oversize_save_skipped_and_file_kept() {
+    let d = TempDir::new("save-oversize");
+    let max = limits::get().models_cache_max_bytes;
+    let mut body = json!({"v": 1, "lists": {"pad": {"at": "2026-12-01T00:00:00Z", "ids": [""]}}});
+    let pad = max - body.to_string().len() - 16;
+    body["lists"]["pad"]["ids"][0] = json!("x".repeat(pad));
+    let before = body.to_string().into_bytes();
+    assert!(before.len() <= max);
+    fs::write(d.cache(), &before).expect("write");
+    fetched::put("openai", owned(&[MODEL])).expect("put");
+    save(&d.0, "openai");
+    assert_eq!(fs::read(d.cache()).expect("read"), before);
+    assert_eq!(fetched::ids("openai"), [MODEL]);
+}
+
+#[test]
 fn oversize_file_removed() {
     let d = TempDir::new("oversize");
     let max = limits::get().models_cache_max_bytes;
@@ -98,11 +171,14 @@ fn oversize_file_removed() {
 #[test]
 fn other_version_ignored_and_kept() {
     let d = TempDir::new("version");
-    let body = json!({"v": 2, "lists": {"openai": {"at": "2026-12-15T00:00:00Z", "ids": [MODEL]}}});
-    fs::write(d.cache(), body.to_string()).expect("write");
-    load(&d.0);
-    assert!(fetched::ids("openai").is_empty());
-    assert!(d.cache().exists());
+    for v in [json!(2), json!(1.5), json!(-1)] {
+        let body =
+            json!({"v": v, "lists": {"openai": {"at": "2026-12-15T00:00:00Z", "ids": [MODEL]}}});
+        fs::write(d.cache(), body.to_string()).expect("write");
+        load(&d.0);
+        assert!(fetched::ids("openai").is_empty());
+        assert!(d.cache().exists(), "v={v}");
+    }
 }
 
 #[test]
