@@ -48,7 +48,11 @@ pub(crate) fn nonce() -> Result<Secret, getrandom::Error> {
 
 /// 콜백 state 검사. 내용 비교는 상수 시간(길이는 고정 22자라 감추지 않는다).
 pub(crate) fn state_matches(expected: &Secret, got: &str) -> bool {
-    let (a, b) = (expected.0.as_bytes(), got.as_bytes());
+    ct_eq(expected.0.as_bytes(), got.as_bytes())
+}
+
+/// 내용 상수 시간 비교(길이는 감추지 않는다). state·ID 토큰 nonce 가 같이 쓴다.
+pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 

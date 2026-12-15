@@ -143,6 +143,12 @@ pub struct Limits {
     pub auth_exchange_deadline_secs: u64,
     /// 로그인 토큰/키 교환 응답 바이트 상한. 넘으면 실패.
     pub auth_exchange_max_bytes: usize,
+    /// ChatGPT ID 토큰 바이트 상한(connect.md V-6). 디코딩 전에 자른다.
+    pub id_token_max_bytes: usize,
+    /// JWKS 응답 바이트 상한.
+    pub jwks_max_bytes: usize,
+    /// JWKS `keys[]` 개수 상한.
+    pub jwks_max_keys: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -230,6 +236,9 @@ mod tests {
         assert_eq!(get().models_cache_max_bytes, 1 << 20);
         assert_eq!(get().auth_exchange_deadline_secs, 15);
         assert_eq!(get().auth_exchange_max_bytes, 64 << 10);
+        assert_eq!(get().id_token_max_bytes, 16 << 10);
+        assert_eq!(get().jwks_max_bytes, 64 << 10);
+        assert_eq!(get().jwks_max_keys, 16);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

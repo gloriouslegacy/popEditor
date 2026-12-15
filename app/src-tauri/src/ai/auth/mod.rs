@@ -2,6 +2,8 @@
 pub(crate) mod cli_login;
 pub(crate) mod cli_logout;
 mod cli_plan;
+#[cfg_attr(not(test), expect(dead_code, reason = "P20c 에서 씀"))]
+mod jwt;
 #[cfg_attr(not(test), expect(dead_code, reason = "P20 에서 씀"))]
 mod loopback;
 pub(crate) mod openrouter;

@@ -11,7 +11,7 @@
 - `tauri.conf.json`(식별자 `io.github.gloriouslegacy.popeditor`, NSIS currentUser, updater, CSP: self·popasset·ipc만, `unsafe-*` 금지) · `Cargo.toml`(버전 원천, rust-version 1.92) · `resources/fonts/`(내장 폰트 6종 + OFL) · `resources/templates/builtin.json`(기본 10종 — 2026-12-09 사용자 승인) · `tests/fixtures/`(실측 벤치 입력)
 
 의존
-- 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음. 앱 직접 의존 추가분: sha2·getrandom·imagesize(헤더 크기만)·hayro·pdfium-render(동적 로드만, 정적 링크·내려받기 기능 끔)·reqwest·rustls(ring)·tokio(rt·time — ai/http 만)·platform 만 쓰는 windows-sys·libc(Unix), dbus-secret-service·gtk(Linux)
+- 크레이트: 앱 → render → core. core·render 는 tauri·파일·시계 I/O 없음. 앱 직접 의존 추가분: sha2·getrandom·imagesize(헤더 크기만)·hayro·pdfium-render(동적 로드만, 정적 링크·내려받기 기능 끔)·reqwest·rustls(ring)·tokio(rt·time — ai/http 만)·base64(alloc 만)·ring(alloc 만 — ai/auth 서명 검증, 잠금 파일에 이미 있던 판)·platform 만 쓰는 windows-sys·libc(Unix), dbus-secret-service·gtk(Linux)
 - 안쪽 → 바깥 금지: error·redact 는 크레이트 안 모듈을 import 안 함(error 는 바깥 log 만), storage·update 는 smoke·fonts·presets 를 모름(boot 가 값·fn 포인터·상태 전달). smoke → error·storage. settings → (ai, storage), ai 는 storage·tauri 모름. jobs → ai(사용량은 `resume` 만)·settings(읽기)·presets·templates·assets. projects → storage·core 만
 - 다른 모듈은 `mod.rs` 의 `pub(crate)` 항목만(예외: assets `pdf_child_main` 은 `pub`). 기능 모듈끼리 가로 의존은 baseline D3 표에 있는 것만
 - OS 분기는 `platform` 안 `#[cfg]` 로만(windows.rs·windows_cred.rs·other.rs(Unix 공통)·linux.rs·linux_cred.rs, 다른 모듈에 `cfg(windows)`·`cfg(target_os)` 금지 — 테스트 본문의 unix 전용 검사는 예외)
@@ -24,5 +24,6 @@
 - 외부 입력: 바이트는 raw invoke 본문(경로 금지), JSON 은 개수·길이 사전 검사. 무거운 일·자격 증명 호출은 `spawn_blocking`, 상태 락 밖에서. 믿을 수 없는 파서(PDF)는 자식 프로세스에서
 - 로그 한 줄: `<RFC3339> <LEVEL> [s=<세션>] [j=<작업>] <target>: <msg>`, 포맷터에서 redact 후 줄바꿈 이스케이프. 사용자 문자열은 `{:?}`. 실패(D6-1): 번역 자리는 `.with_cause()`(사람 조치 뜻이면 `.fault()`), 종단이 `e.level()`·`e.for_log()` 한 줄. 락 포이즌은 `into_inner`, join 패닉은 오류로
 - 스모크 환경변수·표식 JSON 필드는 추가만. 스모크 피드 URL 에 비밀값을 넣지 않는다
+- 동시에 도는 발주가 있으면 `cargo fmt --all`(쓰기) 대신 바꾼 파일만 rustfmt, 확인은 `--check`
 
 테스트: `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` · 격리된 임시 키링·Xvfb 는 `dbus-run-session` 안에서 `cargo test -p popeditor --lib -- --ignored keyring`(또는 `xvfb-run -a … dialog`) · 실제 CLI 실측은 jobs 안내 파일
