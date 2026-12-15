@@ -4,22 +4,19 @@ import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { LayoutDeps } from "../../canvas";
 import type { Design } from "../../domain";
-import type { TemplateItem } from "../../ipc";
+import type { TemplateItem, Variant } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { TemplateGallery } from "./TemplateGallery";
+import { VariantCard } from "./VariantCard";
 
 const PORTRAIT = basic as Design;
 const LANDSCAPE: Design = { ...PORTRAIT, canvas: { ...PORTRAIT.canvas, w: 1920, h: 1080 } };
-const KINDS = [
-  ["sale", "세일"],
-  ["new", "신상품"],
-  ["event", "이벤트"],
-  ["floor", "층별안내"],
-  ["brand", "브랜드소개"],
-];
+const KINDS = ["sale", "new", "event", "floor", "brand"];
+// 백엔드 기본 템플릿 이름은 문구 키(builtin.json, F14).
 const builtin = (o: "portrait" | "landscape"): TemplateItem[] =>
-  KINDS.map(([id, name]) => ({
+  KINDS.map((id) => ({
     id: `builtin-${id}-${o}`,
-    name: `${name} ${o === "portrait" ? "세로" : "가로"}`,
+    name: `L_TPL_BUILTIN_${id.toUpperCase()}_${o.toUpperCase()}`,
     orientation: o,
     builtin: true,
     design: o === "portrait" ? PORTRAIT : LANDSCAPE,
@@ -114,5 +111,32 @@ describe("TemplateGallery 선택", () => {
     rerender(<TemplateGallery templates={[...BUILTIN, MINE]} presetOrientation="landscape" selectedId="builtin-sale-landscape" onSelect={onSelect} layout={layout} />);
     await userEvent.click(screen.getByTestId("autoT"));
     expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("기본 템플릿 이름 = 문구 키(F14)", () => {
+  const card = (templateId: string, templateName: string) => {
+    const v: Variant = { design: PORTRAIT, templateId, templateName, warnings: [], imageAsText: false };
+    const { container } = render(
+      <VariantCard variant={v} index={0} provider="Claude" urlOf={() => ""} layout={layout} locked={false} onPick={vi.fn()} />,
+    );
+    return within(container).getByTestId("variant");
+  };
+
+  it("en 이면 기본 템플릿 이름·고른 안내를 영어로, 내 템플릿 이름은 그대로 보인다", () => {
+    setLanguage("en");
+    show({ selectedId: "builtin-new-landscape" });
+    const names = within(screen.getByTestId("tpls")).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names.slice(0, 2)).toEqual(["Sale (portrait)", "New arrivals (portrait)"]);
+    expect(names.at(-1)).toBe(MINE.name);
+    expect(screen.getByRole("button", { name: "New arrivals (landscape)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("tplNote")).toHaveTextContent("Uses the chosen template: New arrivals (landscape).");
+  });
+
+  it("시안 카드의 템플릿 이름: 기본은 그 언어 문구, 내 템플릿은 사용자 글 그대로", () => {
+    expect(card("builtin-sale-portrait", "L_TPL_BUILTIN_SALE_PORTRAIT")).toHaveTextContent("템플릿: 세일 세로");
+    setLanguage("en");
+    expect(card("builtin-sale-landscape", "L_TPL_BUILTIN_SALE_LANDSCAPE")).toHaveTextContent("Template: Sale (landscape)");
+    expect(card(MINE.id, "L_TPL_BUILTIN_SALE_PORTRAIT")).toHaveTextContent("Template: L_TPL_BUILTIN_SALE_PORTRAIT");
   });
 });

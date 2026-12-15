@@ -39,13 +39,15 @@ export function VariantCard({ variant, index, provider, urlOf, layout, locked, o
   const fallback = Object.values(layouts).some((l) => l?.fallback);
   const name = format("L_VARIANT_NAME", { letter: String.fromCharCode(65 + index) });
   const { w, h } = variant.design.canvas;
+  // 기본 템플릿 이름은 문구 키(F14), 내 템플릿 이름은 사용자 글 그대로.
+  const template = variant.templateId.startsWith("builtin-") ? format(variant.templateName) : variant.templateName;
   return (
     <button ref={ref} type="button" className={styles.card} disabled={locked} onClick={onPick} data-testid="variant">
       <span className={styles.preview} style={{ aspectRatio: `${w} / ${h}` }} aria-hidden="true">
         <DesignView design={variant.design} layouts={layouts} urlOf={urlOf} label={name} />
       </span>
       <b className={styles.name}>{name}</b>
-      <span className={styles.meta}>{format("L_VARIANT_TEMPLATE", { name: variant.templateName })}</span>
+      <span className={styles.meta}>{format("L_VARIANT_TEMPLATE", { name: template })}</span>
       <span className={styles.meta}>{format("L_VARIANT_PROVIDER", { name: provider })}</span>
       {variant.imageAsText && <span className={styles.meta}>{format("I_IMAGE_AS_TEXT")}</span>}
       {badgeKeys(variant, fallback).map((k) => (

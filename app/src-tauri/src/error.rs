@@ -244,7 +244,7 @@ fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
 }
 
 /// 그 언어 카탈로그 문구 그대로(en 에 없으면 ko). 둘 다 없는 키면 키 문자열.
-pub(crate) fn text_in(lang: Lang, key: &'static str) -> &'static str {
+pub(crate) fn text_in(lang: Lang, key: &str) -> &str {
     lookup(lang, key).unwrap_or(key)
 }
 

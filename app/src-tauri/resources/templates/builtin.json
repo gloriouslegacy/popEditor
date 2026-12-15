@@ -1,5 +1,5 @@
 [
-  { "v": 1, "id": "builtin-sale-portrait", "name": "세일 세로", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#7A1020" }, "elements": [
+  { "v": 1, "id": "builtin-sale-portrait", "name": "L_TPL_BUILTIN_SALE_PORTRAIT", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#7A1020" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 0, "y": 1460, "w": 1080, "h": 460, "rotation": 0, "fill": "#3A0A12", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "ellipse", "x": 160, "y": 640, "w": 760, "h": 760, "rotation": 0, "fill": "#F0B429", "stroke": null },
     { "id": "00000003", "kind": "image", "role": "product", "x": 220, "y": 700, "w": 640, "h": 640, "rotation": 0, "src": null, "fit": "contain" },
@@ -9,7 +9,7 @@
     { "id": "00000007", "kind": "text", "role": "price", "x": 80, "y": 1520, "w": 920, "h": 150, "rotation": 0, "text": "최대 50% 할인", "font": { "family": "Pretendard", "weight": 900 }, "size": 120, "color": "#F0B429", "align": "center", "lineHeight": 1.25 },
     { "id": "00000008", "kind": "text", "role": "body", "x": 80, "y": 1690, "w": 920, "h": 60, "rotation": 0, "text": "행사 기간과 장소", "font": { "family": "Pretendard", "weight": 400 }, "size": 48, "color": "#F5EFE6", "align": "center", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-new-portrait", "name": "신상품 세로", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#E9E4DC" }, "elements": [
+  { "v": 1, "id": "builtin-new-portrait", "name": "L_TPL_BUILTIN_NEW_PORTRAIT", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#E9E4DC" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 0, "y": 0, "w": 1080, "h": 1080, "rotation": 0, "fill": "#B08D57", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "ellipse", "x": 130, "y": 190, "w": 820, "h": 820, "rotation": 0, "fill": "#C9AC7C", "stroke": null },
     { "id": "00000003", "kind": "image", "role": "product", "x": 190, "y": 250, "w": 700, "h": 700, "rotation": 0, "src": null, "fit": "contain" },
@@ -20,7 +20,7 @@
     { "id": "00000008", "kind": "text", "role": "body", "x": 80, "y": 1490, "w": 920, "h": 124, "rotation": 0, "text": "상품의 특징을 소개하는\n두 줄 설명 자리입니다", "font": { "family": "Pretendard", "weight": 400 }, "size": 44, "color": "#5A554D", "align": "left", "lineHeight": 1.4 },
     { "id": "00000009", "kind": "text", "role": "price", "x": 80, "y": 1650, "w": 920, "h": 100, "rotation": 0, "text": "00,000원", "font": { "family": "Pretendard", "weight": 700 }, "size": 80, "color": "#7A4E16", "align": "left", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-event-portrait", "name": "이벤트 세로", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#2B1D5C" }, "elements": [
+  { "v": 1, "id": "builtin-event-portrait", "name": "L_TPL_BUILTIN_EVENT_PORTRAIT", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#2B1D5C" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "deco", "geom": "ellipse", "x": -160, "y": -160, "w": 480, "h": 480, "rotation": 0, "fill": "#FFD23F", "stroke": null },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "rect", "x": 880, "y": 220, "w": 90, "h": 90, "rotation": 24, "fill": "#6A50C7", "stroke": null, "radius": 12 },
     { "id": "00000003", "kind": "shape", "role": "deco", "geom": "path", "x": 0, "y": 1620, "w": 1080, "h": 300, "rotation": 0, "d": "M0 120 C270 0 540 240 1080 80 L1080 300 L0 300 Z", "fill": "#6A50C7", "stroke": null },
@@ -32,7 +32,7 @@
     { "id": "00000009", "kind": "shape", "role": "deco", "geom": "rect", "x": 240, "y": 1340, "w": 600, "h": 130, "rotation": 0, "fill": "#FFD23F", "stroke": null, "radius": 65 },
     { "id": "0000000a", "kind": "text", "role": "body", "x": 260, "y": 1370, "w": 560, "h": 70, "rotation": 0, "text": "00월 00일까지", "font": { "family": "Pretendard", "weight": 700 }, "size": 56, "color": "#2B1D5C", "align": "center", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-floor-portrait", "name": "층별안내 세로", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#1B2430" }, "elements": [
+  { "v": 1, "id": "builtin-floor-portrait", "name": "L_TPL_BUILTIN_FLOOR_PORTRAIT", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#1B2430" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 0, "y": 0, "w": 1080, "h": 360, "rotation": 0, "fill": "#2F6BDB", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "image", "role": "logo", "x": 80, "y": 60, "w": 200, "h": 80, "rotation": 0, "src": null, "fit": "contain" },
     { "id": "00000003", "kind": "text", "role": "title", "x": 80, "y": 170, "w": 920, "h": 150, "rotation": 0, "text": "층별 안내", "font": { "family": "Pretendard", "weight": 900 }, "size": 120, "color": "#FFFFFF", "align": "left", "lineHeight": 1.25 },
@@ -52,7 +52,7 @@
     { "id": "00000011", "kind": "text", "role": "body", "x": 120, "y": 1508, "w": 200, "h": 125, "rotation": 0, "text": "1F", "font": { "family": "Pretendard", "weight": 900 }, "size": 100, "color": "#8FB5FF", "align": "left", "lineHeight": 1.25 },
     { "id": "00000012", "kind": "text", "role": "body", "x": 340, "y": 1538, "w": 620, "h": 65, "rotation": 0, "text": "화장품, 잡화", "font": { "family": "Pretendard", "weight": 500 }, "size": 52, "color": "#FFFFFF", "align": "left", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-brand-portrait", "name": "브랜드소개 세로", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#111111" }, "elements": [
+  { "v": 1, "id": "builtin-brand-portrait", "name": "L_TPL_BUILTIN_BRAND_PORTRAIT", "design": { "v": 1, "canvas": { "w": 1080, "h": 1920, "background": "#111111" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "deco", "geom": "rect", "x": 60, "y": 60, "w": 960, "h": 1720, "rotation": 0, "fill": null, "stroke": { "color": "#B08D57", "width": 4 }, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "rect", "x": 520, "y": 1760, "w": 40, "h": 40, "rotation": 45, "fill": "#B08D57", "stroke": null, "radius": 0 },
     { "id": "00000003", "kind": "image", "role": "logo", "x": 290, "y": 300, "w": 500, "h": 260, "rotation": 0, "src": null, "fit": "contain" },
@@ -61,7 +61,7 @@
     { "id": "00000006", "kind": "text", "role": "subtitle", "x": 120, "y": 950, "w": 840, "h": 70, "rotation": 0, "text": "브랜드를 나타내는 한 문장", "font": { "family": "Noto Sans KR", "weight": 400 }, "size": 56, "color": "#D9B77E", "align": "center", "lineHeight": 1.25 },
     { "id": "00000007", "kind": "text", "role": "body", "x": 120, "y": 1130, "w": 840, "h": 225, "rotation": 0, "text": "브랜드가 시작된 이야기\n지켜 온 생각과 방식\n앞으로 만들고 싶은 것", "font": { "family": "Noto Sans KR", "weight": 400 }, "size": 44, "color": "#CFCFCF", "align": "center", "lineHeight": 1.7 }
   ] } },
-  { "v": 1, "id": "builtin-sale-landscape", "name": "세일 가로", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#7A1020" }, "elements": [
+  { "v": 1, "id": "builtin-sale-landscape", "name": "L_TPL_BUILTIN_SALE_LANDSCAPE", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#7A1020" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 1120, "y": 0, "w": 800, "h": 1080, "rotation": 0, "fill": "#3A0A12", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "ellipse", "x": 1180, "y": 200, "w": 680, "h": 680, "rotation": 0, "fill": "#F0B429", "stroke": null },
     { "id": "00000003", "kind": "image", "role": "product", "x": 1240, "y": 260, "w": 560, "h": 560, "rotation": 0, "src": null, "fit": "contain" },
@@ -71,7 +71,7 @@
     { "id": "00000007", "kind": "text", "role": "price", "x": 100, "y": 680, "w": 960, "h": 150, "rotation": 0, "text": "최대 50% 할인", "font": { "family": "Pretendard", "weight": 900 }, "size": 120, "color": "#F0B429", "align": "left", "lineHeight": 1.25 },
     { "id": "00000008", "kind": "text", "role": "body", "x": 100, "y": 850, "w": 960, "h": 60, "rotation": 0, "text": "행사 기간과 장소", "font": { "family": "Pretendard", "weight": 400 }, "size": 48, "color": "#F5EFE6", "align": "left", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-new-landscape", "name": "신상품 가로", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#E9E4DC" }, "elements": [
+  { "v": 1, "id": "builtin-new-landscape", "name": "L_TPL_BUILTIN_NEW_LANDSCAPE", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#E9E4DC" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 0, "y": 0, "w": 960, "h": 1080, "rotation": 0, "fill": "#B08D57", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "ellipse", "x": 110, "y": 190, "w": 740, "h": 740, "rotation": 0, "fill": "#C9AC7C", "stroke": null },
     { "id": "00000003", "kind": "image", "role": "product", "x": 170, "y": 250, "w": 620, "h": 620, "rotation": 0, "src": null, "fit": "contain" },
@@ -82,7 +82,7 @@
     { "id": "00000008", "kind": "text", "role": "body", "x": 1060, "y": 570, "w": 780, "h": 124, "rotation": 0, "text": "상품의 특징을 소개하는\n두 줄 설명 자리입니다", "font": { "family": "Pretendard", "weight": 400 }, "size": 44, "color": "#5A554D", "align": "left", "lineHeight": 1.4 },
     { "id": "00000009", "kind": "text", "role": "price", "x": 1060, "y": 740, "w": 780, "h": 100, "rotation": 0, "text": "00,000원", "font": { "family": "Pretendard", "weight": 700 }, "size": 80, "color": "#7A4E16", "align": "left", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-event-landscape", "name": "이벤트 가로", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#2B1D5C" }, "elements": [
+  { "v": 1, "id": "builtin-event-landscape", "name": "L_TPL_BUILTIN_EVENT_LANDSCAPE", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#2B1D5C" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "deco", "geom": "ellipse", "x": 1700, "y": -180, "w": 360, "h": 360, "rotation": 0, "fill": "#FFD23F", "stroke": null },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "rect", "x": 980, "y": 90, "w": 80, "h": 80, "rotation": 24, "fill": "#6A50C7", "stroke": null, "radius": 12 },
     { "id": "00000003", "kind": "shape", "role": "deco", "geom": "path", "x": 0, "y": 900, "w": 1920, "h": 180, "rotation": 0, "d": "M0 80 C480 0 960 160 1920 40 L1920 180 L0 180 Z", "fill": "#6A50C7", "stroke": null },
@@ -95,7 +95,7 @@
     { "id": "0000000a", "kind": "shape", "role": "deco", "geom": "rect", "x": 270, "y": 720, "w": 600, "h": 120, "rotation": 0, "fill": "#FFD23F", "stroke": null, "radius": 60 },
     { "id": "0000000b", "kind": "text", "role": "body", "x": 290, "y": 745, "w": 560, "h": 70, "rotation": 0, "text": "00월 00일까지", "font": { "family": "Pretendard", "weight": 700 }, "size": 56, "color": "#2B1D5C", "align": "center", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-floor-landscape", "name": "층별안내 가로", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#1B2430" }, "elements": [
+  { "v": 1, "id": "builtin-floor-landscape", "name": "L_TPL_BUILTIN_FLOOR_LANDSCAPE", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#1B2430" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "background", "geom": "rect", "x": 0, "y": 0, "w": 600, "h": 1080, "rotation": 0, "fill": "#2F6BDB", "stroke": null, "radius": 0 },
     { "id": "00000002", "kind": "image", "role": "logo", "x": 80, "y": 80, "w": 240, "h": 96, "rotation": 0, "src": null, "fit": "contain" },
     { "id": "00000003", "kind": "text", "role": "title", "x": 80, "y": 360, "w": 460, "h": 360, "rotation": 0, "text": "층별\n안내", "font": { "family": "Pretendard", "weight": 900 }, "size": 150, "color": "#FFFFFF", "align": "left", "lineHeight": 1.2 },
@@ -115,7 +115,7 @@
     { "id": "00000011", "kind": "text", "role": "body", "x": 700, "y": 825, "w": 180, "h": 105, "rotation": 0, "text": "1F", "font": { "family": "Pretendard", "weight": 900 }, "size": 84, "color": "#8FB5FF", "align": "left", "lineHeight": 1.25 },
     { "id": "00000012", "kind": "text", "role": "body", "x": 900, "y": 848, "w": 900, "h": 60, "rotation": 0, "text": "화장품, 잡화", "font": { "family": "Pretendard", "weight": 500 }, "size": 48, "color": "#FFFFFF", "align": "left", "lineHeight": 1.25 }
   ] } },
-  { "v": 1, "id": "builtin-brand-landscape", "name": "브랜드소개 가로", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#111111" }, "elements": [
+  { "v": 1, "id": "builtin-brand-landscape", "name": "L_TPL_BUILTIN_BRAND_LANDSCAPE", "design": { "v": 1, "canvas": { "w": 1920, "h": 1080, "background": "#111111" }, "elements": [
     { "id": "00000001", "kind": "shape", "role": "deco", "geom": "rect", "x": 60, "y": 60, "w": 1800, "h": 900, "rotation": 0, "fill": null, "stroke": { "color": "#B08D57", "width": 4 }, "radius": 0 },
     { "id": "00000002", "kind": "shape", "role": "deco", "geom": "rect", "x": 940, "y": 940, "w": 40, "h": 40, "rotation": 45, "fill": "#B08D57", "stroke": null, "radius": 0 },
     { "id": "00000003", "kind": "image", "role": "logo", "x": 180, "y": 340, "w": 560, "h": 340, "rotation": 0, "src": null, "fit": "contain" },

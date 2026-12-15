@@ -32,11 +32,12 @@ fn t4_1_first_run_lists_ten_builtins_by_orientation() {
         .into_iter()
         .map(|t| (t.name, t.orientation, t.builtin))
         .collect();
-    let want: Vec<_> = [("세로", "portrait"), ("가로", "landscape")]
+    let want: Vec<_> = ["portrait", "landscape"]
         .into_iter()
-        .flat_map(|(ko, orientation)| {
-            ["세일", "신상품", "이벤트", "층별안내", "브랜드소개"]
-                .map(|kind| (format!("{kind} {ko}"), orientation, true))
+        .flat_map(|orientation| {
+            let upper = orientation.to_uppercase();
+            ["SALE", "NEW", "EVENT", "FLOOR", "BRAND"]
+                .map(|kind| (format!("L_TPL_BUILTIN_{kind}_{upper}"), orientation, true))
         })
         .collect();
     assert_eq!(got, want);
@@ -160,6 +161,23 @@ fn name_errors_follow_spec_and_write_nothing() {
     }
     assert_eq!(save_named(&store, " hall 1f ").unwrap_err(), dup);
     assert_eq!(mine(&store), ["Hall 1F", &longest, "봄/여름"]);
+}
+
+#[test]
+fn builtin_names_are_dup_in_ko_and_en_but_their_keys_are_not() {
+    let tmp = TempDir::new("builtin_names");
+    let store = TemplateStore::new(&tmp.0);
+    let dup = AppError::new(ErrorCode::DupName, &[("field", "name")]);
+    for name in [
+        " sale (portrait) ",
+        "FLOOR GUIDE (LANDSCAPE)",
+        "층별안내 가로",
+    ] {
+        assert_eq!(save_named(&store, name).unwrap_err(), dup, "{name}");
+    }
+    assert!(mine(&store).is_empty());
+    save_named(&store, "l_tpl_builtin_sale_portrait").unwrap();
+    assert_eq!(mine(&store), ["l_tpl_builtin_sale_portrait"]);
 }
 
 #[test]

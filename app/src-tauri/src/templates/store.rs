@@ -192,10 +192,15 @@ fn parse_design(design: Value) -> Result<Design, AppError> {
 }
 
 /// 이름 중복(F4): 내 템플릿 + 기본, 앞뒤 공백을 빼고 대소문자 무시. 판정은 core.
+/// 기본 이름은 문구 키(F14 Q5)라 키 자체가 아니라 ko·en 두 글과 비교한다.
 fn check_unique(mine: &[Template], name: &str) -> Result<(), AppError> {
     let key = |s: &str| s.trim().to_lowercase();
     let builtins = builtin::all();
-    let others: Vec<String> = mine.iter().chain(&builtins).map(|t| key(&t.name)).collect();
+    let builtin_names = builtins
+        .iter()
+        .flat_map(|t| [Lang::Ko, Lang::En].map(|lang| text_in(lang, &t.name)));
+    let mine_names = mine.iter().map(|t| t.name.as_str());
+    let others: Vec<String> = mine_names.chain(builtin_names).map(key).collect();
     let others: Vec<&str> = others.iter().map(String::as_str).collect();
     validate_preset_name_unique(&key(name), &others)
         .map_err(|_| AppError::new(ErrorCode::DupName, &[("field", "name")]))

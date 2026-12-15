@@ -52,6 +52,21 @@ mod tests {
         assert!(got.iter().all(|(id, ..)| is_builtin(id)));
     }
 
+    /// 이름은 화면이 그 언어로 그리는 문구 키(F14 Q5). en 이 ko 로 대체되지 않게 두 카탈로그를 따로 본다.
+    #[test]
+    fn names_are_keys_in_both_catalogs() {
+        let catalogs = [
+            include_str!("../../../shared/messages.ko.json"),
+            include_str!("../../../shared/messages.en.json"),
+        ]
+        .map(|json| serde_json::from_str::<serde_json::Map<_, _>>(json).unwrap());
+        for t in all() {
+            let key = format!("L_TPL_{}", t.id.replace('-', "_").to_uppercase());
+            assert_eq!(t.name, key);
+            assert!(catalogs.iter().all(|c| c.contains_key(&key)), "{key}");
+        }
+    }
+
     #[test]
     fn t4_1_all_are_normalized_valid_and_self_contained() {
         for mut t in all() {

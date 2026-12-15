@@ -27,6 +27,9 @@ interface Props {
 /** 정사각 프리셋은 세로·가로 모두 대상이라(F5) 방향 다름을 표시하지 않는다. */
 const differs = (o: Orientation, preset: Orientation | null) => preset !== null && preset !== "square" && o !== preset;
 
+/** 기본 템플릿 이름은 문구 키(F14), 내 템플릿 이름은 사용자 글 그대로. */
+const label = (t: TemplateItem) => (t.builtin ? format(t.name) : t.name);
+
 /** 썸네일 한 장. 레이아웃이 오기 전·실패 때는 글자 없이 도형·자리 표시만 그린다. */
 function Thumb({ item, layout }: { item: TemplateItem; layout: LayoutDeps }) {
   const { layouts, error } = useLayouts(item.design, layout);
@@ -37,7 +40,7 @@ function Thumb({ item, layout }: { item: TemplateItem; layout: LayoutDeps }) {
   const { w, h } = item.design.canvas;
   return (
     <span className={h > w ? `${styles.thumb} ${styles.tall}` : styles.thumb} style={{ aspectRatio: `${w} / ${h}` }}>
-      <DesignView design={item.design} layouts={layouts} urlOf={noAsset} label={item.name} placeholders />
+      <DesignView design={item.design} layouts={layouts} urlOf={noAsset} label={label(item)} placeholders />
     </span>
   );
 }
@@ -57,13 +60,13 @@ function Group({ title, diff, items, selectedId, onSelect, layout }: GroupProps)
             key={t.id}
             type="button"
             className={styles.tpl}
-            aria-label={t.name}
-            title={t.name}
+            aria-label={label(t)}
+            title={label(t)}
             aria-pressed={t.id === selectedId}
             onClick={() => onSelect(t.id)}
           >
             <Thumb item={t} layout={layout} />
-            <span className={styles.name}>{t.name}</span>
+            <span className={styles.name}>{label(t)}</span>
           </button>
         ))}
       </div>
@@ -106,7 +109,7 @@ export function TemplateGallery({ templates, presetOrientation, selectedId, onSe
         </label>
       </div>
       <p className={styles.note} data-testid="tplNote">
-        {selectedId === null ? format("I_TPL_AUTO_NOTE") : chosen && format("I_TPL_CHOSEN_NOTE", { name: chosen.name })}
+        {selectedId === null ? format("I_TPL_AUTO_NOTE") : chosen && format("I_TPL_CHOSEN_NOTE", { name: label(chosen) })}
       </p>
       <div data-testid="tpls">
         {groups(true, "L_TPL_BUILTIN_GROUP")}
