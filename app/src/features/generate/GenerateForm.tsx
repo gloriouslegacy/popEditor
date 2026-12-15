@@ -1,7 +1,7 @@
-import { useId, useRef, useState, type Ref } from "react";
+import { useRef, useState, type Ref, type RefObject } from "react";
 import type { presets, ProjectAttachment } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { ConnChip, SkillChips, SkillPopup, skillComboProps, skillsOver, useAiOverview, useSkills, useSkillTrigger, type ConnValue } from "../settings";
+import { ConnChip, SkillChips, SkillOverAlert, SkillPopup, useAiOverview, useSkillField, type ConnValue } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
 import { canSubmit, connRequest, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
 import styles from "./Generate.module.css";
@@ -67,55 +67,41 @@ type PromptProps = {
   onChange: (prompt: string) => void;
   /** 고른 스킬 칩 이름(고른 순, F15). */
   chips: string[];
-  onChips: (update: (chips: string[]) => string[]) => void;
-  /** 스킬 합계 초과·쓸 수 없는 칩(formatError 를 거친 값). */
-  skillErr: string | null;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  skill: ReturnType<typeof useSkillField>;
   onOpenSkills: () => void;
 };
 
 /** 프롬프트(필수)와 맨 앞 `/`·`$` 스킬 칩(F15). 처음 열었을 때 빈 칸에 오류를 띄우지 않고, 한 번 입력하거나 떠나면 바로 보인다. */
-function PromptField({ value, onChange, chips, onChips, skillErr, onOpenSkills }: PromptProps) {
+function PromptField({ value, onChange, chips, inputRef, skill, onOpenSkills }: PromptProps) {
   const [touched, setTouched] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
-  // 수정 화면 입력칸(F8)과 목록 id 가 겹치지 않게.
-  const listId = useId();
-  const trigger = useSkillTrigger("generate", chips, (name, rest) => {
-    onChips((c) => [...c, name]);
-    onChange(rest);
-  });
   const err = touched ? promptError(value) : null;
-  const removeChip = (name: string) => {
-    onChips((c) => c.filter((n) => n !== name));
-    field.current?.focus();
-  };
   return (
     <div className={`${styles.field} ${styles.grow}`}>
       <label className={styles.label} htmlFor="gen-prompt">
         {format("L_FIELD_PROMPT")}
       </label>
-      <SkillChips names={chips} onRemove={removeChip} />
+      <SkillChips names={chips} onRemove={skill.remove} />
       <textarea
-        ref={field}
+        ref={inputRef}
         id="gen-prompt"
         data-testid="prompt"
         className={`${styles.input} ${styles.prompt}`}
         value={value}
-        {...skillComboProps(trigger, listId)}
+        {...skill.comboProps}
         aria-invalid={err ? true : undefined}
         aria-describedby={err ? "gen-prompt-err gen-prompt-hint" : "gen-prompt-hint"}
         onChange={(e) => {
           onChange(e.target.value);
           setTouched(true);
-          trigger.scan(e.target);
+          skill.trigger.scan(e.target);
         }}
-        onSelect={(e) => trigger.scan(e.currentTarget)}
-        onKeyDown={trigger.onKeyDown}
         onBlur={() => {
           setTouched(true);
-          trigger.close();
+          skill.comboProps.onBlur();
         }}
       />
-      <SkillPopup trigger={trigger} id={listId} />
+      <SkillPopup trigger={skill.trigger} id={skill.listId} />
       <small id="gen-prompt-hint" className={styles.hint}>
         {format("L_SKILL_PICK_HINT")}
       </small>
@@ -124,14 +110,7 @@ function PromptField({ value, onChange, chips, onChips, skillErr, onOpenSkills }
           {err}
         </p>
       )}
-      {skillErr && (
-        <div className={styles.skillOver} role="alert">
-          <p className={styles.err}>{skillErr}</p>
-          <button type="button" className={styles.btn} onClick={onOpenSkills}>
-            {format("L_SKILL_OPEN_SETTINGS")}
-          </button>
-        </div>
-      )}
+      <SkillOverAlert error={skill.error} onOpen={onOpenSkills} />
     </div>
   );
 }
@@ -156,7 +135,7 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
 
 const AUTO: ConnValue = { pick: "auto", model: null, effort: null };
 
-/** 스킬 칩(F15): 마지막 작업이 결과로 끝나면 비우고(실패·취소면 남김), 보낼 수 없으면 skillErr. */
+/** 스킬 칩(F15): 마지막 작업이 결과로 끝나면 비우고 실패·취소면 남긴다. */
 function useChips(done: boolean) {
   const [chips, setChips] = useState<string[]>([]);
   const [wasDone, setWasDone] = useState(done);
@@ -164,15 +143,16 @@ function useChips(done: boolean) {
     setWasDone(done);
     if (done) setChips([]);
   }
-  const { rows } = useSkills();
-  return { chips, setChips, skillErr: skillsOver(rows ?? [], "generate", chips) };
+  return { chips, setChips };
 }
 
 /** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수와 늘 보이는 아래 연결 칩·만들기 버튼. */
 export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, onOpenSkills, busy, done = false, goRef }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
-  const { chips, setChips, skillErr } = useChips(done);
+  const { chips, setChips } = useChips(done);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const skill = useSkillField("generate", { chips, onChips: setChips, onText: setPrompt, inputRef: promptRef });
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [files, setFiles] = useState<Attachment[]>([]);
   // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
@@ -188,7 +168,7 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   const providerErr = providerError(overview, provider);
   // E_NO_PROVIDER 면 칩 글자가 이미 그 문구라 줄을 따로 두지 않는다(같은 문구 두 번 방지).
   const connAlert = providerErr === formatError({ code: "E_NO_PROVIDER" }) ? null : providerErr;
-  const ready = canSubmit(draft) && !attaching && !providerErr && !skillErr;
+  const ready = canSubmit(draft) && !attaching && !providerErr && !skill.error;
 
   const submit = () => {
     const attached = files.flatMap(({ key, name, mime, w, h }) => (key ? [{ key, name, mime, w, h }] : []));
@@ -220,8 +200,8 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
           value={prompt}
           onChange={setPrompt}
           chips={chips}
-          onChips={setChips}
-          skillErr={skillErr && formatError(skillErr)}
+          inputRef={promptRef}
+          skill={skill}
           onOpenSkills={() => onOpenSkills?.()}
         />
         <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />

@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type RefObject, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { limits as L, type ChatEntry } from "../../domain";
-import type { AiOverview, AppError, jobs } from "../../ipc";
+import type { AiOverview, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { FailPanel } from "../generate";
 import {
@@ -9,13 +9,11 @@ import {
   providerError,
   requestChoice,
   SkillChips,
-  skillComboProps,
+  SkillOverAlert,
   SkillPopup,
-  skillsOver,
   useAiOverview,
   useGeneral,
-  useSkills,
-  useSkillTrigger,
+  useSkillField,
   type ConnValue,
 } from "../settings";
 import { EditProgress } from "./EditProgress";
@@ -76,47 +74,11 @@ type ComposerProps = Pick<Props, "lastProvider" | "text" | "onText" | "chips" | 
   inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
-/**
- * 입력칸 맨 앞 `/`·`$` 스킬 칩(F15). 팝업은 입력칸 위로(대화 칸 입력은 화면 아래쪽), 목록 id 는 생성 입력칸과 겹치지 않게 useId.
- * 입력칸을 떠나면 팝업을 닫고, 칩 `×` 뒤에는 입력칸으로 포커스. error = 보낼 수 없는 칩·합계 초과.
- */
-function useChatSkills({ chips, onChips, onText, inputRef }: Pick<ComposerProps, "chips" | "onChips" | "onText" | "inputRef">) {
-  const listId = useId();
-  const { rows } = useSkills();
-  const trigger = useSkillTrigger("edit", chips, (name, rest) => {
-    onChips((c) => [...c, name]);
-    onText(rest);
-  });
-  const remove = (name: string) => {
-    onChips((c) => c.filter((n) => n !== name));
-    inputRef.current?.focus();
-  };
-  const fieldProps = {
-    ...skillComboProps(trigger, listId),
-    onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => trigger.scan(e.currentTarget),
-    onKeyDown: trigger.onKeyDown,
-    onBlur: trigger.close,
-  };
-  return { trigger, listId, fieldProps, remove, error: skillsOver(rows ?? [], "edit", chips) };
-}
-
-/** 스킬 합계 초과·쓸 수 없는 칩 안내 + 설정 열기(스킬 절) — 보내기를 막는 동안 입력칸 아래(F15). */
-function SkillAlert({ error, onOpen }: { error: AppError; onOpen: () => void }) {
-  return (
-    <div className={styles.errRow} role="alert">
-      <p className={styles.err}>{formatError(error)}</p>
-      <button type="button" className={styles.btn} onClick={onOpen}>
-        {format("L_SKILL_OPEN_SETTINGS")}
-      </button>
-    </div>
-  );
-}
-
-/** 수정 요청 입력(F7): 스킬 칩 + 입력칸 + 안쪽 연결 칩 + 연결·스킬 오류와 설정 열기 + 보내기. */
+/** 수정 요청 입력(F7): 스킬 칩 + 입력칸 + 안쪽 연결 칩 + 연결·스킬 오류와 설정 열기 + 보내기. 스킬 팝업은 입력칸 위로(대화 칸 입력은 화면 아래쪽). */
 function Composer({ inputRef, ...p }: ComposerProps) {
   const { overview } = useAiOverview();
   const general = useGeneral();
-  const skill = useChatSkills({ ...p, inputRef });
+  const skill = useSkillField("edit", { ...p, inputRef });
   // 이번 요청의 연결·모델·강도(설정에 저장 안 함). null 이면 칩이 마지막 사용 연결 → 자동 순으로 채운다(T7.9·T12.20).
   const [conn, setConn] = useState<ConnValue | null>(null);
   const { provider, choice } = connRequest(overview, conn);
@@ -149,7 +111,7 @@ function Composer({ inputRef, ...p }: ComposerProps) {
           data-testid="chat"
           className={styles.input}
           value={p.text}
-          {...skill.fieldProps}
+          {...skill.comboProps}
           aria-invalid={textErr ? true : undefined}
           aria-describedby={textErr ? "edit-chat-err edit-chat-hint" : "edit-chat-hint"}
           spellCheck={general?.spellcheck}
@@ -170,7 +132,7 @@ function Composer({ inputRef, ...p }: ComposerProps) {
           {textErr}
         </p>
       )}
-      {skill.error && <SkillAlert error={skill.error} onOpen={p.onOpenSkills} />}
+      <SkillOverAlert error={skill.error} onOpen={p.onOpenSkills} />
       {provErr && (
         <div className={styles.errRow}>
           {connAlert && (

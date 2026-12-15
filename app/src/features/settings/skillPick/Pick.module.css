@@ -119,3 +119,40 @@
 .chip button:focus-visible {
   outline-offset: -2px;
 }
+
+/* 스킬 합계 초과 안내: 오류 글 아래 설정 열기(버튼은 글자 폭). */
+.over {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.over p {
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.over button {
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.over button:hover:not(:disabled) {
+  background: var(--line);
+}
+
+/* 생성 폼은 작업 중 fieldset 으로 끈다. */
+.over button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
