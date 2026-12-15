@@ -18,7 +18,6 @@ pub(crate) struct SkillPrefs {
 }
 
 impl SkillPrefs {
-    #[cfg_attr(not(test), expect(dead_code, reason = "skills 저장소(F15)가 읽는다"))]
     pub(crate) fn builtin_enabled(&self, name: &str) -> bool {
         self.builtin.get(name).copied().unwrap_or(true)
     }
@@ -26,10 +25,6 @@ impl SkillPrefs {
 
 impl SettingsStore {
     /// 이름 형식 밖 = E_FORMAT(쓰지 않음). 저장 실패 = E_SAVE, 메모리는 이전 값.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "skills 켜기 명령(F15)이 부른다")
-    )]
     pub(crate) fn set_skill_builtin(&self, name: &str, on: bool) -> Result<(), AppError> {
         if !valid_name(name) {
             return Err(format_error("name", "copy-polish"));

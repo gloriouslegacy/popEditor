@@ -115,6 +115,11 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         settings::settings_login_code,
         settings::settings_logout,
         settings::settings_open_link,
+        skills::skills_list,
+        skills::skills_get,
+        skills::skills_save,
+        skills::skills_delete,
+        skills::skills_set_enabled,
         smoke::smoke_ready,
         templates::templates_list,
         templates::templates_save,
@@ -150,6 +155,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(presets::PresetStore::new(&dir));
     app.manage(templates::TemplateStore::new(&dir));
     app.manage(settings::SettingsStore::load(&dir));
+    app.manage(skills::SkillStore::new(&dir));
     app.manage(settings::Logins::default());
     app.manage(ai::StatusCache::new());
     app.manage(ai::usage::UsageCache::new());

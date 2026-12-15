@@ -126,7 +126,7 @@ pub(crate) fn read(front: &str) -> Result<Meta, FrontError> {
         .description
         .as_ref()
         .ok_or(FrontError::Broken("missing description"))?;
-    let (meta, odd) = settle(&scan, name.value.clone(), description.value.clone());
+    let (meta, odd) = settle(&scan, name.value.clone(), description.value.clone(), true);
     if !odd.is_empty() {
         log::warn!(target: "skills", "skill metadata unknown value, using default keys={odd:?}");
     }
@@ -137,7 +137,7 @@ pub(crate) fn read(front: &str) -> Result<Meta, FrontError> {
 /// 없던 앱 칸은 metadata 끝(metadata 가 없으면 앞머리 끝)에 더한다. 다른 줄은 바이트 그대로.
 pub(crate) fn write(front: &str, meta: &Meta) -> Result<String, FrontError> {
     let scan = scan(front)?;
-    let (now, _) = settle(&scan, meta.name.clone(), meta.description.clone());
+    let (now, _) = settle(&scan, meta.name.clone(), meta.description.clone(), false);
     let mut put: Vec<(usize, String)> = Vec::new();
     let mut cut: Vec<Range<usize>> = Vec::new();
     let mut replace = |entry: &Entry, key: &str, value: &str| {
@@ -208,11 +208,12 @@ fn fence_line(bytes: &[u8]) -> Option<&[u8]> {
 }
 
 /// 앱 칸을 Meta 로 읽는다. 이상한 값은 기본값(제목 = 주어진 name)으로 두고 그 키 이름을 돌려준다.
-fn settle(scan: &Scan, name: String, description: String) -> (Meta, Vec<&'static str>) {
+/// `cut` 이면 긴 제목을 상한 글자에서 자른다(메인 결정 2026-12-15). `write` 는 자르지 않은 값과 비교해 잘린 제목을 다시 쓴다.
+fn settle(scan: &Scan, name: String, description: String, cut: bool) -> (Meta, Vec<&'static str>) {
     let mut odd = Vec::new();
-    let title_max = limits::get().skill_title_max_chars;
+    let max = cut.then(|| limits::get().skill_title_max_chars);
     let title = field(scan, 0, &mut odd, |v| {
-        (!v.trim().is_empty() && v.chars().count() <= title_max).then(|| v.to_owned())
+        (!v.trim().is_empty()).then(|| v.chars().take(max.unwrap_or(usize::MAX)).collect())
     });
     let when = field(scan, 1, &mut odd, |v| match v.trim() {
         "auto" => Some(When::Auto),

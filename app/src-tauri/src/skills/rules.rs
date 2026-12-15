@@ -51,13 +51,14 @@ pub(crate) fn fix_on_import(meta: Meta) -> (Meta, bool) {
     let l = limits::get();
     let name = fix_name(&meta.name);
     let title = meta.title.replace(banned, "");
+    // 앞머리에 제목이 없으면 읽을 때 원래 이름이 들어 있다. 그때와 글자를 빼서 빈 제목은 고친 이름을 쓴다. 둘 다 제목 상한에서 자른다.
+    let source = if meta.title == meta.name || title.trim().is_empty() {
+        &name
+    } else {
+        &title
+    };
     let fixed = Meta {
-        // 앞머리에 제목이 없으면 읽을 때 원래 이름이 들어 있다. 그때와 글자를 빼서 빈 제목은 고친 이름을 제목 상한까지 쓴다.
-        title: if meta.title == meta.name || title.trim().is_empty() {
-            name.chars().take(l.skill_title_max_chars).collect()
-        } else {
-            title
-        },
+        title: source.chars().take(l.skill_title_max_chars).collect(),
         name,
         description: meta
             .description

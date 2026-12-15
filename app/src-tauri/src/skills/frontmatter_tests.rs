@@ -132,14 +132,11 @@ fn reads_app_fields() {
 
 #[test]
 fn odd_app_values_fall_back_to_defaults() {
-    let long = "t".repeat(limits::get().skill_title_max_chars + 1);
-    let front = format!(
-        "name: a\ndescription: d\nmetadata:\n  popeditor-title: \"{long}\"\n  popeditor-when: sometimes\n  popeditor-where: generate,print\n  popeditor-enabled: yes\n"
-    );
-    let m = meta(&front);
+    let front = "name: a\ndescription: d\nmetadata:\n  popeditor-when: sometimes\n  popeditor-where: generate,print\n  popeditor-enabled: yes\n";
+    let m = meta(front);
     assert_eq!(
-        (m.title.as_str(), m.when, m.place, m.enabled),
-        ("a", When::Manual, Where::Both, true)
+        (m.when, m.place, m.enabled),
+        (When::Manual, Where::Both, true)
     );
     assert_eq!(
         meta("name: a\ndescription: d\nmetadata:\n  popeditor-title: \"  \"\n").title,
@@ -148,6 +145,21 @@ fn odd_app_values_fall_back_to_defaults() {
     let fit = "t".repeat(limits::get().skill_title_max_chars);
     let front = format!("name: a\ndescription: d\nmetadata:\n  popeditor-title: {fit}\n");
     assert_eq!(meta(&front).title, fit);
+}
+
+#[test]
+fn long_title_is_cut_by_chars_and_write_puts_cut_title() {
+    let max = limits::get().skill_title_max_chars;
+    for c in ['t', '\u{AC00}'] {
+        let long = c.to_string().repeat(max + 1);
+        let front = format!("name: a\ndescription: d\nmetadata:\n  popeditor-title: \"{long}\"\n");
+        let m = meta(&front);
+        let cut = c.to_string().repeat(max);
+        assert_eq!(m.title, cut, "{c}");
+        let out = write(&front, &m).expect("write");
+        let want = format!("name: a\ndescription: d\nmetadata:\n  popeditor-title: \"{cut}\"\n");
+        assert_eq!(out, want, "{c}");
+    }
 }
 
 #[test]
