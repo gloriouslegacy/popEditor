@@ -23,6 +23,6 @@
 
 의존
 - 허용: `@tauri-apps/api`, `@tauri-apps/plugin-log`, `domain`
-- 금지: `react`, `features`, `shell`, `ui`, `canvas`, `shared/messages.ko.json`
+- 금지: `react`, `features`, `shell`, `ui`, `canvas`, `shared/messages.*.json`(문구는 화면 ui 만)
 
 테스트: `npm test -- ipc` — `ipc.testkit.ts`(공용 모의, 먼저 import) + `ipc.test.ts`(log·asAppError·update·smoke·settings(get 새 칸·refreshModels·setEnabled·setGeneral·login Channel·loginCancel·loginCode·logout 포함)·assetUrl) · `ipc.files.test.ts`(assets import·paste·presets duplicate 의 language 포함) · `ipc.projects.test.ts`(create·templates.save language 포함) · `ipc.jobs.test.ts`

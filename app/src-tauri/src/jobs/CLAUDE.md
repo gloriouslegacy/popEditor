@@ -1,19 +1,19 @@
 # app/src-tauri/src/jobs — AI 작업 조율 (F5·F6·F7)
 역할: 시안 생성·대화 수정 흐름(제공자 결정·템플릿 배정·프롬프트·실행·정규화·재요청·진행 이벤트·취소)이 바뀔 때 수정된다
-설계: docs/nav-drafts/s4-structure.md §1-1·§3~§5 · docs/nav-drafts/s5-structure.md · docs/nav-drafts/s55-p6b-split.md(auth 제거) · docs/nav-drafts/s55-chatgpt-removal.md(ChatGPT 연결 제거) · docs/nav-drafts/s55b-structure.md(F14 params 키화) · docs/design/baseline.md D3·D6-1 · docs/design/ai-cli.md · docs/design/design-format.md F5·F7 · docs/design/connect.md V-1(사용량 쉼 해제)·V-8(첨부 전달) · 명세 F5·F6·F7·F12·F13·F14 · 점검 docs/nav-drafts/s5-review.md
+설계: docs/nav-drafts/s4-structure.md §1-1·§3~§5 · docs/nav-drafts/s5-structure.md · docs/nav-drafts/s55-p6b-split.md(auth 제거) · docs/nav-drafts/s55-chatgpt-removal.md(ChatGPT 연결 제거) · docs/nav-drafts/s55b-structure.md(F14 params 키화) · docs/nav-drafts/s55b-review.md(S3 `prepare` 나누기) · docs/design/baseline.md D3·D6-1 · docs/design/ai-cli.md · docs/design/design-format.md F5·F7 · docs/design/connect.md V-1(사용량 쉼 해제)·V-8(첨부 전달) · 명세 F5·F6·F7·F12·F13·F14 · 점검 docs/nav-drafts/s5-review.md
 
 공개 진입점(`mod.rs` 의 pub(crate)만): 명령 `jobs_generate(request, onEvent)`·`jobs_edit(request, onEvent)`(작업 ID 16hex, Channel 이벤트)·`jobs_cancel` · `JobStore`(boot manage, 동시 1개, 2번째는 E_TOO_MANY)
 
 의존
 - 들어오는 것: boot(명령·상태 등록)
-- 나가는 것: ai(`board`·실행·`run::runnable`·`run::ImageExt`·분류·`conn::short_name`·`conn::CONNS`(label_key)·model·`usage::UsageCache::resume`(성공 이벤트 직전 401 쉼 해제, 2026-12-15 사용자 확정), 테스트는 `ai::fake_cli`(가짜 CLI·가짜 HTTP 서버 `run_at`·`cleared_envs`))·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
+- 나가는 것: ai(`board`·실행·`run::runnable`·`run::ImageExt`·분류·`conn::short_name`·`conn::CONNS`(label_key)·model·`usage::UsageCache::resume`(성공 이벤트 직전 401 쉼 해제, 2026-12-15 사용자 확정), 테스트는 `ai::fake_cli`(가짜 CLI·가짜 HTTP 서버 `run_at`·`cleared_envs`))·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·logging(`job_scope` — 작업 스레드 `[j=]`)·popeditor-core
 - 금지: projects·fonts 참조, settings 쓰기, ai::usage 의 resume 밖 함수, `#[cfg]`(OS 분기는 platform), 프롬프트·키를 argv 에 두기, 오류 params 에 화면용 글자(`error::text`) 싣기(F14 — 문구 키·id·숫자만)
 
 | 파일 | 역할 |
 |---|---|
 | select.rs · select_tests.rs · pick.rs | 제공자 결정 `Providers{board}`·`resolve(id)`(auto = board.auto(구독만), 구독 direct·키 Readable, 거부는 E_NO_PROVIDER·E_PROVIDER_UNUSABLE{provider = `L_CONN_<ID>` 키(표에 없는 id 면 id), status = 상태 키})·`retry_other`(D3). 자동·재시도 대상은 `runs`(→ `ai::run::runnable`)로 방어용 거름 — 연결 7종 모두 실행기가 있음. 직접 고른 연결은 거르지 않음 / 자동 템플릿 배정 |
-| prompt.rs · edit_prompt.rs (+ *_tests.rs) | 생성 / 수정 stdin 문서, 256KiB 상한(→ E_RANGE). 믿을 수 없는 글은 한 줄 JSON 안에만, 경로·키·자산 키 없음. 언어 규칙(F14, T14.6): 생성은 user_request 와 같은 언어, 수정은 시안에 이미 있는 글의 언어(번역 요청 때만 바꿈). 첨부 전달 `Delivery`: Files(CLI, 작업 폴더 `file` 칸)·Inline(HTTP 이미지 본문, `ImageExt::inline` 거짓인 SVG 만 설명)·Text(설명만). 수정은 시안 요소·선택 요소·이미지 설명(aiNote)만. 지시문 한국어 글은 T14.9 허용 목록 |
-| generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사(CONNS) → 선택 → 모델·강도 → 배정 → 전달 방식(연결 전송·이미지 입력) → 프롬프트 → `Run`(첨부 원래 이름 포함) → from_ai → apply_brand → conform → validate_design → M/N. 하나라도 글 설명이면 `image_as_text` |
+| prompt.rs · edit_prompt.rs (+ *_tests.rs) | 생성 / 수정 stdin 문서, 256KiB 상한(→ E_RANGE). 믿을 수 없는 글은 한 줄 JSON 안에만, 경로·키·자산 키 없음. 언어 규칙(F14, T14.6): 생성은 user_request 와 같은 언어, 수정은 시안에 이미 있는 글의 언어(번역 요청 때만 바꿈). 첨부 전달 `Delivery`: Files(CLI, 작업 폴더 `file` 칸)·Inline(HTTP 이미지 본문, `ImageExt::inline` 거짓인 SVG 만 설명)·Text(설명만). 수정은 시안 요소·선택 요소·이미지 설명(aiNote)만. 지시문 한국어 글은 T14.9 허용 목록. 템플릿 이름(기본은 문구 키)은 AI 에 보내지 않음(id·design 만) |
+| generate.rs · normalize.rs · assign.rs (+ generate_tests·generate_model_tests·generate_photo_tests) | 생성: 시안 수 → choice 검사(CONNS) → 선택 → 모델·강도 → 배정 → 전달 방식(연결 전송·이미지 입력) → 프롬프트 → `Run`(첨부 원래 이름 포함) → from_ai → apply_brand → conform → validate_design → M/N. 하나라도 글 설명이면 `image_as_text`. `prepare` 69줄(함수 상한 50 초과, 5.6 첫 발주에서 `check_request`·`resolve_choice` 로 나눔 — S3) |
 | edit.rs · edit_tests.rs | 수정: 프롬프트 → attempts → parse_ops → apply_ops → validate_design → summarize_diff → `edited{provider, design, changes, skipped}`. 결과 요소 0 이면 거부 |
 | attempts.rs | 생성·수정 공용 재요청 루프(형식 오류·BadEnvelope 만 1회 — HTTP 끝 이벤트 없음·응답 1MiB 초과 포함, `flow_attempts("edit ", …)`) |
 | commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id 그대로, auto 불가) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take`. 이벤트 송신 래퍼가 보내기 전에 `resume_usage` |
@@ -22,7 +22,7 @@
 | conn_e2e_tests.rs · conn_leak_tests.rs · real_cli_bench.rs · real_cli_edit_bench.rs | 연결 7종 종단(요청 → select → `run_with` 실제 경로, CLI 는 가짜 CLI·HTTP 는 127.0.0.1 가짜 서버, `drive` 는 명령 송신 래퍼의 복제 — 명령 쪽이 바뀌면 함께) · T12.8 자식 프로세스로 가림 전 로그·이벤트·요청·argv·stdin·env(exec 지우기 목록에 표식 주입) 표식 0 / `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
 
 규칙
-- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs(500줄 가까움)·commands_tests.rs(465줄)·conn_e2e_tests.rs(472줄)에 더하지 않는다. 선택 판정 테스트는 select_tests.rs
+- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs·commands_tests.rs·conn_e2e_tests.rs(451~500줄 근처)에 더하지 않고 새 `_tests.rs` 로. 선택 판정 테스트는 select_tests.rs
 - 요청 `choice?: {provider, model|null, effort|null}` — 이번 요청만, 설정 저장 안 함. 수정은 provider 가 요청과 다르면 E_FORMAT. 사용자 문자열은 카탈로그와 비교만
 - 180초는 시도마다. 판정 순서: 취소 → 시간 초과 → 미설치 → 정상 → 한도 → 인증(CLI E_LOGIN·키 E_KEY) → E_CLI → 형식 오류. 자동 전환 없음
 - 로그: 작업 스레드 `[j=]`, 종단 `jobs: provider= attempt= class= ms=`, 응답 원문은 DEBUG 앞 2KiB 만

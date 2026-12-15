@@ -5,7 +5,7 @@
 
 ## 레포
 - ★`app/` — Tauri 앱 전체(화면+백엔드+스크립트) · 의존: 없음
-- ★`app/shared/` — 오류·안내 문구 카탈로그 `messages.ko.json`(Rust·TS 공용 데이터) · 의존: 없음
+- ★`app/shared/` — 오류·안내 문구 카탈로그 `messages.ko.json`·`messages.en.json` 두 파일(키 집합·순서 같음, Rust·TS 공용 데이터)(2026-12-15, 단계 5.5b) · 의존: 없음
 - ★`app/scripts/` — Windows 스모크 `smoke.ps1`·Linux 스모크 `smoke.sh`(단계 7 직전)·피드 고정본 · 의존: 설치 파일
 - ★`.github/workflows/` — ci.yml(검사·빌드·스모크·artifact), release.yml(마지막 단계) · 의존: app
 - `prototype/` — 버리는 목업, 제품 코드가 import 금지 · 의존: 없음
@@ -13,7 +13,7 @@
 ## 화면 `app/src`
 - ★`shell` — 앱 창 껍데기(사이드바·상태줄·업데이트 알림줄)·화면 전환 등록표·스모크 신호(F1, 공통 앱 창) · 의존: features, ipc, ui
 - ★`ipc` — 백엔드 명령 래퍼·실패 로그(유일한 `@tauri-apps/*` 사용처) · 의존: domain
-- ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·자리 화면(Placeholder) · 의존: 없음(shared JSON)
+- ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·화면 언어 상태·날짜/숫자 표기·자리 화면(Placeholder)(2026-12-15, 단계 5.5b) · 의존: 없음(shared JSON)
 - ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만(순환 금지) · 의존: ipc, ui, canvas, domain
   - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2·F12·F13, 큰 설정 창 AI·일반·정보 절·AiSection·SubCard·KeyCard·FreeCard·GeneralSection·AboutSection·`usage/`, 상태줄 배지 ConnBadge, 생성·편집기가 쓰는 연결 칩 ConnChip·ConnPopover·connChoice 규칙·providerError)
 - `domain` — TS 도메인 타입(시안·프리셋…) — Rust core 에서 ts-rs 로 생성한 `gen/` + limits(F3, design-format.md F1) · 의존: 없음(shared JSON)
@@ -21,7 +21,7 @@
 
 ## 백엔드 `app/src-tauri/src`
 - ★`boot`(lib.rs) — 플러그인(단일 인스턴스 첫 번째)·setup·명령 등록·스모크 값 전달 · 의존: 전부
-- ★`error` — AppError `{code,message,params}`·카탈로그 조회 · 의존: 없음
+- ★`error` — AppError `{code,message,params}`·카탈로그 조회·`Lang`(ko·en, F14)(2026-12-15, 단계 5.5b) · 의존: 없음
 - ★`redact` — 키 가림 순수 함수·비밀값 등록부 · 의존: 없음
 - ★`logging` — tauri-plugin-log 설정·한 줄 형식·세션 ID · 의존: redact
 - ★`platform` — OS 차이(치명 대화상자 → 자격 증명·프로세스 트리·알려진 폴더) · 의존: error
@@ -37,8 +37,8 @@
 - `fonts` — 폰트 목록·업로드·폰트 바이트 메모리 캐시(F11) · 의존: storage, domain, render(font_info)
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
-- `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render
-- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, domain
+- `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render, platform, redact(2026-12-15, 단계 5.5b)
+- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, domain, logging(`job_scope`)(2026-12-15, 단계 5.5b)
 - `projects` — 프로젝트 저장·열기·재적용(F10)·대화 기록·되돌리기(F7, history·edit) · 의존: storage, domain
 - `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4

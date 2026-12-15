@@ -38,7 +38,7 @@
 | 모듈 | 역할 | 의존 | 수정되는 때 |
 |---|---|---|---|
 | ★`boot`(lib.rs) | 플러그인·setup·명령 등록 조립 | 전부 | 플러그인·시작 순서·명령 추가 |
-| ★`error` | AppError·코드·메시지 카탈로그 조회 | (없음) | 오류 코드·문구 추가 |
+| ★`error` | AppError·코드·두 메시지 카탈로그(`shared/messages.{ko,en}.json`) 조회 — `Lang{Ko,En}`·`from_tag`(OS 언어 태그)·`from_arg`(화면 language 인자)·`text_in`·`message_in`·키 param 해석(F14, 2026-12-15, 단계 5.5b) | (없음) | 오류 코드·문구 추가(문구 추가 = 두 파일 같은 자리, 2026-12-15, 단계 5.5b) |
 | ★`redact` | 키 가림 순수 함수 + 비밀값 등록부 + 자식 프로세스에 넘기지 않는 비밀 env 목록 `SECRET_ENVS`(ai CLI·assets PDF 자식 공용 단일 원천, 2026-12-15 사용자 확정) | (없음) | 가림 규칙·비밀 env 변경 |
 | ★`logging` | 로그 플러그인 설정·한 줄 형식·세션 ID | redact | 로그 형식·회전 변경 |
 | ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더). Linux 전용은 `linux.rs`(GTK 대화상자·AppImage 환경변수)·`linux_cred.rs`(Secret Service 키링)로 나누고 `other.rs` 는 Unix 공통으로 유지(제안, nav-drafts/linux-release.md §3) | error | OS 추가(V5)·OS API 변경 |
@@ -51,8 +51,8 @@
 | `fonts` | 내장·업로드 폰트 목록·검증·저장·폰트 메모리 캐시·`fonts_layout` | storage, domain, render | 폰트 규칙 |
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
-| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render, redact(`SECRET_ENVS`, PDF 자식 env 지우기) | 입력 종류 추가 |
-| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, domain | 생성·수정 흐름 |
+| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render, platform, redact(`SECRET_ENVS`, PDF 자식 env 지우기) (platform 간선 표기 2026-12-15, 단계 5.5b) | 입력 종류 추가 |
+| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, domain, logging(`job_scope`, 2026-12-15, 단계 5.5b) | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
 | `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |
 
@@ -83,6 +83,7 @@
 - **로그**: `tauri-plugin-log`(Rust `log` + JS 플러그인이 같은 파일). 위치 = OS 로그 폴더(Windows `%LOCALAPPDATA%\<식별자>\logs`, 데이터 폴더 실패와 무관하게 남도록 데이터 폴더 밖. Linux 는 데이터 폴더 안 `$XDG_DATA_HOME/<식별자>/logs` 라 로그 폴더 실패도 E_DATA_DIR 로 처리, 제안 nav-drafts/linux-release.md L3·L4). 파일 2MB 회전·5개 보관. 릴리스 Info, 개발 Debug.
 - **로그 한 줄 형식**: `<RFC3339 로컬시각> <LEVEL> [s=<세션ID 8hex>] [j=<작업ID>] <target>: <메시지>` — 세션 ID 는 실행마다, 작업 ID 는 AI·출력 작업에만(F5~). 화면 쪽 실패 로그는 `ipc` 한 곳에서만 남기며, 백엔드가 이미 남긴 오류는 다시 남기지 않는다(D6-1).
 - **키 가림**: 로그 포맷터가 모든 줄을 `redact` 에 통과(등록된 비밀값 + 패턴 `sk-…`·`AIza…` 등) → 끝 4자리 외 `*`. 화면으로 가는 오류 메시지의 바깥 원문(E_CLI 원문 등)은 그 값을 만드는 모듈(ai 등)이 `redact` 로 가린 뒤 params 로 넘긴다 — `error` 는 의존 없음 유지 (2026-12-04 메인 결정, D4 구현 반영). 4자 이하 비밀값은 전부 `*`. 화면·대화상자 표시는 F1 명세 문구대로 `코드: 문구` 형태(카탈로그 문구에는 코드 접두 없음).
+- **오류 params**(2026-12-15, 단계 5.5b): 오류 params 는 문구 키·id·숫자만 싣는다(F14 T14.5). 언어별 글은 받는 쪽이 키로 풀어 쓴다.
 - **CSP**: F1 뼈대 단계는 번들 자산만 읽으므로 `null`. 도입 조건 F5 착수(외부 SVG·AI 응답이 화면에 들어오기 전) — `default-src 'self'` 기반으로 켜고 스모크로 빈 화면 회귀 확인.
 - **캐시**: 응답 시간(Q1)은 AI 호출이 지배해 캐시로 줄지 않음 → 도입 안 함. 예외 2개를 지금 정함: ① F2 CLI 상태는 시작 때·"다시 확인" 때만 조회해 메모리 보관(무효화 = 다시 확인·인증 방식 변경, 소유 = `ai`). ② 폰트 메트릭 캐시는 렌더 방식 결정 때 위치 결정.
 
