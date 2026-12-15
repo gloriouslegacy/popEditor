@@ -1,6 +1,6 @@
 // ai usage cache: 연결별 마지막 사용량을 메모리에 두고 조회 간격·동시 1건·취소를 맡는다(spec F13).
 // 시각은 벽시계 하나로 잰다: 절전한 시간도 지난 시간에 들어가야 옛 값이 남지 않는다.
-use super::{claude, openrouter, Failure, Reading, UsageWindow};
+use super::{Failure, Reading, UsageWindow};
 use chrono::{DateTime, Utc};
 use popeditor_core::limits;
 use std::io;
@@ -62,14 +62,7 @@ struct Conn {
 
 impl UsageCache {
     pub(crate) fn new() -> Self {
-        let sources: Vec<Source> = vec![
-            ("claude", Box::new(|c| claude::fetch(c).map(Reading::from))),
-            (
-                "openrouter",
-                Box::new(|c| openrouter::fetch(c).map(Reading::from)),
-            ),
-        ];
-        Self::with(sources, Utc::now)
+        Self::with(sources::all(), Utc::now)
     }
 
     fn with(sources: Vec<Source>, now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static) -> Self {
@@ -201,76 +194,6 @@ impl UsageCache {
     }
 }
 
-impl Conn {
-    fn resting(&self, now: DateTime<Utc>, force: bool) -> bool {
-        let rest = if force {
-            limits::get().usage_force_gap_secs
-        } else {
-            self.rest
-        };
-        self.last_done.is_some_and(|at| age(at, now) < rest)
-    }
-
-    fn usage(&self, now: DateTime<Utc>) -> Usage {
-        let limits = limits::get();
-        let keep = match self.failure {
-            Some(Failure::RateLimited(_) | Failure::Unauthorized) => {
-                limits.usage_stale_refused_max_secs
-            }
-            _ => limits.usage_stale_max_secs,
-        };
-        let value = self.value.as_ref().filter(|(at, _)| age(*at, now) <= keep);
-        Usage {
-            windows: value
-                .into_iter()
-                .flat_map(|(_, reading)| &reading.windows)
-                .filter(|w| w.resets_at.is_none_or(|at| at > now))
-                .cloned()
-                .collect(),
-            plan: value.and_then(|(_, reading)| reading.plan.clone()),
-            fetched_at: value.map(|(at, _)| *at),
-            failure: self.failure,
-        }
-    }
-
-    fn land(&mut self, fetched: &Fetched, now: DateTime<Utc>) {
-        let limits = limits::get();
-        self.running = None;
-        self.last_done = Some(now);
-        self.failure = fetched.as_ref().err().copied();
-        let resumed = std::mem::take(&mut self.resumed);
-        if let Some(Failure::KeyMissing | Failure::KeyLocked) = self.failure {
-            self.value = None;
-        }
-        self.rest = match fetched {
-            Ok(reading) => {
-                self.value = Some((now, reading.clone()));
-                self.backoff = 0;
-                limits.usage_auto_fresh_secs
-            }
-            // 0초면 기다리던 요청이 저마다 다시 조회하므로 최소 간격은 둔다.
-            Err(Failure::RateLimited(secs)) => {
-                secs.unwrap_or(limits.usage_rate_limit_default_secs).clamp(
-                    limits.usage_force_gap_secs,
-                    limits.usage_rate_limit_max_secs,
-                )
-            }
-            Err(Failure::Unauthorized) if resumed => 0,
-            Err(Failure::Unauthorized) => u64::MAX,
-            Err(_) => {
-                self.backoff = (self.backoff * 2)
-                    .clamp(limits.usage_retry_min_secs, limits.usage_retry_max_secs);
-                self.backoff
-            }
-        };
-    }
-}
-
-/// 두 시각 사이의 초. 시계가 크게 뒤로 가도 오래된 것으로 보이게 절댓값으로 잰다.
-fn age(at: DateTime<Utc>, now: DateTime<Utc>) -> u64 {
-    (now - at).num_seconds().unsigned_abs()
-}
-
 /// 조회가 끝나거나 패닉해도 도는 중 표시를 풀고 기다리는 쪽을 깨운다. 취소된 조회의 결과는 버린다.
 struct Landing<'a> {
     cache: &'a UsageCache,
@@ -309,30 +232,11 @@ impl Drop for Landing<'_> {
     }
 }
 
-#[cfg(test)]
-impl UsageCache {
-    /// Claude 조회가 폴더 `dir` 의 가짜 CLI 만 실행하는 캐시(settings 명령 테스트용).
-    pub(crate) fn fake(
-        dir: std::path::PathBuf,
-        now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static,
-    ) -> Self {
-        let fetch = move |cancel| {
-            let locate =
-                |cmd: &str| crate::ai::discover::find(cmd, None, std::slice::from_ref(&dir));
-            claude::fetch_with(locate, Duration::from_secs(10), cancel).map(Reading::from)
-        };
-        Self::with(vec![("claude", Box::new(fetch))], now)
-    }
+#[path = "cache_rules.rs"]
+mod rules;
 
-    /// 연결 `id` 하나만 있고 조회마다 `fetch` 의 결과를 내는 캐시(settings 명령 테스트용).
-    pub(crate) fn fake_source(
-        id: &'static str,
-        fetch: impl Fn() -> Fetched + Send + Sync + 'static,
-        now: impl Fn() -> DateTime<Utc> + Send + Sync + 'static,
-    ) -> Self {
-        Self::with(vec![(id, Box::new(move |_| fetch()))], now)
-    }
-}
+#[path = "cache_sources.rs"]
+mod sources;
 
 #[cfg(test)]
 #[path = "cache_tests.rs"]
