@@ -1,10 +1,10 @@
 # app/src-tauri/src/ai/http — HTTPS 직접 호출 (ai 하위)
-역할: API 키 3사·ChatGPT·OpenRouter 로 HTTPS 직접 호출 — 클라이언트·SSE·방언 4종(Anthropic·OpenAI Responses·Gemini·OpenRouter)·이미지 본문·모델 목록 조회·사용량 조회 전송(F13). 회사 API 모양·시간 제한·재시도 규칙이 바뀔 때 수정된다
-설계: docs/design/connect.md V-1·V-5·V-8·V-9 · 명세 F12(예외 칸)·F6(오류표)·F13 · 발주 분할 docs/nav-drafts/s55-structure.md §6 P7~P14
-공개 진입점(ai 안에서만): `run`(`run(conn, input, load_key, route)`·`Route::PROD`·`supported(id)` — 방언 표 `dialect(id)`·`Dialect` 가 단일 원천, models 도 씀) · `models`(`fetch(conn, key, cancel) -> Vec<String>`·ModelsFail — `ai::fetched` 만) · `client`(Timing·Request·Reply·`fetch`·`stream_lines` 콜백 Result·`once` 재시도 없는 한 번) · `usage`(`get(Target, auth, cancel)`·UsageFail — ai/usage 만) · `sse`(Lines·Parser·SseEvent·End) · `classify`(HttpFail·classify·`app_error`(부르는 곳 없음, P21 에서 정함)·request_id·UNKNOWN_DETAIL) · `fake_server`(cfg(test), 127.0.0.1 시나리오 큐)
+역할: API 키 3사·ChatGPT·OpenRouter 로 HTTPS 직접 호출 — 클라이언트·SSE·방언 4종(Anthropic·OpenAI Responses·Gemini·OpenRouter)·이미지 본문·모델 목록 조회·사용량 조회 전송(F13)·OpenRouter 키 교환 전송(F12). 회사 API 모양·시간 제한·재시도 규칙이 바뀔 때 수정된다
+설계: docs/design/connect.md V-1·V-5·V-8·V-9 · 명세 F12(예외 칸)·F6(오류표)·F13 · 발주 분할 docs/nav-drafts/s55-structure.md §6 P7~P14·P19
+공개 진입점(ai 안에서만): `run`(`run(conn, input, load_key, route)`·`Route::PROD`·`supported(id)` — 방언 표 `dialect(id)`·`Dialect` 가 단일 원천, models 도 씀) · `models`(`fetch(conn, key, cancel) -> Vec<String>`·ModelsFail — `ai::fetched` 만) · `client`(Timing·Request·Reply·`fetch`·`stream_lines` 콜백 Result·`once` 재시도 없는 한 번) · `usage`(`get(Target, auth, cancel)`·UsageFail — ai/usage 만) · `auth_keys`(`exchange_openrouter(code, verifier, cancel) -> key`·ExchangeFail — ai/auth 만) · `sse`(Lines·Parser·SseEvent·End) · `classify`(HttpFail·classify·`app_error`(부르는 곳 없음, P21 에서 정함)·request_id·UNKNOWN_DETAIL) · `fake_server`(cfg(test), 127.0.0.1 시나리오 큐)
 의존
 - 나가는 것: reqwest(`default-features = false`, 잠금 파일과 같은 rustls-no-provider·json·stream)·rustls(ring·std·tls12 — 클라이언트 만들기 전 기본 provider 한 번 설치, 이미 있으면 넘어감)·tokio(rt·time, macros 없음)·chrono(Retry-After 날짜)·render(`image_fit`)·redact·error·popeditor_core::limits · ai 의 `conn`(허용 호스트·키 target)·`run::ImageExt`
-- 금지: tauri·storage·settings, `#[cfg]`(OS 분기), 허용 목록 밖 호스트·포트(https 는 없음·443 만. 예외는 `usage.rs` 의 정확한 주소 둘뿐 — chatgpt.com 은 생성 호스트가 아님), 리다이렉트 따라가기, 운영 빌드의 `http://`(가짜 서버 테스트만 127.0.0.1), aws-lc-rs 를 끌어오는 기능, 검사 안 한 값을 URL 경로에 넣기
+- 금지: tauri·storage·settings, `#[cfg]`(OS 분기), 허용 목록 밖 호스트·포트(https 는 없음·443 만. 예외는 `usage.rs` 의 정확한 주소 둘과 `auth_keys.rs` 의 정확한 주소 하나뿐 — chatgpt.com 은 생성 호스트가 아님), 리다이렉트 따라가기, 운영 빌드의 `http://`(가짜 서버 테스트만 127.0.0.1), aws-lc-rs 를 끌어오는 기능, 검사 안 한 값을 URL 경로에 넣기
 
 | 파일 | 역할 |
 |---|---|
@@ -16,6 +16,7 @@
 | gemini.rs · gemini_tests.rs | 순수 방언: `v1beta/models/{model}:streamGenerateContent?alt=sse`(모델 ID `[A-Za-z0-9._-]` 밖·`.`·`..`·빈 값은 None)·`x-goog-api-key`·`contents` user 하나(이미지는 `inline_data`)·`parts[].text` 만(`thought` 건너뜀)·`finishReason == STOP` 만 성공·스트림 error `code` → 상태 `[추정 — P30]` / 같은 T 묶음 |
 | openrouter.rs · openrouter_tests.rs | 순수 방언: `POST /api/v1/chat/completions`(모델은 본문에만)·`Bearer`·`choices[0].delta.content` 만·`[DONE]` + finish_reason `stop` 필수·스트림 error `code` → 상태(401·403 → E_LOGIN)·첨부는 늘 안 보냄(jobs 가 글 설명으로) / 같은 T 묶음·T12.14 |
 | usage.rs · usage_tests.rs | 사용량 조회 GET 한 번: 주소는 `Target`(Codex·OpenRouter) 상수와 글자까지 같을 때만·재시도 0회·`usageHttpDeadlineSecs`·64KiB·성공 아니면 본문 안 읽음. 401·403 → Refused, 429 → Limited(Retry-After 초, 상한은 ai/usage 캐시가 자름), 3xx → Status. 인증 값 redact 등록은 호출자 몫 / T13.11 redirect·T13.13 |
+| auth_keys.rs · auth_keys_tests.rs | OpenRouter 키 교환 POST 한 번: `https://openrouter.ai/api/v1/auth/keys` 만·본문 {code, code_verifier, code_challenge_method:"S256"}·재시도 0회·`authExchangeDeadlineSecs`·`authExchangeMaxBytes`. `key` 는 1~512자 보이는 ASCII. 400·403 → Refused, 5xx → Busy, 마감·연결 → Network, 그 밖 → Status, 형식·크기 → BadResponse. 받은 키 redact 등록은 호출자 몫 |
 | client.rs · client_tests.rs | 동기 진입점(호출마다 current-thread 런타임)·허용 URL 검사·시도·재시도·취소·본문 상한·키 헤더 sensitive·측정 한 줄. 349줄 — 늘리려면 먼저 나눔 / T12.2·T12.3·T12.18·T12.19·취소·연결 10초·상한·허용 밖 호스트·포트 |
 | sse.rs · sse_tests.rs · classify.rs | 줄 나누기(64KiB, 선형 훑기)·SSE 이벤트 조립(원본 바이트로 크기 셈, 주석 줄 버림)·End::Clean/Cut / 순수: 상태+본문 → HttpFail, HttpFail+연결 묶음 → AppError(Blocked → E_NETWORK, TooLarge → E_BAD_RESPONSE). run.rs 원인 변환과 같은 표 — 바꾸면 둘 다 |
 규칙
@@ -24,6 +25,6 @@
 - 상한: 생성 모은 텍스트 1MiB(방언마다 검사) + 원시 스트림 16MiB · SSE 줄·이벤트 하나 limits.json `sseEventMaxBytes`(64KiB) · 모델 목록 1MiB·500개(OpenRouter 4MiB·2000개) · 토큰/키 교환 64KiB · 오류 본문 8KiB
 - 재시도(생성): 429·503·529 만, 본문 읽기 전 2초·5초 뒤 최대 2회, `Retry-After` 는 min(값, 20)초. 스트림 도중 오류는 재시도 없음
 - 상태 → 코드: 401·403 → E_KEY(키)·E_LOGIN(ChatGPT·OpenRouter) · 429 → E_LIMIT · 연결 실패 → E_NETWORK · 5xx·529 → E_AI_BUSY · 끝 이벤트 없이 끝남 → E_BAD_RESPONSE(jobs 가 1회 재요청) · 그 밖 → `<연결> 오류: <첫 줄 500자, 가림>`, 서버 message 없으면 UNKNOWN_DETAIL(원문 금지)
-- 키는 헤더만(Anthropic `x-api-key`, OpenAI·ChatGPT·OpenRouter `Authorization: Bearer`, Google `x-goog-api-key`). URL·로그·오류 params·로그 줄에 키·토큰·첨부 파일 이름 금지, 보내기 전 redact 등록
+- 키는 헤더만(Anthropic `x-api-key`, OpenAI·ChatGPT·OpenRouter `Authorization: Bearer`, Google `x-goog-api-key`). URL·로그·오류 params·로그 줄에 키·토큰·code·verifier·첨부 파일 이름 금지, 보내기 전 redact 등록
 - 방언 파일은 순수, 네트워크는 client.rs 만. 방언을 붙이면 run.rs 방언 표에 등록(jobs 실행 대상이 자동으로 풀림). 임시: 강도·출력 상한 미전송·anthropic max_tokens 32000 · 기본 모델 = 고정 목록 첫 모델(메인 결정 2026-12-15)
 테스트: `cargo test -p popeditor ai::http` — 가짜 서버만. 실제 회사 서버 호출 금지(통합 확인 P30 에서 사용자 승인 때만)

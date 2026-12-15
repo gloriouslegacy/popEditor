@@ -1,7 +1,7 @@
 # app/src-tauri/src/ai — AI 연결 (인프라층)
 역할: 연결 8종 표·고정 모델 카탈로그·조회 모델 등록부·상태 판정, claude·codex·agy CLI 찾기·실행·상태 확인·실행 인자·모델·강도·응답 분류·키 정책, HTTP 연결 실행 분기, 링크 허용 목록. HTTPS 직접 호출은 `ai/http/`, 로그인은 `ai/auth/`, 사용량 조회(F13)는 `ai/usage/`. 연결 추가·CLI 출력/옵션·회사 API 변화 때 수정된다
 설계: docs/design/connect.md(V-1~V-10, 단계 5.5 확정, V-9 첫 줄 등록부 방식 메인 결정 2026-12-15) · docs/design/ai-cli.md(C10 실측·지우는 env 목록·실행 격리) · baseline D3·D4·D6-1·D7 · spec F2·F5·F6·F7·F12·F13 · 발주 분할 docs/nav-drafts/s55-structure.md §6
-공개 진입점(`mod.rs` 의 pub(crate)만): `conn`(CONNS·Conn·Group·Transport·short_name) · `catalog`(models·valid_id·ModelEntry) · `fetched`(ids·put·refresh·RefreshFail) · `PROVIDERS` · `Provider` 트레이트·Login·Plan·RunRequest·RunErrorKind · `StatusCache`·`StatusRow` · `overview`(Badge·Dot·usable(row)·overview(rows, order)·Unusable, board·Board·Inputs·Lamp·SubState) · `keys`(validate·last4·save·load·status·delete·any_locked·start_once·unlock) · `run`(RunInput·Attachment·ImageExt(`inline`·`as_str`)·RunError·Cause·`runnable(id)`) · `model`(Effort·Catalog·catalog·ModelChoice·validate·normalize·args) · `links::resolve` · `auth`(settings 명령 경계도 씀)·`http`·`usage`(안내 파일은 각 폴더의 CLAUDE.md)
+공개 진입점(`mod.rs` 의 pub(crate)만): `conn`(CONNS·Conn·Group·Transport·short_name) · `catalog`(models·valid_id·ModelEntry) · `fetched`(ids·put·refresh·RefreshFail) · `PROVIDERS` · `Provider` 트레이트·Login·Plan·RunRequest·RunErrorKind · `StatusCache`·`StatusRow` · `overview`(Badge·Dot·usable(row)·overview(rows, order)·Unusable, board·Board·Inputs·Lamp·SubState) · `keys`(validate·last4·save·save_login·load·status·delete·any_locked·start_once·unlock) · `run`(RunInput·Attachment·ImageExt(`inline`·`as_str`)·RunError·Cause·`runnable(id)`) · `model`(Effort·Catalog·catalog·ModelChoice·validate·normalize·args) · `links::resolve` · `auth`(settings 명령 경계도 씀)·`http`·`usage`(안내 파일은 각 폴더의 CLAUDE.md)
 의존
 - 들어오는 것: settings(F2·F12·F13)·jobs(F5~F7)·boot(`keys::start_once`)
 - 나가는 것: platform(프로세스·kill_tree·자격 증명·알려진 폴더·open_url), redact(등록부), error, chrono, popeditor_core::limits · 단계 5.5: render(`image_fit`)·reqwest·rustls·tokio(`ai/http/` 만)
@@ -21,7 +21,7 @@
 | links.rs | `resolve(target, login_url)`: 고정 이름(`usage`·`source`·`install:claude`·`install:agy`, `install:codex` 는 [모름] → 거부)·`login:<연결>` → https·허용 호스트 정확히 일치·보이는 ASCII·`linkUrlMaxBytes` 이하만. ChatGPT·codex 로그인 호스트는 `auth.openai.com` 만(codex 는 [추정, P30]) |
 | status.rs · status_tests.rs | CLI 3행 병렬 확인(행당 10초 + KILL_GRACE)·single-flight 캐시·`refresh`(재확인 최소 3초)·`refresh_now`(캐시·도는 확인을 쓰지 않음, 로그인·로그아웃 뒤) |
 | overview.rs · overview_tests.rs | 옛 행 `usable(row)`·`overview(rows, order)`·`Unusable`·`Dot`(settings 화면 옛 3행, 화면 발주 뒤 지움) + `board(&Inputs) -> Board`: 상태 9종 `SubState`·점 `Lamp`·자동 대상(우선순위상 첫 Connected, 앞 순위가 Checking 이면 확인 중)·`badge()` 구독 4점·`retry_target`(D3) |
-| keys.rs · keys_tests.rs | id 검사(키 연결만)·1~512자·공백/제어 문자 불가·끝 4자리·target 은 conn 표·저장은 API 키 연결만·save·load 마다 redact 등록·any_locked·register_all 은 키링 항목 5개 |
+| keys.rs · keys_tests.rs | id 검사(키 연결만)·1~512자·공백/제어 문자 불가·끝 4자리·target 은 conn 표(조립은 `target()` 한 곳)·`save` 는 API 키 연결만·`save_login` 은 Free 묶음 로그인 키(openrouter)만, 형식 위반은 E_LOGIN·저장 전 redact 등록·save·load 마다 redact 등록·any_locked·register_all 은 키링 항목 5개 |
 규칙
 - 프롬프트·사용자 문자열은 stdin(HTTP 는 요청 본문), argv 는 앱이 만든 값만(고정 옵션·카탈로그 모델·강도·작업 폴더·한 줄 스키마·첨부 복사본). 서버가 준 모델 ID 는 argv 로 가지 않는다. 키 원문은 env 또는 HTTPS 요청 헤더로만
 - CLI 는 키 env 없이 실행(계정 로그인). 권한 우회 플래그 금지(테스트로 고정). 사용자 CLI 설정·로그인 파일은 고치지 않는다(모델·강도는 인자로만). CLI 가 저장한 토큰은 읽지 않는다 — 예외는 Codex 사용량 조회뿐(`ai/usage/`, 2026-12-14 사용자 확정). Claude 토큰은 어디서도 읽지 않는다

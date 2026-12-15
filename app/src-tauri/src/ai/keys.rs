@@ -84,7 +84,6 @@ pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
 
 /// 로그인으로 받은 키(OpenRouter, connect.md V-4)를 저장한다. 로그인 연결(Group::Free)이 아닌 id·모르는 id 는
 /// E_FORMAT(field=`provider`), 키가 1~512자 인쇄 가능 ASCII(공백 제외)가 아니면 E_LOGIN 이고 저장하지 않는다.
-#[cfg_attr(not(test), expect(dead_code, reason = "P19c 에서 씀"))]
 pub(crate) fn save_login(id: &str, key: &str) -> Result<(), AppError> {
     let c = conn(id)?;
     let (Group::Free, Some(name)) = (c.group, name(c)) else {
