@@ -335,6 +335,25 @@ fn failure_kinds_map_to_error_codes_with_the_old_value() {
     }
 }
 
+/// F13 Antigravity: 옛 버전·버전 모름은 `outdated`(화면이 업데이트 안내), 모델 실행 흔적은 `failed`.
+#[test]
+fn agy_outdated_has_its_own_error_and_model_ran_is_failed() {
+    for (failure, error) in [
+        (Failure::Outdated, "outdated"),
+        (Failure::ModelRan, "failed"),
+    ] {
+        let usage = Usage {
+            windows: Vec::new(),
+            plan: None,
+            fetched_at: None,
+            failure: Some(failure),
+            hidden: false,
+        };
+        let row = json(&to_row("agy", Some((usage, false))));
+        assert_eq!(row, no_value("agy", json!(error), false), "{failure:?}");
+    }
+}
+
 /// 오늘 무료 요청 20/50.
 fn free_today() -> Reading {
     vec![UsageWindow {

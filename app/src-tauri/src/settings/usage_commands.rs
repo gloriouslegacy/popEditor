@@ -26,7 +26,7 @@ pub(crate) struct UsageRow {
     /// 계정 종류(모르면 null).
     plan: Option<String>,
     fetched_at: Option<String>,
-    /// `failed` | `denied` | `limited` | `keyLocked`.
+    /// `failed` | `denied` | `limited` | `outdated` | `keyLocked`.
     error: Option<&'static str>,
     /// CLI 조회를 미뤄 보관 값만 실었다(화면이 다시 묻는다).
     deferred: bool,
@@ -180,6 +180,7 @@ fn error_str(failure: Failure) -> Option<&'static str> {
         Failure::Unauthorized => Some("denied"),
         Failure::RateLimited(_) => Some("limited"),
         Failure::KeyLocked => Some("keyLocked"),
+        Failure::Outdated => Some("outdated"),
         Failure::Cancelled | Failure::KeyMissing => None,
         _ => Some("failed"),
     }

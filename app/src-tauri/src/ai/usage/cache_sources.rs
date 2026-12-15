@@ -2,7 +2,7 @@
 use super::UsageCache;
 use super::{Ask, Fetch, Fetched, Lookup, Outcome};
 use crate::ai::usage::codex::{self, CodexUsage};
-use crate::ai::usage::{claude, codex_server, openrouter, Failure, Reading};
+use crate::ai::usage::{agy, claude, codex_server, openrouter, Failure, Reading};
 #[cfg(test)]
 use chrono::{DateTime, Utc};
 use std::sync::atomic::AtomicBool;
@@ -19,6 +19,7 @@ pub(super) fn all() -> Vec<Lookup> {
             "codex",
             Box::new(|ask| codex_with(ask, codex::fetch, codex_server::fetch)),
         ),
+        ("agy", cli(|c| agy::fetch(c).map(Reading::from))),
         (
             "openrouter",
             anytime(|c| openrouter::fetch(c).map(Reading::from)),

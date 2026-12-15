@@ -59,7 +59,10 @@ impl Conn {
         self.hidden = hidden;
         let resumed = std::mem::take(&mut self.resumed);
         self.switch_account(account);
-        if matches!(self.failure, Some(Failure::KeyMissing | Failure::KeyLocked)) {
+        if matches!(
+            self.failure,
+            Some(Failure::KeyMissing | Failure::KeyLocked | Failure::ModelRan)
+        ) {
             self.value = None;
         }
         self.rest = match fetched {

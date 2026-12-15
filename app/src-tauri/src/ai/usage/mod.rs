@@ -1,5 +1,6 @@
 // ai usage: 연결별 AI 사용량을 읽어 공통 값으로 바꾼다(spec F13). 해석은 순수 함수, 실행은 연결 파일마다 하나.
 // 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 cache).
+mod agy;
 mod cache;
 mod claude;
 mod codex;
@@ -80,6 +81,10 @@ pub(crate) enum Failure {
     KeyLocked,
     /// 잠김이 아닌 키 저장소 실패.
     KeyStore,
+    /// CLI 가 사용량 조회를 지원하지 않는 옛 버전이거나 버전을 모름(조회 명령을 띄우지 않음).
+    Outdated,
+    /// 조회 응답에 모델을 실행한 흔적이 있었음. 앱을 끌 때까지 다시 조회하지 않는다.
+    ModelRan,
 }
 
 fn failure(fail: UsageFail) -> Failure {

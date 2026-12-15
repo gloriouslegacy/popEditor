@@ -1,4 +1,4 @@
-// 보관 값 테스트(cache_tests.rs 의 하위 모듈): T13.7 옛 값 시간·초기화 지난 창, T13.5 키 없음·키 잠김, 계정 종류.
+// 보관 값 테스트(cache_tests.rs 의 하위 모듈): T13.7 옛 값 시간·초기화 지난 창, T13.5 키 없음·키 잠김, 계정 종류, T13.4 agy 미룸.
 use super::*;
 
 fn with_plan(used_percent: f64) -> Fetched {
@@ -86,10 +86,34 @@ fn t13_5_missing_or_locked_key_drops_the_old_value() {
     }
 }
 
+/// F13 Antigravity: 모델을 실행한 흔적이 있던 조회는 옛 값도 보이지 않는다(`--`).
+#[test]
+fn model_ran_drops_the_old_value() {
+    let s = Scripted::new();
+    s.fetches(true, with_plan(40.0));
+    s.clock.advance(3);
+    let failure = Failure::ModelRan;
+    assert_eq!(s.fetches(true, Err(failure)), nothing(failure));
+}
+
 /// 보관 값만 물어 실제 CLI·키링·네트워크를 쓰지 않는다.
 #[test]
-fn t13_5_app_cache_has_claude_and_openrouter() {
+fn t13_5_app_cache_has_claude_agy_and_openrouter() {
     let cache = UsageCache::new();
-    let known = ["claude", "openrouter"].map(|id| cache.kept(id).is_some());
-    assert_eq!(known, [true, true]);
+    let known = ["claude", "agy", "openrouter"].map(|id| cache.kept(id).is_some());
+    assert_eq!(known, [true, true, true]);
+}
+
+/// T13.4: CLI 가 허용되지 않으면 agy 는 CLI 를 띄우지 않고 미룬다(조회 함수에 닿지 않으니 프로세스 0개).
+#[test]
+fn t13_4_agy_is_deferred_while_cli_is_not_allowed() {
+    let (_, fetch) = sources::all()
+        .into_iter()
+        .find(|(id, _)| *id == "agy")
+        .expect("agy source");
+    let ask = Ask {
+        cancel: Arc::default(),
+        cli: false,
+    };
+    assert!(matches!(fetch(&ask), Outcome::Deferred(None)));
 }
