@@ -74,7 +74,7 @@ describe("AiSection 묶음(F12)", () => {
   // 사용량 묶음은 usageStore 의 prefs 가 있어야 보여 여기서는 그리지 않는다(UsageSettings.test 몫).
   it("소개 → 구독 카드(order 순) → API 키 3장 → OpenRouter, 옛 표 없음", async () => {
     await open(ov({}, { order: ["codex", "claude", "agy"] }));
-    expect(screen.getByText("이 컴퓨터에 설치된 AI CLI를 실행합니다.")).toBeInTheDocument();
+    expect(screen.getByText("구독 계정으로 연결하거나 API 키를 등록합니다.")).toBeInTheDocument();
     expect(screen.getByText("무료 계정 사용 여부와 한도는 제공자마다 다릅니다.")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["구독으로 연결", "API 키", "무료로 써 보기 (OpenRouter)"]);
     expect(ids("[data-testid^=sub_]")).toEqual(["sub_codex", "sub_claude", "sub_agy"]);

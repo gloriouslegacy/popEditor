@@ -333,7 +333,7 @@
   "L_AI_GUIDE_INSTALL_HELP_CODEX": "설치가 잘 안 되면 ChatGPT에게 'Codex CLI 설치 방법'을 물어보거나 검색해 보세요.",
   "L_AI_GUIDE_INSTALL_HELP_AGY": "설치가 잘 안 되면 Gemini에게 'Antigravity CLI 설치 방법'을 물어보거나 검색해 보세요.",
   "L_AI_GUIDE_LOGIN_AGY": "터미널에서 agy 를 실행한 뒤 안내대로 Google 계정으로 로그인하세요",
-  "L_AI_HINT_RUN": "이 컴퓨터에 설치된 AI CLI를 실행합니다.",
+  "L_AI_HINT_RUN": "구독 계정으로 연결하거나 API 키를 등록합니다.",
   "L_AI_HINT_LIMIT": "무료 계정 사용 여부와 한도는 제공자마다 다릅니다.",
   "L_PROJECTS_ORDER": "최근 수정 순",
   "I_PROJECTS_LOADING": "프로젝트 목록을 불러오고 있습니다.",
