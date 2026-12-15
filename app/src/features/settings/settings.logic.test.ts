@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { AiOverview, ProviderRowDto } from "../../ipc";
+import { makeOverview } from "../../ipc/overview.testkit";
 import { validateKey } from "./keyInput";
 
 // 같은 모의 함수를 resetModules 뒤에도 쓰도록 hoisted 로 만든다.
@@ -33,15 +34,7 @@ const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => 
   ...over,
 });
 
-const OVERVIEW: AiOverview = {
-  rows: [row("claude"), row("codex", { keyLast4: "7f3a" }), row("agy")],
-  order: ["claude", "codex", "agy"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
-  defaultProvider: "claude",
-  conns: [],
-  modelsFailed: [],
-};
+const OVERVIEW = makeOverview({ rows: [row("claude"), row("codex", { keyLast4: "7f3a" }), row("agy")] });
 
 const SECRET = "sk-secret-key-1234567890";
 

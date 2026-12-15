@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiOverview, ProviderRowDto } from "../../ipc";
+import { makeOverview } from "../../ipc/overview.testkit";
 import { providerError } from "./providerError";
 
 const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
@@ -19,15 +20,10 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 });
 
 // Claude 사용 가능, Codex 로그인 만료. 기본 = Claude.
-const OV: AiOverview = {
+const OV = makeOverview({
   rows: [row("claude", "Claude"), row("codex", "ChatGPT/Codex", { login: "expired", unusableReason: "expired", dot: "red" })],
   order: ["claude", "codex"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
-  defaultProvider: "claude",
-  conns: [],
-  modelsFailed: [],
-};
+});
 const NONE: AiOverview = { ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null };
 
 const NO_PROVIDER = "E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다";

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
+import { makeOverview } from "../ipc/overview.testkit";
 import { AppFrame } from "./AppFrame";
 import { SCREENS, type Screen, type ScreenId } from "./screens";
 
@@ -199,19 +200,14 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 });
 
 // 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 기본 agy, 점 빨강·회색·초록.
-const EXAMPLE: AiOverview = {
+const EXAMPLE = makeOverview({
   rows: [
     row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red" }),
     row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
     row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
-  order: ["claude", "codex", "agy"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
   defaultProvider: "agy",
-  conns: [],
-  modelsFailed: [],
-};
+});
 
 const NONE_INSTALLED: AiOverview = {
   ...EXAMPLE,

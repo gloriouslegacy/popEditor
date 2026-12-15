@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, ProviderRowDto } from "../../ipc";
+import { makeOverview } from "../../ipc/overview.testkit";
 import { format } from "../../ui/messages";
 
 // 같은 모의 함수를 resetModules 뒤에도 쓰도록 hoisted 로 만든다.
@@ -46,19 +47,14 @@ const CLAUDE_CHOICE: ProviderRowDto["choice"] = {
 };
 
 // 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 점 빨강·회색·초록.
-const EXAMPLE: AiOverview = {
+const EXAMPLE = makeOverview({
   rows: [
     row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red", choice: CLAUDE_CHOICE }),
     row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
     row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
   ],
-  order: ["claude", "codex", "agy"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
   defaultProvider: "agy",
-  conns: [],
-  modelsFailed: [],
-};
+});
 
 const NONE_INSTALLED: AiOverview = {
   ...EXAMPLE,
