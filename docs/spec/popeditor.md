@@ -285,7 +285,7 @@
 - 응답은 스트리밍으로 받되 화면에는 지금처럼 경과 초만, 응답 상한 1MiB·프롬프트 256KiB 그대로
 - s55-terms.md [모름]: 갱신 요청 형식·토큰 수명 원문(예시 3600초)·preview 제한 세부·한국어 버튼 표기 허용 여부 — 단계 5.5 첫 발주에서 확인(메인 결정 2026-12-10)
 - ChatGPT 호출 제약: system 역할 항목은 거부되고 temperature 등 금지 필드가 있다 — 요청 본문 만들 때 뺀다(메인 결정 2026-12-10)
-- OpenRouter PKCE 는 ID 토큰·nonce 없이 state·code_verifier 만 쓴다. 127.0.0.1 콜백 허용 여부는 [모름] → 단계 5.5 첫 발주에서 확인
+- OpenRouter PKCE 는 ID 토큰·nonce 없이 state·code_verifier 만 쓴다. 콜백은 `http://localhost:<포트>/callback`(공식 문서: localhost 는 모든 포트 허용, 127.0.0.1 은 언급 없음 — 2026-12-15 확인). 인가 `https://openrouter.ai/auth?callback_url=…&code_challenge=…&code_challenge_method=S256&state=…`, 교환 `POST https://openrouter.ai/api/v1/auth/keys` {code, code_verifier, code_challenge_method:"S256"} → `key`. `expiration`·`limit` 는 보내지 않음(기본 = 만료 없음·한도 없음). 사용자가 거절하면 콜백에 state 가 없으므로 무시되고 앱은 `로그인 중`으로 남음 — 취소 또는 10분 마감으로 끝남(2026-12-15 사용자 확정). 교환 400·403 → E_LOGIN, 저장 없음
 - 외부 응답 상한: 모델 목록 응답 1MiB·500개(넘으면 고정 목록), 토큰·키 교환 응답 64KiB. 첨부 이미지를 요청 본문에 넣을 때 회사별 이미지 상한은 [모름] → 첫 발주에서 확인(프롬프트 256KiB 상한은 글에만 적용)
 - Windows 자격 증명 크기 상한과 갱신 토큰 길이는 [모름] → 첫 발주에서 확인
 - CLI 로그인·로그아웃 명령(`claude auth login/logout`·`codex login/logout`)도 키 env 를 지우고 실행한다

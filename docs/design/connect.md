@@ -118,7 +118,7 @@
 - **결정**:
   - 수신기 `ai/auth/loopback.rs`: std `TcpListener` 비차단(200ms 폴링으로 취소·마감 확인). 요청 줄·헤더 8KiB 까지. 지정 경로가 아니면 404 후 계속 대기(favicon 등). 지정 경로 첫 요청 하나만 처리하고 정적 HTML(외부 자원 없음·`Cache-Control: no-store`)을 준 뒤 닫는다. **HTTP 서버 크레이트는 쓰지 않는다**(요청 줄 파싱 직접 구현, 약 60줄).
   - ChatGPT: `127.0.0.1:0` 에 묶어 OS 가 고른 포트로 redirect `http://127.0.0.1:<포트>/auth/callback`(localhost 대체 금지·포트만 바뀜 [실측 s55-terms]).
-  - OpenRouter: `127.0.0.1:0` 에 묶은 뒤 같은 포트로 `[::1]` 도 묶어 본다(실패 무시). callback `http://localhost:<포트>/callback`. 둘을 통일하지 않는다(메인 결정 2026-12-10). 127.0.0.1 콜백 허용 여부는 [모름] → P1.
+  - OpenRouter: `127.0.0.1:0` 에 묶은 뒤 같은 포트로 `[::1]` 도 묶어 본다(실패 무시). callback `http://localhost:<포트>/callback`. 둘을 통일하지 않는다(메인 결정 2026-12-10). [실측 2026-12-15 공식 문서] localhost 는 모든 포트 허용, 127.0.0.1 언급 없음 → localhost 유지. 거절 때 state 가 오지 않아 무시 → 취소·마감으로 끝남(2026-12-15 사용자 확정).
   - PKCE `ai/auth/pkce.rs`: verifier 32바이트 난수(getrandom) → base64url, challenge = SHA-256(sha2, 기존 의존) → base64url. state·nonce 각 16바이트. base64 는 `base64` 0.22 를 직접 의존으로 쓴다(이미지 본문 base64·JWT 해독과 공용).
   - 검사: state 를 먼저 본다 — 없거나 틀리면 그 요청은 404 처럼 무시하고 계속 기다린다(위조 콜백 방어, 2026-12-15 사용자 확정). state 가 맞을 때만 `error=access_denied` → 조용히 `로그인 필요`, 그 밖 `error`·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. 연결마다 읽기 300ms(말없는 연결이 콜백을 막지 않게, 메인 결정 2026-12-15), 응답 헤더에 `no-store`·`default-src 'none'`·`no-referrer`·`nosniff`. ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용). OpenRouter 는 state·code_verifier 만.
   - 10분 마감·취소: 세션은 전역 하나 [제안], 화면은 다른 로그인 버튼을 끈다. 마감·취소면 수신기를 닫고 `로그인 필요` 로 돌아간다.
