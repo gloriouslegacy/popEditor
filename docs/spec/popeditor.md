@@ -67,7 +67,7 @@
 - 무결성: 저장 경계 `settings_save_key`(빈 값·512/513자·공백·덮어쓰기·명령 직접 호출 테스트) / 모델·강도는 고정 선택값 — 저장 명령(이름은 메인 결정)을 직접 불러 목록 밖 모델·그 CLI 가 지원하지 않는 강도를 보내면 E_FORMAT 으로 거부하고 저장 안 함(메인 결정 2026-12-09)
 - 옛 설정 파일(모델·강도 칸 없음)은 `CLI 기본값`·`낮음`으로 읽고 ~~formatVersion 은 그대로 1~~ → 단계 5.5 에서 2(F12)(칸 추가만, 메인 결정 2026-12-09)
 - 목록 안 모델이라도 CLI 가 거부하면(은퇴·요금제·모델과 강도 조합 미지원) F6 E_CLI 원문. 목록 갱신은 앱 업데이트로
-화면: prototype/index.html #settings #provRows #recheck #close #auth_<id> #key_<id> #keyDel_<id> #model_<id> #effort_<id>(모델·강도는 목업 없음, ui.md 기준으로 그림), 공통 #connBadge
+화면(→ 2026-12-15 단계 5.5 F6 에서 F12 카드 화면 prototype/settings-ai.html 로 대체, 아래 옛 표 요소 id 는 무효 — 테스트 id 는 `sub_*`·`keyCard_*`·`freeCard`): prototype/index.html #settings #provRows #recheck #close #auth_<id> #key_<id> #keyDel_<id> #model_<id> #effort_<id>(모델·강도는 목업 없음, ui.md 기준으로 그림), 공통 #connBadge
 완료 기준: ~~가짜 CLI 조합에서 3행 상태·기본 제공자·점 색이 위 규칙대로 나오고, 우선순위·인증 방식이 재시작 후 유지되며,~~ (이 부분은 F12 완료 기준이 대신함, 메인 결정 2026-12-10) 저장한 키 원문이 설정 파일·앱 로그·백엔드가 화면으로 보내는 데이터·CLI 명령줄 어디에도 나타나지 않고, Linux 시스템 키링에 저장한 키가 재시작 뒤 남으며 T2.7·T2.8·T2.9 가 통과한다
 상태: 확정(Windows 분 구현 완료 2026-12-05, 단계 3 — Linux 가짜 CLI·자격 증명 메모리 대역 기준. Windows 실측(자격 증명 왕복·.cmd 가짜 CLI·taskkill·agy 판정·codex/agy 로그인 문구)은 단계 7. 새 디자인(배지 제공자 3개·소개 두 줄·API 키 등록 펼침·잠김 화면 N1c)과 Linux N1~N5·N1b 완료 2026-12-09 — 격리 키링(dbus-run-session)·Xvfb·막힌 데이터 폴더로 완료 기준 실행 통과(nav-drafts/linux-release.md §5). 모델·강도 선택(T2.9) 구현 완료 2026-12-09 — codex·agy 모델·강도 플래그 실측은 단계 7)
 산출물: 레포

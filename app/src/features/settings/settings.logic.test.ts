@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { AiOverview, ProviderRowDto } from "../../ipc";
+import type { AiOverview, ProviderRowDto, settings } from "../../ipc";
 import { makeOverview } from "../../ipc/overview.testkit";
 import { validateKey } from "./keyInput";
 
@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   logout: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
+  setModel: vi.fn(),
 }));
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -199,6 +200,56 @@ describe("setEnabled · logout", () => {
     expect(await s.logout("codex")).toBe(false);
     expect(s.getAiState().overview).toBe(OVERVIEW);
     expect(s.getAiState().error?.code).toBe("E_LOGIN");
+  });
+});
+
+describe("setModel", () => {
+  const conn = (id: settings.ConnId): settings.ConnRow => ({
+    id,
+    group: "key",
+    transport: "http",
+    state: null,
+    lamp: null,
+    auto: false,
+    direct: true,
+    keyLast4: "7f3a",
+    keyLocked: false,
+    imageInput: true,
+    choice: { model: null, effort: "low", models: ["m-1", "m-2"], efforts: ["low", "high"] },
+  });
+  const WITH_CONNS = makeOverview({ ...OVERVIEW, conns: [conn("anthropic"), conn("openai")] });
+
+  async function withConns() {
+    const s = await fresh();
+    m.get.mockResolvedValueOnce(WITH_CONNS);
+    await s.load();
+    return s;
+  }
+
+  it("conns 의 그 연결 choice 만 먼저 바꾸고 응답으로 교체한다(true)", async () => {
+    const s = await withConns();
+    let resolve!: (v: AiOverview) => void;
+    m.setModel.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const p = s.setModel("openai", "m-2", "high");
+    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("openai", "m-2", "high");
+    const conns = s.getAiState().overview?.conns ?? [];
+    expect(conns.map((c) => [c.id, c.choice.model, c.choice.effort])).toEqual([
+      ["anthropic", null, "low"],
+      ["openai", "m-2", "high"],
+    ]);
+    resolve(WITH_CONNS);
+    expect(await p).toBe(true);
+    expect(s.getAiState()).toEqual({ overview: WITH_CONNS, busy: false, error: null });
+  });
+
+  it("옛 rows 도 함께 바꾸고, 실패(E_FORMAT)면 원복·false", async () => {
+    const s = await withConns();
+    m.setModel.mockRejectedValueOnce(new s.AppError("E_FORMAT", "settings_set_model E_FORMAT", {}));
+    const p = s.setModel("claude", "x", null);
+    expect(s.getAiState().overview?.rows[0].choice.model).toBe("x");
+    expect(await p).toBe(false);
+    expect(s.getAiState().overview).toBe(WITH_CONNS);
+    expect(s.getAiState().error?.code).toBe("E_FORMAT");
   });
 });
 

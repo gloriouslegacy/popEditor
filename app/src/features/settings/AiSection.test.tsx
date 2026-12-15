@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AiOverview, ProviderRowDto } from "../../ipc";
+import type { AiOverview, settings } from "../../ipc";
 import { makeOverview } from "../../ipc/overview.testkit";
 import { format } from "../../ui/messages";
 
@@ -12,7 +12,6 @@ const m = vi.hoisted(() => ({
   setOrder: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
-  unlockKeys: vi.fn(),
   setModel: vi.fn(),
 }));
 
@@ -21,46 +20,31 @@ vi.mock("../../ipc", async (importOriginal) => ({
   settings: m,
 }));
 
-const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
-  id,
-  displayName,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
-  keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
-  ...over,
-});
+type Conn = settings.ConnRow;
+const SUBS: settings.ConnId[] = ["claude", "codex", "agy"];
+const OTHERS: settings.ConnId[] = ["anthropic", "openai", "google", "openrouter"];
 
-// claude 카탈로그(모델 3개·강도 5단계), 저장값 Sonnet·높음.
-const CLAUDE_CHOICE: ProviderRowDto["choice"] = {
-  model: "claude-sonnet-5-5",
-  effort: "high",
-  models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
-  efforts: ["low", "medium", "high", "xhigh", "max"],
+/** 구독은 연결됨, 키·OpenRouter 는 키 없음. */
+const conn = (id: settings.ConnId, over: Partial<Conn> = {}): Conn => {
+  const sub = SUBS.includes(id);
+  return {
+    id,
+    group: sub ? "sub" : id === "openrouter" ? "free" : "key",
+    transport: sub ? "cli" : "http",
+    state: sub ? "connected" : null,
+    lamp: sub ? "green" : null,
+    auto: false,
+    direct: sub,
+    keyLast4: null,
+    keyLocked: false,
+    imageInput: true,
+    choice: { model: null, effort: "low", models: [`${id}-1`, `${id}-2`], efforts: ["low", "high"] },
+    ...over,
+  };
 };
-
-// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 점 빨강·회색·초록.
-const EXAMPLE = makeOverview({
-  rows: [
-    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red", choice: CLAUDE_CHOICE }),
-    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
-    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
-  ],
-  defaultProvider: "agy",
-});
-
-const NONE_INSTALLED: AiOverview = {
-  ...EXAMPLE,
-  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
-  badge: "none",
-  defaultProvider: null,
-};
+/** 연결 7개(구독 3·키 3·OpenRouter). */
+const ov = (over: Partial<Record<settings.ConnId, Partial<Conn>>> = {}, extra: Partial<AiOverview> = {}): AiOverview =>
+  makeOverview({ conns: [...SUBS, ...OTHERS].map((id) => conn(id, over[id])), ...extra });
 
 /** 저장소는 모듈 단위 상태라 테스트마다 새로 불러온다. AppError 도 같은 모듈 그래프에서 꺼낸다. */
 async function open(overview: AiOverview | null) {
@@ -78,301 +62,109 @@ async function open(overview: AiOverview | null) {
   return { AppError };
 }
 
-/** 표의 행 순서대로 제공자 이름(펼침 칸 행에는 이름이 없다). */
-const names = () => [...screen.getByTestId("provRows").querySelectorAll("b")].map((b) => b.textContent);
-const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
-/** 그 행 아래 펼침 칸(바로 아래는 모델·추론 강도 줄). */
-const moreOf = (name: string) => rowOf(name).nextElementSibling?.nextElementSibling as HTMLElement;
-const patch = (id: string, over: Partial<ProviderRowDto>): AiOverview => ({
-  ...EXAMPLE,
-  rows: EXAMPLE.rows.map((r) => (r.id === id ? { ...r, ...over } : r)),
-});
+const ids = (selector: string) => [...document.querySelectorAll(selector)].map((el) => el.getAttribute("data-testid"));
+const keyCard = (id: string) => within(screen.getByTestId(`keyCard_${id}`));
+const groupOf = (el: HTMLElement) => within(el.closest("section") as HTMLElement);
 
 beforeEach(() => {
   Object.values(m).forEach((f) => f.mockReset());
 });
 
-describe("AiSection 표시", () => {
-  it("명세 예시 → 3행 문구·점 클래스·설치 안내(T2.1)", async () => {
-    await open(EXAMPLE);
+describe("AiSection 묶음(F12)", () => {
+  // 사용량 묶음은 usageStore 의 prefs 가 있어야 보여 여기서는 그리지 않는다(UsageSettings.test 몫).
+  it("소개 → 구독 카드(order 순) → API 키 3장 → OpenRouter, 옛 표 없음", async () => {
+    await open(ov({}, { order: ["codex", "claude", "agy"] }));
     expect(screen.getByText("이 컴퓨터에 설치된 AI CLI를 실행합니다.")).toBeInTheDocument();
     expect(screen.getByText("무료 계정 사용 여부와 한도는 제공자마다 다릅니다.")).toBeInTheDocument();
-    expect(screen.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다.")).toBeInTheDocument();
-    for (const h of ["PICK", "AUTO", "FAIL"]) expect(screen.getByText(format(`L_AI_HINT_${h}`))).toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(
-      ["ORDER", "PROVIDER", "INSTALL", "LOGIN", "PLAN", "IMAGE", "KEY"].map((c) => format(`L_AI_COL_${c}`)),
-    );
-    expect(names()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity"]);
-
-    const claude = within(rowOf("Claude"));
-    expect(claude.getByText("로그인 만료")).toBeInTheDocument();
-    expect(claude.getByText("만료")).toBeInTheDocument();
-    expect(claude.getByText("설치됨")).toBeInTheDocument();
-    // 점 옆 상태 글자와 설치 칸
-    expect(within(rowOf("ChatGPT/Codex")).getAllByText("미설치")).toHaveLength(2);
-    expect(moreOf("ChatGPT/Codex")).toHaveTextContent(format("L_AI_GUIDE_INSTALL_CODEX"));
-    const agy = within(rowOf("Gemini/Antigravity"));
-    expect(agy.getByText("사용 가능")).toBeInTheDocument();
-    expect(agy.getByText("무료")).toBeInTheDocument();
-    expect(agy.getByText("텍스트로 대체")).toBeInTheDocument();
-    expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_CLAUDE"))).not.toBeInTheDocument();
-    expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_HELP_CLAUDE"))).not.toBeInTheDocument();
-    expect(screen.queryByText(format("L_AI_GUIDE_INSTALL_HELP_AGY"))).not.toBeInTheDocument();
-
-    expect(screen.getByTestId("dot_claude").className).toMatch(/red/);
-    expect(screen.getByTestId("dot_codex").className).toMatch(/gray/);
-    expect(screen.getByTestId("dot_agy").className).toMatch(/green/);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["구독으로 연결", "API 키", "무료로 써 보기 (OpenRouter)"]);
+    expect(ids("[data-testid^=sub_]")).toEqual(["sub_codex", "sub_claude", "sub_agy"]);
+    expect(ids("[data-testid^=keyCard_], [data-testid=freeCard]")).toEqual(["keyCard_anthropic", "keyCard_openai", "keyCard_google", "freeCard"]);
+    const keys = groupOf(screen.getByTestId("keyCard_anthropic"));
+    expect(keys.getByText(format("L_AI_KEY_INTRO"))).toBeInTheDocument();
+    expect(keys.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다.")).toBeInTheDocument();
+    expect(groupOf(screen.getByTestId("freeCard")).getByText(format("L_AI_FREE_INTRO"))).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // 키는 API 키 묶음에서만 — 구독 카드에는 키 칸이 없다.
+    expect(within(screen.getByTestId("sub_claude")).queryByRole("button", { name: /API 키/ })).not.toBeInTheDocument();
   });
 
-  it("셋 다 미설치 → 각 행에 설치 안내(T2.5)", async () => {
-    await open(NONE_INSTALLED);
-    for (const id of ["CLAUDE", "CODEX", "AGY"]) {
-      // 설치 명령 줄 바로 다음 줄이 제공사 AI 질문·검색 유도
-      const install = screen.getByText(format(`L_AI_GUIDE_INSTALL_${id}`));
-      expect(install.nextElementSibling).toHaveTextContent(format(`L_AI_GUIDE_INSTALL_HELP_${id}`));
-    }
-    expect(screen.getByText(format("L_AI_GUIDE_INSTALL_HELP_AGY"))).toHaveTextContent(
-      "설치가 잘 안 되면 Gemini에게 'Antigravity CLI 설치 방법'을 물어보거나 검색해 보세요.",
-    );
-    // 행마다 점 옆 상태 글자와 설치 칸
-    expect(screen.getAllByText("미설치")).toHaveLength(6);
-  });
-
-  it("키 있는 행은 끝 4자리만 보인다", async () => {
-    await open(patch("codex", { keyLast4: "7f3a" }));
-    expect(within(rowOf("ChatGPT/Codex")).getByText("••••7f3a")).toBeInTheDocument();
-  });
-
-  it("키 방식 미지원(agy)은 키 등록 대신 안내 문구", async () => {
-    await open(EXAMPLE);
-    expect(screen.queryByTestId("keyAdd_agy")).not.toBeInTheDocument();
-    expect(within(rowOf("Gemini/Antigravity")).getByText(format("L_AI_KEY_UNSUPPORTED"))).toBeInTheDocument();
-  });
-
-  it("로그인 안내는 누를 때만 그 행 아래에 펼친다", async () => {
-    await open(EXAMPLE);
-    const guide = within(rowOf("Claude")).getByRole("button", { name: "로그인 안내" });
-    expect(screen.queryByText(format("L_AI_GUIDE_LOGIN_CLAUDE"))).not.toBeInTheDocument();
-    await userEvent.click(guide);
-    expect(moreOf("Claude")).toHaveTextContent(format("L_AI_GUIDE_LOGIN_CLAUDE"));
-  });
-
-  it("상태를 받기 전 → 확인 중, busy 동안 다시 확인 비활성", async () => {
+  it("상태를 받기 전 → 확인 중·카드 없음, busy 동안 다시 확인 비활성", async () => {
     await open(null);
     expect(screen.getByRole("status")).toHaveTextContent("확인 중");
     expect(screen.getByTestId("recheck")).toBeDisabled();
+    expect(ids("[data-testid^=sub_], [data-testid^=keyCard_], [data-testid=freeCard]")).toEqual([]);
   });
 
-  it("끝 행의 위·아래 버튼은 비활성", async () => {
-    await open(EXAMPLE);
-    expect(within(rowOf("Claude")).getByRole("button", { name: "위로" })).toBeDisabled();
-    expect(within(rowOf("Gemini/Antigravity")).getByRole("button", { name: "아래로" })).toBeDisabled();
-    expect(within(rowOf("Claude")).getByRole("button", { name: "아래로" })).toBeEnabled();
+  it("키링 잠김(overview.keyLocked) → 키 없는 카드도 등록·삭제 막힘, OpenRouter 버튼 없음 / 모델 조회 실패는 그 카드만 안내(T12.16)", async () => {
+    const lockedConn = { keyLocked: true };
+    await open(
+      ov({ anthropic: lockedConn, openrouter: lockedConn, openai: { keyLast4: "7f3a" }, google: { keyLast4: "9g9g" } }, { keyLocked: true, modelsFailed: ["google"] }),
+    );
+    expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("잠김");
+    expect(keyCard("openai").getByRole("button", { name: "OpenAI API 키 등록" })).toBeDisabled();
+    expect(keyCard("openai").getByRole("button", { name: "OpenAI 키 삭제" })).toBeDisabled();
+    expect(within(screen.getByTestId("freeCard")).queryAllByRole("button")).toHaveLength(0);
+    expect(keyCard("google").getByText(format("L_AI_MODELS_FAILED"))).toBeInTheDocument();
+    expect(keyCard("openai").queryByText(format("L_AI_MODELS_FAILED"))).not.toBeInTheDocument();
   });
 });
 
 describe("AiSection 조작", () => {
-  it("set_order E_SAVE → 순서 원복 + 오류 문구", async () => {
-    const { AppError } = await open(EXAMPLE);
+  it("구독 순서 저장 실패 E_SAVE → 순서 원복 + 절 위 오류", async () => {
+    const { AppError } = await open(ov());
     m.setOrder.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
-    await userEvent.click(within(rowOf("Claude")).getByRole("button", { name: "아래로" }));
+    await userEvent.click(within(screen.getByTestId("sub_claude")).getByRole("button", { name: "Claude 아래로" }));
     expect(m.setOrder).toHaveBeenCalledWith(["codex", "claude", "agy"]);
-    expect(names()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity"]);
+    expect(ids("[data-testid^=sub_]")).toEqual(["sub_claude", "sub_codex", "sub_agy"]);
     expect(screen.getByRole("alert")).toHaveTextContent(`E_SAVE: ${format("E_SAVE", { path: "settings.json" })}`);
   });
 
-  it("API 키 등록 → 그 행 아래 입력칸에 포커스, 취소 → 접히고 버튼으로, 다시 펼치면 빈 칸", async () => {
-    await open(EXAMPLE);
-    expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    expect(within(moreOf("Claude")).getByLabelText("Claude API 키")).toHaveFocus();
+  it("키 등록 취소 → 접히고 등록 버튼으로 포커스·다시 펼치면 빈 칸, 저장 실패 뒤 고쳐 쓰면 오류가 사라진다", async () => {
+    const { AppError } = await open(ov());
+    const add = keyCard("anthropic").getByRole("button", { name: "Anthropic API 키 등록" });
+    await userEvent.click(add);
     await userEvent.keyboard("sk-abcd");
-    await userEvent.click(screen.getByRole("button", { name: "취소" }));
-    expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
-    expect(screen.getByTestId("keyAdd_claude")).toHaveFocus();
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    expect(screen.getByTestId("key_claude")).toHaveValue("");
+    await userEvent.click(keyCard("anthropic").getByRole("button", { name: "취소" }));
+    expect(screen.queryByTestId("key_anthropic")).not.toBeInTheDocument();
+    expect(add).toHaveFocus();
+    await userEvent.click(add);
+    const input = screen.getByTestId("key_anthropic");
+    expect(input).toHaveValue("");
     expect(m.saveKey).not.toHaveBeenCalled();
-  });
 
-  it("키에 공백 → 즉시 오류, 저장 비활성, ipc 미호출", async () => {
-    await open(EXAMPLE);
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    await userEvent.type(screen.getByTestId("key_claude"), "ab cd{Enter}");
-    expect(screen.getByRole("alert")).toHaveTextContent("E_FORMAT");
-    const save = screen.getByRole("button", { name: "저장" });
-    expect(save).toBeDisabled();
-    await userEvent.click(save);
-    expect(m.saveKey).not.toHaveBeenCalled();
-  });
-
-  it("저장 성공 → 끝 4자리 표시, 입력은 비워진다(옛 claude 행 키는 anthropic 연결로)", async () => {
-    await open(EXAMPLE);
-    m.saveKey.mockResolvedValueOnce(patch("claude", { keyLast4: "1234" }));
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    await userEvent.type(screen.getByTestId("key_claude"), "sk-abcd1234");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(m.saveKey).toHaveBeenCalledWith("anthropic", "sk-abcd1234");
-    expect(screen.getByText("••••1234")).toBeInTheDocument();
-    expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
-
-    // 키 삭제 뒤 다시 펼친 입력 칸이 비어 있어야 원문이 state 에 남지 않은 것이다.
-    m.removeKey.mockResolvedValueOnce(EXAMPLE);
-    await userEvent.click(screen.getByTestId("keyDel_claude"));
-    await userEvent.click(screen.getByTestId("keyDelYes_claude"));
-    expect(m.removeKey).toHaveBeenCalledWith("anthropic");
-    expect(screen.queryByTestId("key_claude")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    expect(screen.getByTestId("key_claude")).toHaveValue("");
-  });
-
-  it("옛 codex 행 키 저장·삭제는 openai 연결로", async () => {
-    await open(EXAMPLE);
-    m.saveKey.mockResolvedValueOnce(patch("codex", { keyLast4: "5678" }));
-    await userEvent.click(screen.getByTestId("keyAdd_codex"));
-    await userEvent.type(screen.getByTestId("key_codex"), "sk-efgh5678");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(m.saveKey).toHaveBeenCalledWith("openai", "sk-efgh5678");
-    expect(screen.getByText("••••5678")).toBeInTheDocument();
-
-    m.removeKey.mockResolvedValueOnce(EXAMPLE);
-    await userEvent.click(screen.getByTestId("keyDel_codex"));
-    await userEvent.click(screen.getByTestId("keyDelYes_codex"));
-    expect(m.removeKey).toHaveBeenCalledWith("openai");
-  });
-
-  it("키 삭제 → 확인만 열리고 포커스는 취소, 취소하면 그대로, 삭제하면 1번 호출", async () => {
-    await open(patch("claude", { keyLast4: "1234" }));
-    await userEvent.click(screen.getByTestId("keyDel_claude"));
-    const ask = within(within(moreOf("Claude")).getByRole("group", { name: "Claude API 키를 삭제할까요?" }));
-    expect(ask.getByRole("button", { name: "취소" })).toHaveFocus();
-    expect(m.removeKey).not.toHaveBeenCalled();
-
-    await userEvent.click(ask.getByRole("button", { name: "취소" }));
-    expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(screen.getByTestId("keyDel_claude")).toHaveFocus();
-    expect(screen.getByText("••••1234")).toBeInTheDocument();
-    expect(m.removeKey).not.toHaveBeenCalled();
-
-    let done!: (v: AiOverview) => void;
-    m.removeKey.mockReturnValueOnce(new Promise((r) => (done = r)));
-    await userEvent.click(screen.getByTestId("keyDel_claude"));
-    await userEvent.dblClick(screen.getByTestId("keyDelYes_claude"));
-    expect(screen.getByTestId("keyDelYes_claude")).toBeDisabled();
-    await act(async () => done(EXAMPLE));
-    expect(m.removeKey).toHaveBeenCalledTimes(1);
-    expect(m.removeKey).toHaveBeenCalledWith("anthropic");
-    expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(screen.getByTestId("keyAdd_claude")).toHaveFocus();
-  });
-
-  it("저장 실패 E_KEYSTORE → 입력칸 아래에만 오류, 값은 남고 고쳐 쓰면 오류가 사라진다", async () => {
-    const { AppError } = await open(EXAMPLE);
     m.saveKey.mockRejectedValueOnce(new AppError("E_KEYSTORE", "settings_save_key E_KEYSTORE"));
-    await userEvent.click(screen.getByTestId("keyAdd_claude"));
-    const input = screen.getByTestId("key_claude");
-    expect(input).not.toHaveAttribute("aria-describedby");
     await userEvent.type(input, "sk-abcd1234{Enter}");
-    const alert = within(moreOf("Claude")).getByRole("alert");
-    expect(alert).toHaveTextContent("E_KEYSTORE");
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(input).toHaveAttribute("aria-describedby", alert.id);
-    expect(input).toHaveValue("sk-abcd1234");
-
+    expect(keyCard("anthropic").getByRole("alert")).toHaveTextContent("E_KEYSTORE");
     await userEvent.type(input, "5");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(input).not.toHaveAttribute("aria-describedby");
+    expect(input).toHaveValue("sk-abcd12345");
   });
 
-  it("잠김 → 저장·삭제 막힘, 풀기 거절이면 그대로, 풀리면 정상(T2.8)", async () => {
-    const locked = patch("claude", { keyLocked: true });
-    await open(locked);
-    const claude = within(rowOf("Claude"));
-    const expectLocked = () => {
-      expect(claude.getByText("잠김")).toBeInTheDocument();
-      expect(screen.queryByTestId("keyDel_claude")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("keyAdd_claude")).not.toBeInTheDocument();
-      // 저장한 키가 없는 다른 행도 잠긴 동안 저장할 수 없다.
-      expect(screen.getByTestId("keyAdd_codex")).toBeDisabled();
-    };
-    expectLocked();
-    expect(m.unlockKeys).not.toHaveBeenCalled();
-
-    let refuse!: (v: AiOverview) => void;
-    m.unlockKeys.mockReturnValueOnce(new Promise((r) => (refuse = r)));
-    await userEvent.click(screen.getByTestId("unlock_claude"));
-    expect(screen.getByTestId("unlock_claude")).toBeDisabled();
-    await act(async () => refuse(locked));
-    expectLocked();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("unlock_claude")).toBeEnabled();
-
-    m.unlockKeys.mockResolvedValueOnce(patch("claude", { keyLast4: "10cd", unusableReason: null, dot: "green" }));
-    await userEvent.click(screen.getByTestId("unlock_claude"));
-    expect(m.unlockKeys).toHaveBeenCalledTimes(2);
-    expect(claude.getByText("••••10cd")).toBeInTheDocument();
-    expect(claude.getByText("사용 가능")).toBeInTheDocument();
-    expect(screen.getByTestId("keyDel_claude")).toBeEnabled();
-    expect(screen.getByTestId("keyAdd_codex")).toBeEnabled();
+  it("키 삭제 확인을 두 번 눌러도 요청은 1번, 끝나면 확인이 닫히고 등록 버튼으로 포커스", async () => {
+    await open(ov({ openai: { keyLast4: "7f3a" } }));
+    let done!: (v: AiOverview) => void;
+    m.removeKey.mockReturnValueOnce(new Promise((r) => (done = r)));
+    await userEvent.click(keyCard("openai").getByRole("button", { name: "OpenAI 키 삭제" }));
+    await userEvent.dblClick(screen.getByTestId("keyDelYes_openai"));
+    expect(screen.getByTestId("keyDelYes_openai")).toBeDisabled();
+    await act(async () => done(ov()));
+    expect(m.removeKey).toHaveBeenCalledExactlyOnceWith("openai");
+    expect(keyCard("openai").queryByRole("group")).not.toBeInTheDocument();
+    expect(keyCard("openai").getByRole("button", { name: "OpenAI API 키 등록" })).toHaveFocus();
   });
 
-  it("모델·강도 현재 값과 목록, 강도 미지원 행은 지원 안 함으로 비활성(T2.9)", async () => {
-    await open(EXAMPLE);
-    const opts = (id: string) => [...(screen.getByTestId(id) as HTMLSelectElement).options].map((o) => [o.value, o.text]);
-    expect(screen.getByTestId("model_claude")).toHaveValue("claude-sonnet-5-5");
-    expect(opts("model_claude")).toEqual([["", "CLI 기본값"], ...CLAUDE_CHOICE.models.map((m) => [m, m])]);
-    expect(screen.getByTestId("effort_claude")).toHaveValue("high");
-    expect(screen.getByTestId("effort_claude")).toBeEnabled();
-    expect(opts("effort_claude").map(([, t]) => t)).toEqual(["낮음", "보통", "높음", "매우 높음", "최대"]);
-    expect(screen.getByLabelText("모델", { selector: "[data-testid=model_claude]" })).toBeInTheDocument();
-    expect(screen.getByLabelText("추론 강도", { selector: "[data-testid=effort_claude]" })).toBeInTheDocument();
-
-    expect(screen.getByTestId("model_codex")).toHaveValue("");
-    expect(opts("model_codex")).toEqual([["", "CLI 기본값"]]);
-    expect(screen.getByTestId("effort_codex")).toBeDisabled();
-    expect(screen.getByTestId("effort_codex")).toHaveDisplayValue("지원 안 함");
-  });
-
-  it("모델·강도를 바꾸면 settings.setModel 로 둘 다 보내고 응답으로 갱신, 저장 중엔 비활성(T2.9)", async () => {
-    await open(EXAMPLE);
-    const saved = (over: Partial<ProviderRowDto["choice"]>) => patch("claude", { choice: { ...CLAUDE_CHOICE, ...over } });
+  it("모델을 바꾸면 응답 전에도 고른 값(conns 낙관 갱신)·저장 중 비활성, 응답으로 교체(T2.9)", async () => {
+    await open(ov({ openai: { keyLast4: "7f3a" } }));
     let done!: (v: AiOverview) => void;
     m.setModel.mockReturnValueOnce(new Promise((r) => (done = r)));
-    await userEvent.selectOptions(screen.getByTestId("model_claude"), "CLI 기본값");
-    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("claude", null, "high");
-    expect(screen.getByTestId("model_claude")).toBeDisabled();
-    expect(screen.getByTestId("effort_claude")).toBeDisabled();
-    await act(async () => done(saved({ model: null })));
-    expect(screen.getByTestId("model_claude")).toHaveValue("");
-
-    m.setModel.mockResolvedValueOnce(saved({ model: null, effort: "max" }));
-    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "최대");
-    expect(m.setModel).toHaveBeenLastCalledWith("claude", null, "max");
-    expect(screen.getByTestId("effort_claude")).toHaveValue("max");
-
-    m.setModel.mockResolvedValueOnce(saved({ model: "claude-opus-5-5", effort: "max" }));
-    await userEvent.selectOptions(screen.getByTestId("model_claude"), "claude-opus-5-5");
-    expect(m.setModel).toHaveBeenLastCalledWith("claude", "claude-opus-5-5", "max");
-    expect(screen.getByTestId("model_claude")).toHaveValue("claude-opus-5-5");
-    expect(m.setModel).toHaveBeenCalledTimes(3);
-  });
-
-  it.each(["E_SAVE", "E_FORMAT"])("모델·강도 저장 실패 %s → 저장된 값으로 원복, 오류는 그 행에만(T2.9)", async (code) => {
-    const { AppError } = await open(EXAMPLE);
-    m.setModel.mockRejectedValueOnce(new AppError(code, `settings_set_model ${code}`, { path: "settings.json", field: "effort", example: "low" }));
-    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "최대");
-    expect(m.setModel).toHaveBeenCalledWith("claude", "claude-sonnet-5-5", "max");
-    expect(screen.getByTestId("effort_claude")).toHaveValue("high");
-    expect(screen.getByTestId("model_claude")).toHaveValue("claude-sonnet-5-5");
-    const line = screen.getByTestId("effort_claude").closest("tr") as HTMLElement;
-    const alert = within(line).getByRole("alert");
-    expect(alert).toHaveTextContent(code);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(screen.getByTestId("effort_claude")).toHaveAttribute("aria-describedby", alert.id);
-
-    m.setModel.mockResolvedValueOnce(patch("claude", { choice: { ...CLAUDE_CHOICE, effort: "low" } }));
-    await userEvent.selectOptions(screen.getByTestId("effort_claude"), "낮음");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("effort_claude")).toHaveValue("low");
+    const model = () => keyCard("openai").getByRole("combobox", { name: "OpenAI 모델" });
+    await userEvent.selectOptions(model(), "openai-2");
+    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("openai", "openai-2", "low");
+    expect(model()).toHaveValue("openai-2");
+    expect(model()).toBeDisabled();
+    expect(keyCard("openai").getByRole("combobox", { name: "OpenAI 추론 강도" })).toBeDisabled();
+    await act(async () => done(ov({ openai: { keyLast4: "7f3a", choice: { ...conn("openai").choice, model: "openai-2" } } })));
+    expect(model()).toHaveValue("openai-2");
+    expect(model()).toBeEnabled();
   });
 });

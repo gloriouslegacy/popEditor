@@ -1,43 +1,8 @@
-/* 모양은 prototype/index.html #settings(.cell·.more·.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/index.html #settings(.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .section {
   display: grid;
   gap: var(--space-4);
   word-break: keep-all;
-}
-
-.table {
-  width: 100%;
-  border-bottom: 1px solid var(--line);
-  border-collapse: collapse;
-}
-
-.table th {
-  padding: 0 var(--space-2) var(--space-2);
-  color: var(--dim);
-  font-weight: 400;
-  font-size: var(--font-size-sm);
-  line-height: 16px;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.table td {
-  height: 64px;
-  padding: var(--space-2);
-  border-top: 1px solid var(--line);
-  white-space: nowrap;
-}
-
-.table tr > :first-child {
-  padding-left: 0;
-}
-
-.table tr > :last-child {
-  padding-right: 0;
-}
-
-.table b {
-  font-weight: var(--font-weight-bold);
 }
 
 .sub {
@@ -45,22 +10,6 @@
   color: var(--dim);
   font-size: var(--font-size-sm);
   line-height: 16px;
-}
-
-.cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.cell > span {
-  flex: 1;
-}
-
-.cell > .num {
-  flex: none;
-  width: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .dot {
@@ -83,68 +32,6 @@
   background: var(--dim);
 }
 
-/* 행 바로 아래 모델·추론 강도 줄: 위 행과 한 묶음이라 구분선 없음 */
-.table .opts td {
-  height: auto;
-  padding-top: 0;
-  padding-bottom: var(--space-3);
-  border-top: 0;
-}
-
-.opts label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-right: var(--space-4);
-  color: var(--dim);
-}
-
-.opts .input {
-  color: var(--text);
-}
-
-.opts .input:disabled {
-  opacity: 0.5;
-}
-
-/* 행 아래 펼침 칸: 설치 안내·로그인 안내·키 입력 */
-.table .more {
-  height: auto;
-  padding: 0 0 var(--space-4);
-  border-top: 0;
-  white-space: normal;
-}
-
-.more > * {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  background: var(--bg);
-}
-
-.more > * + * {
-  margin-top: var(--space-2);
-}
-
-.more label {
-  color: var(--dim);
-  font-size: var(--font-size-sm);
-  line-height: 16px;
-}
-
-.input {
-  height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
-  background: var(--bg);
-}
-
-.more .input {
-  width: 360px;
-}
-
 .btn {
   height: var(--control-height);
   padding: 0 var(--space-3);
@@ -164,34 +51,9 @@
   cursor: default;
 }
 
-.icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  padding: 0;
-}
-
-.pri,
-.pri:hover:not(:disabled) {
-  background: var(--acc);
-  color: var(--on-acc);
-  font-weight: var(--font-weight-bold);
-}
-
-.danger {
-  color: var(--bad);
-}
-
 .err {
   color: var(--bad);
   font-size: var(--font-size-sm);
   line-height: 16px;
   overflow-wrap: anywhere;
-}
-
-.foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }

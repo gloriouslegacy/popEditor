@@ -186,3 +186,40 @@
 .end {
   justify-content: flex-end;
 }
+
+/* API 키·OpenRouter 카드: 순서 칸 없이 이름·상태·버튼 */
+.key {
+  grid-template-columns: 160px minmax(0, 1fr) auto;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.dim,
+.hint {
+  color: var(--dim);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.pick > .row {
+  flex-wrap: wrap;
+}
+
+.pick label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.pick .input {
+  width: 240px;
+  min-width: 0;
+}

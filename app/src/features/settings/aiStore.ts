@@ -70,9 +70,8 @@ export const replaceOverview = (overview: settings.AiOverview): void => set({ ov
 /** 백엔드가 이미 재확인한 상태를 다시 읽는다(CLI 재확인 없음). busy 중이면 그 요청의 응답이 대신한다. */
 export const reload = (): Promise<boolean> => run(settings.get);
 
-// shortcut: id 는 string — ProviderRow.tsx 가 옛 행 id(string)로 부른다, 구독 카드(F5b)가 그 행을 대신하면 SubId 로 좁힘.
 /** 우선순위를 한 칸 위(-1)·아래(1)로. 끝이면 아무것도 안 한다. */
-export async function move(id: string, dir: -1 | 1): Promise<void> {
+export async function move(id: settings.SubId, dir: -1 | 1): Promise<void> {
   const ov = state.overview;
   if (!ov) return;
   const i = ov.order.findIndex((o) => o === id);
@@ -101,7 +100,8 @@ export async function setModel(id: string, model: string | null, effort: setting
   const ov = state.overview;
   if (!ov) return false;
   const rows = ov.rows.map((r) => (r.id === id ? { ...r, choice: { ...r.choice, model, effort } } : r));
-  return run(() => settings.setModel(id, model, effort), { ...ov, rows });
+  const conns = ov.conns.map((c) => (c.id === id ? { ...c, choice: { ...c.choice, model, effort } } : c));
+  return run(() => settings.setModel(id, model, effort), { ...ov, rows, conns });
 }
 
 /**
