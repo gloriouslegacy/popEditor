@@ -5,6 +5,34 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use serde_json::json;
+
+use super::client::Timing;
+use super::run::Route;
+use crate::ai::run::{run_with, Http, RunError, RunInput};
+use crate::error::AppError;
+
+/// 재시도·연결 대기를 ms 로 줄인 시간 값(방언 테스트의 FAST 와 같은 값).
+const FAST: Timing = Timing {
+    connect: Duration::from_secs(1),
+    backoff: [Duration::from_millis(1), Duration::from_millis(2)],
+    second: Duration::from_millis(1),
+    tick: Duration::from_millis(10),
+};
+
+/// `run::run` 과 같은 실행이되 HTTP 연결은 가짜 서버 `url`·짧은 대기·키 대역 `key` 로 보낸다(다른 모듈 종단 테스트용).
+pub(crate) fn run_at(
+    url: &str,
+    input: &RunInput,
+    key: fn(&str) -> Result<Option<String>, AppError>,
+) -> Result<String, RunError> {
+    let route = Route {
+        url: Some(url),
+        timing: FAST,
+    };
+    run_with(input, &|_| None, &Http { key, route })
+}
+
 /// 응답 한 번의 모양.
 #[derive(Clone, Default)]
 pub(crate) struct Step {
@@ -52,6 +80,38 @@ impl Step {
             drop_conn: true,
             ..Self::default()
         }
+    }
+
+    /// HTTP 연결 `conn` 방언의 성공 스트림(200 SSE): 글 `text` 한 조각 + 끝 이벤트.
+    pub(crate) fn stream(conn: &str, text: &str) -> Self {
+        let body = match conn {
+            "anthropic" => {
+                let delta = json!({"type": "text_delta", "text": text});
+                let delta = json!({"type": "content_block_delta", "index": 0, "delta": delta});
+                let stop = json!({"type": "message_stop"});
+                format!("event: content_block_delta\ndata: {delta}\n\nevent: message_stop\ndata: {stop}\n\n")
+            }
+            "openai" => {
+                let delta = json!({"type": "response.output_text.delta", "delta": text});
+                let done =
+                    json!({"type": "response.completed", "response": {"status": "completed"}});
+                format!("event: response.output_text.delta\ndata: {delta}\n\nevent: response.completed\ndata: {done}\n\n")
+            }
+            "google" => {
+                let content = json!({"role": "model", "parts": [{"text": text}]});
+                let candidate = json!({"content": content, "index": 0, "finishReason": "STOP"});
+                format!("data: {}\n\n", json!({"candidates": [candidate]}))
+            }
+            "openrouter" => {
+                let choice =
+                    json!({"index": 0, "delta": {"content": text}, "finish_reason": "stop"});
+                format!("data: {}\n\ndata: [DONE]\n\n", json!({"choices": [choice]}))
+            }
+            other => panic!("no HTTP dialect for {other}"),
+        };
+        Self::status(200)
+            .header("Content-Type", "text/event-stream")
+            .body(body)
     }
 }
 

@@ -200,6 +200,39 @@ fn t12_19_other_status_first_line_500_chars_redacted() {
     );
 }
 
+/// T12.19: JSON 본문은 방언 message 만(첫 줄·가림), message 가 없으면 원문 대신 UNKNOWN_DETAIL.
+#[test]
+fn t12_19_json_body_detail_is_server_message_only() {
+    let key = format!("sk-ant-json-{}", "j".repeat(24));
+    redact::register_secret(&key);
+    let other = |body: String| classify(400, body.as_bytes());
+    let detail = |s: &str| HttpFail::Other {
+        detail: s.to_owned(),
+    };
+    let nested = format!(r#"{{"type":"error","error":{{"type":"x","message":"bad key {key}"}}}}"#);
+    let masked = format!("bad key {}", redact::mask(&key));
+    assert_eq!(other(nested), detail(&masked));
+    let pretty =
+        "{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"first\\nsecond\"\n  }\n}";
+    assert_eq!(other(pretty.to_owned()), detail("first"));
+    for silent in [r#"{"error":{"code":400}}"#, r#"[{"error":1}]"#] {
+        assert_eq!(other(silent.to_owned()), detail(UNKNOWN_DETAIL), "{silent}");
+    }
+    assert_eq!(other("not json {\n2".into()), detail("not json {"));
+}
+
+/// T12.19: `{`·`[` 로 시작(앞 공백 제외)하나 JSON 으로 읽히지 않는 본문(8KiB 잘림 등)은 날것 대신 UNKNOWN_DETAIL.
+#[test]
+fn t12_19_unparsable_json_body_is_unknown_detail() {
+    let unknown = HttpFail::Other {
+        detail: UNKNOWN_DETAIL.to_owned(),
+    };
+    let cut = format!(r#"{{"error":{{"message":"{}"#, "m".repeat(8 * 1024));
+    for body in [&cut[..8 * 1024], "  \n[{\"error\":", "{not json}"] {
+        assert_eq!(classify(400, body.as_bytes()), unknown, "{:.40}", body);
+    }
+}
+
 /// 다른 스레드가 200ms 뒤 취소 플래그를 켠다.
 fn cancel_after_200ms(steps: Vec<Step>, timing: Timing) -> (HttpFail, Duration) {
     let server = FakeServer::start(steps);

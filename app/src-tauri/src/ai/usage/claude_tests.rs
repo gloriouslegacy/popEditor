@@ -166,7 +166,12 @@ fn runs_fixed_args_in_empty_dir_without_keys_or_stdin() {
     assert_eq!(got, Ok(vec![expected]));
     let argv = "-p\n/usage\n--output-format\njson\n--verbose\n--no-session-persistence\n\
         --safe-mode\n--tools\n\n--permission-mode\ndontAsk\n";
-    assert_eq!(logs, [argv, "", "", ""]);
+    let names: Vec<_> = logs[1]
+        .lines()
+        .filter_map(|l| l.split('=').next())
+        .collect();
+    assert!(logs[1].is_empty(), "key env left: {names:?}");
+    assert_eq!([&logs[0], &logs[2], &logs[3]], [argv, "", ""]);
 }
 
 #[test]

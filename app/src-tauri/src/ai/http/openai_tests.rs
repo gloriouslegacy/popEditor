@@ -234,7 +234,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
     let http_body = json!({"error": error}).to_string();
     let long = format!("prompt too long {KEY} {}\nsecond line", "x".repeat(600));
     let stream = sse(&[created(), failed("invalid_prompt", &long)]);
-    let rows = [Step::status(400).body(http_body.clone()), ok_stream(stream)];
+    let rows = [Step::status(400).body(http_body), ok_stream(stream)];
     let mut details = Vec::new();
     for step in rows {
         let e = go(vec![step]).0.expect_err("must fail");
@@ -245,7 +245,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
         assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
         details.push(d.clone());
     }
-    assert_eq!(details[0], http_body);
+    assert_eq!(details[0], "bad model");
     assert!(details[1].starts_with("prompt too long "), "{}", details[1]);
     assert!(!details[1].contains(KEY) && !details[1].contains("second"));
     assert_eq!(details[1].chars().count(), 500);

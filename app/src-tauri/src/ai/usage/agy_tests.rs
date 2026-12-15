@@ -121,7 +121,12 @@ fn t13_4_version_thresholds_pick_the_command_or_skip_it() {
 
         let got = got.map(|ws| ws.into_iter().map(|w| (w.kind, w.used_percent)).collect());
         assert_eq!(got, expected, "{tag}");
-        assert_eq!(logs, [argv, "", "", ""], "{tag}");
+        let names: Vec<_> = logs[1]
+            .lines()
+            .filter_map(|l| l.split('=').next())
+            .collect();
+        assert!(logs[1].is_empty(), "{tag} key env left: {names:?}");
+        assert_eq!([&logs[0], &logs[2], &logs[3]], [argv, "", ""], "{tag}");
         let expected_calls = match argv {
             "--version\n" => "--version\n".to_owned(),
             _ => format!("--version\n{}", &argv[..argv.find('\n').unwrap() + 1]),

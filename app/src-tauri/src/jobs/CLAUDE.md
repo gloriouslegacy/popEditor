@@ -6,7 +6,7 @@
 
 의존
 - 들어오는 것: boot(명령·상태 등록)
-- 나가는 것: ai(`board`·실행·`run::runnable`·`run::ImageExt`·분류·`conn::short_name`·model·`usage::UsageCache::resume`(성공 이벤트 직전 401 쉼 해제, 2026-12-15 사용자 확정), 테스트는 `ai::fake_cli`)·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
+- 나가는 것: ai(`board`·실행·`run::runnable`·`run::ImageExt`·분류·`conn::short_name`·model·`usage::UsageCache::resume`(성공 이벤트 직전 401 쉼 해제, 2026-12-15 사용자 확정), 테스트는 `ai::fake_cli`(가짜 CLI·가짜 HTTP 서버 `run_at`·`cleared_envs`))·settings(`SettingsStore::get()`·`Prefs::choice` 읽기만)·presets(`load`)·templates(`load`·`candidates`)·assets(`TmpAssets::get`, `from_tmp`)·popeditor-core
 - 금지: projects·fonts 참조, settings 쓰기, ai::usage 의 resume 밖 함수, `#[cfg]`(OS 분기는 platform), 프롬프트·키를 argv 에 두기
 
 | 파일 | 역할 |
@@ -19,12 +19,12 @@
 | commands.rs · commands_edit.rs (+ commands_tests·commands_edit_tests) | 명령·경계 검사. 생성 `accept` / 수정 `accept_edit`: 문장 → projectId → provider(수정은 CONNS 연결 id 그대로, auto 불가) → choice → 바이트 상한(RawValue) → preset·design 검증 → 선택 id → `Slot::take`. 이벤트 송신 래퍼가 보내기 전에 `resume_usage` |
 | lifecycle.rs · lifecycle_tests.rs | 작업 수명 공용: `Slot`·`providers`(작업마다 `ai::board` 한 번, 키링 항목 4개 상태)·`spawn_job`·`finish`, 마지막 이벤트 전에 자리 비움, 패닉 → E_IPC `failed` |
 | mod.rs · events.rs · events_tests.rs | `JobStore`·`Cause`(`from_run`, Network → E_NETWORK·AiBusy → E_AI_BUSY·FileSize → E_FILE_SIZE{file,limit}·ImagePixels → E_IMAGE_PIXELS{file,limit}·FileBroken → E_FILE_BROKEN{file}) / JobEvent started → retrying → done·edited / failed(코드·params·retryOther) / cancelled · `resume_usage`(시안을 다 얻음·건너뜀 0 일 때만 그 연결의 사용량 쉼 해제) |
-| real_cli_bench.rs · real_cli_edit_bench.rs | `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
+| conn_e2e_tests.rs · conn_leak_tests.rs · real_cli_bench.rs · real_cli_edit_bench.rs | 연결 7종 종단(요청 → select → `run_with` 실제 경로, CLI 는 가짜 CLI·HTTP 는 127.0.0.1 가짜 서버, `drive` 는 명령 송신 래퍼의 복제 — 명령 쪽이 바뀌면 함께) · T12.8 자식 프로세스로 가림 전 로그·이벤트·요청·argv·stdin·env(exec 지우기 목록에 표식 주입) 표식 0 / `#[ignore]` 실제 CLI 측정: 생성 60초 / 수정 30초(2026-12-10 중앙값 7.9초) |
 
 규칙
-- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs(500줄 가까움)·commands_tests.rs(465줄)에 더하지 않는다. 선택 판정 테스트는 select_tests.rs
+- 테스트는 흐름별 `<흐름>_tests.rs`, generate_tests.rs(500줄 가까움)·commands_tests.rs(465줄)·conn_e2e_tests.rs(469줄)에 더하지 않는다. 선택 판정 테스트는 select_tests.rs
 - 요청 `choice?: {provider, model|null, effort|null}` — 이번 요청만, 설정 저장 안 함. 수정은 provider 가 요청과 다르면 E_FORMAT. 사용자 문자열은 카탈로그와 비교만
 - 180초는 시도마다. 판정 순서: 취소 → 시간 초과 → 미설치 → 정상 → 한도 → 인증(CLI E_LOGIN·키 E_KEY) → E_CLI → 형식 오류. 자동 전환 없음
 - 로그: 작업 스레드 `[j=]`, 종단 `jobs: provider= attempt= class= ms=`, 응답 원문은 DEBUG 앞 2KiB 만
 
-테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.9·T12.1·T13.3(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`
+테스트: `cargo test -p popeditor jobs` — T5.x·T6.x·T7.1·T7.3·T7.4·T7.6~T7.9·T12.1·T12.2·T12.3·T12.8·T12.21·F12 연결 7종 종단(conn_e2e)·T13.3(백엔드) · 실측 `POPEDITOR_REAL_CLI=claude cargo test -p popeditor --lib real_cli_ -- --ignored --nocapture`

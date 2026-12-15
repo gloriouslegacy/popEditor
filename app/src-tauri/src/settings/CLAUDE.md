@@ -10,7 +10,7 @@
 | 파일 | 역할 |
 |---|---|
 | mod.rs · store.rs · store_tests.rs · migrate.rs · general.rs | `SettingsStore`(load 첫 줄에 `model_cache::load` — settings.json 읽기 정규화보다 먼저)·`Prefs`·`ModelPref`·`Prefs::choice` / 읽기(v1 → migrate, v2 관용 — 연결 표에 없는 id·옛 `ai.chatgpt` 칸은 버리고 다음 저장 때 사라짐, 3 이상 기본값·저장 거부)·`.corrupt`·`.bak` 뒤 원자적 쓰기 / 순수 `v1_to_v2`(구독 claude→codex→agy, ChatGPT 안 끼움) / `General`(모르는 값은 그 칸만 기본값 + WARN). 명령 파일은 commands.rs 아래 `#[path]` `pub(super) mod`, 재수출은 mod.rs 한 곳 |
-| commands.rs · boundary.rs · commands_tests.rs | 명령·`build`(AiOverview, 키링·등록부 조회는 연결당 한 번, 최상위 `modelsFailed`·`general`)·종단 `finish`·`run_unit`·키 변경 직렬화 락·`unlock_keys`(풀리면 `usage.invalidate("openrouter")`) / `KeyStore`·`OsKeys`·`Status` 트레이트 |
+| commands.rs · boundary.rs · commands_tests.rs(+ key_leak_tests.rs) | 명령·`build`(AiOverview, 키링·등록부 조회는 연결당 한 번, 최상위 `modelsFailed`·`general`)·종단 `finish`·`run_unit`·키 변경 직렬화 락·`unlock_keys`(풀리면 `usage.invalidate("openrouter")`) / `KeyStore`·`OsKeys`·`Status` 트레이트 / T12.8 키 4종(save_key 3·save_login 1)을 실제 저장 경로로 넣고 데이터 폴더 파일·DTO·응답·오류에 표식 0(끝 4자리는 keyLast4 칸만) |
 | conn_commands.rs · conn_tests.rs · dto.rs | `settings_set_enabled`·`check_key_id`·`board_dto` / `AiOverview`(옛 rows 칸은 화면 발주 뒤 지움 + v2 `conns[7]`·`usage` 표시 설정·`modelsFailed`·`general`)·`choice.models` = 고정 목록 순서 + 등록부 ID 이름순(HTTP 만) |
 | general_commands.rs · general_tests.rs | `settings_set_general`: 인자 넷 모두 필수·목록 밖·자료형 오류 → E_FORMAT(field = 인자 이름) → 저장(E_SAVE 면 메모리 이전 값) → 메인 창 `set_theme`(실패·창 없음은 WARN 후 성공, 다음 시작 때 boot 가 맞춤) · 순수 `window_theme`(system → None) / T12.24(백엔드) |
 | model_commands.rs · model_tests.rs | `settings_set_model`(카탈로그 ∪ 등록부 validate → 저장, E_SAVE) · `settings_refresh_models`: HTTP 연결 밖 E_FORMAT(조회 0회)·같은 연결 조회 중이면 요청 없이 현재 개요·성공 → 실패 표시 지움 + 캐시 저장·요청 뒤 실패(KeyRead·TooMany 포함) → `modelsFailed` 표시·이전 목록 유지·키 없음·잠김 → 요청 0회·표시 없음. 실패 집합은 세션 메모리 |
@@ -26,4 +26,4 @@
 - 로그인 카드 문구: 창 못 엶 `L_AI_LOGIN_OPEN_FAILED` · 확인 실패 `L_AI_LOGIN_VERIFY_FAILED`(코드는 E_LOGIN, F12 메인 결정 2026-12-10)
 - 쓰기 실패 → E_SAVE. 명령은 전부 async + `spawn_blocking`(JoinError → E_IPC), 키 변경은 락으로 검사~저장 직렬화. E_FORMAT field = IPC 인자 이름. `settings_set_general` 은 락 없음(화면이 순차 호출, 겹치면 테마 적용 순서가 바뀔 수 있음 — 받아들임)
 - 실패 로그(D6-1): `finish`·`run_unit` 한 줄(형식 거부 INFO, E_SAVE·E_KEYSTORE·E_IPC ERROR). 기본값 복구·캐시 지움·창 테마 실패만 자리 WARN. 원인에 키 원문·사용량 원문·모델 ID 목록·인가 주소 금지(개수만)
-테스트: `cargo test -p popeditor settings::` — T2.x·T12.7·T12.9·T12.16·T12.23~T12.26(T12.24 일반 항목·T12.25 조회 모델 재시작 유지 포함) · 로그인(login_*, OpenRouter 성공·카드·취소·자리 공유·해제·허용 목록) · 모델(model_*) · T13.6·T13.10·T13.12·T13.14(usage_*) · 옛 v2 의 chatgpt 칸 버림·v1 이전 순서(store_tests) · 실제 창 테마는 화면 실행 때만
+테스트: `cargo test -p popeditor settings::` — T2.x·T12.7·T12.8(key_leak)·T12.9·T12.16·T12.23~T12.26(T12.24 일반 항목·T12.25 조회 모델 재시작 유지 포함) · 로그인(login_*, OpenRouter 성공·카드·취소·자리 공유·해제·허용 목록) · 모델(model_*) · T13.6·T13.10·T13.12·T13.14(usage_*) · 옛 v2 의 chatgpt 칸 버림·v1 이전 순서(store_tests) · 실제 창 테마는 화면 실행 때만

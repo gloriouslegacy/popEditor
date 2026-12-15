@@ -129,10 +129,15 @@ pub(super) fn base_command(program: &Path, cwd: &Path) -> Command {
 
 fn base(cmd: &mut Command, cwd: &Path) {
     cmd.current_dir(cwd);
-    let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
-    for name in KNOWN_KEY_ENVS.into_iter().chain(table) {
+    for name in cleared_envs() {
         cmd.env_remove(name);
     }
+}
+
+/// 실행마다 지우는 env 이름(`KNOWN_KEY_ENVS` + 제공자 표 키 env). 가짜 CLI 기록도 이 목록만 쓴다.
+pub(crate) fn cleared_envs() -> impl Iterator<Item = &'static str> {
+    let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
+    KNOWN_KEY_ENVS.into_iter().chain(table)
 }
 
 fn collect(spawned: io::Result<Child>, spec: &ExecSpec) -> ExecResult {

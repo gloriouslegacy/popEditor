@@ -1,5 +1,6 @@
 // ai http classify: 실패 분류(순수, connect.md V-5). 네트워크는 client.rs 만.
 use reqwest::header::HeaderMap;
+use serde_json::Value;
 
 use crate::redact;
 
@@ -39,10 +40,19 @@ pub(super) fn classify(status: u16, body: &[u8]) -> HttpFail {
     }
 }
 
-/// 첫 비지 않은 줄 → 등록부 키·키 패턴 가림 → 500자. 비면 `알 수 없는 오류`.
+/// 첫 비지 않은 줄 → 등록부 키·키 패턴 가림 → 500자. 비면 `알 수 없는 오류`. `{`·`[` 로 시작하는 본문은 JSON 으로 보고
+/// 4방언 공통 `error.message` 만 쓰며, 없거나 JSON 으로 읽히지 않으면(8KiB 잘림 등) 원문 대신 `알 수 없는 오류`.
 fn first_line(body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
-    match text.lines().map(str::trim).find(|l| !l.is_empty()) {
+    let json = (text.trim_start().starts_with(['{', '[']))
+        .then(|| serde_json::from_str::<Value>(&text).ok());
+    let source = match &json {
+        Some(v) => (v.as_ref())
+            .and_then(|v| v["error"]["message"].as_str())
+            .unwrap_or_default(),
+        None => &text,
+    };
+    match source.lines().map(str::trim).find(|l| !l.is_empty()) {
         Some(line) => redact::redact_registered(line)
             .chars()
             .take(DETAIL_MAX_CHARS)

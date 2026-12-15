@@ -435,6 +435,8 @@ fn t2_9_overview_rows_carry_choice_and_catalog() {
 
 #[path = "conn_tests.rs"]
 mod conn;
+#[path = "key_leak_tests.rs"]
+mod key_leak;
 #[path = "login_tests.rs"]
 mod login;
 #[path = "login_session_tests.rs"]

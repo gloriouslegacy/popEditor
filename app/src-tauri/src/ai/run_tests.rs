@@ -188,7 +188,8 @@ fn payload_has_prompt_on_stdin_only_and_no_key_env() {
     std::fs::remove_dir_all(&dir).expect("cleanup");
     assert_eq!(got, Ok(DESIGNS.to_owned()));
     assert_eq!(argv.lines().collect::<Vec<_>>(), CLAUDE_ARGS);
-    assert_eq!(env, "", "runs without key env");
+    let names: Vec<_> = env.lines().filter_map(|l| l.split('=').next()).collect();
+    assert!(env.is_empty(), "runs without key env: {names:?}");
     assert_eq!(stdin, PROMPT);
 }
 

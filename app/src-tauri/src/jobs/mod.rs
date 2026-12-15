@@ -3,6 +3,8 @@
 mod attempts;
 mod commands;
 mod commands_edit;
+#[cfg(test)]
+mod conn_e2e_tests;
 mod edit;
 mod edit_prompt;
 mod events;
