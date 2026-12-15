@@ -27,6 +27,12 @@ header { display:grid; gap:8px; }
 .btn:disabled { cursor:default; color:var(--dim); border-color:var(--line); background:var(--panel); }
 .btn.pri { border-color:var(--acc); background:var(--acc); color:var(--on-acc); }
 .btn.pri:hover { background:#2559b0; }
+#prev, #next { transition:background-color .15s, border-color .15s, box-shadow .15s; }
+#prev:not(:disabled) { border-color:var(--acc); color:var(--acc-text); }
+#prev:not(:disabled):hover { background:rgba(47, 107, 208, .1); box-shadow:0 1px 3px rgba(0, 0, 0, .12); }
+#next:not(:disabled) { border-color:var(--acc); background:var(--acc); color:var(--on-acc); font-weight:600; }
+#next:not(:disabled):hover { border-color:#2559b0; background:#2559b0; box-shadow:0 2px 6px rgba(47, 107, 208, .35); }
+#prev:not(:disabled):active, #next:not(:disabled):active { box-shadow:none; transform:translateY(1px); }
 svg.ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 
 #sim, #final { display:grid; gap:16px; }
