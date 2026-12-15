@@ -21,6 +21,11 @@ mod link;
 mod rules;
 #[cfg_attr(
     not(test),
+    expect(dead_code, reason = "skills 관리 명령·boot 상태(F15)가 부른다")
+)]
+mod store;
+#[cfg_attr(
+    not(test),
     expect(dead_code, reason = "skills zip 가져오기·내보내기 명령(F15)이 부른다")
 )]
 mod zip_io;
