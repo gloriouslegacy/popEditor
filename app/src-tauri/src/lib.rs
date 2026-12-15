@@ -3,6 +3,7 @@ mod ai;
 mod assets;
 mod error;
 mod fonts;
+mod handlers;
 mod jobs;
 mod logging;
 mod platform;
@@ -17,7 +18,7 @@ mod templates;
 mod update;
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// 숨은 PDF 그리기 모드(render.md R6). `main` 이 single-instance·Tauri 보다 먼저 부른다.
 pub use assets::pdf_child_main;
@@ -45,7 +46,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
-        .invoke_handler(commands())
+        .invoke_handler(handlers::commands())
         .setup(setup)
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
@@ -67,72 +68,6 @@ pub fn run() {
                 }
             }
         });
-}
-
-fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        app_version,
-        assets::assets_import,
-        assets::assets_paste,
-        assets::assets_clear_tmp,
-        fonts::fonts_list,
-        fonts::fonts_upload,
-        fonts::fonts_delete,
-        fonts::fonts_layout,
-        jobs::jobs_generate,
-        jobs::jobs_edit,
-        jobs::jobs_cancel,
-        presets::presets_list,
-        presets::presets_get,
-        presets::presets_save,
-        presets::presets_duplicate,
-        presets::presets_delete,
-        presets::presets_validate,
-        presets::presets_add_logo,
-        projects::projects_create,
-        projects::projects_save_design,
-        projects::projects_rename,
-        projects::projects_reapply,
-        projects::projects_list,
-        projects::projects_open,
-        projects::projects_delete,
-        projects::projects_history,
-        projects::projects_record_edit,
-        projects::projects_undo,
-        settings::settings_get,
-        settings::settings_recheck,
-        settings::settings_set_order,
-        settings::settings_set_enabled,
-        settings::settings_set_model,
-        settings::settings_refresh_models,
-        settings::settings_set_usage,
-        settings::settings_set_general,
-        settings::settings_usage,
-        settings::settings_save_key,
-        settings::settings_delete_key,
-        settings::settings_unlock_keys,
-        settings::settings_login,
-        settings::settings_login_cancel,
-        settings::settings_login_code,
-        settings::settings_logout,
-        settings::settings_open_link,
-        skills::skills_list,
-        skills::skills_get,
-        skills::skills_save,
-        skills::skills_delete,
-        skills::skills_set_enabled,
-        skills::skills_import_folder,
-        skills::skills_import_zip,
-        skills::skills_import_text,
-        skills::skills_import_link,
-        skills::skills_export,
-        smoke::smoke_ready,
-        templates::templates_list,
-        templates::templates_save,
-        templates::templates_delete,
-        update::update_check,
-        update::update_install
-    ]
 }
 
 /// boot setup: log → limits 검사 → updater → 데이터 폴더 → 상태 manage → 정리 → 백그라운드 → 메인 창.
@@ -157,25 +92,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(s) = smoke {
         s.data_dir_ready(&dir);
     }
-    app.manage(fonts::FontStore::new(&dir));
-    app.manage(presets::PresetStore::new(&dir));
-    app.manage(templates::TemplateStore::new(&dir));
-    app.manage(settings::SettingsStore::load(&dir));
-    app.manage(skills::SkillStore::new(&dir));
-    app.manage(settings::Logins::default());
-    app.manage(ai::StatusCache::new());
-    app.manage(ai::usage::UsageCache::new());
-    app.manage(jobs::JobStore::new());
-    let projects = projects::ProjectStore::new(&dir);
-    // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).
-    if let Err(e) = projects.clean_staging() {
-        log::warn!("projects staging cleanup failed {}", e.for_log());
-    }
-    app.manage(projects);
-    let tmp = assets::TmpAssets::new(&dir);
-    clear_tmp(&tmp, "start");
-    app.manage(tmp);
-    presets::cleanup_logos(&app.state::<presets::PresetStore>());
+    manage_stores(app, &dir);
     let handle = app.handle().clone();
     // 키 준비(잠긴 키가 있으면 잠금 해제 창, redact 등록)·첫 AI 상태 확인은 시작을 막지 않는다
     // (그동안 배지 확인 중, settings_get 은 끝날 때까지 기다림).
@@ -191,6 +108,29 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .theme(settings::window_theme(theme))
         .build()?;
     Ok(())
+}
+
+/// 데이터 폴더 기반 상태 manage + 시작 정리(tmp·프로젝트 `.new-*`·참조 없는 로고). 등록 순서는 boot 순서 그대로.
+fn manage_stores(app: &tauri::App, dir: &Path) {
+    app.manage(fonts::FontStore::new(dir));
+    app.manage(presets::PresetStore::new(dir));
+    app.manage(templates::TemplateStore::new(dir));
+    app.manage(settings::SettingsStore::load(dir));
+    app.manage(skills::SkillStore::new(dir));
+    app.manage(settings::Logins::default());
+    app.manage(ai::StatusCache::new());
+    app.manage(ai::usage::UsageCache::new());
+    app.manage(jobs::JobStore::new());
+    let projects = projects::ProjectStore::new(dir);
+    // 끝나지 못한 생성의 `.new-*` 폴더 정리. 실패해도 시작은 계속(목록은 그 폴더를 무시).
+    if let Err(e) = projects.clean_staging() {
+        log::warn!("projects staging cleanup failed {}", e.for_log());
+    }
+    app.manage(projects);
+    let tmp = assets::TmpAssets::new(dir);
+    clear_tmp(&tmp, "start");
+    app.manage(tmp);
+    presets::cleanup_logos(&app.state::<presets::PresetStore>());
 }
 
 /// 첨부 tmp 비우기(시작·종료, 명세 F5). 실패해도 시작·종료는 계속한다(남은 파일은 다음 비우기 때).

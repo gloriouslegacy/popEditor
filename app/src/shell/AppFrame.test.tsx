@@ -159,6 +159,22 @@ describe("AppFrame 화면·상태줄", () => {
     await userEvent.click(screen.getByRole("button", { name: "출력" }));
     expect(screen.getByText("출력할 것 p1")).toBeInTheDocument();
   });
+
+  it("화면이 openSettings(skills) → 설정 창 스킬 절, 닫고 탭 줄 설정으로 다시 열면 AI 절 (F15)", async () => {
+    swapScreen("home", ({ openSettings }) => <button onClick={() => openSettings?.("skills")}>스킬 열기</button>);
+    render(<AppFrame />);
+    const current = () => within(screen.getByRole("navigation", { name: "설정 절" })).getByRole("button", { current: "page" });
+    await userEvent.click(screen.getByRole("button", { name: "스킬 열기" }));
+    expect(current()).toHaveTextContent("스킬");
+    await userEvent.click(screen.getByTestId("close"));
+    await userEvent.click(screen.getByRole("button", { name: "설정" }));
+    expect(current()).toHaveTextContent("AI");
+    await userEvent.click(screen.getByTestId("close"));
+    await userEvent.click(screen.getByRole("button", { name: "스킬 열기" }));
+    await userEvent.click(screen.getByTestId("close"));
+    await userEvent.click(screen.getByRole("button", { name: /^AI:/ }));
+    expect(current()).toHaveTextContent("AI");
+  });
 });
 
 describe("AppFrame 창 끌어 놓기", () => {
