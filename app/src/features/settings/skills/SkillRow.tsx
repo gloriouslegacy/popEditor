@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { skills } from "../../../ipc";
 import { Icon } from "../../../ui/Icon";
 import { format } from "../../../ui/messages";
 import sections from "../Sections.module.css";
 import { shownDescription, shownTitle } from "./skillRules";
 import styles from "./Skills.module.css";
+import { useMenuButton } from "./useMenuButton";
 
 /** 메뉴 항목: 글자 키·동작·위험 표시. */
 export type MenuItem = [key: string, run: () => void, danger?: boolean];
@@ -47,68 +47,19 @@ export function SkillRow({ row, busy, items, onToggle }: Props) {
   );
 }
 
-/** 더 보기 메뉴: 열면 첫 항목으로, ↑↓ 로 돌고, Esc·고르기는 닫고 단추로, Tab·바깥 누르기는 닫기만. */
+/** 더 보기 메뉴(동작은 `useMenuButton`). */
 function RowMenu({ label, items, busy }: { label: string; items: MenuItem[]; busy: boolean }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  const entries = () => [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-
-  useEffect(() => {
-    if (!open) return;
-    entries()[0]?.focus();
-    const onDoc = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  // 설정 창도 document 에서 Esc 를 받아 닫힌다. React 는 루트에서 먼저 받으므로 여기서 멈춰 메뉴만 닫는다.
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") e.stopPropagation();
-    if (e.key === "Escape" || e.key === "Tab") return close();
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const list = entries();
-    const at = list.indexOf(document.activeElement as HTMLElement);
-    list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus();
-  };
-
+  const m = useMenuButton(busy);
   return (
-    <div ref={wrap} className={styles.more} onKeyDown={open ? onKey : undefined}>
-      <button
-        ref={trigger}
-        type="button"
-        className={`${styles.btn} ${styles.icon}`}
-        title={format("L_SKILL_MORE")}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-disabled={busy}
-        onClick={() => !busy && setOpen(!open)}
-      >
+    <div {...m.wrapProps}>
+      <button {...m.buttonProps} className={`${styles.btn} ${styles.icon}`} title={format("L_SKILL_MORE")} aria-label={label}>
         <Icon name="dots" />
       </button>
-      {open && (
-        <ul id={menuId} role="menu" aria-label={label} className={styles.menu}>
+      {m.open && (
+        <ul {...m.menuProps} aria-label={label}>
           {items.map(([key, run, danger]) => (
             <li key={key} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                className={danger ? styles.danger : undefined}
-                onClick={() => {
-                  close();
-                  run();
-                }}
-              >
+              <button type="button" role="menuitem" className={danger ? styles.danger : undefined} onClick={m.pick(run)}>
                 {format(key)}
               </button>
             </li>

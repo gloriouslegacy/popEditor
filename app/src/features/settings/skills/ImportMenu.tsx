@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
 import { format } from "../../../ui/messages";
 import type { ImportFlow, ImportWindow } from "./importFlow";
 import styles from "./Skills.module.css";
-import { errorText, modalKeys, SameName } from "./skillsUi";
+import { errorText, SameName } from "./skillsUi";
+import { useMenuButton } from "./useMenuButton";
 
 type Item = [key: string, run: () => void];
 
@@ -25,68 +26,20 @@ export function ImportMenu({ flow }: { flow: ImportFlow }) {
   );
 }
 
-/** `추가` 메뉴: 열면 첫 항목으로, ↑↓ 로 돌고, Esc·고르기는 닫고 단추로, Tab·바깥 누르기는 닫기만. 진행 중에는 열리지 않는다. */
+/** `추가` 메뉴(동작은 `useMenuButton`). 진행 중에는 열리지 않는다. */
 function AddMenu({ items, busy }: { items: Item[]; busy: boolean }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  const entries = () => [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-
-  useEffect(() => {
-    if (!open) return;
-    entries()[0]?.focus();
-    const onDoc = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
-  // 설정 창도 document 에서 Esc 를 받아 닫힌다. React 는 루트에서 먼저 받으므로 여기서 멈춰 메뉴만 닫는다.
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") e.stopPropagation();
-    if (e.key === "Escape" || e.key === "Tab") return close();
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const list = entries();
-    const at = list.indexOf(document.activeElement as HTMLElement);
-    list[(at + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length]?.focus();
-  };
-
+  const m = useMenuButton(busy);
   return (
-    <div ref={wrap} className={styles.more} onKeyDown={open ? onKey : undefined}>
-      <button
-        ref={trigger}
-        type="button"
-        className={`${styles.btn} ${styles.pri}`}
-        // shortcut: .btn 에 gap 이 없어 여기서 줌, Skills.module.css .btn 에 gap 이 생기면 지움.
-        style={{ gap: "var(--space-2)" }}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-disabled={busy}
-        onClick={() => !busy && setOpen(!open)}
-      >
+    <div {...m.wrapProps}>
+      <button {...m.buttonProps} className={`${styles.btn} ${styles.pri}`}>
         {format(busy ? "L_SKILL_IMPORTING" : "L_SKILL_ADD")}
         <Icon name="chevron-down" />
       </button>
-      {open && (
-        <ul id={menuId} role="menu" aria-label={format("L_SKILL_ADD")} className={styles.menu}>
+      {m.open && (
+        <ul {...m.menuProps} aria-label={format("L_SKILL_ADD")}>
           {items.map(([key, run]) => (
             <li key={key} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  run();
-                }}
-              >
+              <button type="button" role="menuitem" onClick={m.pick(run)}>
                 {format(key)}
               </button>
             </li>
@@ -124,36 +77,34 @@ function TextWindow({ kind, flow }: { kind: ImportWindow; flow: ImportFlow }) {
     onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValue(e.target.value),
   };
   return (
-    <div className={styles.wide} onKeyDown={modalKeys(flow.closeWindow)}>
-      <Modal title={format(t.title)} onClose={flow.closeWindow} testId={`skillImport_${kind}`}>
-        <form className={styles.form} noValidate onSubmit={submit}>
-          <div className={styles.fld}>
-            <label htmlFor={id}>{format(t.label)}</label>
-            {kind === "paste" ? <textarea {...props} /> : <input {...props} type="url" autoComplete="off" />}
-            <small id={`${id}-hint`}>
-              {t.hints.map((k, i) => (
-                <span key={k}>
-                  {i > 0 && <br />}
-                  {format(k)}
-                </span>
-              ))}
-            </small>
-            {error && (
-              <p id={`${id}-err`} className={styles.err}>
-                {errorText(error)}
-              </p>
-            )}
-          </div>
-          <div className={styles.actions}>
-            <button type="button" className={styles.btn} aria-disabled={busy} onClick={flow.closeWindow}>
-              {format("L_CANCEL")}
-            </button>
-            <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={busy}>
-              {format(busy ? "L_SKILL_IMPORTING" : "L_SKILL_IMPORT")}
-            </button>
-          </div>
-        </form>
-      </Modal>
-    </div>
+    <Modal title={format(t.title)} onClose={flow.closeWindow} testId={`skillImport_${kind}`} wide>
+      <form className={styles.form} noValidate onSubmit={submit}>
+        <div className={styles.fld}>
+          <label htmlFor={id}>{format(t.label)}</label>
+          {kind === "paste" ? <textarea {...props} /> : <input {...props} type="url" autoComplete="off" />}
+          <small id={`${id}-hint`}>
+            {t.hints.map((k, i) => (
+              <span key={k}>
+                {i > 0 && <br />}
+                {format(k)}
+              </span>
+            ))}
+          </small>
+          {error && (
+            <p id={`${id}-err`} className={styles.err}>
+              {errorText(error)}
+            </p>
+          )}
+        </div>
+        <div className={styles.actions}>
+          <button type="button" className={styles.btn} aria-disabled={busy} onClick={flow.closeWindow}>
+            {format("L_CANCEL")}
+          </button>
+          <button type="submit" className={`${styles.btn} ${styles.pri}`} aria-disabled={busy}>
+            {format(busy ? "L_SKILL_IMPORTING" : "L_SKILL_IMPORT")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
