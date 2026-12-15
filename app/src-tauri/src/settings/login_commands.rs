@@ -14,7 +14,7 @@ use super::{blocking, build, current, ipc_error, join_error, reject_locked, seri
 use super::{Ctx, Overview};
 use crate::ai::auth::cli_login::Event;
 use crate::ai::auth::cli_logout;
-use crate::ai::conn::short_name;
+pub(super) use crate::ai::conn::label_key;
 use crate::ai::links;
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
@@ -104,7 +104,7 @@ pub(super) fn open_login(
 ) -> Result<(), AppError> {
     let failed = |cause: String| {
         let params = [
-            ("provider", short_name(OPENROUTER)),
+            ("provider", label_key(OPENROUTER)),
             ("card", "L_AI_LOGIN_OPEN_FAILED"),
         ];
         AppError::new(ErrorCode::Login, &params).with_cause(cause)

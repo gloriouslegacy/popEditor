@@ -103,6 +103,14 @@ pub(crate) static CONNS: [Conn; 7] = [
     },
 ];
 
+/// 연결 문구 키 `L_CONN_<ID>`(오류 params `provider`, F14). 표에 없는 id 는 그대로.
+pub(crate) fn label_key(id: &'static str) -> &'static str {
+    CONNS
+        .iter()
+        .find(|c| c.id == id)
+        .map_or(id, |c| c.label_key)
+}
+
 /// 연결 짧은 이름(`L_CONN_*` 문구). 표에 없는 id 는 그대로.
 pub(crate) fn short_name(id: &'static str) -> &'static str {
     CONNS
@@ -178,6 +186,12 @@ mod tests {
             let cli = c.transport == Transport::Cli;
             assert_eq!(c.hosts.is_empty(), cli, "{}", c.id);
         }
+    }
+
+    #[test]
+    fn label_key_known_id_or_same() {
+        assert_eq!(label_key("openrouter"), "L_CONN_OPENROUTER");
+        assert_eq!(label_key("nope"), "nope");
     }
 
     #[test]

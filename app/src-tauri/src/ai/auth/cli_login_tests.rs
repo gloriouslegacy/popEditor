@@ -1,9 +1,7 @@
 // ai auth cli_login 테스트(cli_login.rs 의 `mod tests`). 가짜 CLI 는 platform `write_fake_cli`(Linux 만, Windows 는 단계 7 .cmd 판).
 use super::super::super::exec;
 use super::super::cli_logout::{logout, logout_with};
-use super::super::cli_plan::{
-    code_example, conn_error, find_url, login_command, provider, Plan, ARGS,
-};
+use super::super::cli_plan::{conn_error, find_url, login_command, Plan, ARGS};
 use super::{Action, Event, Sessions};
 use crate::error::{self, AppError, ErrorCode};
 use crate::platform;
@@ -238,8 +236,12 @@ fn code_goes_to_stdin_and_never_into_errors() {
         read(&dir, "stdin.log") == expected
     });
 
-    let example = code_example();
-    let params = [("field", "loginCode"), ("example", example.as_str())];
+    let max = code_max.to_string();
+    let params = [
+        ("field", "loginCode"),
+        ("example", "L_EXAMPLE_CHARS_NO_SPACE"),
+        ("max", max.as_str()),
+    ];
     let format = AppError::new(ErrorCode::Format, &params);
     let too_long = format!("SECRET{}", "x".repeat(code_max));
     let mut errors = Vec::new();
@@ -256,7 +258,8 @@ fn code_goes_to_stdin_and_never_into_errors() {
 
     assert!(fed, "stdin got {got:?}");
     assert_eq!(events, [Event::Cancelled]);
-    assert_eq!(after, AppError::new(ErrorCode::Login, &provider("claude")));
+    let login = [("provider", "L_CONN_CLAUDE")];
+    assert_eq!(after, AppError::new(ErrorCode::Login, &login));
     errors.push(after);
     for e in &errors {
         let text = format!("{} {}", e.message(), e.for_log());
@@ -295,12 +298,12 @@ fn code_writes_are_capped_and_cancel_is_quick_when_cli_ignores_stdin() {
     std::fs::remove_dir_all(&d2).expect("cleanup");
 
     assert!(counted.iter().all(Result::is_ok), "{counted:?}");
-    let login = |conn| AppError::new(ErrorCode::Login, &provider(conn));
-    assert_eq!(over_count, Err(login("claude")));
+    let login = |key| AppError::new(ErrorCode::Login, &[("provider", key)]);
+    assert_eq!(over_count, Err(login("L_CONN_CLAUDE")));
     let want = format!("login code cap reached conn=claude writes={writes}");
     assert_eq!(over_count.unwrap_err().cause(), Some(want.as_str()));
     // 4바이트 문자는 횟수보다 누적 바이트 상한에 먼저 걸린다.
-    assert_eq!(bytes, [Ok(()), Err(login("codex"))]);
+    assert_eq!(bytes, [Ok(()), Err(login("L_CONN_CODEX"))]);
     assert!(took < Duration::from_secs(1), "took {took:?}");
     assert!(all_gone, "processes left");
     assert_eq!(events, (vec![Event::Cancelled], vec![Event::Cancelled]));
@@ -457,7 +460,10 @@ fn logout_fixed_args_exit_code_and_deadline() {
     assert_eq!(deadlines, spec);
     assert_eq!((ok_result, argv.as_str()), (Ok(()), "auth\nlogout\n"));
     // F12: 마감 초과·0 아닌 종료 → E_LOGIN + 카드 문구 키(원인은 로그용 cause 에만).
-    let params = [provider("claude")[0], ("card", "L_AI_LOGOUT_FAILED")];
+    let params = [
+        ("provider", "L_CONN_CLAUDE"),
+        ("card", "L_AI_LOGOUT_FAILED"),
+    ];
     let failed = AppError::new(ErrorCode::Login, &params);
     let (bad, slow) = (
         bad_result.expect_err("exit 1"),

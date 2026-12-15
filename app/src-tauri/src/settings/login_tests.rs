@@ -173,7 +173,7 @@ const OR_KEY: &str = "popeditor-or-key-1234";
 fn or_card(card: &str) -> AppError {
     AppError::new(
         ErrorCode::Login,
-        &[("provider", "OpenRouter"), ("card", card)],
+        &[("provider", "L_CONN_OPENROUTER"), ("card", card)],
     )
 }
 

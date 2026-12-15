@@ -1,7 +1,7 @@
 // ai auth cli_plan: CLI 로그인·로그아웃 공용 대상(design/connect.md V-7, spec F12) — 고정 인자·실행 파일·마감과
 // 그 대상의 로그인 명령·출력 줄 읽기·받아들이는 주소·붙여넣기 코드 형식. 프로세스를 띄우고 지켜보는 일은 cli_login·cli_logout.
-use super::super::conn::short_name;
-use super::super::{exec, links, PROVIDERS};
+use super::super::conn::label_key;
+use super::super::{exec, keys, links, PROVIDERS};
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use std::io::{self, BufRead, BufReader, Read};
@@ -97,25 +97,25 @@ pub(super) fn read_lines(
 }
 
 /// 붙여넣기 코드: 1~`cliLoginCodeMaxChars`자·공백·제어 문자 없음, 어긋나면 E_FORMAT(코드는 넣지 않음).
+/// 예시는 문구 키, 그 `{max}` 는 화면이 같은 params 의 `max` 로 채운다(F14).
 pub(super) fn check_code(code: &str) -> Result<(), AppError> {
     let n = code.chars().count();
     let max = popeditor_core::limits::get().cli_login_code_max_chars;
     if (1..=max).contains(&n) && !code.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Ok(());
     }
-    let example = code_example();
-    let params = [("field", "loginCode"), ("example", example.as_str())];
+    let max = max.to_string();
+    let params = [
+        ("field", "loginCode"),
+        ("example", keys::KEY_EXAMPLE),
+        ("max", max.as_str()),
+    ];
     Err(AppError::new(ErrorCode::Format, &params))
 }
 
-/// 코드 형식 오류의 예시 문구(상한은 limits 단일 원천).
-pub(super) fn code_example() -> String {
-    let max = popeditor_core::limits::get().cli_login_code_max_chars;
-    format!("1~{max}자, 공백 없이")
-}
-
+/// 오류 params `provider` = conn 표의 문구 키 `L_CONN_<ID>`(F14). 표에 없는 id 는 그대로.
 pub(super) fn provider(conn: &'static str) -> [(&'static str, &'static str); 1] {
-    [("provider", short_name(conn))]
+    [("provider", label_key(conn))]
 }
 
 pub(super) fn conn_error() -> AppError {

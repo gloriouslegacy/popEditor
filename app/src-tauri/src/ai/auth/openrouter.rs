@@ -1,8 +1,8 @@
 // ai auth openrouter: OpenRouter PKCE 로그인 — 인가 주소 열기 → localhost 콜백 → 키 교환 → 키링 저장(spec F12, design/connect.md V-4·V-6).
 use super::cli_login::Event;
+use super::cli_plan::provider;
 use super::loopback::{self, Fail};
 use super::pkce::{self, Secret};
-use crate::ai::conn::short_name;
 use crate::ai::http::auth_keys::{exchange_openrouter, ExchangeFail};
 use crate::ai::keys;
 use crate::error::{AppError, ErrorCode};
@@ -103,10 +103,7 @@ fn ended(event: Event, started: Instant) -> Result<Event, AppError> {
 
 /// 설정 카드 문구는 params `card` 의 문구 키로 보인다(spec F12 예외 칸, 메인 결정 2026-12-10).
 fn login_error(card: &str) -> AppError {
-    AppError::new(
-        ErrorCode::Login,
-        &[("provider", short_name(ID)), ("card", card)],
-    )
+    AppError::new(ErrorCode::Login, &[provider(ID)[0], ("card", card)])
 }
 
 fn random_error(e: getrandom::Error) -> AppError {
@@ -126,7 +123,7 @@ fn callback_error(fail: Fail) -> AppError {
 fn exchange_error(fail: &ExchangeFail) -> AppError {
     let error = match fail {
         ExchangeFail::Network { .. } => AppError::new(ErrorCode::Network, &[]),
-        ExchangeFail::Busy => AppError::new(ErrorCode::AiBusy, &[("provider", short_name(ID))]),
+        ExchangeFail::Busy => AppError::new(ErrorCode::AiBusy, &provider(ID)),
         _ => login_error(VERIFY_FAILED),
     };
     error.with_cause(format!("openrouter key exchange failed reason={fail:?}"))

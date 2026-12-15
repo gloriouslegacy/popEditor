@@ -1,6 +1,5 @@
 // ai auth cli_logout: CLI 로그아웃 한 번(design/connect.md V-7, spec F12 T12.15). 대상 표는 cli_plan.
 // 로그아웃은 exec 로 한 번 실행한다. 단독 `로그아웃` 과 `다른 계정으로 로그인` 의 앞 단계(cli_login)가 같이 쓴다.
-use super::super::conn::short_name;
 use super::super::discover;
 use super::super::exec::{self, ExecResult, ExecSpec};
 use super::super::workdir::WorkDir;
@@ -54,14 +53,11 @@ pub(super) fn logout_in(
 
 /// 마감 초과·0 아닌 종료(spec F12, 메인 결정 2026-12-10): E_LOGIN, 카드는 params `card` 의 문구 키로 보인다.
 fn failed(conn: &'static str) -> AppError {
-    let params = [
-        ("provider", short_name(conn)),
-        ("card", "L_AI_LOGOUT_FAILED"),
-    ];
+    let params = [provider(conn)[0], ("card", "L_AI_LOGOUT_FAILED")];
     AppError::new(ErrorCode::Login, &params)
 }
 
 fn cli_error(conn: &'static str, detail: &str) -> AppError {
-    let params = [("provider", short_name(conn)), ("detail", detail)];
+    let params = [provider(conn)[0], ("detail", detail)];
     AppError::new(ErrorCode::Cli, &params)
 }

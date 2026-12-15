@@ -93,7 +93,7 @@ fn login_err() -> AppError {
 fn card_err(card: &str) -> AppError {
     AppError::new(
         ErrorCode::Login,
-        &[("provider", short_name(ID)), ("card", card)],
+        &[("provider", "L_CONN_OPENROUTER"), ("card", card)],
     )
 }
 
@@ -168,7 +168,7 @@ fn denial_without_state_is_ignored_then_real_callback_succeeds() {
 #[test]
 fn exchange_failures_translate_and_save_nothing() {
     let _guard = store_lock();
-    let busy = AppError::new(ErrorCode::AiBusy, &[("provider", short_name(ID))]);
+    let busy = AppError::new(ErrorCode::AiBusy, &[("provider", "L_CONN_OPENROUTER")]);
     let verify = card_err(VERIFY_FAILED);
     let cases = [
         (ExchangeFail::Refused, verify.clone()),
@@ -196,6 +196,33 @@ fn callback_failures_carry_the_settings_card() {
     assert_eq!(callback_error(Fail::Bind), card_err(OPEN_FAILED));
     for fail in [Fail::Refused, Fail::NoCode, Fail::Io] {
         assert_eq!(callback_error(fail), card_err(VERIFY_FAILED), "{fail:?}");
+    }
+}
+
+/// T14.5: auth 오류 params 는 키·id·숫자만 — 값에 한글 0, provider 는 conn 표의 `L_CONN_` 키.
+#[test]
+fn auth_error_params_are_keys_without_hangul() {
+    use super::super::cli_logout::logout_in;
+    use super::super::cli_plan::{check_code, conn_error, Plan};
+    let missing = std::env::temp_dir().join("popeditor-no-such-cli");
+    let plan = Plan::find("codex", |_| Some(missing.clone())).expect("plan");
+    let errors = [
+        check_code("").expect_err("empty code"),
+        conn_error(),
+        Plan::find("claude", |_| None).err().expect("not installed"),
+        logout_in(&plan, &std::env::temp_dir(), None).expect_err("not installed"),
+        callback_error(Fail::Bind),
+        exchange_error(&ExchangeFail::Busy),
+        exchange_error(&ExchangeFail::Status(401)),
+    ];
+    let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+    for e in &errors {
+        let params = serde_json::to_value(e).expect("serializes")["params"].clone();
+        assert!(!params.to_string().chars().any(hangul), "{params}");
+        if let Some(p) = params.get("provider") {
+            let key = p.as_str().unwrap_or_default();
+            assert!(key.starts_with("L_CONN_"), "{params}");
+        }
     }
 }
 

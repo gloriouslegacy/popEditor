@@ -16,8 +16,6 @@ use crate::error::{AppError, ErrorCode};
 
 /// 명령 경계 사전 검사: 키 바이트 상한(글자 수·공백 규칙은 `keys::validate`).
 const MAX_KEY_BYTES: usize = 4096;
-/// keys 의 E_FORMAT 예시와 같은 문구(원문 없이 고정).
-const KEY_EXAMPLE: &str = "1~512자, 공백 없이";
 
 /// 명령 한 번이 쓰는 상태.
 struct Ctx<'a> {
@@ -163,7 +161,7 @@ fn set_order(c: &Ctx, order: Vec<String>) -> Overview {
 fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
     conn_commands::check_key_id(id)?;
     if key.len() > MAX_KEY_BYTES {
-        return Err(format_error("apiKey", KEY_EXAMPLE));
+        return Err(ai::keys::format_error());
     }
     let _serial = serial();
     reject_locked(c)?;

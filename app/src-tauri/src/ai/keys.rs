@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 const MAX_CHARS: usize = 512;
 const LAST: usize = 4;
-/// E_FORMAT 예시는 원문 없이 문구 키(F14). 키 문구의 `{max}` 는 화면이 같은 params 의 `max` 로 채운다.
-const KEY_EXAMPLE: &str = "L_EXAMPLE_CHARS_NO_SPACE";
+/// E_FORMAT 예시는 원문 없이 문구 키(F14, 단일 원천 — auth 코드 검사도 씀). 키 문구의 `{max}` 는 화면이 같은 params 의 `max` 로 채운다.
+pub(crate) const KEY_EXAMPLE: &str = "L_EXAMPLE_CHARS_NO_SPACE";
 
 /// 자격 증명 target 조립은 여기 한 곳. 테스트 빌드는 프로세스마다 다른 접두를 써서 Windows 실제 사용자 키
 /// (`popeditor:claude` 등)를 덮거나 지우지 않는다. `cfg(test)` 는 OS 분기가 아니라 허용(CLAUDE.md `#[cfg]` 금지는 OS 분기).
@@ -52,14 +52,19 @@ pub(crate) fn validate(key: &str) -> Result<(), AppError> {
     if (1..=MAX_CHARS).contains(&n) && !key.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Ok(());
     }
-    Err(AppError::new(
+    Err(format_error())
+}
+
+/// 키 형식 E_FORMAT(field=`apiKey`). settings 명령 경계의 바이트 사전 검사도 같은 오류를 낸다.
+pub(crate) fn format_error() -> AppError {
+    AppError::new(
         ErrorCode::Format,
         &[
             ("field", "apiKey"),
             ("example", KEY_EXAMPLE),
             ("max", &MAX_CHARS.to_string()),
         ],
-    ))
+    )
 }
 
 /// 화면용 끝 4자리. 4자 이하면 빈 문자열(끝 4자리 = 원문 전체라 전부 가린다, redact::mask 와 같은 규칙).

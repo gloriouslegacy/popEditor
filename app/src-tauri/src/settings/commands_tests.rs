@@ -353,7 +353,7 @@ fn inputs_are_checked_at_command_boundary() {
     let f = Fixture::new("inputs");
     let long = "k".repeat(MAX_KEY_BYTES + 1);
     let err = save_key(&f.ctx(), "anthropic", &long).expect_err("too long");
-    assert_eq!(err, format_error("apiKey", KEY_EXAMPLE));
+    assert_eq!(Err(err), keys::validate(&long));
     let unknown = format_error("id", "anthropic");
     for id in ["gemini", "claude", "codex", "agy"] {
         let err = save_key(&f.ctx(), id, "k-1234").expect_err("not a key connection");
@@ -420,6 +420,27 @@ fn t2_9_overview_conns_carry_choice_and_catalog() {
         (reloaded.model, reloaded.effort),
         (sonnet, Some(Effort::High))
     );
+}
+
+/// T14.5: settings 오류 params 는 키·id·숫자만 — 값에 한글 0, provider 는 conn 표의 `L_CONN_` 키.
+#[test]
+fn settings_error_params_are_keys_without_hangul() {
+    let f = Fixture::new("params-keys");
+    let long = "k".repeat(MAX_KEY_BYTES + 1);
+    let opened = |_: &str| -> std::io::Result<()> { panic!("opened") };
+    let errors = [
+        save_key(&f.ctx(), "anthropic", &long).expect_err("too long"),
+        login_commands::open_login("https://example.com/", opened).expect_err("rejected"),
+        super::login_session::send_code(&Logins::default(), "claude", "abc")
+            .expect_err("no session"),
+    ];
+    let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+    let providers: Vec<_> = (errors.iter())
+        .map(|e| serde_json::to_value(e).expect("serializes")["params"].clone())
+        .inspect(|p| assert!(!p.to_string().chars().any(hangul), "{p}"))
+        .filter_map(|p| p.get("provider").cloned())
+        .collect();
+    assert_eq!(providers, ["L_CONN_OPENROUTER", "L_CONN_CLAUDE"]);
 }
 
 #[path = "conn_tests.rs"]

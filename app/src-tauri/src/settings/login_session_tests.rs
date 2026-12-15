@@ -223,7 +223,7 @@ fn every_end_event_follows_a_recheck_seen_by_next_get() {
         match kind {
             "finished" => assert_eq!(got[1]["overview"], json!(after)),
             "failed" => {
-                let params = [("provider", "Claude"), ("card", "L_AI_LOGIN_FAILED")];
+                let params = [("provider", "L_CONN_CLAUDE"), ("card", "L_AI_LOGIN_FAILED")];
                 let error = AppError::new(ErrorCode::Login, &params);
                 assert_eq!(got[1]["code"], "E_LOGIN");
                 assert_eq!(got[1]["params"], json!(error)["params"]);
@@ -343,7 +343,7 @@ fn login_code_reaches_running_cli_only() {
     let code = std::fs::read_to_string(f.dir.join("code.txt")).expect("code file");
     assert_eq!(code, "abc#123\n");
     let late = send_code(&logins, "claude", "abc#123");
-    let want = AppError::new(ErrorCode::Login, &[("provider", "Claude")]);
+    let want = AppError::new(ErrorCode::Login, &[("provider", "L_CONN_CLAUDE")]);
     assert_eq!(late, Err(want));
 }
 

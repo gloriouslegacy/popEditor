@@ -10,11 +10,12 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 use super::dto::AiOverview;
-use super::login_commands::{cli_conn, open_login, run_unit, start_openrouter, OPENROUTER};
+use super::login_commands::{
+    cli_conn, label_key, open_login, run_unit, start_openrouter, OPENROUTER,
+};
 use super::{build, join_error, os_ctx, short, Ctx};
 use crate::ai::auth::cli_login::{Action, Event, Sessions};
 use crate::ai::auth::openrouter;
-use crate::ai::conn::short_name;
 use crate::ai::usage::UsageCache;
 use crate::ai::{StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
@@ -225,10 +226,7 @@ fn last_event(
         Some(Err(e)) => LoginEvent::Failed(e),
         // CLI 실패, 또는 끝 이벤트 없이 끊김(None, 세션 스레드 패닉).
         _ => {
-            let params = [
-                ("provider", short_name(conn)),
-                ("card", "L_AI_LOGIN_FAILED"),
-            ];
+            let params = [("provider", label_key(conn)), ("card", "L_AI_LOGIN_FAILED")];
             LoginEvent::Failed(AppError::new(ErrorCode::Login, &params))
         }
     }
