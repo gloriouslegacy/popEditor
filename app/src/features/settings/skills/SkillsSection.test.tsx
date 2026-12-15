@@ -163,13 +163,18 @@ describe("켜기 스위치", () => {
 });
 
 describe("더 보기 메뉴·삭제(T15.4)", () => {
-  it("기본 스킬은 내보내기만(삭제 없음), 내 스킬은 내보내기·삭제", async () => {
+  it("기본 스킬은 복제·내보내기(편집·삭제 없음), 내 스킬은 편집·복제·내보내기·삭제", async () => {
     await show();
     await openMenu("카피 다듬기");
-    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["내보내기"]);
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["복제", "내보내기"]);
     await userEvent.keyboard("{Escape}");
     await openMenu("우리 매장 말투");
-    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["내보내기", "삭제"]);
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual([
+      "편집",
+      "복제",
+      "내보내기",
+      "삭제",
+    ]);
   });
 
   it("삭제는 확인 뒤: 취소면 부르지 않고, 삭제면 지우고 안내", async () => {
@@ -226,13 +231,15 @@ describe("메뉴 키보드", () => {
     act(() => more.focus());
     await userEvent.keyboard("{Enter}");
     expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("menuitem", { name: "내보내기" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "편집" })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: "삭제" })).toHaveFocus();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: "내보내기" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "복제" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: "편집" })).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
     expect(screen.getByRole("menuitem", { name: "삭제" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "편집" })).toHaveFocus();
 
     const onDoc = vi.fn();
     document.addEventListener("keydown", onDoc);

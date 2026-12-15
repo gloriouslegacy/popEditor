@@ -1,0 +1,122 @@
+/* 스킬 고르기 팝업과 고른 칩(F15). 값은 tokens.css 변수만. */
+/* 높이 0 기준 상자: 부른 쪽이 입력칸 아래(down)나 위(up)에 놓으면 팝업이 입력칸을 가리지 않고 그쪽으로 열린다. */
+.anchor {
+  position: relative;
+  height: 0;
+}
+
+.pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  /* 7줄 반: 잘린 반 줄로 아래에 더 있음을 보인다. */
+  max-height: calc(var(--control-height) * 7.5);
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  /* 연결 칩 팝업(chip/Chip.module.css .anchor)과 같은 그림자. */
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.down {
+  top: var(--space-1);
+}
+
+.up {
+  bottom: var(--space-1);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--hover);
+}
+
+/* 고르는 줄: 왼쪽 막대(모양)와 배경으로 — 색만으로 구분하지 않는다. */
+.option[aria-selected="true"] {
+  background: var(--hover);
+  box-shadow: inset 3px 0 0 var(--acc-text);
+}
+
+.option b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-bold);
+}
+
+.option small {
+  flex: 0 1000 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+/* 높이·둥근 끝은 연결 칩 팝업의 강도 버튼(chip/Chip.module.css .efforts button)과 같다.
+   라이트에서 --hover 면 위 --field 선은 대비가 모자라 칩 바탕은 면 색 그대로 둔다. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: 28px;
+  padding-left: var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: 14px;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 칩 안쪽 높이를 다 채우는 정사각형. */
+.chip button {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0 14px 14px 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.chip button:hover {
+  background: var(--hover);
+}
+
+.chip button:focus-visible {
+  outline-offset: -2px;
+}

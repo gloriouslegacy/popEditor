@@ -9,3 +9,8 @@ export { refreshUsageOf } from "./usage/usageStore";
 export { ConnChip } from "./chip/ConnChip";
 export { ConnPopover, type ConnValue } from "./chip/ConnPopover";
 export { autoTarget, defaultPick, requestChoice, usableGroups, type ConnGroup, type ConnPick } from "./chip/connChoice";
+export { useSkills } from "./skills/skillsStore";
+export { selectSkills, skillsOver } from "./skillPick/pick";
+export { useSkillTrigger, type SkillTrigger } from "./skillPick/useSkillTrigger";
+export { SkillPopup, skillComboProps } from "./skillPick/SkillPopup";
+export { SkillChips } from "./skillPick/SkillChips";
