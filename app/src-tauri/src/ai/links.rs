@@ -2,10 +2,9 @@
 // 사용자 문자열을 주소에 잇지 않는다: 이름 → 상수 주소, `login:<연결>` 만 그 로그인 세션이 얻은 주소를 호스트로 검사한다.
 use super::conn::{Group, CONNS};
 
-/// 근거: usage = spec F12 ChatGPT 화면 지침, usage:<API 키 연결> = spec F13 링크 주소, source = 이 저장소,
+/// 근거: usage:<API 키 연결> = spec F13 링크 주소, source = 이 저장소,
 /// install = design/ai-cli.md(Claude·agy 공식 설치).
-const FIXED: [(&str, &str); 7] = [
-    ("usage", "https://chatgpt.com/settings/usage"),
+const FIXED: [(&str, &str); 6] = [
     ("usage:anthropic", "https://platform.claude.com/usage"),
     ("usage:openai", "https://platform.openai.com/usage"),
     ("usage:google", "https://aistudio.google.com/usage"),
@@ -16,7 +15,6 @@ const FIXED: [(&str, &str); 7] = [
 
 /// FIXED 주소의 호스트. API 접속 호스트가 아니라서 conn.rs 허용 목록에 넣지 않고 여기 둔다.
 const FIXED_HOSTS: &[&str] = &[
-    "chatgpt.com",
     "platform.claude.com",
     "platform.openai.com",
     "aistudio.google.com",
@@ -28,8 +26,8 @@ const FIXED_HOSTS: &[&str] = &[
 /// claude CLI 가 출력하는 로그인 주소 호스트(connect.md V-7, 실측).
 const CLAUDE_LOGIN_HOSTS: &[&str] = &["claude.ai", "claude.com"];
 
-/// ChatGPT 계정 로그인(chatgpt·codex) 주소 호스트. conn 표의 api.openai.com 은 API 호출용이라 브라우저로 열지 않는다.
-const CHATGPT_LOGIN_HOSTS: &[&str] = &["auth.openai.com"];
+/// codex CLI 의 ChatGPT 계정 로그인 주소 호스트. conn 표의 api.openai.com 은 API 호출용이라 브라우저로 열지 않는다.
+const CODEX_LOGIN_HOSTS: &[&str] = &["auth.openai.com"];
 
 /// `target` 이 가리키는 열 수 있는 주소. `login:<연결>` 은 그 연결의 로그인 세션이 얻은 `login_url` 을 검사해 돌려준다.
 /// 모르는 이름·주소 없음·허용 밖이면 None.
@@ -45,7 +43,7 @@ pub(crate) fn resolve<'a>(target: &str, login_url: Option<&'a str>) -> Option<&'
 fn login_hosts(conn: &str) -> &'static [&'static str] {
     match conn {
         "claude" => return CLAUDE_LOGIN_HOSTS,
-        "chatgpt" | "codex" => return CHATGPT_LOGIN_HOSTS,
+        "codex" => return CODEX_LOGIN_HOSTS,
         _ => {}
     }
     (CONNS.iter())
@@ -71,11 +69,10 @@ mod tests {
 
     #[test]
     fn fixed_names_give_https_urls() {
-        let urls = ["usage", "source", "install:claude", "install:agy"].map(|t| resolve(t, None));
+        let urls = ["source", "install:claude", "install:agy"].map(|t| resolve(t, None));
         assert_eq!(
             urls,
             [
-                Some("https://chatgpt.com/settings/usage"),
                 Some("https://github.com/gloriouslegacy/popEditor"),
                 Some("https://code.claude.com/docs/en/setup"),
                 Some("https://antigravity.google/cli/install"),
@@ -99,6 +96,7 @@ mod tests {
         let given = Some("https://chatgpt.com/settings/usage");
         for target in [
             "",
+            "usage",
             "Usage",
             "usage ",
             "usage:",
@@ -125,10 +123,7 @@ mod tests {
                 "https://claude.ai/oauth/authorize?code=true&state=s",
             ),
             ("login:claude", "https://claude.com/cai/oauth/authorize?x=1"),
-            (
-                "login:chatgpt",
-                "https://auth.openai.com/oauth/authorize?a=b",
-            ),
+            ("login:codex", "https://auth.openai.com/oauth/authorize?a=b"),
             (
                 "login:openrouter",
                 "https://openrouter.ai/auth?callback_url=x",
@@ -161,11 +156,12 @@ mod tests {
     }
 
     #[test]
-    fn chatgpt_login_allows_only_auth_host() {
+    fn codex_login_allows_only_auth_host_and_chatgpt_is_gone() {
         let ok = "https://auth.openai.com/oauth/authorize";
-        assert_eq!(resolve("login:chatgpt", Some(ok)), Some(ok));
+        assert_eq!(resolve("login:codex", Some(ok)), Some(ok));
+        assert_eq!(resolve("login:chatgpt", Some(ok)), None);
         let api = "https://api.openai.com/oauth/authorize";
-        assert_eq!(resolve("login:chatgpt", Some(api)), None);
+        assert_eq!(resolve("login:codex", Some(api)), None);
     }
 
     #[test]

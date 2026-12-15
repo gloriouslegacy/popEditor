@@ -4,9 +4,6 @@
     { "id": "claude-sonnet-5-5", "short": "Sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"] },
     { "id": "claude-haiku-5-5", "short": "Haiku", "efforts": ["low", "medium", "high", "xhigh", "max"] }
   ],
-  "chatgpt": [
-    { "id": "gpt-6.2-sol", "short": "Sol", "efforts": [] }
-  ],
   "codex": [],
   "agy": [],
   "anthropic": [

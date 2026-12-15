@@ -8,16 +8,14 @@ const KEPT_MODELS: [&str; 3] = ["claude", "codex", "agy"];
 const LOG_ID_CHARS: usize = 32;
 
 /// (v2 값, auth 값이 `account`·`apiKey` 밖이던 제공자 id — 로그용 앞 32자).
-/// order 에 chatgpt 를 claude 바로 뒤에(없으면 맨 앞) 끼우고, auth 는 모두 버리고, CLI 모델만 옮긴다.
+/// order 는 문자열만 그대로 옮기고, auth 는 모두 버리고, CLI 모델만 옮긴다.
 /// 모르는 auth 값도 그 제공자 칸만 버린다(파일 전체를 손상으로 보지 않음, 호출자가 WARN).
 pub(super) fn v1_to_v2(v1: &Value) -> (Value, Vec<String>) {
     let ai = &v1["ai"];
-    let mut order: Vec<Value> = (ai["order"].as_array().into_iter().flatten())
+    let order: Vec<Value> = (ai["order"].as_array().into_iter().flatten())
         .filter(|v| v.is_string())
         .cloned()
         .collect();
-    let claude = order.iter().position(|v| v == "claude");
-    order.insert(claude.map_or(0, |i| i + 1), json!("chatgpt"));
     let unknown = (ai["auth"].as_object().into_iter().flatten())
         .filter(|(_, mode)| *mode != "account" && *mode != "apiKey")
         .map(|(id, _)| id.chars().take(LOG_ID_CHARS).collect())

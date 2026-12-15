@@ -1,5 +1,6 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
-// 형식 formatVersion 2 `{ai:{order,disabled,models,chatgpt, 사용량 네 칸(usage_prefs.rs)}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 형식 formatVersion 2 `{ai:{order,disabled,models, 사용량 네 칸(usage_prefs.rs)}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 옛 `ai.chatgpt` 칸은 읽지 않아 다음 저장 때 사라진다(칸 제거는 버전 유지, connect.md V-3 2026-12-15).
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
 // 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
 
@@ -13,7 +14,7 @@ use serde_json::Value;
 
 use super::commands::usage_prefs;
 use super::general::{self, General};
-use super::{migrate, Chatgpt, ModelPref, Prefs, UsagePrefs};
+use super::{migrate, ModelPref, Prefs, UsagePrefs};
 use crate::ai::conn::{Group, CONNS};
 use crate::ai::model::ModelChoice;
 use crate::error::{AppError, ErrorCode};
@@ -29,7 +30,6 @@ const FORMAT_VERSION: u64 = 2;
 const MAX_FILE_BYTES: u64 = 64 * 1024;
 /// 손상 사유 상한(문자). serde 오류에 섞인 파일 내용이 로그에 길게 남지 않도록.
 const MAX_REASON_CHARS: usize = 200;
-const HOST_PREFIX: &str = "urn:uuid:";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,7 +44,6 @@ struct AiOut<'a> {
     order: &'a [String],
     disabled: &'a [String],
     models: &'a BTreeMap<String, ModelPref>,
-    chatgpt: &'a Chatgpt,
     #[serde(flatten)]
     usage: &'a UsagePrefs,
 }
@@ -126,7 +125,6 @@ fn from_v2(root: &Value) -> Prefs {
         order: strings(&ai["order"]),
         disabled: strings(&ai["disabled"]),
         models,
-        chatgpt: chatgpt(&ai["chatgpt"]),
         usage: usage_prefs::from_value(ai),
         general: general::from_value(&root["general"]),
     })
@@ -136,51 +134,6 @@ fn strings(v: &Value) -> Vec<String> {
     (v.as_array().into_iter().flatten())
         .filter_map(|s| s.as_str().map(str::to_owned))
         .collect()
-}
-
-/// hostId 가 없거나 null 이면 새로 만들고(처음 만들 때·지난번 난수 실패), 형식이 틀리면 새로 만들고 WARN.
-fn chatgpt(v: &Value) -> Chatgpt {
-    let host_id = match v.get("hostId") {
-        Some(Value::String(s)) if is_host_id(s) => Some(s.clone()),
-        None | Some(Value::Null) => new_host_id(getrandom::fill),
-        Some(_) => {
-            log::warn!(target: "settings", "settings chatgpt hostId invalid, new id made");
-            new_host_id(getrandom::fill)
-        }
-    };
-    Chatgpt {
-        client_id: v["clientId"].as_str().map(str::to_owned),
-        host_id,
-        notice_seen: v["noticeSeen"].as_bool().unwrap_or(false),
-    }
-}
-
-fn is_host_id(s: &str) -> bool {
-    let ok = |(i, c): (usize, char)| match i {
-        8 | 13 | 18 | 23 => c == '-',
-        _ => c.is_ascii_hexdigit(),
-    };
-    s.strip_prefix(HOST_PREFIX)
-        .is_some_and(|u| u.len() == 36 && u.char_indices().all(ok))
-}
-
-/// `urn:uuid:` + 무작위 UUID(v4). 기기 식별 정보 없음. 난수 실패면 None(로드에서 패닉하지 않음, 메인 결정 2026-12-10).
-fn new_host_id(fill: impl FnOnce(&mut [u8]) -> Result<(), getrandom::Error>) -> Option<String> {
-    let mut b = [0u8; 16];
-    if let Err(e) = fill(&mut b) {
-        log::warn!(target: "settings", "settings hostId random failed, left empty err={e}");
-        return None;
-    }
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let mut id = String::from(HOST_PREFIX);
-    for (i, x) in b.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            id.push('-');
-        }
-        id.push_str(&format!("{x:02x}"));
-    }
-    Some(id)
 }
 
 /// 사유를 MAX_REASON_CHARS 문자에서 자른다(char 단위라 경계 안전).
@@ -218,7 +171,6 @@ pub(super) fn write(dir: &Path, prefs: &Prefs, v1: Option<&[u8]>) -> Result<(), 
             order: &prefs.order,
             disabled: &prefs.disabled,
             models: &prefs.models,
-            chatgpt: &prefs.chatgpt,
             usage: &prefs.usage,
         },
         general: &prefs.general,

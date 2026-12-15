@@ -306,8 +306,7 @@ fn missing_key_is_key_read_without_request() {
     assert_eq!(server.requests().len(), 0);
 }
 
-/// openai 키 연결은 실행 대상, ChatGPT 는 토큰 저장(P21) 전이라 아직 아니다.
 #[test]
-fn openai_is_runnable_but_chatgpt_is_not_yet() {
-    assert!(runnable("openai") && !runnable("chatgpt"));
+fn openai_is_runnable() {
+    assert!(runnable("openai"));
 }

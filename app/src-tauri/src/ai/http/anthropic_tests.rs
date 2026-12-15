@@ -258,14 +258,14 @@ fn missing_key_is_key_read_without_request() {
 }
 
 #[test]
-fn dialectless_http_conn_is_no_provider_without_key_read() {
+fn unknown_conn_is_no_provider_without_key_read() {
     let server = FakeServer::start(vec![Step::status(200)]);
-    let mut chatgpt = input();
-    chatgpt.provider = "chatgpt".to_owned();
-    let got = call(&server.url("/v1/messages"), &chatgpt, |_| {
+    let mut unknown = input();
+    unknown.provider = "nope".to_owned();
+    let got = call(&server.url("/v1/messages"), &unknown, |_| {
         panic!("key must not be read")
     });
     assert_eq!(user(got), Err(AppError::new(ErrorCode::NoProvider, &[])));
     assert_eq!(server.requests().len(), 0);
-    assert!(!runnable("chatgpt") && runnable("anthropic"));
+    assert!(!runnable("nope") && runnable("anthropic"));
 }

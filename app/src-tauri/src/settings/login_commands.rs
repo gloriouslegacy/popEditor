@@ -132,7 +132,7 @@ pub(super) fn open_link(
 ) -> Result<(), AppError> {
     let login_url = logins.url(target);
     let url = links::resolve(target, login_url.as_deref())
-        .ok_or_else(|| format_error("target", "usage"))?;
+        .ok_or_else(|| format_error("target", "usage:anthropic"))?;
     open(url).map_err(|e| ipc_error("open_link").with_cause(e))
 }
 

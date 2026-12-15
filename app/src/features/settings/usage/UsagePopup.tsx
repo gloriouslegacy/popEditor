@@ -9,7 +9,7 @@ import styles from "./Usage.module.css";
 type Provider = settings.UsageProvider;
 
 /** 사용량 페이지 링크의 대상 이름. 주소는 백엔드만 안다. */
-export type UsageLink = "usage" | "usage:anthropic" | "usage:openai" | "usage:google";
+export type UsageLink = "usage:anthropic" | "usage:openai" | "usage:google";
 
 const PROVIDER_NAME: Record<Provider, string> = {
   claude: "L_CONN_CLAUDE",
@@ -19,7 +19,6 @@ const PROVIDER_NAME: Record<Provider, string> = {
 };
 
 const LINK_NAME: Record<UsageLink, string> = {
-  usage: "L_CONN_CHATGPT",
   "usage:anthropic": "L_CONN_ANTHROPIC",
   "usage:openai": "L_CONN_OPENAI",
   "usage:google": "L_CONN_GOOGLE",

@@ -305,7 +305,7 @@ fn host_outside_allow_list_rejected_without_request() {
     }
     assert!(allowed_url(conn("anthropic"), "https://api.anthropic.com/v1/messages").is_ok());
     assert!(allowed_url(conn("anthropic"), "https://api.anthropic.com:443/v1").is_ok());
-    assert!(allowed_url(conn("chatgpt"), "https://auth.openai.com/oauth/token").is_ok());
+    assert!(allowed_url(conn("openai"), "https://api.openai.com/v1/responses").is_ok());
     assert!(allowed_url(
         conn("google"),
         "https://GENERATIVELANGUAGE.googleapis.com/v1"

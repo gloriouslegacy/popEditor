@@ -1,6 +1,6 @@
-// ai overview: 연결 8종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 CLI 3행 판정(spec F2,
+// ai overview: 연결 7종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 CLI 3행 판정(spec F2,
 // settings 화면의 옛 행이 씀). 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
-use super::conn::{Conn, Group, Transport, CONNS};
+use super::conn::{Conn, Group, CONNS};
 use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
@@ -144,7 +144,7 @@ impl SubState {
 pub(crate) struct Inputs<'a> {
     /// CLI 상태 행. None = 첫 확인 전.
     pub rows: Option<&'a [StatusRow]>,
-    /// 키링 항목 상태(연결 id → 상태): API 키 3개·OpenRouter 는 키, chatgpt 는 갱신 토큰. 없는 id 는 `Missing`.
+    /// 키링 항목 상태(연결 id → 상태): API 키 3개·OpenRouter. 없는 id 는 `Missing`.
     pub keys: &'a BTreeMap<String, KeyState>,
     /// CLI 가 구독이 아닌 방식(API 키 등)으로 로그인한 연결 id.
     pub non_sub: &'a [&'a str],
@@ -164,7 +164,7 @@ pub(crate) struct Board {
     pub keys: Vec<(&'static str, KeyState)>,
     /// 자동 대상 = 우선순위 순 구독 중 `연결됨` 첫 번째(키·OpenRouter·구독이 아닌 방식 제외, `lead`).
     pub auto: Option<&'static str>,
-    /// 키링 잠김(잠금 풀기 대상). 그동안 키 연결·ChatGPT·OpenRouter 는 못 쓴다(F12 예외).
+    /// 키링 잠김(잠금 풀기 대상). 그동안 키 연결·OpenRouter 는 못 쓴다(F12 예외).
     pub locked: bool,
 }
 
@@ -219,21 +219,13 @@ impl Board {
     }
 }
 
-/// 우선순위: 쓰지 않음 → 로그인 중 → 전송별 판정.
+/// 우선순위: 쓰지 않음 → 로그인 중 → CLI 상태 행 판정.
 fn sub_state(c: &Conn, inp: &Inputs) -> SubState {
     if inp.disabled.iter().any(|d| d == c.id) {
         return SubState::Disabled;
     }
     if inp.logging_in == Some(c.id) {
         return SubState::LoggingIn;
-    }
-    if c.transport == Transport::Http {
-        // ChatGPT: 키링이 잠겨 갱신 토큰을 못 읽으면 `확인 못 함`(빨강, 잠금 풀기 — 2026-12-10 사용자 확정).
-        return match key_state(inp.keys, c.id) {
-            KeyState::Readable => SubState::Connected,
-            KeyState::Missing => SubState::LoginNeeded,
-            KeyState::Locked => SubState::CheckFailed,
-        };
     }
     let Some(row) = inp.rows.and_then(|rows| rows.iter().find(|r| r.id == c.id)) else {
         return SubState::Checking;

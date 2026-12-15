@@ -170,7 +170,7 @@ fn delete_key_writes_no_settings() {
 fn settings_write_failure_is_e_save_error_with_cause() {
     let f = Fixture::new("order-savefail");
     f.break_dir();
-    let order = ["codex", "claude", "chatgpt", "agy"].map(str::to_owned);
+    let order = ["codex", "claude", "agy"].map(str::to_owned);
     let err = set_order(&f.ctx(), order.to_vec()).expect_err("write fails");
     assert_eq!(err, save_failed());
     assert_eq!(err.level(), Level::Error, "종단이 ERROR 로 남김");
@@ -186,12 +186,10 @@ fn key_read_failure_hides_only_that_row() {
     let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-1c2d").expect("saved");
     assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("1c2d"));
     assert_eq!(row(&ov, "codex").key_last4, None);
-    let order = ["codex", "claude", "chatgpt", "agy"]
-        .map(str::to_owned)
-        .to_vec();
+    let order = ["codex", "claude", "agy"].map(str::to_owned).to_vec();
     let ov = set_order(&f.ctx(), order).expect("ordered");
     assert_eq!(row(&ov, "codex").key_last4, None);
-    assert_eq!(ov.order, ["codex", "claude", "chatgpt", "agy"]);
+    assert_eq!(ov.order, ["codex", "claude", "agy"]);
 }
 
 /// 첫 확인 전 get 은 snapshot 대신 refresh 를 거쳐(기다려) 확인 결과로 만든다. 확인 뒤에는 다시 확인하지 않는다.
@@ -302,7 +300,7 @@ fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
     let f = Fixture::new("sentinel");
     let key = "popeditor-dto-test-SENTINEL-7c1d";
     save_key(&f.ctx(), "anthropic", key).expect("saved");
-    let order = ["codex", "claude", "chatgpt", "agy"].map(str::to_owned);
+    let order = ["codex", "claude", "agy"].map(str::to_owned);
     let ov = set_order(&f.ctx(), order.to_vec()).expect("settings written");
     let wire = serde_json::to_string(&ov).expect("serializes");
     assert!(!wire.contains(key) && !wire.contains("SENTINEL"), "{wire}");
@@ -319,7 +317,7 @@ fn before_first_check_badge_and_rows_are_checking() {
     let ov = serde_json::to_value(current(&f.ctx()).expect("overview")).unwrap();
     assert_eq!(ov["badge"], "checking");
     assert_eq!(ov["defaultProvider"], serde_json::Value::Null);
-    let order = serde_json::json!(["claude", "chatgpt", "codex", "agy"]);
+    let order = serde_json::json!(["claude", "codex", "agy"]);
     assert_eq!(ov["order"], order);
     let first = serde_json::json!({
         "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
@@ -347,15 +345,15 @@ fn key_supported_follows_shared_keyring_conn() {
     assert_eq!(wire["rows"][2]["keySupported"], false);
 }
 
-/// 화면 값 한 번에 키링 조회는 키링 항목을 가진 연결 5개당 한 번(옛 행은 같은 항목을 쓰는 연결 값을 다시 씀),
+/// 화면 값 한 번에 키링 조회는 키링 항목을 가진 연결 4개당 한 번(옛 행은 같은 항목을 쓰는 연결 값을 다시 씀),
 /// 읽을 수 있는 API 키만 끝 4자리를 한 번 더 읽는다.
 #[test]
 fn build_reads_each_keyring_entry_once() {
     let f = Fixture::new("key-reads");
     current(&f.ctx()).expect("overview");
-    assert_eq!(f.keys.reads.swap(0, Ordering::SeqCst), 5);
+    assert_eq!(f.keys.reads.swap(0, Ordering::SeqCst), 4);
     let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-4e5f").expect("saved");
-    assert_eq!(f.keys.reads.load(Ordering::SeqCst), 6);
+    assert_eq!(f.keys.reads.load(Ordering::SeqCst), 5);
     assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("4e5f"));
     let anthropic = ov.board.conns.iter().find(|c| c.id == "anthropic");
     assert_eq!(anthropic.and_then(|c| c.key_last4.as_deref()), Some("4e5f"));
@@ -375,7 +373,7 @@ fn inputs_are_checked_at_command_boundary() {
     assert_eq!(delete_key(&f.ctx(), "codex").expect_err("old id"), unknown);
     assert_eq!(delete_key(&f.ctx(), "x").expect_err("unknown id"), unknown);
     let order = vec!["claude".to_owned(); 17];
-    let err = format_error("order", r#"["claude","chatgpt","codex","agy"]"#);
+    let err = format_error("order", r#"["claude","codex","agy"]"#);
     assert_eq!(set_order(&f.ctx(), order).expect_err("long"), err);
 }
 

@@ -167,7 +167,7 @@ fn refresh_without_key_or_locked_sends_nothing() {
 }
 
 #[test]
-fn refresh_chatgpt_and_cli_send_nothing() {
+fn refresh_cli_and_unknown_send_nothing() {
     let cancel = AtomicBool::new(false);
     for id in ["chatgpt", "claude", "codex", "agy", "nope"] {
         let r = refresh_with(id, &cancel, no_key_read, no_request);

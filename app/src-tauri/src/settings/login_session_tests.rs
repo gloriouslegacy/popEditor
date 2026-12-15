@@ -133,7 +133,7 @@ fn t12_4_cancel_kills_tree_rechecks_and_sends_cancelled() {
         Some("loginNeeded")
     );
     let ended = open_link(&logins, "login:claude", open);
-    assert_eq!(ended, Err(format_error("target", "usage")));
+    assert_eq!(ended, Err(format_error("target", "usage:anthropic")));
     assert_eq!(*opened.borrow(), [URL]);
 }
 

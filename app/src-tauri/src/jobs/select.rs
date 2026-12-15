@@ -1,5 +1,5 @@
 // jobs select: 연결 결정·다른 제공자 재시도 대상(spec F5·F6·F12 D3·D4, 순수).
-// 판정은 호출자가 작업마다 한 번 만든 `ai::Board`(연결 8종 상태)만 본다.
+// 판정은 호출자가 작업마다 한 번 만든 `ai::Board`(연결 7종 상태)만 본다.
 use super::NoProvider;
 use crate::ai::conn::short_name;
 use crate::ai::keys::KeyState;
@@ -32,7 +32,7 @@ impl Refused {
     }
 }
 
-/// 실행기가 있는 연결만 실행 대상이다. 방언이 없는 HTTP 연결은 P9~P11 이 방언을 붙이면 자동으로 풀린다.
+/// 실행기가 있는 연결만 자동·재시도 대상이다(방어 — 모든 HTTP 연결에 방언이 붙어 있다).
 fn runs(id: &str) -> bool {
     crate::ai::run::runnable(id)
 }
@@ -67,9 +67,6 @@ impl Providers<'_> {
         let sub = self.board.subs.iter().find(|e| e.0 == requested);
         let key = self.board.keys.iter().find(|e| e.0 == requested);
         let (id, status) = match (sub, key) {
-            (Some(&(id, _)), _) | (None, Some(&(id, _))) if !runs(id) => {
-                (id, "L_AI_STATUS_NOT_SUPPORTED_YET")
-            }
             (Some(&(id, s)), _) if s.direct() => return Ok(id),
             (Some(&(id, s)), _) => (id, sub_key(s)),
             (_, Some(&(id, KeyState::Readable))) => return Ok(id),

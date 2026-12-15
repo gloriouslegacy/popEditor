@@ -187,7 +187,7 @@ fn refresh_without_request_is_not_a_failure() {
     let cases = [
         ("anthropic", RefreshFail::NoKey),
         ("google", RefreshFail::Locked),
-        ("chatgpt", RefreshFail::Unsupported),
+        ("openai", RefreshFail::Unsupported),
     ];
     for (id, fail) in cases {
         let ov = dir.refresh(id, |_| Err(fail)).expect("overview");

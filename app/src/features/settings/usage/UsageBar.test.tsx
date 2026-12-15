@@ -176,17 +176,17 @@ describe("T13.9 팝업 열고 닫기", () => {
 describe("T13.9 링크 줄", () => {
   it("대상 이름만 넘기고 주소는 화면에 두지 않는다", async () => {
     const onOpenLink = vi.fn();
-    render(bar({ links: ["usage", "usage:anthropic", "usage:openai", "usage:google"], onOpenLink }));
+    render(bar({ links: ["usage:anthropic", "usage:openai", "usage:google"], onOpenLink }));
     await userEvent.click(chip());
-    for (const name of ["ChatGPT", "Anthropic", "OpenAI", "Google"]) {
+    for (const name of ["Anthropic", "OpenAI", "Google"]) {
       await userEvent.click(screen.getByRole("button", { name: `${name} 사용량 페이지 열기` }));
     }
-    expect(onOpenLink.mock.calls).toEqual([["usage"], ["usage:anthropic"], ["usage:openai"], ["usage:google"]]);
+    expect(onOpenLink.mock.calls).toEqual([["usage:anthropic"], ["usage:openai"], ["usage:google"]]);
     expect(document.body.innerHTML).not.toMatch(/https?:|href/);
   });
 
   it("링크만 있으면 `사용` 글자만 남고 키보드로 열린다", async () => {
-    render(bar({ providers: [], links: ["usage"] }));
+    render(bar({ providers: [], links: ["usage:anthropic"] }));
     expect(usage().getAllByRole("button")).toHaveLength(1);
     await userEvent.tab();
     expect(screen.getByText("사용")).toHaveFocus();

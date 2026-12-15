@@ -28,7 +28,7 @@ fn target(id: &str) -> String {
     format!("{prefix}:{id}")
 }
 
-/// id 검사(저장소 호출 전, 모든 진입점 공통). 연결 id 8종을 conn 표에서 찾고, 모르는 id 는 E_FORMAT(field=`provider`).
+/// id 검사(저장소 호출 전, 모든 진입점 공통). 연결 id 7종을 conn 표에서 찾고, 모르는 id 는 E_FORMAT(field=`provider`).
 fn conn(id: &str) -> Result<&'static Conn, AppError> {
     CONNS.iter().find(|c| c.id == id).ok_or_else(provider_error)
 }
@@ -67,7 +67,7 @@ pub(crate) fn last4(key: &str) -> String {
     key.chars().skip(n - LAST).collect()
 }
 
-/// API 키를 저장하고 끝 4자리를 돌려준다. API 키 연결이 아닌 id(구독·OpenRouter·ChatGPT 토큰은 로그인이 저장)·
+/// API 키를 저장하고 끝 4자리를 돌려준다. API 키 연결이 아닌 id(구독·OpenRouter 는 로그인이 저장)·
 /// 모르는 id 는 E_FORMAT(field=`provider`).
 pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
     let c = conn(id)?;

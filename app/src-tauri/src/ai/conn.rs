@@ -1,4 +1,4 @@
-// ai conn: 연결 8종 표(design/connect.md V-2). 한 줄 = 연결 하나, 표 순서 = 기본 순서(구독은 기본 우선순위).
+// ai conn: 연결 7종 표(design/connect.md V-2). 한 줄 = 연결 하나, 표 순서 = 기본 순서(구독은 기본 우선순위).
 // id 는 project.json `lastProvider`·settings `order`·`models` 키로 저장되므로 바꾸지 않는다(2026-12-10 사용자 확정).
 use serde::Serialize;
 
@@ -30,13 +30,13 @@ pub(crate) struct Conn {
     pub label_key: &'static str,
     /// false 면 첨부 이미지를 텍스트 설명으로 대체.
     pub image_input: bool,
-    /// 키·갱신 토큰을 두는 OS 키링 target(V-4). CLI 연결은 앱이 자격 증명을 두지 않아 None.
+    /// 키를 두는 OS 키링 target(V-4). CLI 연결은 앱이 자격 증명을 두지 않아 None.
     pub key_target: Option<&'static str>,
     /// 허용 호스트(V-1 단일 원천). 운영 빌드는 https 만. CLI 연결은 앱이 직접 접속하지 않아 비움.
     pub hosts: &'static [&'static str],
 }
 
-pub(crate) static CONNS: [Conn; 8] = [
+pub(crate) static CONNS: [Conn; 7] = [
     Conn {
         id: "claude",
         group: Group::Sub,
@@ -45,15 +45,6 @@ pub(crate) static CONNS: [Conn; 8] = [
         image_input: true,
         key_target: None,
         hosts: &[],
-    },
-    Conn {
-        id: "chatgpt",
-        group: Group::Sub,
-        transport: Transport::Http,
-        label_key: "L_CONN_CHATGPT",
-        image_input: true,
-        key_target: Some("popeditor:chatgpt"),
-        hosts: &["api.openai.com", "auth.openai.com"],
     },
     Conn {
         id: "codex",
@@ -125,7 +116,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn eight_ids_groups_transports_images() {
+    fn seven_ids_groups_transports_images() {
         let rows: Vec<_> = (CONNS.iter())
             .map(|c| (c.id, c.group, c.transport, c.image_input))
             .collect();
@@ -134,7 +125,6 @@ mod tests {
             rows,
             [
                 ("claude", Group::Sub, cli, true),
-                ("chatgpt", Group::Sub, http, true),
                 ("codex", Group::Sub, cli, true),
                 ("agy", Group::Sub, cli, false),
                 ("anthropic", Group::Key, http, true),
@@ -145,14 +135,14 @@ mod tests {
         );
     }
 
-    /// 구독 기본 우선순위 = 표 순서의 구독 줄(D5: ChatGPT 는 Claude 다음).
+    /// 구독 기본 우선순위 = 표 순서의 구독 줄(F12, 2026-12-15 사용자 확정).
     #[test]
     fn subscription_priority() {
         let subs: Vec<_> = (CONNS.iter())
             .filter(|c| c.group == Group::Sub)
             .map(|c| c.id)
             .collect();
-        assert_eq!(subs, ["claude", "chatgpt", "codex", "agy"]);
+        assert_eq!(subs, ["claude", "codex", "agy"]);
     }
 
     #[test]
@@ -162,7 +152,6 @@ mod tests {
             targets,
             [
                 ("claude", None),
-                ("chatgpt", Some("popeditor:chatgpt")),
                 ("codex", None),
                 ("agy", None),
                 ("anthropic", Some("popeditor:claude")),
@@ -181,7 +170,6 @@ mod tests {
         let want = [
             "api.anthropic.com",
             "api.openai.com",
-            "auth.openai.com",
             "generativelanguage.googleapis.com",
             "openrouter.ai",
         ];
@@ -201,7 +189,8 @@ mod tests {
 
     #[test]
     fn serializes_without_secrets() {
-        let v = serde_json::to_value(&CONNS[7]).unwrap();
+        let row = CONNS.iter().find(|c| c.id == "openrouter").unwrap();
+        let v = serde_json::to_value(row).unwrap();
         let want = serde_json::json!({
             "id": "openrouter", "group": "free", "transport": "http",
             "labelKey": "L_CONN_OPENROUTER", "imageInput": false,

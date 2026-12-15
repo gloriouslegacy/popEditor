@@ -127,6 +127,6 @@ export const usage = (provider: UsageProvider, force: boolean): Promise<UsageRow
 export const setUsage = (prefs: UsagePrefs): Promise<UsagePrefs> => call<UsagePrefs>("settings_set_usage", prefs);
 
 /** 기본 브라우저로 열 대상의 이름. 주소는 백엔드만 안다(모르는 대상 E_FORMAT). */
-export type LinkTarget = "usage" | `usage:${KeyConnId}` | "source" | `install:${ConnId}` | `login:${ConnId}`;
+export type LinkTarget = `usage:${KeyConnId}` | "source" | `install:${ConnId}` | `login:${ConnId}`;
 
 export const openLink = (target: LinkTarget): Promise<void> => call<void>("settings_open_link", { target });

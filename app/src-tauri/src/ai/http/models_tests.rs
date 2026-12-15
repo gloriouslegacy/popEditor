@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::ai::conn::CONNS;
+use crate::ai::conn::{Transport, CONNS};
 use crate::ai::http::fake_server::{FakeServer, Step};
 
 const KEY: &str = "models-test-key";
@@ -274,13 +274,21 @@ fn page_size_query_does_not_exceed_item_limit() {
 }
 
 #[test]
-fn connections_without_a_list_dialect_send_nothing() {
+fn cli_connections_send_nothing() {
     let cancel = AtomicBool::new(false);
-    for id in ["claude", "chatgpt", "codex", "agy"] {
+    for c in CONNS.iter().filter(|c| c.transport == Transport::Cli) {
         assert_eq!(
-            fetch(conn(id), KEY, &cancel),
+            fetch(c, KEY, &cancel),
             Err(ModelsFail::Unsupported),
-            "{id}"
+            "{}",
+            c.id
         );
+    }
+}
+
+#[test]
+fn every_http_connection_has_a_dialect() {
+    for c in CONNS.iter().filter(|c| c.transport == Transport::Http) {
+        assert!(dialect(c.id).is_some(), "{}", c.id);
     }
 }

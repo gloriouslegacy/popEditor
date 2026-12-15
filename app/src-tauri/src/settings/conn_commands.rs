@@ -1,5 +1,5 @@
 // settings 연결 명령(spec F12, design/connect.md 공개 명령 표): `settings_set_enabled`·우선순위·키 명령 id 검사와
-// 연결 8종 화면 값(`ai::board` 상태 9종·자동 대상·배지). commands.rs 의 하위 모듈(`#[path]`), 같은 Ctx·종단 `finish`.
+// 연결 7종 화면 값(`ai::board` 상태 9종·자동 대상·배지). commands.rs 의 하위 모듈(`#[path]`), 같은 Ctx·종단 `finish`.
 use std::collections::BTreeMap;
 
 use log::Level;
@@ -15,7 +15,7 @@ use crate::ai::{board, Board, Inputs, StatusRow, SubState};
 use crate::error::AppError;
 use crate::settings::{format_error, Prefs};
 
-const ORDER_EXAMPLE: &str = r#"["claude","chatgpt","codex","agy"]"#;
+const ORDER_EXAMPLE: &str = r#"["claude","codex","agy"]"#;
 
 /// provider = 구독 id, enabled false = '이 앱에서 쓰지 않음'. 구독이 아닌 id 는 E_FORMAT, 쓰기 실패 E_SAVE.
 #[tauri::command]
@@ -51,7 +51,7 @@ pub(super) fn subs() -> impl Iterator<Item = &'static str> {
     (CONNS.iter().filter(|c| c.group == Group::Sub)).map(|c| c.id)
 }
 
-/// 구독 4개가 정확히 한 번씩. 개수·모르는 id·키 연결 id·중복·빠진 id 는 모두 E_FORMAT(field=`order`).
+/// 구독 3개가 정확히 한 번씩. 개수·모르는 id·키 연결 id·중복·빠진 id 는 모두 E_FORMAT(field=`order`).
 pub(super) fn check_order(order: &[String]) -> Result<(), AppError> {
     let subs: Vec<_> = subs().collect();
     if order.len() == subs.len() && subs.iter().all(|s| order.iter().any(|o| o == s)) {
@@ -68,10 +68,10 @@ pub(super) fn check_key_id(id: &str) -> Result<(), AppError> {
     Err(format_error("id", "anthropic"))
 }
 
-/// 연결 id → 키 상태·끝 4자리. 키링 항목을 가진 연결 5개만, 화면 값 한 번에 한 번씩 읽는다.
+/// 연결 id → 키 상태·끝 4자리. 키링 항목을 가진 연결 4개만, 화면 값 한 번에 한 번씩 읽는다.
 pub(super) type Shown = BTreeMap<&'static str, (KeyState, Option<String>)>;
 
-/// 끝 4자리는 API 키 연결만(ChatGPT·OpenRouter 토큰은 상태만).
+/// 끝 4자리는 API 키 연결만(OpenRouter 토큰은 상태만).
 pub(super) fn shown_keys(c: &Ctx) -> Shown {
     (CONNS.iter())
         .filter(|k| k.key_target.is_some())
@@ -79,7 +79,7 @@ pub(super) fn shown_keys(c: &Ctx) -> Shown {
         .collect()
 }
 
-/// 연결 8종 화면 값. `logging_in` 은 로그인 중인 연결. '구독이 아닌 방식' 판별은 아직 없어 비워 넘긴다(P23).
+/// 연결 7종 화면 값. `logging_in` 은 로그인 중인 연결. '구독이 아닌 방식' 판별은 아직 없어 비워 넘긴다(P23).
 pub(super) fn board_dto(
     prefs: &Prefs,
     rows: Option<&[StatusRow]>,

@@ -1,11 +1,10 @@
-// ai overview 테스트(overview.rs 의 `mod tests`): 단계 5 3제공자 판정(F2) + 연결 8종 상태·자동·재시도(F12).
+// ai overview 테스트(overview.rs 의 `mod tests`): 단계 5 3제공자 판정(F2) + 연결 7종 상태·자동·재시도(F12).
 use super::*;
 use KeyState::{Locked, Readable};
 use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
 use Plan::{Free, Paid, Unknown};
 
 const ORDER: [&str; 3] = ["claude", "codex", "agy"];
-const PRIO: [&str; 4] = ["claude", "chatgpt", "codex", "agy"];
 
 fn row(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow {
     StatusRow {
@@ -126,7 +125,7 @@ fn given() -> Given<'static> {
         non_sub: Vec::new(),
         logging_in: None,
         disabled: Vec::new(),
-        order: PRIO.to_vec(),
+        order: ORDER.to_vec(),
     }
 }
 
@@ -191,12 +190,7 @@ fn t12_13_backend_derives_all_nine_states() {
     let mut checking = given();
     checking.rows = None;
     let checking = checking.board();
-    let want = [
-        ("claude", Checking),
-        ("chatgpt", LoginNeeded),
-        ("codex", Checking),
-        ("agy", Checking),
-    ];
+    let want = [("claude", Checking), ("codex", Checking), ("agy", Checking)];
     assert_eq!(checking.subs, want);
     let mut g = given()
         .row("claude", true, LoggedIn, Free)
@@ -206,10 +200,9 @@ fn t12_13_backend_derives_all_nine_states() {
     assert_eq!(state(&g.board(), "codex"), LoginNeeded);
     assert_eq!(state(&g.board(), "agy"), NotInstalled);
     g = (g.row("claude", true, Login::CheckFailed, Unknown)).row("agy", true, LoggedOut, Unknown);
-    g.keys = vec![("chatgpt", Readable)];
     g.logging_in = Some("codex");
     let b = g.board();
-    let want = [CheckFailed, Connected, LoggingIn, LoginNeeded];
+    let want = [CheckFailed, LoggingIn, LoginNeeded];
     assert_eq!(b.subs.iter().map(|e| e.1).collect::<Vec<_>>(), want);
     let mut g = given().row("claude", true, LoggedIn, Free);
     (g.non_sub, g.disabled, g.logging_in) = (vec!["codex"], vec!["agy"], Some("agy"));
@@ -222,35 +215,36 @@ fn t12_13_backend_derives_all_nine_states() {
 }
 
 #[test]
-fn t12_13_badge_four_lamps_in_priority_order() {
+fn t12_13_badge_three_lamps_in_priority_order() {
     let mut g = given().row("codex", true, CheckFailed, Unknown);
-    (g.non_sub, g.logging_in) = (vec!["agy"], Some("chatgpt"));
+    g.non_sub = vec!["agy"];
     let (badge, lamps) = g.board().badge();
     assert_eq!(badge, Badge::Provider("claude"));
     use Lamp::{Blue, Green, Red, Yellow};
-    assert_eq!(lamps, [Green, Blue, Red, Yellow]);
-    g.order = vec!["agy", "codex", "chatgpt", "claude"];
+    assert_eq!(lamps, [Green, Red, Yellow]);
+    (g.order, g.logging_in) = (vec!["agy", "codex", "claude"], Some("codex"));
     let (badge, lamps) = g.board().badge();
     assert_eq!(badge, Badge::Provider("claude"));
-    assert_eq!(lamps, [Yellow, Red, Blue, Green]);
+    assert_eq!(lamps, [Yellow, Blue, Green]);
 }
 
 /// 앞 순위가 확인 중이면 자동 대상을 정하지 않고 배지 `확인 중`(깜빡임 방지), 확정되면 그때 자동 대상.
 #[test]
 fn t12_13_checking_ahead_holds_auto() {
     let mut g = given();
-    (g.rows, g.keys) = (None, vec![("chatgpt", Readable)]);
+    g.rows.as_mut().expect("rows").retain(|r| r.id != "claude");
     let b = g.board();
+    assert_eq!(state(&b, "codex"), SubState::Connected);
     assert_eq!((b.auto, b.badge().0), (None, Badge::Checking));
     g.rows = given().rows;
     let b = g.board();
     assert_eq!(b.auto, Some("claude"));
     assert_eq!(b.badge().0, Badge::Provider("claude"));
     g = g.row("claude", true, LoggedOut, Unknown);
-    assert_eq!(g.board().auto, Some("chatgpt"));
+    assert_eq!(g.board().auto, Some("codex"));
 }
 
-/// 명세 예시: Claude 연결됨·ChatGPT 로그인 필요·Anthropic 키 있음 → 자동 Claude. 구독이 모두 안 되면 키가 있어도 없음.
+/// 명세 예시: Claude 연결됨·Anthropic 키 있음 → 자동 Claude. 구독이 모두 안 되면 키가 있어도 없음.
 #[test]
 fn t12_1_auto_is_subscription_only() {
     let mut g = given()
@@ -313,18 +307,16 @@ fn t12_21_t12_22_retry_target_order_and_none() {
     assert_eq!(g.board().retry_target("claude"), None);
 }
 
-/// 키링 잠김: ChatGPT 카드 `확인 못 함`(빨강·잠금 풀기), 키·OpenRouter 는 못 씀. CLI 구독은 그대로.
+/// 키링 잠김: 키·OpenRouter 는 못 씀. CLI 구독은 그대로.
 #[test]
 fn t12_16_locked_keyring() {
     let mut g = given()
         .row("claude", true, LoggedOut, Unknown)
         .row("codex", false, LoggedOut, Unknown)
         .row("agy", false, LoggedOut, Unknown);
-    let ids = ["chatgpt", "anthropic", "openai", "google", "openrouter"];
+    let ids = ["anthropic", "openai", "google", "openrouter"];
     g.keys = ids.iter().map(|id| (*id, Locked)).collect();
     let b = g.board();
-    assert_eq!(state(&b, "chatgpt"), SubState::CheckFailed);
-    assert_eq!(SubState::CheckFailed.lamp(), Lamp::Red);
     assert!(b.locked);
     assert!(b.keys.iter().all(|(_, k)| *k == Locked));
     assert_eq!((b.auto, b.retry_target("claude")), (None, None));

@@ -54,7 +54,7 @@ struct ConnList {
     efforts: Vec<Effort>,
 }
 
-// 연결 8종 모두 catalog.json 고정 목록만(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
+// 연결 7종 모두 catalog.json 고정 목록만(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
 // 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09). HTTP 연결은 조회 등록부(`fetched`)도 허용(V-9).
 // 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
 // shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.

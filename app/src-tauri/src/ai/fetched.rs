@@ -15,7 +15,7 @@ use super::keys::{self, KeyState};
 /// 조회 실패 종류(키·ID 원문 없음). 실패해도 그 연결의 마지막 조회값은 그대로 둔다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RefreshFail {
-    /// CLI·모르는 연결, 토큰 저장 전의 chatgpt(P21). 요청 0회.
+    /// CLI·모르는 연결. 요청 0회.
     Unsupported,
     /// 저장한 키 없음. 요청 0회.
     NoKey,
@@ -134,7 +134,6 @@ fn filter(conn: &str, raw: Vec<String>) -> Vec<String> {
     kept.into_iter().collect()
 }
 
-// chatgpt 의 거르기 규칙은 토큰 조회(P21)와 함께 정한다. 그 전에는 아무것도 남기지 않는다.
 fn keep(conn: &str, id: &str) -> bool {
     match conn {
         "anthropic" => id.starts_with("claude-"),
@@ -188,7 +187,7 @@ fn refresh_with(
         Group::Key => load_key(id)?,
         // openrouter 목록은 공개라 키 없이 조회한다.
         Group::Free => String::new(),
-        Group::Sub => return Err(unsupported("token login not available yet")),
+        Group::Sub => return Err(unsupported("subscription has no model list")),
     };
     let raw = fetch(conn, &key, cancel).map_err(|e| (RefreshFail::Fetch, format!("{e:?}")))?;
     let received = raw.len();

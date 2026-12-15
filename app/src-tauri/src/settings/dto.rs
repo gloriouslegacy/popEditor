@@ -14,7 +14,7 @@ use crate::settings::{Prefs, UsagePrefs};
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AiOverview {
     pub(super) rows: Vec<ProviderRowDto>,
-    /// 구독 우선순위 4개.
+    /// 구독 우선순위 3개.
     pub(super) order: Vec<String>,
     pub(super) usage: UsagePrefs,
     /// `checking` | `none` | `provider`(기본 제공자 id 는 `default_provider`).
@@ -26,11 +26,11 @@ pub(crate) struct AiOverview {
     pub(super) board: BoardDto,
 }
 
-/// 연결 8종 칸(`AiOverview` 에 펼쳐 실림).
+/// 연결 7종 칸(`AiOverview` 에 펼쳐 실림).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct BoardDto {
-    /// 연결 8종(표 순서).
+    /// 연결 7종(표 순서).
     pub(super) conns: Vec<ConnRowDto>,
     /// '이 앱에서 쓰지 않음' 구독 id.
     pub(super) disabled: Vec<String>,

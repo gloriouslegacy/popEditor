@@ -22,7 +22,7 @@ fn ids(list: &[&str]) -> Vec<String> {
 }
 
 fn order_err() -> AppError {
-    format_error("order", r#"["claude","chatgpt","codex","agy"]"#)
+    format_error("order", r#"["claude","codex","agy"]"#)
 }
 
 fn cli(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow {
@@ -53,7 +53,7 @@ fn sub(state: &'static str, lamp: &'static str) -> View {
 #[test]
 fn t12_25_order_disabled_models_saved_and_shown() {
     let f = Fixture::new("conn-t12-25");
-    let order = ids(&["codex", "agy", "claude", "chatgpt"]);
+    let order = ids(&["codex", "agy", "claude"]);
     let ov = set_order(&f.ctx(), order.clone()).expect("ordered");
     assert_eq!(ov.order, order);
     let ov = set_enabled(&f.ctx(), "agy", false).expect("disabled");
@@ -87,17 +87,18 @@ fn t12_25_order_disabled_models_saved_and_shown() {
     assert!(SettingsStore::load(&f.dir).get().disabled.is_empty());
 }
 
-/// T12.26: 우선순위는 구독 4개 정확히 한 번씩, 쓰지 않음은 구독만 — 어기면 E_FORMAT(INFO)·파일을 쓰지 않음.
+/// T12.26: 우선순위는 구독 3개 정확히 한 번씩, 쓰지 않음은 구독만 — 어기면 E_FORMAT(INFO)·파일을 쓰지 않음.
 #[test]
 fn t12_26_order_and_enabled_boundary() {
     let f = Fixture::new("conn-t12-26");
     let bad = [
-        ids(&["claude", "claude", "codex", "agy"]),
-        ids(&["claude", "chatgpt", "codex"]),
-        ids(&["claude", "chatgpt", "codex", "x"]),
-        ids(&["claude", "chatgpt", "codex", "anthropic"]),
-        ids(&["claude", "chatgpt", "codex", "agy", "agy"]),
-        ids(&["claude", "chatgpt", "codex", "agy", "openrouter"]),
+        ids(&["claude", "claude", "agy"]),
+        ids(&["claude", "codex"]),
+        ids(&["claude", "codex", "x"]),
+        ids(&["claude", "codex", "anthropic"]),
+        ids(&["claude", "codex", "agy", "agy"]),
+        ids(&["claude", "codex", "agy", "openrouter"]),
+        ids(&["claude", "chatgpt", "codex", "agy"]),
         vec![],
     ];
     for order in bad {
@@ -116,14 +117,13 @@ fn t12_26_order_and_enabled_boundary() {
     assert!(f.store.get().disabled.is_empty(), "memory kept on E_SAVE");
 }
 
-/// T12.26: set_model 은 연결 8종 — CLI 3종은 지금 규칙, HTTP 연결은 그 연결의 고정 목록 모델·공통 강도만.
+/// T12.26: set_model 은 연결 7종 — CLI 3종은 지금 규칙, HTTP 연결은 그 연결의 고정 목록 모델·공통 강도만.
 #[test]
-fn t12_26_set_model_eight_connections() {
+fn t12_26_set_model_seven_connections() {
     let f = Fixture::new("conn-model");
     let c = f.ctx();
     let ok = [
         ("claude", Some("claude-haiku-5-5"), Some("low")),
-        ("chatgpt", Some("gpt-6.2-sol"), None),
         ("codex", None, None),
         ("agy", None, None),
         ("anthropic", Some("claude-fable-5-2"), Some("xhigh")),
@@ -140,7 +140,6 @@ fn t12_26_set_model_eight_connections() {
     let no_effort = format_error("effort", "null");
     let bad = [
         ("anthropic", Some("claude-x"), Some("low"), &model_err),
-        ("chatgpt", Some("claude-opus-5-5"), None, &model_err),
         ("openrouter", Some("meta/muse-ember-1.1"), None, &model_err),
         ("google", Some("gemini-4-neon"), Some("max"), &effort_err),
         ("anthropic", None, None, &effort_err),
@@ -152,7 +151,7 @@ fn t12_26_set_model_eight_connections() {
         assert_eq!(&err, want, "{id} {model:?} {effort:?}");
     }
     let unknown = format_error("id", "claude");
-    for id in ["auto", "gemini", "ANTHROPIC", ""] {
+    for id in ["auto", "gemini", "chatgpt", "ANTHROPIC", ""] {
         let err = set_model(&c, id, None, None).expect_err("unknown id");
         assert_eq!(err, unknown, "{id}");
     }
@@ -199,7 +198,6 @@ fn board_states_and_badge_in_dto() {
     let ov = current(&ctx).expect("before first check");
     assert_eq!(badge(&ov), ("checking", None));
     assert_eq!(view(&ov, "claude"), sub("checking", "gray"));
-    assert_eq!(view(&ov, "chatgpt"), sub("loginNeeded", "gray"));
     assert_eq!(view(&ov, "anthropic"), (None, None, false, false));
 
     *status.rows.lock().unwrap() = Some(vec![
@@ -214,23 +212,23 @@ fn board_states_and_badge_in_dto() {
     assert_eq!(badge(&ov), ("conn", Some("codex")));
     let wire = serde_json::to_value(&ov).unwrap();
     let dots = json!([
-        {"id": "claude", "lamp": "red"}, {"id": "chatgpt", "lamp": "gray"},
-        {"id": "codex", "lamp": "green"}, {"id": "agy", "lamp": "red"},
+        {"id": "claude", "lamp": "red"}, {"id": "codex", "lamp": "green"},
+        {"id": "agy", "lamp": "red"},
     ]);
     assert_eq!(wire["connBadge"], json!({"state": "conn", "dots": dots}));
     assert_eq!(wire["auto"], "codex");
     assert_eq!(wire["keyLocked"], false);
     let ids: Vec<_> = ov.board.conns.iter().map(|r| r.id).collect();
-    let subs = ["claude", "chatgpt", "codex", "agy"];
+    let subs = ["claude", "codex", "agy"];
     let rest = ["anthropic", "openai", "google", "openrouter"];
-    assert_eq!(ids, [subs, rest].concat());
+    assert_eq!(ids, [&subs[..], &rest].concat());
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
         "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {"model": null, "effort": null, "models": [], "efforts": []},
     });
-    assert_eq!(wire["conns"][2], codex);
-    assert_eq!(wire["conns"][7]["group"], "free");
+    assert_eq!(wire["conns"][1], codex);
+    assert_eq!(wire["conns"][6]["group"], "free");
 
     *status.rows.lock().unwrap() = Some(vec![
         cli("claude", false, Login::LoggedOut, Plan::Unknown),

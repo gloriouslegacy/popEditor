@@ -138,22 +138,23 @@ fn open_link_opens_only_fixed_targets() {
         Ok(())
     };
     let logins = Logins::default();
-    open_link(&logins, "usage", open).expect("usage");
+    open_link(&logins, "usage:anthropic", open).expect("usage");
     open_link(&logins, "install:claude", open).expect("install");
     for target in [
         "",
+        "usage",
         "login:claude",
         "login:openrouter",
         "install:codex",
         "https://chatgpt.com/settings/usage",
     ] {
-        let want = format_error("target", "usage");
+        let want = format_error("target", "usage:anthropic");
         assert_eq!(open_link(&logins, target, open), Err(want), "{target:?}");
     }
     assert_eq!(
         *opened.borrow(),
         [
-            "https://chatgpt.com/settings/usage",
+            "https://platform.claude.com/usage",
             "https://code.claude.com/docs/en/setup"
         ]
     );

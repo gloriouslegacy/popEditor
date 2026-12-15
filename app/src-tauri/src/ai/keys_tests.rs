@@ -54,7 +54,7 @@ fn provider_without_key_env_or_unknown_is_rejected() {
 #[test]
 fn unknown_id_is_rejected_before_touching_store() {
     let err = Err(format_err("provider", "claude"));
-    for id in ["x", ""] {
+    for id in ["x", "", "chatgpt"] {
         let sentinel = format!("popeditor-keys-test-UNKNOWN-{id}-1a2b");
         platform::cred_write(&target(id), &sentinel).expect("write");
         assert_eq!(load(id), err.clone().map(|()| None), "{id:?}");
@@ -83,12 +83,10 @@ fn conn_ids_use_table_targets_and_save_only_api_keys() {
     let google = platform::cred_read(&target("google")).expect("read");
     assert_eq!(google, Some(key.to_owned()));
     let err = Err(format_err("provider", "claude"));
-    for id in ["chatgpt", "openrouter", "agy", "claude", "codex"] {
+    for id in ["openrouter", "agy", "claude", "codex"] {
         assert_eq!(save(id, key), err.clone(), "{id}");
     }
-    platform::cred_write(&target("chatgpt"), key).expect("write");
-    assert_eq!(status("chatgpt"), Ok(KeyState::Readable));
-    for id in ["anthropic", "openai", "google", "chatgpt"] {
+    for id in ["anthropic", "openai", "google"] {
         delete(id).expect("cleanup");
         assert_eq!(status(id), Ok(KeyState::Missing), "{id}");
     }
@@ -142,7 +140,7 @@ fn save_login_only_for_login_conns() {
     for id in others.chain(["x", ""]) {
         assert_eq!(save_login(id, key), err.clone(), "{id:?}");
     }
-    for name in ["claude", "codex", "google", "chatgpt"] {
+    for name in ["claude", "codex", "google"] {
         let entry = platform::cred_read(&target(name)).expect("read");
         assert_eq!(entry, None, "{name}");
     }

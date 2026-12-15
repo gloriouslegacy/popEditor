@@ -69,7 +69,7 @@ pub(super) struct Inputs {
 /// 제공자 재료(생성·수정 공용).
 pub(super) struct ProviderInputs {
     pub(super) board: Board,
-    /// 설정의 연결별 모델·강도(연결 8종).
+    /// 설정의 연결별 모델·강도(연결 7종).
     pub(super) choices: BTreeMap<String, ModelChoice>,
 }
 

@@ -29,26 +29,15 @@ use crate::error::{AppError, ErrorCode};
 /// 외부 입력 사전 검사 상한: 우선순위 길이.
 const MAX_ORDER_LEN: usize = 16;
 
-/// 정규화한 설정. order 는 구독 4개 전부(빠지면 기본 순서로 채움), disabled 는 구독 id, models 는 연결마다 한 값.
+/// 정규화한 설정. order 는 구독 3개 전부(빠지면 기본 순서로 채움), disabled 는 구독 id, models 는 연결마다 한 값.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Prefs {
     pub(crate) order: Vec<String>,
     /// '이 앱에서 쓰지 않음' 구독 id.
     pub(crate) disabled: Vec<String>,
     pub(crate) models: BTreeMap<String, ModelPref>,
-    pub(crate) chatgpt: Chatgpt,
     pub(crate) usage: UsagePrefs,
     pub(crate) general: General,
-}
-
-/// 파일의 `ai.chatgpt`. host_id 는 처음 만들 때 한 번 정하고 바꾸지 않는다(로그인 등록에 씀).
-/// None = OS 난수 실패로 못 만듦(파일 null) — 쓰는 쪽(ChatGPT 등록)이 그때 다시 만든다.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Chatgpt {
-    pub(crate) client_id: Option<String>,
-    pub(crate) host_id: Option<String>,
-    pub(crate) notice_seen: bool,
 }
 
 /// 파일의 연결 한 칸 `{"model":..,"effort":..}`(null = CLI 기본값·지정 안 함). 문자열 그대로 읽어 손상으로 보지 않고,
@@ -111,7 +100,7 @@ impl SettingsStore {
         self.update(|p| p.order = order)
     }
 
-    /// 목록 밖 모델·그 연결이 지원하지 않는 강도·연결 8종 밖 id = E_FORMAT(쓰지 않음).
+    /// 목록 밖 모델·그 연결이 지원하지 않는 강도·연결 7종 밖 id = E_FORMAT(쓰지 않음).
     pub(crate) fn set_model(
         &self,
         id: &str,

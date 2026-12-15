@@ -28,7 +28,7 @@ fn board_with(
 ) -> Board {
     let keys: BTreeMap<_, _> = keys.iter().map(|(id, k)| (id.to_string(), *k)).collect();
     let disabled: Vec<String> = disabled.iter().map(|s| s.to_string()).collect();
-    let order = ["claude", "chatgpt", "codex", "agy"].map(String::from);
+    let order = ["claude", "codex", "agy"].map(String::from);
     board(&Inputs {
         rows: Some(rows),
         keys: &keys,
@@ -124,10 +124,7 @@ fn t5_11_named_unusable_subscription_shows_card_status() {
     let checking = board_of(&others, &[]);
     assert_refused(&checking, "claude", "Claude", "확인 중…");
     assert_eq!(p(&checking).resolve(AUTO), NO_PROVIDER);
-    for key in [Missing, Locked] {
-        let board = board_of(&others, &[("chatgpt", key)]);
-        assert_refused(&board, "chatgpt", "ChatGPT", "아직 지원하지 않음");
-    }
+    assert_refused(&checking, "codex", "Codex", "설치되지 않음");
 }
 
 #[test]
@@ -191,29 +188,4 @@ fn t6_5_no_other_usable_hides_button() {
         row("agy", false, LoggedOut),
     ];
     assert_eq!(p(&board_of(&rows, &[])).retry_other("codex"), None);
-}
-
-#[test]
-fn auto_skips_http_connection_without_runner() {
-    let rows = [row("claude", true, Expired), row("codex", true, LoggedIn)];
-    let board = board_of(&rows, &[("chatgpt", Readable)]);
-    assert_eq!(board.auto, Some("chatgpt"));
-    assert_eq!(p(&board).resolve(AUTO), Ok("codex"));
-}
-
-#[test]
-fn named_http_connection_without_runner_is_unusable() {
-    let board = board_of(&[row("claude", true, LoggedIn)], &[("chatgpt", Readable)]);
-    let (id, status) = ("chatgpt", "L_AI_STATUS_NOT_SUPPORTED_YET");
-    assert_eq!(p(&board).resolve(id), Err(Refused::Unusable { id, status }));
-}
-
-#[test]
-fn retry_other_skips_http_connection_without_runner() {
-    let keys = [("chatgpt", Readable)];
-    let board = board_of(&[row("claude", true, LoggedIn)], &keys);
-    assert_eq!(p(&board).retry_other("claude"), None);
-    let rows = [row("claude", true, LoggedIn), row("agy", true, LoggedIn)];
-    let board = board_of(&rows, &keys);
-    assert_eq!(p(&board).retry_other("claude"), Some("agy"));
 }
