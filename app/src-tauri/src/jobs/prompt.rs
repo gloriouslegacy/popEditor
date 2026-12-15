@@ -279,3 +279,7 @@ fn file_name(name: &str) -> String {
 #[cfg(test)]
 #[path = "prompt_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "prompt_golden_tests.rs"]
+mod golden_tests;

@@ -142,33 +142,11 @@ pub(crate) fn generate(
 
 /// 실행 전 판정과 입력 조립.
 fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
-    let limits = popeditor_core::limits::get();
-    let count = limits.designs_min..=limits.designs_max;
-    if !count.contains(&req.count) {
-        let (min, max) = (count.start().to_string(), count.end().to_string());
-        let params = [("field", "count"), ("min", &*min), ("max", &*max)];
-        return Err(AppError::new(ErrorCode::Range, &params));
-    }
-    let conn_of = |id: &str| CONNS.iter().find(|c| c.id == id);
-    if req.choice.is_some_and(|c| conn_of(&c.provider).is_none()) {
-        let params = [("field", "provider"), ("example", "claude")];
-        return Err(AppError::new(ErrorCode::Format, &params));
-    }
+    check_request(req)?;
     let provider = providers.resolve(req.provider).map_err(|r| r.app_error())?;
-    // 실행 대상(자동이면 판정 결과)이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
-    let choice = match req.choice {
-        Some(c) if c.provider == provider => {
-            model::validate(provider, c.model.as_deref(), c.effort.as_deref())?
-        }
-        other => {
-            if other.is_some() {
-                log::info!(target: "jobs", "choice ignored: runner differs from shown provider, provider={provider} uses settings");
-            }
-            (req.choices.get(provider).copied())
-                .unwrap_or_else(|| model::normalize(provider, None, None))
-        }
-    };
-    let delivery = match conn_of(provider).map(|c| (c.image_input, c.transport)) {
+    let choice = resolve_choice(req, provider)?;
+    let conn = CONNS.iter().find(|c| c.id == provider);
+    let delivery = match conn.map(|c| (c.image_input, c.transport)) {
         Some((true, Transport::Cli)) => Delivery::Files,
         Some((true, Transport::Http)) => Delivery::Inline,
         _ => Delivery::Text,
@@ -211,7 +189,40 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     })
 }
 
-/// shortcut: 요청 문서 크기 전용 코드가 없어(error.rs 350줄) 가장 가까운 E_RANGE(KiB)로 둔다, 코드 표를 나누면 전용 코드로.
+/// 제공자 판정 전 요청 검사: 시안 수 범위, choice 의 연결 id.
+fn check_request(req: &Request) -> Result<(), AppError> {
+    let limits = popeditor_core::limits::get();
+    let count = limits.designs_min..=limits.designs_max;
+    if !count.contains(&req.count) {
+        let (min, max) = (count.start().to_string(), count.end().to_string());
+        let params = [("field", "count"), ("min", &*min), ("max", &*max)];
+        return Err(AppError::new(ErrorCode::Range, &params));
+    }
+    let known = |id: &str| CONNS.iter().any(|c| c.id == id);
+    if req.choice.is_some_and(|c| !known(&c.provider)) {
+        let params = [("field", "provider"), ("example", "claude")];
+        return Err(AppError::new(ErrorCode::Format, &params));
+    }
+    Ok(())
+}
+
+/// 실행 대상(자동이면 판정 결과)이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
+fn resolve_choice(req: &Request, provider: &'static str) -> Result<ModelChoice, AppError> {
+    match req.choice {
+        Some(c) if c.provider == provider => {
+            model::validate(provider, c.model.as_deref(), c.effort.as_deref())
+        }
+        other => {
+            if other.is_some() {
+                log::info!(target: "jobs", "choice ignored: runner differs from shown provider, provider={provider} uses settings");
+            }
+            Ok((req.choices.get(provider).copied())
+                .unwrap_or_else(|| model::normalize(provider, None, None)))
+        }
+    }
+}
+
+/// shortcut: 요청 문서 크기 전용 코드가 없어 가장 가까운 E_RANGE(KiB)로 둔다, 오류 코드 표에 전용 코드를 더하면 그것으로.
 fn too_large(e: PromptTooLarge) -> AppError {
     let max = (prompt::MAX_BYTES / 1024).to_string();
     let params = [("field", "request"), ("min", "1"), ("max", &*max)];
