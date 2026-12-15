@@ -237,7 +237,7 @@ fn broken_list_log_is_cut_per_item_and_count() {
         .map(|n| format!("{n:016}: {}", "x".repeat(300)))
         .collect();
     let line = super::super::store_fs::summarize(&items);
-    assert!(line.ends_with("\"외 5개\"]"), "{line}");
+    assert!(line.ends_with("\"+5 more\"]"), "{line}");
     assert_eq!(line.matches("0000000000000019").count(), 1);
     assert!(!line.contains("0000000000000020"));
     assert!(!line.contains(&"x".repeat(200)), "item cut at 200 chars");

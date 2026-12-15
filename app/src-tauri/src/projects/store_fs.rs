@@ -13,7 +13,7 @@ use crate::error::{AppError, ErrorCode};
 use crate::storage;
 
 const ID_HEX_LEN: usize = 16;
-/// 손상 목록 로그: 항목마다 이 글자 수까지, 이 개수까지(나머지는 "외 N개").
+/// 손상 목록 로그: 항목마다 이 글자 수까지, 이 개수까지(나머지는 "+N more").
 const LOGGED_CHARS: usize = 200;
 const LOGGED_ITEMS: usize = 20;
 
@@ -141,7 +141,7 @@ pub(super) fn is_valid_id(id: &str) -> bool {
     id.len() == ID_HEX_LEN && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// 손상 목록 로그 칸: 항목마다 200자, 20개까지 + "외 N개".
+/// 손상 목록 로그 칸: 항목마다 200자, 20개까지 + "+N more".
 pub(super) fn summarize(items: &[String]) -> String {
     let mut out: Vec<String> = items
         .iter()
@@ -149,7 +149,7 @@ pub(super) fn summarize(items: &[String]) -> String {
         .map(|s| s.chars().take(LOGGED_CHARS).collect())
         .collect();
     if items.len() > LOGGED_ITEMS {
-        out.push(format!("외 {}개", items.len() - LOGGED_ITEMS));
+        out.push(format!("+{} more", items.len() - LOGGED_ITEMS));
     }
     format!("{out:?}")
 }

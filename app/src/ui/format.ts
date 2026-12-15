@@ -1,4 +1,4 @@
-import { getLanguage } from "./messages";
+import { format, getLanguage } from "./messages";
 
 const LOCALE = { ko: "ko-KR", en: "en-US" } as const;
 const locale = () => LOCALE[getLanguage()];
@@ -7,7 +7,7 @@ const locale = () => LOCALE[getLanguage()];
 function dateText(date: Date | number, hour: number, options: Intl.DateTimeFormatOptions): string {
   const parts = new Intl.DateTimeFormat(locale(), { ...options, hour: "numeric", minute: "2-digit" }).formatToParts(date);
   const ko = getLanguage() === "ko";
-  return parts.map((p) => (ko && p.type === "dayPeriod" ? (hour < 12 ? "오전" : "오후") : p.value)).join("");
+  return parts.map((p) => (ko && p.type === "dayPeriod" ? format(hour < 12 ? "L_FMT_AM" : "L_FMT_PM") : p.value)).join("");
 }
 
 /**
@@ -30,7 +30,7 @@ export const formatTime = (date: Date) => dateText(date, date.getHours(), {});
 export const formatCount = (n: number) => new Intl.NumberFormat(locale()).format(n);
 
 /**
- * 화소 수 표기(F14). en 은 쉼표(`40,000,000`). ko 는 만 단위(F12 `최대 4천만 픽셀`, 백엔드 error.rs `pixels_text` 와 같은 규칙):
+ * 화소 수 표기(F14). en 은 쉼표(`40,000,000`). ko 는 만 단위(F12 `최대 4천만 픽셀`):
  * 만으로 나눠떨어지고 1억 미만이면 `4천만`·`2천5백만`·`50만`, 아니면 숫자 그대로.
  */
 export function pixelsText(n: number): string {
@@ -38,5 +38,7 @@ export function pixelsText(n: number): string {
   const man = Math.floor(n / 10_000);
   if (n % 10_000 !== 0 || man === 0 || man >= 10_000) return String(n);
   const part = (d: number, unit: string) => (d === 0 ? "" : `${d}${unit}`);
-  return `${part(Math.floor(man / 1000), "천")}${part(Math.floor(man / 100) % 10, "백")}${part(man % 100, "")}만`;
+  const thousands = part(Math.floor(man / 1000), format("L_FMT_THOUSAND"));
+  const hundreds = part(Math.floor(man / 100) % 10, format("L_FMT_HUNDRED"));
+  return `${thousands}${hundreds}${part(man % 100, "")}${format("L_FMT_TEN_THOUSAND")}`;
 }
