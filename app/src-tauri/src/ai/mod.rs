@@ -17,6 +17,7 @@ pub(crate) mod model;
 mod overview;
 mod provider;
 pub(crate) mod run;
+mod run_error;
 mod status;
 pub(crate) mod usage;
 mod workdir;

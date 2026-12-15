@@ -2,6 +2,7 @@
 use super::super::discover;
 use super::super::fake_cli::{fail, ok, record, slow, tree, write};
 use super::*;
+use crate::error::{pixels_text, ErrorCode};
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
