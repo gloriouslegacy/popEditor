@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { SaveStatus } from "../features/editor";
-import { ConnBadge, SettingsWindow, UsageStatus, loadAiOverview } from "../features/settings";
+import { ConnBadge, SettingsWindow, UsageStatus, loadAiOverview, useAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
@@ -37,18 +37,50 @@ function useCancelWindowDrop() {
   }, []);
 }
 
+/**
+ * 시작 때 업데이트 확인(F1·R4): settings_get 응답을 받은 뒤 자동 확인(general.autoUpdate) 켬일 때만 1회.
+ * 받기에 실패하면 기본 켬으로 보고 확인한다. 건너뛰면 smoke.ready 의 update 는 none.
+ */
+function useStartupUpdate(screenRef: RefObject<ScreenId>) {
+  const { overview, error } = useAiOverview();
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
+  // StrictMode 개발 실행의 effect 두 번 실행에도 확인·smoke_ready 는 1회만.
+  const checked = useRef(false);
+
+  useEffect(() => {
+    if (checked.current || (!overview && !error)) return;
+    checked.current = true;
+    const auto = overview?.general.autoUpdate ?? true;
+    // ipc 실패(E_IPC 등)도 확인 실패와 같이 상태줄 문구로 보인다(R4: 작업 계속).
+    const result = auto
+      ? update.check().catch((): UpdateCheck => ({ status: "failed" }))
+      : Promise.resolve<UpdateCheck>({ status: "none" });
+    result
+      .then((r) => {
+        // 그사이 정보 절 `지금 확인` 이 찾은 새 버전은 덮지 않는다.
+        setUpdateCheck((prev) => prev ?? r);
+        // 스모크 표식 실패는 화면을 막지 않는다(ipc call 이 로그를 남김).
+        return smoke.ready({ screen: screenRef.current, update: toSmokeUpdate(r) });
+      })
+      .catch(() => undefined);
+  }, [overview, error, screenRef]);
+
+  return [updateCheck, setUpdateCheck] as const;
+}
+
 /** 앱 창 껍데기(명세 공통 "앱 창"): 탭 줄·알림줄·현재 화면·상태줄. */
 export function AppFrame() {
   useCancelWindowDrop();
   useGeneralAttrs();
   const [screen, setScreen] = useState<ScreenId>("home");
   const [projectId, setProjectId] = useState<string>();
-  const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
   const [version, setVersion] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 지금 확인으로 찾을 때마다 알림줄을 새로 그려 "나중에" 로 숨긴 것도 다시 보인다.
+  const [noticeKey, setNoticeKey] = useState(0);
   // smoke.ready 가 확인이 끝난 시점의 화면을 보내도록 state 와 함께 갱신한다.
   const screenRef = useRef<ScreenId>("home");
-  // StrictMode 개발 실행의 effect 두 번 실행에도 확인·smoke_ready 는 1회만.
+  const [updateCheck, setUpdateCheck] = useStartupUpdate(screenRef);
   const started = useRef(false);
 
   useEffect(() => {
@@ -61,16 +93,6 @@ export function AppFrame() {
       (v) => setVersion(`v${v}`),
       () => setVersion(""),
     );
-    // ipc 실패(E_IPC 등)도 확인 실패와 같이 상태줄 문구로 보인다(R4: 작업 계속).
-    update
-      .check()
-      .catch((): UpdateCheck => ({ status: "failed" }))
-      .then((result) => {
-        setUpdateCheck(result);
-        // 스모크 표식 실패는 화면을 막지 않는다(ipc call 이 로그를 남김).
-        return smoke.ready({ screen: screenRef.current, update: toSmokeUpdate(result) });
-      })
-      .catch(() => undefined);
   }, []);
 
   const navigate = (to: ScreenId, openId?: string) => {
@@ -92,7 +114,7 @@ export function AppFrame() {
         <TopNav current={screen} onSelect={navigate} />
       </div>
       <div className={styles.notice}>
-        {updateCheck?.status === "available" && <UpdateBar version={updateCheck.version} />}
+        {updateCheck?.status === "available" && <UpdateBar key={noticeKey} version={updateCheck.version} />}
       </div>
       <main className={styles.main}>
         <Screen title={current.label} projectId={projectId} navigate={navigate} />
@@ -110,7 +132,14 @@ export function AppFrame() {
           connBadge={<ConnBadge onClick={() => setSettingsOpen(true)} />}
         />
       </div>
-      <SettingsWindow open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsWindow
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onUpdateFound={(info) => {
+          setUpdateCheck(info);
+          setNoticeKey((k) => k + 1);
+        }}
+      />
     </div>
   );
 }

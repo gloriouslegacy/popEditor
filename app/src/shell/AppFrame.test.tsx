@@ -35,6 +35,11 @@ beforeEach(() => {
 });
 
 describe("AppFrame 업데이트 확인", () => {
+  // 시작 확인은 settings_get 응답(자동 확인 켬) 뒤에 돈다. aiStore 는 이 파일 첫 테스트에서 한 번만 받는다.
+  beforeEach(() => {
+    m.settings.get.mockResolvedValue(makeOverview());
+  });
+
   it("none → 알림줄·상태줄 문구 없음, smoke.ready(home, none) 1회", async () => {
     checkMock.mockResolvedValueOnce({ status: "none" });
     render(<AppFrame />);
@@ -128,7 +133,8 @@ describe("AppFrame 화면·상태줄", () => {
   });
 
   it("상태줄에 v 접두 버전과 connBadge", async () => {
-    render(<AppFrame />);
+    const Frame = await freshFrame();
+    render(<Frame />);
     expect(await screen.findByText("v0.0.1")).toBeInTheDocument();
     expect(screen.getByTestId("connBadge")).toHaveTextContent("AI: 확인 중");
   });
@@ -358,5 +364,59 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     );
     expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
     expect(m.settings.get).toHaveBeenCalledOnce();
+  });
+});
+
+describe("AppFrame 자동 업데이트 확인·지금 확인 (T1.11)", () => {
+  const withAuto = (autoUpdate: boolean) => makeOverview({ general: { ...makeOverview().general, autoUpdate } });
+
+  it("자동 확인 끔 → 시작 때 update.check 0회, 알림줄 없음, smoke.ready(home, none) 1회", async () => {
+    m.settings.get.mockResolvedValueOnce(withAuto(false));
+    const Frame = await freshFrame();
+    render(<Frame />);
+    await waitFor(() => expect(readyMock).toHaveBeenCalledOnce());
+    expect(readyMock).toHaveBeenCalledWith({ screen: "home", update: "none" });
+    expect(checkMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/새 버전/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["켬", () => m.settings.get.mockResolvedValueOnce(withAuto(true))],
+    ["settings_get 실패(기본 켬)", () => m.settings.get.mockRejectedValueOnce(new AppError("E_IPC", "settings_get E_IPC", {}))],
+  ])("%s → 시작 때 update.check 1회", async (_, arrange) => {
+    arrange();
+    checkMock.mockResolvedValue({ status: "none" });
+    const Frame = await freshFrame();
+    render(<Frame />);
+    await waitFor(() => expect(readyMock).toHaveBeenCalledOnce());
+    expect(checkMock).toHaveBeenCalledOnce();
+  });
+
+  /** 설정 창 정보 절의 `지금 확인` 을 누르고 창을 닫는다. */
+  async function checkNow() {
+    await userEvent.click(screen.getByRole("button", { name: "설정" }));
+    await userEvent.click(screen.getByRole("button", { name: "정보" }));
+    await userEvent.click(screen.getByRole("button", { name: "지금 확인" }));
+    await userEvent.click(screen.getByTestId("close"));
+  }
+
+  it("자동 확인 끔이어도 지금 확인이 새 버전을 찾으면 알림줄, 나중에로 숨겨도 다시 찾으면 보이고 지금 재시작은 install", async () => {
+    m.settings.get.mockResolvedValueOnce(withAuto(false));
+    m.update.install.mockReset().mockResolvedValue(undefined);
+    const Frame = await freshFrame();
+    render(<Frame />);
+    await waitFor(() => expect(readyMock).toHaveBeenCalledOnce());
+    checkMock.mockResolvedValue({ status: "available", version: "0.3.0" });
+
+    await checkNow();
+    expect(await screen.findByText("새 버전 0.3.0 —")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "나중에" }));
+    expect(screen.queryByText(/새 버전/)).not.toBeInTheDocument();
+
+    await checkNow();
+    expect(await screen.findByText("새 버전 0.3.0 —")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(m.update.install).toHaveBeenCalledOnce();
+    expect(readyMock).toHaveBeenCalledOnce();
   });
 });

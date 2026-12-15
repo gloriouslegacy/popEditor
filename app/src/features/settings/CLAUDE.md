@@ -1,10 +1,10 @@
 # app/src/features/settings — 큰 설정 창(AI·일반·정보) · 제공자·모델 고르기 부품 · AI 사용량 (F13)
 역할: 설정 창(왼쪽 절 목록 AI·일반·정보, 스킬 절은 단계 5.6)·AI 절(상태·우선순위·API 키·모델·추론 강도·사용량 묶음)·일반 절(테마·대화 글자 크기·맞춤법)·정보 절(버전·자동 업데이트 확인·`지금 확인`·오픈 소스)·상태줄 배지(ConnBadge)·상태줄 사용량 묶음·생성·편집기가 쓰는 고르기 부품·연결 고르기 순수 규칙. 설정 항목·제공자 표시·사용량 표시 규칙이 바뀔 때 수정된다
 설계: docs/spec/popeditor.md F1(정보 절 `지금 확인`)·F2·F4·F7·F12(234줄 설정 창)·F13 · docs/design/ui.md · docs/design/connect.md(`settings_get`·`settings_usage` 행, V-10) · docs/nav-drafts/s55-structure.md F3~F10 · 목업 prototype/settings-general.html·settings-ai.html·usage-bar.html(참고만)
-공개 진입점(`index.ts` 만): `SettingsWindow`(`section?: "ai"|"general"|"about"` 기본 ai, `onUpdateFound?` — F4c 에서 shell 이 넘김) · `ConnBadge` · `UsageStatus` · `loadAiOverview`(앱 시작 때 1회) · `useAiOverview`·`statusKey` · `ProviderField`(`allowAuto`)·`ModelEffortField`·`providerError(ov, provider, auto)` · `refreshUsageOf(id)` · `useGeneral`·`setGeneral`(shell 테마 적용) · connChoice 는 F7b 에서 내보냄
+공개 진입점(`index.ts` 만): `SettingsWindow`(`section?: "ai"|"general"|"about"` 기본 ai, `onUpdateFound` 필수 — 정보 절 새 버전을 shell 알림줄로) · `ConnBadge` · `UsageStatus` · `loadAiOverview`(앱 시작 때 1회) · `useAiOverview`·`statusKey` · `ProviderField`(`allowAuto`)·`ModelEffortField`·`providerError(ov, provider, auto)` · `refreshUsageOf(id)` · `useGeneral`·`setGeneral`(shell 테마 적용) · connChoice 는 F7b 에서 내보냄
 
 의존
-- 들어오는 것: shell(AppFrame 배지·사용량 묶음·설정 창·일반 항목)·generate(index)·editor(index)
+- 들어오는 것: shell(AppFrame 배지·사용량 묶음·설정 창·일반 항목·시작 업데이트 확인의 autoUpdate)·generate(index)·editor(index)
 - 나가는 것: ipc(`settings`·`app.version`·`update.check`), ui(메시지·공통 컴포넌트)
 - 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일·generate·editor import(순환), `shell`, `prototype/`, aiStore → usageStore·generalStore import(순환 — 둘이 aiStore 를 구독)
 

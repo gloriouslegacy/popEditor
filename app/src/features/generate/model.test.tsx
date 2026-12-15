@@ -68,7 +68,7 @@ async function renderScreen({ load = true, withDialog = false } = {}) {
   render(
     <>
       <GenerateScreen title="시안 생성" navigate={vi.fn()} />
-      {withDialog && <SettingsWindow open onClose={vi.fn()} />}
+      {withDialog && <SettingsWindow open onClose={vi.fn()} onUpdateFound={vi.fn()} />}
     </>,
   );
   await screen.findByRole("option", { name: "본관 1F 세로 DID, 1080×1920" });

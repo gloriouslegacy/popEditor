@@ -39,6 +39,7 @@ async function show({ section, loaded = true }: { section?: Section; loaded?: bo
         <SettingsWindow
           open={open}
           section={section}
+          onUpdateFound={vi.fn()}
           onClose={() => {
             onClose();
             setOpen(false);
@@ -94,7 +95,7 @@ describe("SettingsWindow 틀", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
 
     const { SettingsWindow } = await import("./index");
-    const { container } = render(<SettingsWindow open={false} onClose={onClose} />);
+    const { container } = render(<SettingsWindow open={false} onClose={onClose} onUpdateFound={vi.fn()} />);
     expect(container).toBeEmptyDOMElement();
   });
 

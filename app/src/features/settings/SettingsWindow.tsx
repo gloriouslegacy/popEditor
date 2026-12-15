@@ -9,7 +9,7 @@ import styles from "./SettingsWindow.module.css";
 
 type Section = "ai" | "general" | "about";
 type Found = Extract<update.UpdateCheck, { status: "available" }>;
-type Props = { onClose: () => void; section?: Section; onUpdateFound?: (info: Found) => void };
+type Props = { onClose: () => void; section?: Section; onUpdateFound: (info: Found) => void };
 
 const SECTIONS: [Section, string][] = [
   ["ai", "L_SETTINGS_AI"],
@@ -22,8 +22,7 @@ export function SettingsWindow({ open, ...props }: Props & { open: boolean }) {
   return open ? <Window {...props} /> : null;
 }
 
-// shortcut: onUpdateFound 기본값은 아무것도 안 함(새 버전 알림줄 연결 전), shell 이 넘기게 되면(F4c) 필수로.
-function Window({ onClose, section = "ai", onUpdateFound = () => {} }: Props) {
+function Window({ onClose, section = "ai", onUpdateFound }: Props) {
   const [current, setCurrent] = useState(section);
   const titleId = useId();
   const win = useRef<HTMLDivElement>(null);
