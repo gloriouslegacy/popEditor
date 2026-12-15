@@ -3,6 +3,7 @@ import { format, formatError } from "../../ui/messages";
 import { clearError, recheck, useAiOverview } from "./aiStore";
 import { ProviderRow } from "./ProviderRow";
 import styles from "./Settings.module.css";
+import { UsageSettings } from "./usage/UsageSettings";
 
 const COLS = ["ORDER", "PROVIDER", "INSTALL", "LOGIN", "PLAN", "IMAGE", "KEY"].map((c) => `L_AI_COL_${c}`);
 /** 표 위 소개와 표 아래 안내, 한 줄에 한 문장. */
@@ -83,6 +84,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         </table>
         {!overview && <p role="status">{format("L_AI_LOGIN_CHECKING")}</p>}
         <Lines keys={HINTS} />
+        <UsageSettings />
         <div className={styles.foot}>
           <button type="button" data-testid="recheck" className={styles.btn} disabled={busy} onClick={() => void recheck()}>
             {format("L_AI_RECHECK")}

@@ -8,9 +8,10 @@ use super::login_session::alive;
 use super::*;
 use crate::ai::auth::cli_login::Event;
 use crate::ai::fake_cli::{ok, tree};
-use crate::ai::usage::{Failure, Usage};
+use crate::ai::usage::{Failure, Usage, UsageWindow, WindowKind};
 use crate::platform;
 use std::cell::Cell;
+use std::sync::Arc;
 use std::time::Duration;
 
 const EMPTY: Usage = Usage {
@@ -207,4 +208,78 @@ fn t13_8_login_drops_the_value_before_the_start_and_end_events() {
         });
         assert_eq!(events.get(), 2);
     }
+}
+
+/// OpenRouter 만 있는 캐시와 그 조회 수. 키링이 잠겼으면 키 잠김, 아니면 오늘 무료 요청 창 하나.
+fn openrouter() -> (UsageCache, Arc<AtomicUsize>) {
+    let fetches = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&fetches);
+    let fetch = move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        if keys::any_locked() {
+            return Err(Failure::KeyLocked);
+        }
+        let window = UsageWindow {
+            kind: WindowKind::FreeToday {
+                used: 20,
+                limit: 50,
+            },
+            used_percent: 40.0,
+            resets_at: None,
+        };
+        Ok(vec![window].into())
+    };
+    let cache = UsageCache::fake_source("openrouter", fetch, chrono::Utc::now);
+    (cache, fetches)
+}
+
+/// F13 키링 잠김: 잠금 풀기가 거절되면 키 잠김 값과 쉼이 그대로, 풀리면 버려져 다음 조회가 바로 돈다.
+#[test]
+fn unlocking_the_keyring_restarts_the_openrouter_fetch() {
+    let _store = keys::tests::store_lock();
+    let f = Fixture::new("flush-unlock");
+    let (usage, fetches) = openrouter();
+    let ctx = Ctx {
+        keys: &OsKeys,
+        usage: &usage,
+        ..f.ctx()
+    };
+    save_key(&ctx, "anthropic", "sk-flush-test-0e1f").expect("saved");
+    platform::cred_test_lock(false);
+    let locked = usage.get("openrouter", false).expect("openrouter source");
+    assert_eq!(locked.failure, Some(Failure::KeyLocked));
+
+    unlock_keys(&ctx).expect("refusal is not an error");
+    assert_eq!(usage.get("openrouter", false), Some(locked));
+    assert_eq!(fetches.load(Ordering::SeqCst), 1);
+
+    platform::cred_test_lock(true);
+    unlock_keys(&ctx).expect("unlocked");
+    let open = usage.get("openrouter", false).expect("openrouter source");
+    assert_eq!((open.failure, open.windows.len()), (None, 1));
+    assert_eq!(fetches.load(Ordering::SeqCst), 2);
+    delete_key(&ctx, "anthropic").expect("cleanup");
+}
+
+/// 다른 연결의 키를 등록·교체·삭제해도 OpenRouter 값은 그대로다. OpenRouter 는 키 명령의 대상이 아니다(E_FORMAT).
+#[test]
+fn key_commands_keep_the_openrouter_value() {
+    let f = Fixture::new("flush-keys");
+    let (usage, fetches) = openrouter();
+    let ctx = Ctx {
+        usage: &usage,
+        ..f.ctx()
+    };
+    let value = usage.get("openrouter", false).expect("openrouter source");
+    save_key(&ctx, "anthropic", "sk-flush-test-1a2b").expect("saved");
+    save_key(&ctx, "anthropic", "sk-flush-test-3c4d").expect("replaced");
+    delete_key(&ctx, "anthropic").expect("deleted");
+    for result in [
+        save_key(&ctx, "openrouter", "sk-flush-test-5e6f"),
+        delete_key(&ctx, "openrouter"),
+    ] {
+        assert_eq!(result.map(drop), Err(format_error("id", "anthropic")));
+    }
+    assert_eq!(usage.get("openrouter", false), Some(value));
+    assert_eq!(fetches.load(Ordering::SeqCst), 1);
 }

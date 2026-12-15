@@ -6,7 +6,7 @@ type Provider = settings.UsageProvider;
 type Row = settings.UsageRow;
 type Conn = settings.ConnRow;
 
-const m = vi.hoisted(() => ({ get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), usage: vi.fn(), setUsage: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), unlockKeys: vi.fn(), usage: vi.fn(), setUsage: vi.fn() }));
 vi.mock("../../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../ipc")>()),
   settings: m,
@@ -338,6 +338,53 @@ describe("setUsage", () => {
     expect(await s.setUsage(OFF)).toMatchObject({ code: "E_SAVE" });
     expect(s.getUsageState()).toMatchObject({ prefs: PREFS, saving: false, providers: ["claude"], rows });
     expect(asked()).toEqual([]);
+  });
+});
+
+describe("연결 상태가 바뀐 직후 그 연결만 1회", () => {
+  const LOCKED = key("openrouter", { group: "free", keyLocked: true });
+
+  it("구독 연결이 연결됨으로 바뀌면 1회, 이미 연결됨이면 0회", async () => {
+    const s = await started([CLAUDE, CODEX_OUT]);
+    m.recheck.mockResolvedValueOnce(overview([CLAUDE, CODEX])).mockResolvedValueOnce(overview([CLAUDE, CODEX]));
+    await s.ai.recheck();
+    await advance(0);
+    expect(asked()).toEqual(["codex"]);
+    await s.ai.recheck();
+    await advance(0);
+    expect(asked()).toEqual([]);
+  });
+
+  it("잠금 해제 응답에서 OpenRouter 키 잠김이 풀리면 1회, 잠기지 않았던 응답이면 0회", async () => {
+    const s = await started([CLAUDE, LOCKED]);
+    m.unlockKeys.mockResolvedValueOnce(overview([CLAUDE, OPENROUTER])).mockResolvedValueOnce(overview([CLAUDE, OPENROUTER]));
+    await s.ai.unlockKeys();
+    await advance(0);
+    expect(asked()).toEqual(["openrouter"]);
+    await s.ai.unlockKeys();
+    await advance(0);
+    expect(asked()).toEqual([]);
+  });
+
+  it("잠금이 풀려도 상태줄 표시를 끈 OpenRouter 는 묻지 않는다", async () => {
+    const s = await started([LOCKED], { usageHidden: ["openrouter"] });
+    m.unlockKeys.mockResolvedValueOnce(overview([OPENROUTER], { usageHidden: ["openrouter"] }));
+    await s.ai.unlockKeys();
+    await advance(0);
+    expect(asked()).toEqual([]);
+  });
+
+  it.each([
+    ["표시 끔", CODEX, ["codex" as const]],
+    ["연결됨 아님", CODEX_OUT, []],
+  ])("구독 사용량 조회를 켜면 대상 구독 연결만 각 1회, %s·이미 묻던 OpenRouter 는 0회", async (_, codex, usageHidden) => {
+    const s = await started([CLAUDE, codex, conn("agy"), OPENROUTER], { subUsage: false, usageHidden });
+    const on = { ...PREFS, usageHidden };
+    m.setUsage.mockResolvedValueOnce(on);
+    await s.setUsage(on);
+    await advance(0);
+    expect(asked()).toEqual(["claude", "agy"]);
+    expect(s.getUsageState().providers).toEqual(["claude", "agy", "openrouter"]);
   });
 });
 

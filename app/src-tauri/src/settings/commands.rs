@@ -192,8 +192,12 @@ fn reject_locked(c: &Ctx) -> Result<(), AppError> {
 }
 
 /// 키를 바꾸지 않아 `KEY_WRITE` 락을 잡지 않는다(창을 기다리는 30초 동안 다른 명령이 막히지 않게).
+/// 풀렸으면 키 잠김으로 쉬던 OpenRouter 사용량을 버려 다음 조회가 바로 돈다(spec F13). 거절이면 그대로.
 fn unlock_keys(c: &Ctx) -> Overview {
     c.keys.unlock()?;
+    if !c.keys.any_locked() {
+        c.usage.invalidate("openrouter");
+    }
     current(c)
 }
 

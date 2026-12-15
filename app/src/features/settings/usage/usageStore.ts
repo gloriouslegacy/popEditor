@@ -46,6 +46,8 @@ const tracks = new Map<Provider, Track>();
 let overviewPrefs: Prefs | null = null;
 let saved: Prefs | null = null;
 let draft: Prefs | null = null;
+/** 지난 sync 때 OpenRouter 키가 잠겨 있었는지. */
+let orLocked = false;
 let release: (() => void) | null = null;
 
 function subscribe(listener: () => void): () => void {
@@ -130,6 +132,10 @@ function sync(): void {
     clearTimeout(track.timer);
     tracks.delete(p);
   });
+  // 잠긴 키도 조회 대상이라 잠금이 풀려도 새 대상이 아니다. 백엔드가 그때 OpenRouter 의 옛 값·쉼을 버리므로 1회 다시 묻는다.
+  const locked = overview?.conns.some((c) => c.id === "openrouter" && c.keyLocked) ?? false;
+  if (orLocked && !locked) refreshUsageOf("openrouter");
+  orLocked = locked;
   targets.filter((p) => !tracks.has(p)).forEach((p) => void ask(p, false));
   publish();
 }
