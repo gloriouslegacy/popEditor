@@ -1,12 +1,23 @@
-// settings 모델 명령 `settings_set_model`(spec F2 제공자별 모델·추론 강도). commands.rs 가 꽉 차 하위 모듈(`#[path]`)로
+// settings 모델 명령 `settings_set_model`(spec F2 제공자별 모델·추론 강도)·`settings_refresh_models`(F12 모델 목록 줄). commands.rs 가 꽉 차 하위 모듈(`#[path]`)로
 // 따로 두고, 같은 Ctx·블로킹 실행·종단 `finish` 를 쓴다. 조회 실패 연결 집합(`modelsFailed`)도 여기 둔다.
 use std::collections::BTreeSet;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 
 use log::Level;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
-use super::{blocking, current, short, Ctx, Overview};
-use crate::ai::conn::CONNS;
+use super::{blocking, current, finish, format_error, join_error, os_ctx, short, Ctx, Overview};
+use super::{Logins, SettingsStore, StatusCache, UsageCache};
+use crate::ai::conn::{Transport, CONNS};
+use crate::ai::fetched::{self, RefreshFail};
+use crate::settings::model_cache;
+
+const REFRESH_OP: &str = "refresh_models";
+
+/// 같은 연결의 목록 조회를 직렬화한다(연결 표 위치마다 락 하나, 다른 연결끼리는 막지 않음).
+static REFRESH: [Mutex<()>; CONNS.len()] = [const { Mutex::new(()) }; CONNS.len()];
 
 /// model null = CLI 기본값, effort null = 지정 안 함(강도를 지원하지 않는 CLI 만).
 /// 목록 밖 모델·그 CLI 가 지원하지 않는 강도는 E_FORMAT(저장 안 함), 쓰기 실패 E_SAVE.
@@ -35,10 +46,61 @@ pub(super) fn set_model(
     current(c)
 }
 
+/// 모델 목록을 조회해 등록부·마지막 조회값 파일·조회 실패 표시에 반영한다(조회 시점은 화면이 정함, connect.md V-9).
+/// HTTP 연결 밖 = E_FORMAT(조회 없음). 키 없음·잠김·지원 안 함은 요청 0회라 실패로 표시하지 않는다.
+#[tauri::command]
+pub(crate) async fn settings_refresh_models(app: AppHandle, provider: String) -> Overview {
+    let (started, ctx) = (Instant::now(), format!("provider={:?}", short(&provider)));
+    let done = tauri::async_runtime::spawn_blocking(move || {
+        let (store, cache) = (app.state::<SettingsStore>(), app.state::<StatusCache>());
+        let (logins, usage) = (app.state::<Logins>(), app.state::<UsageCache>());
+        let c = os_ctx(&store, &cache, &logins, &usage);
+        // 앱 종료 때 이 조회를 끊는 경로가 없어 취소는 조회 마감(10초)에 맡긴다.
+        refresh_models(&c, &provider, |id| {
+            fetched::refresh(id, &AtomicBool::new(false))
+        })
+    })
+    .await;
+    let (outcome, result) =
+        done.unwrap_or_else(|e| (String::new(), Err(join_error(REFRESH_OP, &e))));
+    let ctx = format!("{ctx} {outcome}");
+    finish(REFRESH_OP, Level::Info, ctx, started, result)
+}
+
+/// 반환 앞쪽은 종단 로그에 붙일 결과 종류·등록부 개수(키·ID 원문 없음).
+pub(super) fn refresh_models(
+    c: &Ctx,
+    provider: &str,
+    refresh: impl FnOnce(&str) -> Result<usize, RefreshFail>,
+) -> (String, Overview) {
+    let http = CONNS
+        .iter()
+        .position(|k| k.id == provider && k.transport == Transport::Http);
+    let Some(i) = http else {
+        return (String::new(), Err(format_error("provider", "anthropic")));
+    };
+    let id = CONNS[i].id;
+    let result = {
+        let _serial = REFRESH[i].lock().unwrap_or_else(PoisonError::into_inner);
+        let result = refresh(id);
+        match result {
+            Ok(_) => {
+                mark(id, false);
+                model_cache::save(&c.store.dir, id);
+            }
+            Err(RefreshFail::Unsupported | RefreshFail::NoKey | RefreshFail::Locked) => {}
+            Err(_) => mark(id, true),
+        }
+        result
+    };
+    let kind = result.map_or_else(|k| format!("{k:?}"), |_| "ok".to_owned());
+    let outcome = format!("refresh={kind} ids={}", fetched::ids(id).len());
+    (outcome, current(c))
+}
+
 /// 이번 세션에 모델 목록 조회가 실패한 연결(파일에 남기지 않음, 재시작하면 빈 집합).
 #[cfg(not(test))]
 fn with_failed<R>(f: impl FnOnce(&mut BTreeSet<String>) -> R) -> R {
-    use std::sync::{Mutex, PoisonError};
     static FAILED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
     f(&mut FAILED.lock().unwrap_or_else(PoisonError::into_inner))
 }
@@ -54,7 +116,6 @@ fn with_failed<R>(f: impl FnOnce(&mut BTreeSet<String>) -> R) -> R {
 }
 
 /// 조회 결과를 적는다: 실패면 넣고 성공이면 뺀다.
-#[cfg_attr(not(test), expect(dead_code, reason = "P14d2 조회 명령에서 씀"))]
 pub(super) fn mark(id: &str, failed: bool) {
     with_failed(|s| {
         if failed {

@@ -4,7 +4,6 @@
 mod commands;
 mod general;
 mod migrate;
-#[cfg_attr(not(test), expect(dead_code, reason = "save 는 P14d 조회 명령에서 씀"))]
 mod model_cache;
 mod store;
 

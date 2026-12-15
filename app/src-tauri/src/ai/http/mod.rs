@@ -2,12 +2,12 @@
 mod anthropic;
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "app_error 는 P14 모델 목록 조회가 부름")
+    expect(dead_code, reason = "app_error 는 부르는 곳 없음 — P21 에서 쓸지 정함")
 )]
 mod classify;
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "fetch 는 P14 모델 목록 조회가 부름")
+    expect(dead_code, reason = "Reply.status 는 P21 에서 쓸지 정함")
 )]
 mod client;
 #[cfg(test)]

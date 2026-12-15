@@ -10,7 +10,6 @@ mod discover;
 mod exec;
 #[cfg(test)]
 pub(crate) mod fake_cli;
-#[cfg_attr(not(test), expect(dead_code, reason = "P14d 에서 씀"))]
 pub(crate) mod fetched;
 mod http;
 pub(crate) mod keys;
