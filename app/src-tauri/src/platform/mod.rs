@@ -3,7 +3,7 @@
 // Linux 치명 대화상자·AppImage 환경 정리 → linux.rs, Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 #[cfg(target_os = "linux")]
@@ -80,6 +80,60 @@ pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
         ));
     }
     imp::open_url(url)
+}
+
+/// OS 파일 관리자로 폴더 `path` 를 연다(Windows `ShellExecuteW`, 그 밖 `xdg-open` — 셸 해석 없이 인자는 경로 하나).
+/// 파일을 기본 앱으로 열거나 실행하지 않게 절대 경로의 있는 폴더가 아니면 InvalidInput. 창이 뜨기를 기다리지 않는다.
+#[cfg_attr(not(test), expect(dead_code, reason = "export 명령(B10)이 쓴다"))]
+pub(crate) fn open_folder(path: &Path) -> std::io::Result<()> {
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "folder must be an existing absolute directory",
+        ));
+    }
+    imp::open_folder(path)
+}
+
+/// 출력 파일 경로가 넘은 OS 한도(F9 예외). `Name` → E_NAME_TOO_LONG, `Path` → E_PATH_TOO_LONG.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PathLimit {
+    Name,
+    Path,
+}
+
+/// Unix (이름, 전체) 최대 바이트: NAME_MAX 255, PATH_MAX 4096 은 끝 NUL 포함이라 4095.
+#[cfg_attr(
+    all(windows, not(test)),
+    expect(dead_code, reason = "Unix 구현과 시험만 쓴다")
+)]
+const UNIX_MAX: (usize, usize) = (255, 4095);
+/// Windows (이름, 전체) 최대 UTF-16 단위: 구성 요소 255, MAX_PATH 260 은 끝 NUL 포함이라 259(긴 경로는 쓰지 않음).
+#[cfg_attr(
+    all(not(windows), not(test)),
+    expect(dead_code, reason = "Windows 구현과 시험만 쓴다")
+)]
+const WINDOWS_MAX: (usize, usize) = (255, 259);
+
+/// 쓰기 전에 출력 파일 `path`(폴더 + 확장자·타일 접미사까지 붙인 최종 이름)를 OS 한도와 견준다. 자르지 않는다(F9).
+/// 이름(마지막 조각)을 먼저 본다. Unix 는 바이트(한글 한 글자 3바이트), Windows 는 UTF-16 단위로 센다.
+#[cfg_attr(not(test), expect(dead_code, reason = "export 명령(B11)이 쓴다"))]
+pub(crate) fn check_output_path(path: &Path) -> Result<(), PathLimit> {
+    imp::check_output_path(path)
+}
+
+fn check_lengths(
+    name_len: usize,
+    path_len: usize,
+    (name_max, path_max): (usize, usize),
+) -> Result<(), PathLimit> {
+    if name_len > name_max {
+        Err(PathLimit::Name)
+    } else if path_len > path_max {
+        Err(PathLimit::Path)
+    } else {
+        Ok(())
+    }
 }
 
 /// PDF 대비책으로 실행 중 불러오는 pdfium 라이브러리 파일 이름(Windows `pdfium.dll`, 그 밖 `libpdfium.so`).

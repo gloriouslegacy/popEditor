@@ -1,8 +1,9 @@
 // platform(Windows 외): mod.rs 가 `#[cfg(not(windows))]` 로 고르는 구현. 시그니처·설명은 mod.rs.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 /// Linux 밖(Mac 등, V5 전까지 개발용)은 기본 대화상자 수단을 두지 않고 로그만 남긴다.
@@ -109,26 +110,43 @@ pub(super) fn pdfium_library_name() -> &'static str {
     "libpdfium.so"
 }
 
-// shortcut: macOS 는 `open` 이지만 Mac 은 가능성만이라 Unix 공통으로 `xdg-open`, Mac 지원 때 나눈다.
 pub(super) fn open_url(url: &str) -> std::io::Result<()> {
-    let mut child = open_command("xdg-open".as_ref(), url).spawn()?;
+    xdg_open(url.as_ref())
+}
+
+pub(super) fn open_folder(path: &Path) -> std::io::Result<()> {
+    xdg_open(path.as_os_str())
+}
+
+// shortcut: macOS 는 `open` 이지만 Mac 은 가능성만이라 Unix 공통으로 `xdg-open`, Mac 지원 때 나눈다.
+fn xdg_open(target: &OsStr) -> std::io::Result<()> {
+    let mut child = open_command("xdg-open".as_ref(), target).spawn()?;
     // xdg-open 은 브라우저를 처음 띄우면 그 종료까지 기다리기도 해서 다른 스레드에서 거둔다.
     std::thread::spawn(move || match child.wait() {
         Ok(s) if s.success() => log::debug!(target: "platform", "xdg-open finished"),
-        other => log::warn!(target: "platform", "xdg-open did not open browser result={other:?}"),
+        other => log::warn!(target: "platform", "xdg-open did not open target result={other:?}"),
     });
     Ok(())
 }
 
-/// 셸 없이 인자는 URL 하나, 환경은 다른 자식처럼 `prepare_child` 로 정리한다(T1.7).
-pub(super) fn open_command(program: &std::path::Path, url: &str) -> Command {
+/// 셸 없이 인자는 URL·폴더 경로 하나, 환경은 다른 자식처럼 `prepare_child` 로 정리한다(T1.7).
+pub(super) fn open_command(program: &Path, target: impl AsRef<OsStr>) -> Command {
     let mut cmd = Command::new(program);
-    cmd.arg(url)
+    cmd.arg(target)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     prepare_child(&mut cmd);
     cmd
+}
+
+pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {
+    let name = path.file_name().unwrap_or_default();
+    super::check_lengths(
+        name.as_bytes().len(),
+        path.as_os_str().as_bytes().len(),
+        super::UNIX_MAX,
+    )
 }
 
 /// 테스트용 자격 증명 대역(프로세스 메모리 맵). `cargo test` 가 개발자의 실제 키링을 건드리지 않게 한다.

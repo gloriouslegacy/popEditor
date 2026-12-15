@@ -1,5 +1,6 @@
 use super::{
-    cred_delete, cred_read, cred_status, cred_test_lock, cred_unlock, cred_write, CredStatus,
+    check_lengths, cred_delete, cred_read, cred_status, cred_test_lock, cred_unlock, cred_write,
+    CredStatus, PathLimit, UNIX_MAX, WINDOWS_MAX,
 };
 use std::io::ErrorKind::{InvalidInput, PermissionDenied};
 
@@ -77,6 +78,37 @@ fn open_url_rejects_non_https_before_os_call() {
         let err = super::open_url(url).expect_err("rejected");
         assert_eq!(err.kind(), InvalidInput, "{url}");
     }
+}
+
+#[test]
+fn open_folder_rejects_relative_missing_or_file_before_os_call() {
+    let file = std::env::current_exe().expect("test binary path");
+    let missing = std::env::temp_dir().join("popeditor-test-no-such-folder");
+    for path in [std::path::Path::new("relative/dir"), &missing, &file] {
+        let err = super::open_folder(path).expect_err("rejected");
+        assert_eq!(err.kind(), InvalidInput, "{path:?}");
+    }
+}
+
+/// Windows 규칙을 Linux 에서도 시험한다: 이름·전체를 UTF-16 단위로 센다(한글도 1).
+#[test]
+fn windows_limits_count_utf16_units_up_to_259() {
+    let win = |name: &str| {
+        let units = |s: &str| s.encode_utf16().count();
+        let path = format!(r"C:\out\{name}");
+        check_lengths(units(name), units(&path), WINDOWS_MAX)
+    };
+    assert_eq!(win(&"가".repeat(252)), Ok(()));
+    assert_eq!(win(&"가".repeat(253)), Err(PathLimit::Path));
+    assert_eq!(win(&"a".repeat(256)), Err(PathLimit::Name));
+}
+
+#[test]
+fn unix_limits_name_255_bytes_and_path_4095_bytes() {
+    assert_eq!(check_lengths(255, 4095, UNIX_MAX), Ok(()));
+    assert_eq!(check_lengths(256, 300, UNIX_MAX), Err(PathLimit::Name));
+    assert_eq!(check_lengths(10, 4096, UNIX_MAX), Err(PathLimit::Path));
+    assert_eq!(check_lengths(256, 4096, UNIX_MAX), Err(PathLimit::Name));
 }
 
 #[test]

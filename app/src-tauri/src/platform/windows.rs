@@ -1,8 +1,9 @@
 // platform(Windows): mod.rs 가 `#[cfg(windows)]` 로 고르는 구현. 시그니처·설명은 mod.rs.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 /// 프로세스 생성 플래그 CREATE_NO_WINDOW(콘솔 창을 띄우지 않음). windows-sys 기능 추가 대신 값만 둔다.
@@ -155,13 +156,30 @@ pub(super) fn pdfium_library_name() -> &'static str {
     "pdfium.dll"
 }
 
-/// `cmd /c start` 는 URL 안 `&` 를 명령 구분자로 해석하므로 쓰지 않는다. 반환값 32 이하가 실패(문서상 약속).
 pub(super) fn open_url(url: &str) -> std::io::Result<()> {
+    shell_open(url.as_ref())
+}
+
+pub(super) fn open_folder(path: &Path) -> std::io::Result<()> {
+    shell_open(path.as_os_str())
+}
+
+pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {
+    let units = |s: &OsStr| s.encode_wide().count();
+    super::check_lengths(
+        units(path.file_name().unwrap_or_default()),
+        units(path.as_os_str()),
+        super::WINDOWS_MAX,
+    )
+}
+
+/// `cmd /c start` 는 URL 안 `&` 를 명령 구분자로 해석하므로 쓰지 않는다. 반환값 32 이하가 실패(문서상 약속).
+fn shell_open(target: &OsStr) -> std::io::Result<()> {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let (verb, file) = (wide("open"), wide(url));
+    let wide = |s: &OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+    let (verb, file) = (wide("open".as_ref()), wide(target));
     // SAFETY: 두 버퍼는 NUL 로 끝나는 UTF-16 이고 호출이 끝날 때까지 살아 있다. 소유 창·인자·작업 폴더 없음(null).
     let code = unsafe {
         ShellExecuteW(
@@ -174,7 +192,7 @@ pub(super) fn open_url(url: &str) -> std::io::Result<()> {
         )
     } as isize;
     if code > 32 {
-        log::debug!(target: "platform", "browser opened");
+        log::debug!(target: "platform", "shell opened target");
         Ok(())
     } else {
         Err(std::io::Error::other(format!(
@@ -192,8 +210,19 @@ pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &st
 
 #[cfg(test)]
 mod tests {
-    use super::{bin_dirs_from, taskkill_program};
-    use std::path::PathBuf;
+    use super::{bin_dirs_from, check_output_path, taskkill_program};
+    use crate::platform::PathLimit;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn output_path_over_max_path_is_path_limit() {
+        let path = |n: usize| format!(r"C:\out\{}", "가".repeat(n));
+        assert_eq!(check_output_path(Path::new(&path(252))), Ok(()));
+        assert_eq!(
+            check_output_path(Path::new(&path(253))),
+            Err(PathLimit::Path)
+        );
+    }
 
     #[test]
     fn bin_dirs_skip_empty_or_relative_env() {

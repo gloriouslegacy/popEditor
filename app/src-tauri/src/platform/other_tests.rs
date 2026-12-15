@@ -121,6 +121,32 @@ fn os_language_follows_lc_all_lc_messages_lang_and_skips_empty() {
 }
 
 #[test]
+fn output_name_over_255_bytes_is_name_limit_and_hangul_counts_3_bytes() {
+    use crate::platform::{check_output_path, PathLimit};
+    let check = |name: String| check_output_path(&std::path::Path::new("/out").join(name));
+    assert_eq!(check("a".repeat(255)), Ok(()));
+    assert_eq!(check("a".repeat(256)), Err(PathLimit::Name));
+    assert_eq!(check(format!("{}.png", "가".repeat(83))), Ok(()));
+    assert_eq!(
+        check(format!("{}.png", "가".repeat(84))),
+        Err(PathLimit::Name)
+    );
+}
+
+#[test]
+fn output_path_over_4095_bytes_is_path_limit() {
+    use crate::platform::{check_output_path, PathLimit};
+    let path = |len: usize| {
+        let mut s = format!("/{}", "a".repeat(200)).repeat(20);
+        s.push('/');
+        s.push_str(&"b".repeat(len - s.len()));
+        std::path::PathBuf::from(s)
+    };
+    assert_eq!(check_output_path(&path(4095)), Ok(()));
+    assert_eq!(check_output_path(&path(4096)), Err(PathLimit::Path));
+}
+
+#[test]
 fn bin_dirs_skip_empty_relative_or_missing_home() {
     for home in [None, Some(""), Some("."), Some("rel/home")] {
         assert!(bin_dirs_from(home.map(Into::into)).is_empty(), "{home:?}");
