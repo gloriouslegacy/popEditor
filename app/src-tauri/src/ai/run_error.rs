@@ -1,6 +1,6 @@
 // ai run 실패: 원인 분류(`Cause`)·`RunError`·화면 오류 params 조립. 경로는 `ai::run::…` 재수출로 쓴다.
 use super::RunErrorKind;
-use crate::error::{pixels_text, AppError, ErrorCode};
+use crate::error::{AppError, ErrorCode};
 
 const UNKNOWN_DETAIL: &str = "L_AI_UNKNOWN_DETAIL";
 
@@ -88,10 +88,9 @@ impl RunError {
             Cause::FileSize { file, limit_mb } => {
                 AppError::new(code, &[("file", file), ("limit", &limit_mb.to_string())])
             }
-            Cause::ImagePixels { file, max_pixels } => AppError::new(
-                code,
-                &[("file", file), ("limit", &pixels_text(*max_pixels))],
-            ),
+            Cause::ImagePixels { file, max_pixels } => {
+                AppError::new(code, &[("file", file), ("limit", &max_pixels.to_string())])
+            }
             Cause::FileBroken { file } => AppError::new(code, &[("file", file)]),
             Cause::Cli(RunErrorKind::Cli { detail }) => {
                 let detail = detail.as_deref().unwrap_or(UNKNOWN_DETAIL);

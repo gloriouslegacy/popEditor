@@ -304,7 +304,6 @@ fn has_hangul(s: &str) -> bool {
 fn run_error_params_are_keys_without_hangul() {
     use RunErrorKind as K;
     let file = || "a.png".to_owned();
-    // shortcut: ImagePixels 는 limit 이 아직 한국어 수 표기라 뺐다, s55b-ai-pixels(#4)에서 이 표에 넣는다.
     let causes = [
         Cause::NoProvider,
         Cause::Missing,
@@ -316,6 +315,10 @@ fn run_error_params_are_keys_without_hangul() {
         Cause::FileSize {
             file: file(),
             limit_mb: 5,
+        },
+        Cause::ImagePixels {
+            file: file(),
+            max_pixels: 40_000_000,
         },
         Cause::FileBroken { file: file() },
         Cause::Cli(K::Limit),
@@ -339,6 +342,8 @@ fn run_error_params_are_keys_without_hangul() {
                 let v = v.as_str().expect("string param");
                 assert!(!has_hangul(v), "{} {k}={v}", c.id);
                 assert!(k != "provider" || v.starts_with("L_CONN_"), "{} {v}", c.id);
+                let digits = v.bytes().all(|b| b.is_ascii_digit());
+                assert!(k != "limit" || digits, "{} {v}", c.id);
             }
         }
     }
