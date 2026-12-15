@@ -93,6 +93,7 @@ error_codes! {
     UpdateDownload => "E_UPDATE_DOWNLOAD" [] Fault,
     FileType => "E_FILE_TYPE" ["file", "allowed"] Rejected,
     FileSize => "E_FILE_SIZE" ["file", "limit"] Rejected,
+    FileSizeKib => "E_FILE_SIZE_KIB" ["file", "limit"] Rejected,
     FileBroken => "E_FILE_BROKEN" ["file"] Rejected,
     ImagePixels => "E_IMAGE_PIXELS" ["file", "limit"] Rejected,
     ClipboardRead => "E_CLIPBOARD_READ" [] Fault,

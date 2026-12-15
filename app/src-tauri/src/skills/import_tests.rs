@@ -166,11 +166,7 @@ fn folder_skill_md_over_cap_is_file_size() {
     let l = limits::get();
     let cap = l.skill_body_max_bytes + l.skill_frontmatter_max_bytes;
     t.put("SKILL.md", &format!("{}{}", md("a"), "x".repeat(cap)));
-    let want = AppError::new(
-        ErrorCode::FileSize,
-        &[("file", SKILL_FILE), ("limit", "0.125")],
-    );
-    assert_eq!(import_folder(&t.store(), &t.src(), false), Err(want));
+    assert_eq!(import_folder(&t.store(), &t.src(), false), Err(size_err()));
 }
 
 #[test]
@@ -323,8 +319,8 @@ fn at_front_limit(name_line: &str) -> String {
 
 fn size_err() -> AppError {
     AppError::new(
-        ErrorCode::FileSize,
-        &[("file", SKILL_FILE), ("limit", "0.125")],
+        ErrorCode::FileSizeKib,
+        &[("file", SKILL_FILE), ("limit", "128")],
     )
 }
 

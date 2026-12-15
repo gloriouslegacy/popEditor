@@ -5,6 +5,7 @@
   "E_DUP_NAME": "같은 이름이 이미 있습니다",
   "E_FILE_TYPE": "{file}: 지원하지 않는 형식입니다 ({allowed})",
   "E_FILE_SIZE": "{file}: {limit}MB 를 넘습니다",
+  "E_FILE_SIZE_KIB": "{file}: {limit}KiB 를 넘습니다",
   "E_FILE_BROKEN": "{file}: 파일을 읽을 수 없습니다",
   "E_IMAGE_PIXELS": "{file}: 이미지가 너무 큽니다(최대 {limit} 픽셀)",
   "E_CLIPBOARD_READ": "클립보드를 읽지 못했습니다. 다시 시도하세요",

@@ -159,17 +159,20 @@ fn t15_1_symlink_encrypted_and_other_methods_are_rejected() {
 #[test]
 fn t15_1_skill_md_size_is_counted_while_inflating() {
     let cap = skill_cap();
-    let limit = (cap as f64 / MIB).to_string();
+    let want = AppError::new(
+        ErrorCode::FileSizeKib,
+        &[("file", SKILL_FILE), ("limit", "128")],
+    );
     let exact = vec![b'a'; cap];
     let found = read_zip(&make(&[("SKILL.md", &exact)], stored())).unwrap();
     assert_eq!(found.skill_md.len(), cap);
     let over = vec![b'a'; cap + 1];
     let got = read_zip(&make(&[("SKILL.md", &over)], stored()));
-    assert_eq!(got, Err(size_err(SKILL_FILE, &limit)));
+    assert_eq!(got, Err(want.clone()));
     let bomb = make(&[("SKILL.md", &vec![0u8; 16 << 20])], deflated());
     assert!(bomb.len() < 64 << 10, "bomb zip is small: {}", bomb.len());
     let err = read_zip(&bomb).unwrap_err();
-    assert_eq!(err, size_err(SKILL_FILE, &limit));
+    assert_eq!(err, want);
     assert_eq!(err.cause(), Some("zip SKILL.md inflated past limit"));
 }
 

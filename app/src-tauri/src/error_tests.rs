@@ -137,6 +137,7 @@ fn default_level_follows_code_table() {
     let rejected = [
         FileType,
         FileSize,
+        FileSizeKib,
         FileBroken,
         ImagePixels,
         ReadOnly,

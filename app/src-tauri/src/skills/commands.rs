@@ -2,17 +2,15 @@
 // IPC 경계에서 문자열 바이트·개수를 store 전에 먼저 거르고, 칸 규칙은 rules::check 가 본다.
 // 로그·오류 params 에는 스킬 이름·사용자 글을 싣지 않는다(F14 — 키·숫자·고정 글자만).
 
-use std::time::Instant;
-
 use log::Level;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use self::input::{name_arg, to_meta};
-use super::builtin;
 use super::frontmatter::{When, Where};
 use super::rules;
 use super::store::{Skill, SkillStore};
+use super::{blocking, builtin};
 use crate::error::{AppError, ErrorCode};
 use crate::settings::SettingsStore;
 
@@ -94,13 +92,15 @@ impl From<Skill> for SkillRow {
 /// 기본 4종 다음 내 스킬(이름순). 손상된 내 스킬은 빠진다.
 #[tauri::command]
 pub(crate) async fn skills_list(app: AppHandle) -> Result<Vec<SkillRow>, AppError> {
-    blocking(app, "list", Level::Debug, list).await
+    let f = |a: &AppHandle| list(&a.state(), &a.state());
+    blocking(app, "list", Level::Debug, |_| false, f).await
 }
 
 /// 스킬 하나(기본 포함, 이름 대소문자 무시). 없으면 null, 손상이면 E_FILE_BROKEN.
 #[tauri::command]
 pub(crate) async fn skills_get(app: AppHandle, name: String) -> Result<Option<SkillDoc>, AppError> {
-    blocking(app, "get", Level::Debug, move |s, p| get(s, p, &name)).await
+    let f = move |a: &AppHandle| get(&a.state(), &a.state(), &name);
+    blocking(app, "get", Level::Debug, |_| false, f).await
 }
 
 /// 새로 만들기·편집·이름 바꾸기·덮어쓰기. 첫 오류 하나로 거부하고 쓰지 않는다.
@@ -109,13 +109,15 @@ pub(crate) async fn skills_save(
     app: AppHandle,
     skill: SkillInput,
 ) -> Result<SaveOutcome, AppError> {
-    blocking(app, "save", Level::Info, move |s, p| save(s, p, skill)).await
+    let f = move |a: &AppHandle| save(&a.state(), &a.state(), skill);
+    blocking(app, "save", Level::Info, |_| false, f).await
 }
 
 /// 내 스킬 삭제. 기본 스킬 E_READONLY, 없는 이름은 성공(멱등).
 #[tauri::command]
 pub(crate) async fn skills_delete(app: AppHandle, name: String) -> Result<(), AppError> {
-    blocking(app, "delete", Level::Info, move |s, _| delete(s, &name)).await
+    let f = move |a: &AppHandle| delete(&a.state(), &name);
+    blocking(app, "delete", Level::Info, |_| false, f).await
 }
 
 /// 켜기·끄기. 기본 스킬은 settings 칸, 내 스킬은 앞머리. 없으면 null.
@@ -125,8 +127,8 @@ pub(crate) async fn skills_set_enabled(
     name: String,
     enabled: bool,
 ) -> Result<Option<SkillRow>, AppError> {
-    let f = move |s: &SkillStore, p: &SettingsStore| set_enabled(s, p, &name, enabled);
-    blocking(app, "set_enabled", Level::Info, f).await
+    let f = move |a: &AppHandle| set_enabled(&a.state(), &a.state(), &name, enabled);
+    blocking(app, "set_enabled", Level::Info, |_| false, f).await
 }
 
 fn list(s: &SkillStore, p: &SettingsStore) -> Result<Vec<SkillRow>, AppError> {
@@ -191,32 +193,6 @@ fn save(s: &SkillStore, p: &SettingsStore, input: SkillInput) -> Result<SaveOutc
 
 fn outcome(status: &'static str, row: Option<SkillRow>) -> SaveOutcome {
     SaveOutcome { status, row }
-}
-
-/// 블로킹 스레드에서 실행하고 종단 한 줄: 성공은 `level`, 실패는 `e.level()`·원인 포함(baseline D6-1). 패닉 = E_IPC.
-async fn blocking<T, F>(app: AppHandle, op: &'static str, level: Level, f: F) -> Result<T, AppError>
-where
-    T: Send + 'static,
-    F: FnOnce(&SkillStore, &SettingsStore) -> Result<T, AppError> + Send + 'static,
-{
-    let started = Instant::now();
-    let task = move || f(&app.state::<SkillStore>(), &app.state::<SettingsStore>());
-    let result = tauri::async_runtime::spawn_blocking(task)
-        .await
-        .unwrap_or_else(|e| {
-            let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
-            let cmd = format!("skills_{op}");
-            Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)])
-                .with_cause(format!("task join failed panic={panic}")))
-        });
-    let ms = started.elapsed().as_millis();
-    match &result {
-        Ok(_) => log::log!(target: "skills", level, "{op} result=ok ms={ms}"),
-        Err(e) => {
-            log::log!(target: "skills", e.level(), "{op} result=rejected {} ms={ms}", e.for_log())
-        }
-    }
-    result
 }
 
 #[path = "commands_input.rs"]

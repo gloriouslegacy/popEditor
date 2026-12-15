@@ -13,7 +13,7 @@ use super::{
 use crate::error::{AppError, ErrorCode};
 use crate::skills::builtin;
 use crate::skills::frontmatter::{join, read, write, Meta};
-use crate::skills::rules;
+use crate::skills::{rules, size_error};
 use crate::storage;
 
 /// 새 앞머리의 틀. `write` 가 없는 칸을 맨 앞에 넣어 metadata 뒤로 밀리지 않게 name·description 줄을 먼저 둔다.
@@ -163,18 +163,14 @@ impl SkillStore {
     }
 }
 
-/// 쓸 앞머리가 `split` 상한을 넘으면 E_FILE_SIZE — 넘은 채 저장하면 목록에서 조용히 빠진다.
+/// 쓸 앞머리가 `split` 상한을 넘으면 E_FILE_SIZE_KIB — 넘은 채 저장하면 목록에서 조용히 빠진다.
 fn check_size(front: &str) -> Result<(), AppError> {
     let l = limits::get();
     if front.len() <= l.skill_frontmatter_max_bytes {
         return Ok(());
     }
     let cap = l.skill_frontmatter_max_bytes + l.skill_body_max_bytes;
-    let limit = (cap as f64 / 1_048_576.0).to_string();
-    Err(
-        AppError::new(ErrorCode::FileSize, &[("file", FILE), ("limit", &limit)])
-            .with_cause(format_args!("front bytes={}", front.len())),
-    )
+    Err(size_error(FILE, cap).with_cause(format_args!("front bytes={}", front.len())))
 }
 
 /// 새 폴더를 만들면 true. 같은 이름의 진짜 폴더(링크 아님, `folders` 가 세지 않은 껍데기)가 있으면 그대로 쓰고 false.

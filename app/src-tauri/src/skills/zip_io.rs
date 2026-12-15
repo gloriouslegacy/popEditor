@@ -11,12 +11,12 @@ use zip::read::ZipFileEntry;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
+use super::size_error;
 use crate::error::{AppError, ErrorCode};
 
 const SKILL_FILE: &str = "SKILL.md";
 /// 오류 params 의 `file` 은 사용자 값이 아닌 고정 글자만(F14).
 const ZIP_FILE: &str = "zip";
-const MIB: f64 = 1_048_576.0;
 const EOCD_SIG: &[u8] = b"PK\x05\x06";
 const ZIP64_LOCATOR_SIG: &[u8] = b"PK\x06\x07";
 const ZIP64_LOCATOR_LEN: usize = 20;
@@ -180,11 +180,6 @@ fn inflate(archive: &mut ZipArchive<Cursor<&[u8]>>, index: usize) -> Result<Vec<
 
 fn broken(file: &str, cause: impl std::fmt::Display) -> AppError {
     AppError::new(ErrorCode::FileBroken, &[("file", file)]).with_cause(cause)
-}
-
-fn size_error(file: &str, max: usize) -> AppError {
-    let limit = (max as f64 / MIB).to_string();
-    AppError::new(ErrorCode::FileSize, &[("file", file), ("limit", &limit)])
 }
 
 #[cfg(test)]

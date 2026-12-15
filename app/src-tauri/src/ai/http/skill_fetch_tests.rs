@@ -128,8 +128,8 @@ fn response_and_decoded_size_limits() {
     let at_cap = "a".repeat(cap);
     assert_eq!(ok_body(file_json(&at_cap)), Ok(at_cap.clone().into_bytes()));
     let over = AppError::new(
-        ErrorCode::FileSize,
-        &[("file", "SKILL.md"), ("limit", "0.125")],
+        ErrorCode::FileSizeKib,
+        &[("file", "SKILL.md"), ("limit", "128")],
     );
     assert_eq!(ok_body(file_json(&format!("{at_cap}a"))), Err(over));
 }

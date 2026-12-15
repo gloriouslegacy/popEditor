@@ -4,8 +4,8 @@
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
+use log::Level;
 use popeditor_core::limits;
 use serde::Serialize;
 use tauri::http::HeaderMap;
@@ -18,7 +18,7 @@ use super::commands::SkillRow;
 use super::frontmatter::{join, read, write, Meta};
 use super::import::{self, ImportOutcome, Imported};
 use super::store::SkillStore;
-use super::zip_io;
+use super::{blocking, size_error, zip_io};
 use crate::error::{text_in, AppError, ErrorCode, Lang};
 use crate::storage;
 
@@ -70,20 +70,32 @@ impl From<ImportOutcome> for ImportResult {
 /// 폴더를 골라 가져온다. 취소면 null.
 #[tauri::command]
 pub(crate) async fn skills_import_folder(app: AppHandle, overwrite: bool) -> Reply {
-    blocking(app, "import_folder", move |app| {
-        let folder = picked(dialog(app).blocking_pick_folder())?;
-        import_folder(&app.state(), folder, overwrite)
-    })
+    blocking(
+        app,
+        "import_folder",
+        Level::Info,
+        Option::is_none,
+        move |app| {
+            let folder = picked(dialog(app).blocking_pick_folder())?;
+            import_folder(&app.state(), folder, overwrite)
+        },
+    )
     .await
 }
 
 /// `.zip` 파일을 골라 가져온다. 취소면 null.
 #[tauri::command]
 pub(crate) async fn skills_import_zip(app: AppHandle, overwrite: bool) -> Reply {
-    blocking(app, "import_zip", move |app| {
-        let file = picked(dialog(app).add_filter("zip", &["zip"]).blocking_pick_file())?;
-        import_zip(&app.state(), file, overwrite)
-    })
+    blocking(
+        app,
+        "import_zip",
+        Level::Info,
+        Option::is_none,
+        move |app| {
+            let file = picked(dialog(app).add_filter("zip", &["zip"]).blocking_pick_file())?;
+            import_zip(&app.state(), file, overwrite)
+        },
+    )
     .await
 }
 
@@ -95,7 +107,7 @@ pub(crate) async fn skills_import_text(app: AppHandle, request: Request<'_>) -> 
         let (bytes, overwrite) = args?;
         import::import_text(&app.state(), &bytes, overwrite).map(|o| Some(o.into()))
     };
-    blocking(app, "import_text", f).await
+    blocking(app, "import_text", Level::Info, Option::is_none, f).await
 }
 
 /// zip(`<이름>/SKILL.md` 한 항목)을 만든 뒤 저장 위치를 고르게 해 원자적으로 쓴다. 기본 스킬도 된다(F15). 취소면 null.
@@ -105,7 +117,7 @@ pub(crate) async fn skills_export(
     name: String,
     language: String,
 ) -> Result<Option<ExportResult>, AppError> {
-    blocking(app, "export", move |app| {
+    blocking(app, "export", Level::Info, Option::is_none, move |app| {
         let lang = Lang::from_arg(&language)?;
         let pick = |file: &str| picked(dialog(app).set_file_name(file).blocking_save_file());
         export(&app.state(), &name, lang, pick)
@@ -223,36 +235,6 @@ fn picked(path: Option<FilePath>) -> Result<Option<PathBuf>, AppError> {
 
 fn ipc_error(cmd: &str) -> AppError {
     AppError::new(ErrorCode::Ipc, &[("cmd", cmd)])
-}
-
-fn size_error(file: &str, max: usize) -> AppError {
-    let limit = (max as f64 / 1_048_576.0).to_string();
-    AppError::new(ErrorCode::FileSize, &[("file", file), ("limit", &limit)])
-}
-
-/// 블로킹 스레드에서 실행하고 종단 한 줄(INFO, 실패는 `e.level()`·원인, baseline D6-1). 취소는 `result=cancelled`. 패닉 = E_IPC.
-async fn blocking<T, F>(app: AppHandle, op: &'static str, f: F) -> Result<Option<T>, AppError>
-where
-    T: Send + 'static,
-    F: FnOnce(&AppHandle) -> Result<Option<T>, AppError> + Send + 'static,
-{
-    let started = Instant::now();
-    let result = tauri::async_runtime::spawn_blocking(move || f(&app))
-        .await
-        .unwrap_or_else(|e| {
-            let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
-            Err(ipc_error(&format!("skills_{op}"))
-                .with_cause(format!("task join failed panic={panic}")))
-        });
-    let ms = started.elapsed().as_millis();
-    match &result {
-        Ok(Some(_)) => log::info!(target: "skills", "{op} result=ok ms={ms}"),
-        Ok(None) => log::info!(target: "skills", "{op} result=cancelled ms={ms}"),
-        Err(e) => {
-            log::log!(target: "skills", e.level(), "{op} result=rejected {} ms={ms}", e.for_log())
-        }
-    }
-    result
 }
 
 #[cfg(test)]

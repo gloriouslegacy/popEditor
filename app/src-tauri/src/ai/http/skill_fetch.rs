@@ -97,9 +97,14 @@ fn decode(body: &[u8]) -> Result<Vec<u8>, AppError> {
     let l = limits::get();
     let cap = l.skill_body_max_bytes + l.skill_frontmatter_max_bytes;
     if bytes.len() > cap {
-        let limit = (cap as f64 / MIB).to_string();
+        // skills::size_error 와 같은 규칙(1MiB 미만은 정수 KiB) — ai 는 skills 를 import 하지 않아 복제.
+        let (code, limit) = if cap < 1 << 20 {
+            (ErrorCode::FileSizeKib, (cap >> 10).to_string())
+        } else {
+            (ErrorCode::FileSize, (cap as f64 / MIB).to_string())
+        };
         let params = [("file", SKILL_FILE), ("limit", limit.as_str())];
-        return Err(AppError::new(ErrorCode::FileSize, &params)
+        return Err(AppError::new(code, &params)
             .with_cause(format!("skill fetch decoded bytes={}", bytes.len())));
     }
     Ok(bytes)

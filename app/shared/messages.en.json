@@ -5,6 +5,7 @@
   "E_DUP_NAME": "That name already exists.",
   "E_FILE_TYPE": "{file}: Format isn't supported ({allowed}).",
   "E_FILE_SIZE": "{file}: Larger than {limit}MB.",
+  "E_FILE_SIZE_KIB": "{file}: Larger than {limit}KiB.",
   "E_FILE_BROKEN": "{file}: Couldn't read the file.",
   "E_IMAGE_PIXELS": "{file}: Image is too large (max {limit} pixels).",
   "E_CLIPBOARD_READ": "Couldn't read the clipboard. Try again.",

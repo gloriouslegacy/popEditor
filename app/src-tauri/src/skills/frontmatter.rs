@@ -19,7 +19,7 @@ const KEYS: [&str; 4] = [
 /// metadata 블록을 새로 만들 때 자식 들여쓰기.
 const NEW_INDENT: usize = 2;
 
-/// 앞머리를 쓸 수 없는 까닭. 파일 이름은 부르는 쪽만 알아서 E_FILE_BROKEN·E_FILE_SIZE 로는 그쪽이 바꾼다.
+/// 앞머리를 쓸 수 없는 까닭. 파일 이름은 부르는 쪽만 알아서 E_FILE_BROKEN·E_FILE_SIZE(_KIB) 로는 그쪽이 바꾼다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FrontError {
     Missing,

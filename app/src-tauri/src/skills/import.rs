@@ -9,13 +9,12 @@ use std::path::{Path, PathBuf};
 use popeditor_core::limits;
 
 use super::frontmatter::{join, read, split, write, FrontError};
-use super::rules;
 use super::store::{Skill, SkillStore};
 use super::zip_io::ZipFound;
+use super::{rules, size_error};
 use crate::error::{AppError, ErrorCode};
 
 const SKILL_FILE: &str = "SKILL.md";
-const MIB: f64 = 1_048_576.0;
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Imported {
@@ -56,7 +55,9 @@ pub(crate) fn import_text(
 ) -> Result<ImportOutcome, AppError> {
     let max = limits::get().skill_paste_max_bytes;
     if bytes.len() > max {
-        return Err(size_error(max).with_cause(format_args!("paste bytes={}", bytes.len())));
+        return Err(
+            size_error(SKILL_FILE, max).with_cause(format_args!("paste bytes={}", bytes.len()))
+        );
     }
     import_bytes(store, bytes, 0, overwrite, "text")
 }
@@ -159,7 +160,7 @@ fn read_capped(file: &Path) -> Result<Vec<u8>, AppError> {
             .map_err(|e| io_broken("read", &e))?;
     }
     if len > cap as u64 || bytes.len() > cap {
-        return Err(size_error(cap).with_cause("folder SKILL.md over limit"));
+        return Err(size_error(SKILL_FILE, cap).with_cause("folder SKILL.md over limit"));
     }
     Ok(bytes)
 }
@@ -168,8 +169,11 @@ fn front_error(e: FrontError) -> AppError {
     match e {
         FrontError::TooLarge => {
             let l = limits::get();
-            size_error(l.skill_body_max_bytes + l.skill_frontmatter_max_bytes)
-                .with_cause("front too large")
+            size_error(
+                SKILL_FILE,
+                l.skill_body_max_bytes + l.skill_frontmatter_max_bytes,
+            )
+            .with_cause("front too large")
         }
         e => broken(format_args!("front {e:?}")),
     }
@@ -181,14 +185,6 @@ fn broken(cause: impl std::fmt::Display) -> AppError {
 
 fn io_broken(step: &str, e: &std::io::Error) -> AppError {
     broken(format_args!("folder {step} kind={:?}", e.kind()))
-}
-
-fn size_error(max: usize) -> AppError {
-    let limit = (max as f64 / MIB).to_string();
-    AppError::new(
-        ErrorCode::FileSize,
-        &[("file", SKILL_FILE), ("limit", &limit)],
-    )
 }
 
 #[cfg(test)]
