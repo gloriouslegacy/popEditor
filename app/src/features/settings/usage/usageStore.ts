@@ -68,10 +68,9 @@ const isLinked = (c: settings.ConnRow): c is settings.ConnRow & { id: Provider }
 const shown = (prefs: Prefs, ov: AiOverview): Provider[] =>
   shownProviders(prefs, new Set(ov.conns.filter(isLinked).map((c) => c.id)));
 
-/** 사용량 페이지 링크: ChatGPT 가 연결됨이면, 그리고 키를 등록한 API 키 연결마다. */
+/** 사용량 페이지 링크: 키를 등록한 API 키 연결마다. */
 const usageLinks = (ov: AiOverview): UsageLink[] =>
   ov.conns.flatMap((c): UsageLink[] => {
-    if (c.id === "chatgpt") return c.state === "connected" ? ["usage"] : [];
     if (c.id !== "anthropic" && c.id !== "openai" && c.id !== "google") return [];
     return c.keyLast4 !== null || c.keyLocked ? [`usage:${c.id}`] : [];
   });

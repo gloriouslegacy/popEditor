@@ -1,10 +1,10 @@
-// ai auth pkce: OAuth 로그인의 PKCE S256 verifier·challenge 와 state·nonce 난수(design/connect.md V-6, RFC 7636).
+// ai auth pkce: OAuth 로그인의 PKCE S256 verifier·challenge 와 state 난수(design/connect.md V-6, RFC 7636).
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use sha2::{Digest, Sha256};
 use std::fmt;
 
-/// 로그인 비밀값(verifier·state·nonce). Debug 는 값을 찍지 않는다. 로그·오류 params 에 넣지 않는다.
+/// 로그인 비밀값(verifier·state). Debug 는 값을 찍지 않는다. 로그·오류 params 에 넣지 않는다.
 pub(crate) struct Secret(String);
 
 impl Secret {
@@ -41,18 +41,12 @@ pub(crate) fn state() -> Result<Secret, getrandom::Error> {
     random::<16>()
 }
 
-/// 16바이트 난수 → base64url 22자.
-pub(crate) fn nonce() -> Result<Secret, getrandom::Error> {
-    random::<16>()
-}
-
 /// 콜백 state 검사. 내용 비교는 상수 시간(길이는 고정 22자라 감추지 않는다).
 pub(crate) fn state_matches(expected: &Secret, got: &str) -> bool {
     ct_eq(expected.0.as_bytes(), got.as_bytes())
 }
 
-/// 내용 상수 시간 비교(길이는 감추지 않는다). state·ID 토큰 nonce 가 같이 쓴다.
-pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 

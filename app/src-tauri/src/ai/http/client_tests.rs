@@ -8,9 +8,8 @@ use reqwest::Method;
 
 use super::*;
 use crate::ai::conn::CONNS;
-use crate::ai::http::classify::{app_error, UNKNOWN_DETAIL};
+use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::fake_server::{FakeServer, Step};
-use crate::error::{self, AppError, ErrorCode};
 use crate::redact;
 
 const FAST: Timing = Timing {
@@ -58,10 +57,6 @@ fn closed_port_url() -> String {
     format!("http://127.0.0.1:{port}/")
 }
 
-fn provider(id: &str) -> (&'static str, &'static str) {
-    ("provider", error::text(conn(id).label_key))
-}
-
 #[test]
 fn ok_body_and_request_sent() {
     let server = FakeServer::start(vec![Step::status(200).body("hello")]);
@@ -73,7 +68,7 @@ fn ok_body_and_request_sent() {
     r.headers = &headers;
     r.body = Some(b"{\"a\":1}");
     let reply = fetch(&r).expect("ok");
-    assert_eq!((reply.status, reply.body.as_slice()), (200, &b"hello"[..]));
+    assert_eq!(reply.body, b"hello");
     let seen = server.requests();
     assert!(
         seen[0].starts_with("POST /v1/messages?beta=1 "),
@@ -104,54 +99,6 @@ fn t12_2_status_and_connect_failures_map_to_codes() {
         panic!("{refused:?}")
     };
     assert!(!cause.contains("127.0.0.1:"), "url leaked: {cause}");
-
-    let (key, login) = (conn("anthropic"), conn("openrouter"));
-    let busy = AppError::new(ErrorCode::AiBusy, &[provider("anthropic")]);
-    assert_eq!(
-        app_error(&HttpFail::Auth, key),
-        AppError::new(ErrorCode::Key, &[provider("anthropic")])
-    );
-    assert_eq!(
-        app_error(&HttpFail::Auth, conn("chatgpt")),
-        AppError::new(ErrorCode::Login, &[provider("chatgpt")])
-    );
-    assert_eq!(
-        app_error(&HttpFail::Auth, login),
-        AppError::new(ErrorCode::Login, &[provider("openrouter")])
-    );
-    assert_eq!(
-        app_error(&HttpFail::Limit, key),
-        AppError::new(ErrorCode::Limit, &[provider("anthropic")])
-    );
-    assert_eq!(app_error(&HttpFail::Busy, key), busy);
-    assert_eq!(
-        app_error(&refused, key),
-        AppError::new(ErrorCode::Network, &[])
-    );
-    assert!(app_error(&refused, key).cause().is_some());
-}
-
-#[test]
-fn other_failures_map_to_codes() {
-    let key = conn("google");
-    let p = provider("google");
-    assert!(!p.1.starts_with("L_CONN_"), "label text missing: {}", p.1);
-    assert_eq!(
-        app_error(&HttpFail::Timeout, key),
-        AppError::new(ErrorCode::Timeout, &[p])
-    );
-    assert_eq!(
-        app_error(&HttpFail::TooLarge, key),
-        AppError::new(ErrorCode::BadResponse, &[p])
-    );
-    assert_eq!(
-        app_error(&HttpFail::Cancelled, key),
-        AppError::new(ErrorCode::Cancelled, &[])
-    );
-    assert_eq!(
-        app_error(&HttpFail::Blocked, key),
-        AppError::new(ErrorCode::Network, &[])
-    );
 }
 
 #[test]
@@ -251,9 +198,6 @@ fn t12_19_other_status_first_line_500_chars_redacted() {
             detail: UNKNOWN_DETAIL.to_owned()
         }
     );
-    let p = provider("openai");
-    let want = AppError::new(ErrorCode::Cli, &[p, ("detail", UNKNOWN_DETAIL)]);
-    assert_eq!(app_error(&empty, conn("openai")), want);
 }
 
 /// 다른 스레드가 200ms 뒤 취소 플래그를 켠다.
@@ -416,10 +360,6 @@ fn stream_line_over_64kib_rejected_as_bad_response() {
         assert_eq!(out, Err(HttpFail::TooLarge));
         assert!(lines.is_empty(), "{}", lines.len());
     }
-    assert_eq!(
-        app_error(&HttpFail::TooLarge, conn("anthropic")),
-        AppError::new(ErrorCode::BadResponse, &[provider("anthropic")])
-    );
 }
 
 #[test]

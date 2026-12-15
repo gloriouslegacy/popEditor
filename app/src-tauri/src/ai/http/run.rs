@@ -85,7 +85,6 @@ pub(in crate::ai) fn run(
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::OpenAi => {
-            // shortcut: ChatGPT 연결은 토큰 저장(P21) 전이라 방언 표에 없어 늘 키 모드, P21 에서 표에 넣을 때 모드를 넘긴다.
             let text = openai::body(model, prompt, Vec::new());
             let body = openai::body(model, prompt, images(input, Shape::OpenAi, &text)?);
             let headers = openai::headers(key);

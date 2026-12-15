@@ -45,8 +45,6 @@ tauri-plugin-updater = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "stream"] }
 # reqwest rustls-no-provider 는 프로세스 기본 암호 구현이 있어야 클라이언트를 만든다(ring 설치용).
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-# ai/auth ChatGPT ID 토큰 RS256 서명 검증(Apache-2.0 AND ISC, rustls 경유로 이미 잠금 파일에 있음 — connect.md V-6).
-ring = { version = "0.17", default-features = false, features = ["alloc"] }
 tokio = { version = "1", features = ["rt", "time"] }
 # ai/usage 가 Codex config.toml 의 서버 설정만 봄(MIT OR Apache-2.0 — tauri 경유로 이미 잠금 파일에 있음).
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }

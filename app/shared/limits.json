@@ -85,10 +85,5 @@
   "openRouterModelListMaxItems": 2000,
   "modelsCacheMaxBytes": 1048576,
   "authExchangeDeadlineSecs": 15,
-  "authExchangeMaxBytes": 65536,
-  "idTokenMaxBytes": 16384,
-  "jwksMaxBytes": 65536,
-  "jwksMaxKeys": 16,
-  "oauthTokenMaxBytes": 16384,
-  "oauthExpiresMaxSecs": 86400
+  "authExchangeMaxBytes": 65536
 }

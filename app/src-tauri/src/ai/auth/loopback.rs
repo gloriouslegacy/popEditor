@@ -19,15 +19,7 @@ const V6_RETRIES: usize = 3;
 const PAGE: &str = "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>popEditor</title></head>\
 <body><p>popEditor 로 돌아가세요. 이 창은 닫아도 됩니다.</p></body></html>";
 const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-
-/// redirect 주소 모양. 둘을 통일하지 않는다(V-6, 메인 결정 2026-12-10).
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Shape {
-    /// `http://127.0.0.1:<포트>/auth/callback`
-    ChatGpt,
-    /// `http://localhost:<포트>/callback`, 같은 포트로 `[::1]` 도 묶어 본다.
-    OpenRouter,
-}
+const PATH: &str = "/callback";
 
 /// 성공이 아닌 끝. 문구 번역은 호출자: Bind → E_LOGIN `로그인 창을 열지 못했습니다`, Denied·Expired·Cancelled → 조용히 `로그인 필요`, Refused·NoCode·Io → E_LOGIN.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,45 +53,38 @@ pub(crate) struct Loopback {
     v4: TcpListener,
     v6: Option<TcpListener>,
     port: u16,
-    path: &'static str,
     redirect: String,
 }
 
-/// 127.0.0.1 의 OS 가 고른 포트에 묶는다.
-pub(crate) fn bind(shape: Shape) -> Result<Loopback, Fail> {
-    open(shape, 0)
+/// 127.0.0.1 의 OS 가 고른 포트에 묶고 같은 포트로 `[::1]` 도 묶어 본다. redirect 는 `http://localhost:<포트>/callback`.
+pub(crate) fn bind() -> Result<Loopback, Fail> {
+    open(0)
 }
 
-fn open(shape: Shape, wanted: u16) -> Result<Loopback, Fail> {
+fn open(wanted: u16) -> Result<Loopback, Fail> {
     let mut retries = 0;
     loop {
         let (v4, port) = listen((Ipv4Addr::LOCALHOST, wanted).into()).map_err(|e| {
-            log::warn!(target: "ai", "loopback bind failed shape={shape:?} error_kind={:?}", e.kind());
+            log::warn!(target: "ai", "loopback bind failed error_kind={:?}", e.kind());
             Fail::Bind
         })?;
-        let (v6, path, host) = match shape {
-            Shape::ChatGpt => (None, "/auth/callback", "127.0.0.1"),
-            Shape::OpenRouter => match listen((Ipv6Addr::LOCALHOST, port).into()) {
-                Ok((l, _)) => (Some(l), "/callback", "localhost"),
-                Err(e)
-                    if e.kind() == ErrorKind::AddrInUse && wanted == 0 && retries < V6_RETRIES =>
-                {
-                    retries += 1;
-                    continue;
-                }
-                Err(e) => {
-                    log::warn!(target: "ai", "loopback v6 bind failed port={port} retries={retries} error_kind={:?}", e.kind());
-                    (None, "/callback", "localhost")
-                }
-            },
+        let v6 = match listen((Ipv6Addr::LOCALHOST, port).into()) {
+            Ok((l, _)) => Some(l),
+            Err(e) if e.kind() == ErrorKind::AddrInUse && wanted == 0 && retries < V6_RETRIES => {
+                retries += 1;
+                continue;
+            }
+            Err(e) => {
+                log::warn!(target: "ai", "loopback v6 bind failed port={port} retries={retries} error_kind={:?}", e.kind());
+                None
+            }
         };
-        log::debug!(target: "ai", "loopback listening shape={shape:?} port={port} v6={} retries={retries}", v6.is_some());
+        log::debug!(target: "ai", "loopback listening port={port} v6={} retries={retries}", v6.is_some());
         return Ok(Loopback {
             v4,
             v6,
             port,
-            path,
-            redirect: format!("http://{host}:{port}{path}"),
+            redirect: format!("http://localhost:{port}{PATH}"),
         });
     }
 }
@@ -137,7 +122,6 @@ impl Loopback {
         cancel: &AtomicBool,
     ) -> Result<Code, Fail> {
         let (tx, rx) = mpsc::channel();
-        let path = self.path;
         thread::scope(|s| {
             let mut workers = Vec::new();
             let result = 'serve: loop {
@@ -162,7 +146,7 @@ impl Loopback {
                     if workers.len() < MAX_CONNS {
                         let tx = tx.clone();
                         workers.push(s.spawn(move || {
-                            if let Some(result) = serve(stream, path, state) {
+                            if let Some(result) = serve(stream, state) {
                                 let _ = tx.send(result);
                             }
                         }));
@@ -220,12 +204,12 @@ fn reap(workers: &mut Vec<ScopedJoinHandle<'_, ()>>, all: bool) -> Result<(), Fa
 }
 
 /// 연결 하나. state 가 맞는 콜백이면 결과, 아니면(404·크기 초과·시간 초과·끊김) None 으로 계속 대기.
-fn serve(mut stream: TcpStream, path: &str, state: &Secret) -> Option<Result<Code, Fail>> {
+fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Code, Fail>> {
     stream.set_nonblocking(false).ok()?;
     stream.set_write_timeout(Some(CONN_IO)).ok()?;
     let head = read_head(&mut stream)?;
     let line = head.split(|&b| b == b'\r').next().unwrap_or_default();
-    let query = callback_query(line, path);
+    let query = callback_query(line);
     let Some(result) = query.and_then(|q| check(q, state)) else {
         log::debug!(target: "ai", "loopback request ignored callback_path={}", query.is_some());
         let _ = stream.write_all(NOT_FOUND);
@@ -263,15 +247,15 @@ fn read_head(stream: &mut TcpStream) -> Option<Vec<u8>> {
     }
 }
 
-/// `GET <path>?<query> HTTP/1.x` 이면 query.
-fn callback_query<'a>(line: &'a [u8], path: &str) -> Option<&'a str> {
+/// `GET /callback?<query> HTTP/1.x` 이면 query.
+fn callback_query(line: &[u8]) -> Option<&str> {
     let mut parts = std::str::from_utf8(line).ok()?.split(' ');
     let (method, target, version) = (parts.next()?, parts.next()?, parts.next()?);
     if method != "GET" || !version.starts_with("HTTP/1.") || parts.next().is_some() {
         return None;
     }
     let (p, query) = target.split_once('?').unwrap_or((target, ""));
-    (p == path).then_some(query)
+    (p == PATH).then_some(query)
 }
 
 /// state 가 맞는 콜백만 결과(error 종류 또는 code). state 없음·틀림·같은 이름 두 번·디코딩 실패는 위조로 보고 None.

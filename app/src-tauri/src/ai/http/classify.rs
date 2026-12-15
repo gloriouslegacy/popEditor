@@ -1,14 +1,12 @@
-// ai http classify: 실패 분류와 E_ 코드 매핑(순수, connect.md V-5 상태 → 코드 표). 네트워크는 client.rs 만.
+// ai http classify: 실패 분류(순수, connect.md V-5). 네트워크는 client.rs 만.
 use reqwest::header::HeaderMap;
 
-use crate::ai::conn::{Conn, Group};
-use crate::error::{self, AppError, ErrorCode};
 use crate::redact;
 
 const DETAIL_MAX_CHARS: usize = 500;
 pub(super) const UNKNOWN_DETAIL: &str = "알 수 없는 오류";
 
-/// 실패 분류. E_ 코드는 연결 묶음을 아는 `app_error` 가 정한다.
+/// 실패 분류. E_ 코드는 run.rs 원인 변환이 정한다.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum HttpFail {
     Auth,
@@ -27,26 +25,6 @@ pub(super) enum HttpFail {
     TooLarge,
     /// 허용 목록 밖 호스트·스킴.
     Blocked,
-}
-
-/// 분류 + 연결 → 화면 오류. 인증 거부는 키 연결이면 E_KEY, 로그인 연결(ChatGPT·OpenRouter)이면 E_LOGIN.
-pub(super) fn app_error(fail: &HttpFail, conn: &Conn) -> AppError {
-    let provider = ("provider", error::text(conn.label_key));
-    match fail {
-        HttpFail::Auth if conn.group == Group::Key => AppError::new(ErrorCode::Key, &[provider]),
-        HttpFail::Auth => AppError::new(ErrorCode::Login, &[provider]),
-        HttpFail::Limit => AppError::new(ErrorCode::Limit, &[provider]),
-        HttpFail::Busy => AppError::new(ErrorCode::AiBusy, &[provider]),
-        HttpFail::Network { cause } => AppError::new(ErrorCode::Network, &[]).with_cause(cause),
-        HttpFail::Blocked => AppError::new(ErrorCode::Network, &[]).with_cause("host not allowed"),
-        HttpFail::Other { detail } => {
-            AppError::new(ErrorCode::Cli, &[provider, ("detail", detail)])
-        }
-        HttpFail::Timeout => AppError::new(ErrorCode::Timeout, &[provider]),
-        HttpFail::TooLarge => AppError::new(ErrorCode::BadResponse, &[provider])
-            .with_cause("response body over limit"),
-        HttpFail::Cancelled => AppError::new(ErrorCode::Cancelled, &[]),
-    }
 }
 
 /// 성공(2xx)이 아닌 상태의 분류. 본문은 첫 줄에만 쓴다.

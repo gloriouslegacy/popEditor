@@ -31,7 +31,7 @@ export type UsageProvider = "claude" | "codex" | "agy" | "openrouter";
 /** API 키 연결. */
 export type KeyConnId = "anthropic" | "openai" | "google";
 
-export type ConnId = UsageProvider | "chatgpt" | KeyConnId;
+export type ConnId = UsageProvider | KeyConnId;
 
 /** 백엔드 `ConnRowDto`(연결 한 행). state·lamp 는 구독만 있고 키·무료 연결은 null.
  * keyLast4 는 API 키 연결만(4자 이하 키는 빈 문자열). direct = 생성·편집기에서 직접 고를 수 있음(키·무료 연결은 읽을 수 있는 키가 있음). */

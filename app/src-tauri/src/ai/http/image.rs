@@ -13,7 +13,7 @@ use crate::ai::run::{Attachment, ImageExt};
 pub(super) const MB: usize = 1_000_000;
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/// 이미지 조각 모양. OpenAI 는 ChatGPT 연결도 같은 모양·한도다.
+/// 이미지 조각 모양.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shape {
     Anthropic,

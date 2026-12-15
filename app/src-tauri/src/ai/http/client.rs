@@ -56,18 +56,17 @@ pub(super) struct Request<'a> {
 
 #[derive(Debug)]
 pub(super) struct Reply {
-    pub status: u16,
     pub body: Vec<u8>,
 }
 
 /// 성공 본문을 모아 돌려준다.
 pub(super) fn fetch(req: &Request) -> Result<Reply, HttpFail> {
     let mut body = Vec::new();
-    let status = execute(req, &mut |chunk| {
+    execute(req, &mut |chunk| {
         body.extend_from_slice(chunk);
         Ok(())
     })?;
-    Ok(Reply { status, body })
+    Ok(Reply { body })
 }
 
 /// 성공 본문을 `\n` 줄 단위(끝 `\r` 제거, 64KiB 넘는 줄은 TooLarge)로 넘긴다.

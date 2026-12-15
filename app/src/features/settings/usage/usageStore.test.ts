@@ -33,13 +33,12 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
 const CLAUDE = conn("claude");
 const CODEX = conn("codex");
 const CODEX_OUT = conn("codex", { state: "loginNeeded", direct: false });
-const CHATGPT = conn("chatgpt", { transport: "http" });
 const key = (id: Conn["id"], over: Partial<Conn>) => conn(id, { group: "key", transport: "http", state: null, lamp: null, direct: false, ...over });
 const OPENROUTER = key("openrouter", { group: "free", direct: true });
 
 const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => ({
   rows: [],
-  order: ["claude", "chatgpt", "codex", "agy"],
+  order: ["claude", "codex", "agy"],
   usage: { ...PREFS, ...usage },
   badge: "none",
   defaultProvider: null,
@@ -120,7 +119,7 @@ describe("자동 조회 시점(T13.6)", () => {
     expect(asked()).toEqual([]);
     expect(s.getUsageState().prefs).toBeNull();
     focused = false;
-    first.resolve(overview([CLAUDE, CHATGPT, CODEX_OUT, conn("agy"), OPENROUTER], { usageHidden: ["agy"] }));
+    first.resolve(overview([CLAUDE, CODEX_OUT, conn("agy"), OPENROUTER], { usageHidden: ["agy"] }));
     await advance(0);
     expect(asked()).toEqual(["claude", "openrouter"]);
     expect(s.getUsageState()).toMatchObject({ prefs: { usageHidden: ["agy"] }, providers: ["claude", "openrouter"], refreshing: false });
@@ -291,11 +290,11 @@ describe("값과 새로고침", () => {
     expect(result.current.now - before).toBe(MIN);
   });
 
-  it("링크는 연결된 ChatGPT 와 키를 등록한(잠긴 것 포함) API 키 연결만", async () => {
+  it("링크는 키를 등록한(잠긴 것 포함) API 키 연결만", async () => {
     const keys = [key("anthropic", { keyLast4: "" }), key("openai", {}), key("google", { keyLocked: true })];
-    const s = await started([CHATGPT, ...keys, OPENROUTER]);
-    expect(s.getUsageState().links).toEqual(["usage", "usage:anthropic", "usage:google"]);
-    m.recheck.mockResolvedValueOnce(overview([{ ...CHATGPT, state: "loginNeeded" }, key("anthropic", {})]));
+    const s = await started([CLAUDE, ...keys, OPENROUTER]);
+    expect(s.getUsageState().links).toEqual(["usage:anthropic", "usage:google"]);
+    m.recheck.mockResolvedValueOnce(overview([CLAUDE, key("anthropic", {})]));
     await s.ai.recheck();
     expect(s.getUsageState().links).toEqual([]);
   });

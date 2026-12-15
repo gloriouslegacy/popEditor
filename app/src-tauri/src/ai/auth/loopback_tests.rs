@@ -11,8 +11,8 @@ struct Running {
     done: JoinHandle<Result<Code, Fail>>,
 }
 
-fn start(shape: Shape, within: Duration) -> Running {
-    let lb = bind(shape).expect("bind");
+fn start(within: Duration) -> Running {
+    let lb = bind().expect("bind");
     let port = lb.port;
     let secret = pkce::state().expect("state");
     let state = secret.as_str().to_owned();
@@ -28,8 +28,8 @@ fn start(shape: Shape, within: Duration) -> Running {
     }
 }
 
-fn start_chatgpt() -> Running {
-    start(Shape::ChatGpt, Duration::from_secs(10))
+fn start_default() -> Running {
+    start(Duration::from_secs(10))
 }
 
 fn send(ip: IpAddr, port: u16, raw: &[u8]) -> String {
@@ -82,10 +82,10 @@ fn finish(run: Running) -> Result<Code, Fail> {
 
 #[test]
 fn callback_with_matching_state_returns_code() {
-    let run = start_chatgpt();
+    let run = start_default();
     let resp = get(
         run.port,
-        &format!("/auth/callback?code=ab%2Fc+d&state={}", run.state),
+        &format!("/callback?code=ab%2Fc+d&state={}", run.state),
     );
     assert!(resp.starts_with("HTTP/1.1 200 OK\r\n"), "{resp}");
     for header in [
@@ -105,7 +105,7 @@ fn callback_with_matching_state_returns_code() {
 
 #[test]
 fn forged_callbacks_get_404_then_real_callback_succeeds() {
-    let run = start_chatgpt();
+    let run = start_default();
     let s = &run.state;
     let wrong = "AAAAAAAAAAAAAAAAAAAAAA";
     for query in [
@@ -119,45 +119,42 @@ fn forged_callbacks_get_404_then_real_callback_succeeds() {
         format!("code=a&state={s}&state={s}"),
         format!("st%zzate={s}&code=a"),
     ] {
-        let resp = get(run.port, &format!("/auth/callback?{query}"));
+        let resp = get(run.port, &format!("/callback?{query}"));
         assert!(resp.starts_with("HTTP/1.1 404 Not Found\r\n"), "{resp}");
     }
-    get(run.port, &format!("/auth/callback?code=real&state={s}"));
+    get(run.port, &format!("/callback?code=real&state={s}"));
     assert_eq!(finish(run).expect("code").as_str(), "real");
 }
 
 #[test]
 fn missing_or_empty_code_fails() {
     for code in ["", "&code="] {
-        let run = start_chatgpt();
-        get(
-            run.port,
-            &format!("/auth/callback?state={}{code}", run.state),
-        );
+        let run = start_default();
+        get(run.port, &format!("/callback?state={}{code}", run.state));
         assert_eq!(finish(run).unwrap_err(), Fail::NoCode);
     }
 }
 
 #[test]
 fn access_denied_is_quiet_and_other_error_is_refused() {
-    let run = start_chatgpt();
+    let run = start_default();
     get(
         run.port,
-        &format!("/auth/callback?error=access_denied&state={}", run.state),
+        &format!("/callback?error=access_denied&state={}", run.state),
     );
     assert_eq!(finish(run).unwrap_err(), Fail::Denied);
-    let run = start_chatgpt();
+    let run = start_default();
     get(
         run.port,
-        &format!("/auth/callback?error=server_error&state={}", run.state),
+        &format!("/callback?error=server_error&state={}", run.state),
     );
     assert_eq!(finish(run).unwrap_err(), Fail::Refused);
 }
 
 #[test]
 fn other_paths_get_404_then_callback_succeeds() {
-    let run = start_chatgpt();
-    for target in ["/favicon.ico", "/auth/callbackx?code=a", "/"] {
+    let run = start_default();
+    for target in ["/favicon.ico", "/callbackx?code=a", "/"] {
         let resp = get(run.port, target);
         assert!(
             resp.starts_with("HTTP/1.1 404 Not Found\r\n"),
@@ -165,27 +162,17 @@ fn other_paths_get_404_then_callback_succeeds() {
         );
         assert!(resp.contains("Cache-Control: no-store"), "{resp}");
     }
-    let post = format!(
-        "POST /auth/callback?code=a&state={} HTTP/1.1\r\n\r\n",
-        run.state
-    );
+    let post = format!("POST /callback?code=a&state={} HTTP/1.1\r\n\r\n", run.state);
     let resp = send(Ipv4Addr::LOCALHOST.into(), run.port, post.as_bytes());
     assert!(resp.starts_with("HTTP/1.1 404"), "{resp}");
-    get(
-        run.port,
-        &format!("/auth/callback?state={}&code=ok", run.state),
-    );
+    get(run.port, &format!("/callback?state={}&code=ok", run.state));
     assert_eq!(finish(run).expect("code").as_str(), "ok");
 }
 
 #[test]
 fn oversized_head_closes_that_connection_and_keeps_waiting() {
-    let run = start_chatgpt();
-    let mut big = format!(
-        "GET /auth/callback?code=x&state={} HTTP/1.1\r\nX: ",
-        run.state
-    )
-    .into_bytes();
+    let run = start_default();
+    let mut big = format!("GET /callback?code=x&state={} HTTP/1.1\r\nX: ", run.state).into_bytes();
     big.resize(MAX_HEAD + 100, b'a');
     big.extend_from_slice(b"\r\n\r\n");
     let mut s = TcpStream::connect((Ipv4Addr::LOCALHOST, run.port)).expect("connect");
@@ -197,22 +184,19 @@ fn oversized_head_closes_that_connection_and_keeps_waiting() {
     assert!(out.is_empty(), "no response for oversized head");
     get(
         run.port,
-        &format!("/auth/callback?code=next&state={}", run.state),
+        &format!("/callback?code=next&state={}", run.state),
     );
     assert_eq!(finish(run).expect("code").as_str(), "next");
 }
 
 #[test]
 fn silent_connections_do_not_block_callback() {
-    let run = start_chatgpt();
+    let run = start_default();
     let _idle: Vec<TcpStream> = (0..5)
         .map(|_| TcpStream::connect((Ipv4Addr::LOCALHOST, run.port)).expect("connect idle"))
         .collect();
     let started = Instant::now();
-    get(
-        run.port,
-        &format!("/auth/callback?code=c&state={}", run.state),
-    );
+    get(run.port, &format!("/callback?code=c&state={}", run.state));
     assert_eq!(finish(run).expect("code").as_str(), "c");
     let took = started.elapsed();
     assert!(took < Duration::from_secs(2), "{took:?}");
@@ -220,10 +204,10 @@ fn silent_connections_do_not_block_callback() {
 
 #[test]
 fn flood_of_silent_connections_does_not_starve_callback() {
-    let run = start_chatgpt();
+    let run = start_default();
     let started = Instant::now();
     let _idle = idle_conns(run.port, 60);
-    let target = format!("/auth/callback?code=c&state={}", run.state);
+    let target = format!("/callback?code=c&state={}", run.state);
     let resp = get_within(run.port, &target, Duration::from_secs(3));
     assert!(resp.starts_with("HTTP/1.1 200 OK"), "{resp}");
     assert_eq!(finish(run).expect("code").as_str(), "c");
@@ -233,21 +217,21 @@ fn flood_of_silent_connections_does_not_starve_callback() {
 
 #[test]
 fn connections_over_the_limit_are_closed() {
-    let run = start_chatgpt();
+    let run = start_default();
     let _idle = idle_conns(run.port, MAX_CONNS);
     let over = try_get(
         run.port,
-        &format!("/auth/callback?code=over&state={}", run.state),
+        &format!("/callback?code=over&state={}", run.state),
     );
     assert!(over.is_none(), "{over:?}");
-    let target = format!("/auth/callback?code=next&state={}", run.state);
+    let target = format!("/callback?code=next&state={}", run.state);
     get_within(run.port, &target, Duration::from_secs(3));
     assert_eq!(finish(run).expect("code").as_str(), "next");
 }
 
 #[test]
 fn cancel_stops_within_a_second_and_closes_port() {
-    let run = start_chatgpt();
+    let run = start_default();
     let port = run.port;
     thread::sleep(Duration::from_millis(100));
     let started = Instant::now();
@@ -265,7 +249,7 @@ fn cancel_stops_within_a_second_and_closes_port() {
 #[test]
 fn short_deadline_expires() {
     let started = Instant::now();
-    let run = start(Shape::OpenRouter, Duration::from_millis(300));
+    let run = start(Duration::from_millis(300));
     assert_eq!(finish(run).unwrap_err(), Fail::Expired);
     let took = started.elapsed();
     assert!(
@@ -278,18 +262,13 @@ fn short_deadline_expires() {
 fn port_in_use_is_bind_failure() {
     let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("take port");
     let port = taken.local_addr().expect("addr").port();
-    assert!(matches!(open(Shape::ChatGpt, port), Err(Fail::Bind)));
+    assert!(matches!(open(port), Err(Fail::Bind)));
 }
 
 #[test]
-fn redirect_urls_follow_each_shape() {
-    let lb = bind(Shape::ChatGpt).expect("bind");
+fn redirect_url_is_localhost_callback() {
+    let lb = bind().expect("bind");
     assert_ne!(lb.port, 0);
-    assert_eq!(
-        lb.redirect_url(),
-        format!("http://127.0.0.1:{}/auth/callback", lb.port)
-    );
-    let lb = bind(Shape::OpenRouter).expect("bind");
     assert_eq!(
         lb.redirect_url(),
         format!("http://localhost:{}/callback", lb.port)
@@ -301,7 +280,7 @@ fn openrouter_answers_on_ipv6_loopback_when_available() {
     if TcpListener::bind((Ipv6Addr::LOCALHOST, 0)).is_err() {
         return;
     }
-    let run = start(Shape::OpenRouter, Duration::from_secs(10));
+    let run = start_default();
     let raw = format!(
         "GET /callback?code=v6&state={} HTTP/1.1\r\nHost: localhost\r\n\r\n",
         run.state

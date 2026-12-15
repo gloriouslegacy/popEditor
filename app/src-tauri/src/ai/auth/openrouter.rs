@@ -1,6 +1,6 @@
 // ai auth openrouter: OpenRouter PKCE 로그인 — 인가 주소 열기 → localhost 콜백 → 키 교환 → 키링 저장(spec F12, design/connect.md V-4·V-6).
 use super::cli_login::Event;
-use super::loopback::{self, Fail, Shape};
+use super::loopback::{self, Fail};
 use super::pkce::{self, Secret};
 use crate::ai::conn::short_name;
 use crate::ai::http::auth_keys::{exchange_openrouter, ExchangeFail};
@@ -36,7 +36,7 @@ fn login_with(
     check_keystore()?;
     let pkce = pkce::pkce().map_err(random_error)?;
     let state = pkce::state().map_err(random_error)?;
-    let callback = loopback::bind(Shape::OpenRouter).map_err(callback_error)?;
+    let callback = loopback::bind().map_err(callback_error)?;
     if cancel.load(Ordering::SeqCst) {
         return ended(Event::Cancelled, started);
     }

@@ -26,7 +26,7 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
   choice: { model: null, effort: null, models: [], efforts: [] },
   ...over,
 });
-const CHATGPT = conn("chatgpt", { transport: "http" });
+const ANTHROPIC_KEY = conn("anthropic", { group: "key", transport: "http", state: null, lamp: null, direct: false, keyLast4: "1234" });
 const CONNS = [conn("codex"), conn("claude"), conn("agy", { state: "loginNeeded" }), conn("openrouter", { group: "free", transport: "http", state: null })];
 
 const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => ({
@@ -102,12 +102,12 @@ describe("T13.1 상태줄 사용량", () => {
 
   it("링크만 있으면 사용 글자만 남고, 링크를 열지 못해도 화면은 그대로다", async () => {
     m.openLink.mockRejectedValueOnce(new AppError("E_IPC", "settings_open_link E_IPC", { cmd: "settings_open_link" }));
-    await show(Promise.resolve(overview([CHATGPT])));
+    await show(Promise.resolve(overview([ANTHROPIC_KEY])));
     expect(chipNames()).toEqual([]);
     expect(screen.queryByRole("button", { name: "사용량 새로고침" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("사용"));
-    await userEvent.click(screen.getByRole("button", { name: "ChatGPT 사용량 페이지 열기" }));
-    expect(m.openLink).toHaveBeenCalledExactlyOnceWith("usage");
+    await userEvent.click(screen.getByRole("button", { name: "Anthropic 사용량 페이지 열기" }));
+    expect(m.openLink).toHaveBeenCalledExactlyOnceWith("usage:anthropic");
     expect(screen.getByRole("dialog", { name: "AI 사용량" })).toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-// spec F12 로그인 줄(PKCE S256·state·nonce 검증) · connect.md V-6.
+// spec F12 로그인 줄(PKCE S256·state 검증) · connect.md V-6.
 use super::*;
 
 fn is_base64url(s: &str) -> bool {
@@ -28,8 +28,8 @@ fn verifier_is_43_base64url_chars_and_differs_each_call() {
 }
 
 #[test]
-fn state_and_nonce_are_22_base64url_chars_and_differ() {
-    let values = [state(), state(), nonce(), nonce()].map(Result::unwrap);
+fn state_is_22_base64url_chars_and_differs_each_call() {
+    let values = [state(), state(), state()].map(Result::unwrap);
     for v in &values {
         assert_eq!(v.as_str().len(), 22);
         assert!(is_base64url(v.as_str()));

@@ -3721,7 +3721,6 @@ dependencies = [
  "popeditor-core",
  "popeditor-render",
  "reqwest",
- "ring",
  "rustls",
  "serde",
  "serde_json",
