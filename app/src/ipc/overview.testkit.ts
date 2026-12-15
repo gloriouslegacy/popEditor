@@ -18,14 +18,19 @@ const subRow = (id: SubId): ProviderRowDto => ({
   choice: { model: null, effort: null, models: [], efforts: [] },
 });
 
-/** 필수 칸을 기본값(구독 claude→codex→agy 모두 사용 가능, 기본 claude, 연결 없음)으로 채우고 `over` 로 덮어쓴다. */
+/** 필수 칸을 기본값(구독 claude→codex→agy 모두 사용 가능, 기본·자동 claude, 연결 행 없음, 일반 항목은 백엔드 기본값)으로 채우고 `over` 로 덮어쓴다. */
 export const makeOverview = (over: Partial<AiOverview> = {}): AiOverview => ({
   rows: SUBS.map(subRow),
   order: [...SUBS],
   usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
+  general: { theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true },
   badge: "provider",
   defaultProvider: "claude",
-  conns: [],
   modelsFailed: [],
+  conns: [],
+  disabled: [],
+  auto: "claude",
+  connBadge: { state: "conn", dots: SUBS.map((id) => ({ id, lamp: "green" })) },
+  keyLocked: false,
   ...over,
 });

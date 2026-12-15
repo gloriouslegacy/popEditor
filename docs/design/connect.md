@@ -192,7 +192,7 @@
 ## 공개 명령 표 (IPC, 같은 릴리스 안 계약 — 호환 기간 없음)
 | 명령 | 상태 | 요청 | 응답 / 이벤트 |
 |---|---|---|---|
-| `settings_get` | 모양 변경 | — | `AiOverview{usage{subUsage, usageDisplay, usageFormat, usageHidden}(F13), badge, ~~dots[4]~~ dots[3], subs[{id, state(9종), plan?, enabled, order, loginBusy}], keys[{id, key:none|last4|locked}], free{id, connected, locked}, conns[{id, group, short, usable, models[{id, short?}], efforts[]}], choiceDefaults{<id>:{model, effort}}, ~~chatgpt{noticeSeen},~~ keyLocked}`(chatgpt 칸은 2026-12-15 ChatGPT 연결 없앰) + `general{theme, chatFont, spellcheck, autoUpdate}` |
+| `settings_get` | 모양 변경 | — | `AiOverview{conns[7]{id, group, transport, state?(구독만 9종, 키·무료는 null), lamp?(gray·blue·green·yellow·red), auto, direct, keyLast4?, keyLocked, imageInput, choice{model?, effort?, models[], efforts[]}}, order[구독 3], disabled[], auto?(자동 대상 id, 없으면 null), connBadge{state:checking·conn·none, dots[{id, lamp}]}, keyLocked, usage{subUsage, usageDisplay, usageFormat, usageHidden}(F13), modelsFailed[], general{theme, chatFont, spellcheck, autoUpdate}}`(disabled·auto·connBadge·keyLocked 는 `BoardDto` 를 `#[serde(flatten)]` 해 최상위. 옛 칸 rows·badge·defaultProvider 는 화면 발주 뒤 지움. 설계의 subs·keys·free·choiceDefaults 는 conns·order·disabled·choice 로 대체됨. ~~chatgpt{noticeSeen}~~ 칸은 2026-12-15 ChatGPT 연결 없앰) (2026-12-15 코드에 맞춤) |
 | `settings_recheck` | 유지 | — | `AiOverview`(+ 모델 조회 트리거) |
 | `settings_set_order` | 값 변경 | `order: ~~string[4]~~ string[3]`(구독 id, 중복·누락 E_FORMAT) | `AiOverview` |
 | `settings_set_enabled` | 새 | `provider, enabled: bool`(구독만) | `AiOverview` |

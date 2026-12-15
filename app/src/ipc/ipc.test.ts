@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { infoMock, invokeMock, logMock, warnMock } from "./ipc.testkit";
 import { AppError, app, asAppError, assetUrl, log, settings, smoke, toAppError, update } from "./index";
+import { makeOverview } from "./overview.testkit";
 
 describe("log", () => {
   it.each([
@@ -188,6 +189,19 @@ describe("settings", () => {
     expect(JSON.stringify(logMock.mock.calls)).not.toContain(KEY);
     const { message, params } = err as AppError;
     expect(JSON.stringify({ message, params })).not.toContain(KEY);
+  });
+
+  it("get 은 백엔드가 보낸 general·disabled·auto·connBadge·keyLocked 칸을 그대로 돌려준다", async () => {
+    const reply = makeOverview({
+      general: { theme: "light", chatFont: "small", spellcheck: false, autoUpdate: false },
+      disabled: ["codex"],
+      auto: null,
+      connBadge: { state: "checking", dots: [{ id: "agy", lamp: "blue" }, { id: "claude", lamp: "red" }, { id: "codex", lamp: "gray" }] },
+      keyLocked: true,
+      modelsFailed: ["openrouter"],
+    });
+    invokeMock.mockResolvedValueOnce(structuredClone(reply));
+    await expect(settings.get()).resolves.toEqual(reply);
   });
 
   it("login 은 settings_login 에 provider·switchAccount·Channel 을 넘기고, unsubscribe 뒤로는 이벤트가 오지 않는다", async () => {

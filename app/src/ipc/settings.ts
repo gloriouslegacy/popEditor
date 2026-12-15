@@ -79,15 +79,22 @@ export type General = {
 };
 
 /** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 7종(표 순서).
- * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). */
+ * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). disabled = '이 앱에서 쓰지 않음' 구독.
+ * auto = 우선순위상 첫 `connected` 구독(앞 순위가 확인 중이거나 없으면 null). keyLocked = 키링 잠김.
+ * connBadge(F10 배지): state `conn` 이면 자동 대상은 `auto`, dots 는 구독 점(우선순위 순). */
 export type AiOverview = {
   rows: ProviderRowDto[];
   order: string[];
   usage: UsagePrefs;
+  general: General;
   badge: "checking" | "none" | "provider";
   defaultProvider: string | null;
+  modelsFailed: ConnId[];
   conns: ConnRow[];
-  modelsFailed: string[];
+  disabled: SubId[];
+  auto: SubId | null;
+  connBadge: { state: "checking" | "conn" | "none"; dots: { id: SubId; lamp: NonNullable<ConnRow["lamp"]> }[] };
+  keyLocked: boolean;
 };
 
 /** 사용량 창 하나. usedPercent 는 0~100(반올림 전), resetsAt 은 RFC3339. */
