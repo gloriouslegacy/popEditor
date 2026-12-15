@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { asAppError, settings, type AppError } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
@@ -227,25 +227,17 @@ function Confirm({ id, name, ask, onClose, runStore }: ConfirmProps) {
     if (ask === "logout") runStore(() => logout(id));
     else void start(id, true);
   };
-  // 설정 창도 document 에서 Esc 를 받아 닫힌다. React 는 루트에서 먼저 받으므로 여기서 멈춰 확인창만 닫는다.
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    onClose();
-  };
   return (
-    <div onKeyDown={onKey}>
-      <Modal title={format("L_SUB_ACTION", { name, action })} onClose={onClose} testId="subConfirm">
-        <p>{format("L_SUB_CONFIRM", { cli: format(`L_SUB_CLI_${upper(id)}`) })}</p>
-        <div className={`${styles.row} ${styles.end}`}>
-          <button type="button" className={styles.btn} onClick={onClose}>
-            {format("L_CANCEL")}
-          </button>
-          <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={ok}>
-            {action}
-          </button>
-        </div>
-      </Modal>
-    </div>
+    <Modal title={format("L_SUB_ACTION", { name, action })} onClose={onClose} testId="subConfirm">
+      <p>{format("L_SUB_CONFIRM", { cli: format(`L_SUB_CLI_${upper(id)}`) })}</p>
+      <div className={`${styles.row} ${styles.end}`}>
+        <button type="button" className={styles.btn} onClick={onClose}>
+          {format("L_CANCEL")}
+        </button>
+        <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={ok}>
+          {action}
+        </button>
+      </div>
+    </Modal>
   );
 }

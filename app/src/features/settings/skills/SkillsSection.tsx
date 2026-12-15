@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { skills } from "../../../ipc";
 import { Modal } from "../../../ui/Modal";
-import { format, formatError } from "../../../ui/messages";
+import { format } from "../../../ui/messages";
 import { importLines, useImportFlow } from "./importFlow";
 import { ImportMenu } from "./ImportMenu";
 import { SkillForm } from "./SkillForm";
@@ -57,7 +57,7 @@ export function SkillsSection() {
         </div>
       </div>
       {note && <NoteBox text={format(note.code, { title: shownTitle(note.row), file: note.file ?? "" })} />}
-      {shownError && <NoteBox bad text={formatError(shownError)} />}
+      {shownError && <NoteBox bad text={errorText(shownError)} />}
       {imp.note && <NoteBox text={importLines(imp.note)} />}
       {imp.failed && <NoteBox bad text={errorText(imp.failed)} />}
       <div className={styles.find}>
@@ -83,25 +83,17 @@ type ConfirmProps ={ row: skills.SkillRow; onYes: () => void; onClose: () => voi
 
 /** 내 스킬 삭제는 되돌릴 수 없어 한 번 확인한다(기본 스킬은 메뉴에 삭제가 없음). */
 function DeleteConfirm({ row, onYes, onClose }: ConfirmProps) {
-  // 설정 창도 document 에서 Esc 를 받아 닫힌다. React 는 루트에서 먼저 받으므로 여기서 멈춰 확인창만 닫는다.
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    onClose();
-  };
   return (
-    <div onKeyDown={onKey}>
-      <Modal title={format("L_SKILL_DELETE_TITLE")} onClose={onClose} testId="skillDelete">
-        <p>{format("I_SKILL_DELETE_CONFIRM", { title: shownTitle(row) })}</p>
-        <div className={styles.actions}>
-          <button type="button" className={styles.btn} onClick={onClose}>
-            {format("L_CANCEL")}
-          </button>
-          <button type="button" className={`${styles.btn} ${styles.danger}`} onClick={onYes}>
-            {format("L_REMOVE")}
-          </button>
-        </div>
-      </Modal>
-    </div>
+    <Modal title={format("L_SKILL_DELETE_TITLE")} onClose={onClose} testId="skillDelete">
+      <p>{format("I_SKILL_DELETE_CONFIRM", { title: shownTitle(row) })}</p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.btn} onClick={onClose}>
+          {format("L_CANCEL")}
+        </button>
+        <button type="button" className={`${styles.btn} ${styles.danger}`} onClick={onYes}>
+          {format("L_REMOVE")}
+        </button>
+      </div>
+    </Modal>
   );
 }

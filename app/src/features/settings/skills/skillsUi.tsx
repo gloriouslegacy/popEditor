@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react";
 import type { AppError } from "../../../ipc";
 import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
@@ -11,6 +10,7 @@ export const LABEL: Record<string, string> = {
   title: "L_FIELD_SKILL_TITLE",
   description: "L_FIELD_SKILL_DESC",
   body: "L_FIELD_SKILL_BODY",
+  when: "L_FIELD_SKILL_WHEN",
   where: "L_FIELD_SKILL_WHERE",
   skills: "L_FIELD_SKILLS",
   entries: "L_FIELD_SKILL_ENTRIES",
@@ -22,17 +22,10 @@ export const errorText = (e: AppError): string => {
   return formatError({ code: e.code, params: label ? { ...e.params, field: label } : e.params });
 };
 
-/** Esc 는 이 창만 닫는다. shortcut: Tab·Esc 는 ui/Modal(focusTrap)이 먼저 받아 멈추므로 닿지 않음, ImportMenu 가 이것을 안 쓰게 되면 지움. */
-export const modalKeys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-  if (e.key !== "Escape") return;
-  e.stopPropagation();
-  close();
-};
-
-/** 안내(status)·오류(alert) 상자, 한 줄에 한 문장: 오류는 빨간 막대와 경고 아이콘으로 색 말고도 구분된다. */
+/** 안내(status)·오류(alert) 상자, 한 줄에 한 문장: 오류는 빨간 막대와 경고 아이콘(안내는 info)으로 색 말고도 구분된다. */
 export const NoteBox = ({ text, bad = false }: { text: string | string[]; bad?: boolean }) => (
   <div className={bad ? `${styles.note} ${styles.bad}` : styles.note} role={bad ? "alert" : "status"}>
-    {bad && <Icon name="warning" />}
+    <Icon name={bad ? "warning" : "info"} />
     <div>
       {[text].flat().map((line) => (
         <p key={line}>{line}</p>
