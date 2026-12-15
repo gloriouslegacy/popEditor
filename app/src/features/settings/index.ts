@@ -2,7 +2,7 @@ export { ConnBadge } from "./ConnBadge";
 export { SettingsWindow } from "./SettingsWindow";
 export { load as loadAiOverview, useAiOverview } from "./aiStore";
 export { setGeneral, useGeneral } from "./generalStore";
-export { statusKey } from "./ConnBadge";
+export { statusKey } from "./connText";
 export { providerError } from "./providerError";
 export { UsageStatus } from "./usage/UsageStatus";
 export { refreshUsageOf } from "./usage/usageStore";

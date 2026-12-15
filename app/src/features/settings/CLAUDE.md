@@ -6,19 +6,19 @@
 의존
 - 들어오는 것: shell(배지·사용량 묶음·설정 창·일반 항목·autoUpdate)·generate(index: 칩·규칙·providerError)·editor(index: 칩·규칙·providerError·useGeneral)
 - 나가는 것: ipc(`settings`·`app.version`·`update.check`), ui(메시지·Modal·Icon)
-- 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일·generate·editor import(순환), `shell`, `prototype/`, aiStore → usageStore·generalStore·loginStore import(순환)
+- 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일·generate·editor import(순환), `shell`, `prototype/`, aiStore → usageStore·generalStore·loginStore import(순환), 카드 파일끼리 순환(공용은 cardKit·connText·ModelPick)
 
 | 파일 | 역할 |
 |---|---|
 | SettingsWindow.tsx(+module.css·test) | 창 틀(제목·닫기·Esc·포커스 가두기·연 요소로 복귀)·왼쪽 `nav` 절 목록(`aria-current`)·절 본문. 열 때마다 시작 절부터 |
 | AiSection.tsx(+test) · Settings.module.css | AI 절: 소개 + `다시 확인` → `구독으로 연결`(SubCard 3장) → `API 키`(KeyCard 3장 + 저장 안내) → `무료로 써 보기 (OpenRouter)`(FreeCard) → 사용량 묶음. Settings.module.css 는 ConnBadge(.dot·lamp 5색 .gray=`--field`·.blue·.green·.yellow·.red)·UsageSettings(.err·.sub)도 씀 |
-| SubCard.tsx(+module.css·test) | 구독 카드(T12.13 상태 9종, 점 색 = 백엔드 lamp): 순서·로그인·취소(starting 동안 막음)·주소 열기·복사·코드 칸+`코드 보내기`(원문은 입력 state 에만)·다른 계정·로그아웃(Modal 확인창, Esc 는 확인창만)·쓰지 않음·`CliPick`(T2.9 `CLI 기본값`=null + 카탈로그만). 로그인 중 다른 카드 막음. `cardText`(params.card 우선 — 로그인 실패·창 못 엶·확인 실패) export. module.css 는 세 카드 공용 |
-| KeyCard.tsx(+test) · FreeCard.tsx | API 키 카드(비제어 password 입력, 끝 4자리, 자리 삭제 확인, `잠금 풀기`)·OpenRouter 카드(연결·취소·연결 해제, 끝 4자리 없음, 잠기면 `잠금 풀기`). 공용 `ModelPick`·`takeError`·`actName`(connName 은 connText 재수출 — S-4b 에서 정리). keyLocked 면 모든 키·OpenRouter 조작 막음(T12.16) |
+| SubCard.tsx(+module.css·test) | 구독 카드(T12.13 상태 9종, 점 색 = 백엔드 lamp): 순서·로그인·취소(starting 동안 막음)·주소 열기·복사·코드 칸+`코드 보내기`(원문은 입력 state 에만)·다른 계정·로그아웃(Modal 확인창, Esc 는 확인창만)·쓰지 않음·ModelPick(`listFailed={false}`). 로그인 중 다른 카드 막음. `cardText`(params.card 우선 — 로그인 실패·창 못 엶·확인 실패) export. module.css 는 세 카드 공용 |
+| KeyCard.tsx(+test) · FreeCard.tsx · ModelPick.tsx · cardKit.ts | API 키 카드(비제어 password 입력, 끝 4자리, 자리 삭제 확인, `잠금 풀기`)·OpenRouter 카드(연결·취소·연결 해제, 끝 4자리 없음, 잠기면 `잠금 풀기`) / 연결별 모델·강도 칸 하나(F2·F12): cli 면 `CLI 기본값`(""→null 저장, T2.9) + 카탈로그, http 면 null = 첫 모델, 바로 저장·실패 원복 / 공용 `CardProps`·`actName`·`takeError`. keyLocked 면 모든 키·OpenRouter 조작 막음(T12.16) |
 | ConnChip.tsx · ConnPopover.tsx(+test) · Chip.module.css | 연결 칩(T12.12 화면): `<짧은 이름|자동> · <모델>`(자동이면 자동 대상 모델, 확인 중이면 `확인 중…` 꺼짐, 없으면 E_NO_PROVIDER). `fitValue`: 값이 null 일 때만 defaultPick(T7.9), 직접 고른 연결은 못 쓰게 돼도 유지(T5.11 — 막기·문구는 부른 쪽 providerError), 모델·강도만 목록에서 사라지면 null. `popoverFill` 이면 팝업이 부른 쪽 위치 기준 상자 폭(기본은 칩 왼쪽 320px). 팝업: 자동 줄 → usableGroups 묶음별 모델 줄 → 지원 강도 버튼 → `모델 관리…` 콜백 → 안내 3종. ↑↓ 는 목록 줄만, Esc·바깥 클릭 닫고 칩으로 포커스. 모델 글자는 `modelLabel`(ID, 짧은 이름표는 S-4c) |
 | GeneralSection.tsx · AboutSection.tsx · Sections.module.css · sections.test.tsx | 일반 절(테마·글자 크기·맞춤법) · 정보 절(버전·자동 확인·`지금 확인`·오픈 소스). 공용 `useGeneralSave`·`Switch` |
 | aiStore.ts · loginStore.ts(+test) · keyInput.ts · generalStore.ts | AI 공유 상태: move(SubId)·setEnabled·setModel(conns 낙관)·logout·saveKey·removeKey·unlockKeys·replaceOverview·reload(실패 원복) / 앱 전체 로그인 하나(`start`·`cancel`·`submitCode`·`useLogin()`, 끝 이벤트 4종·회차 번호, 10분 제한은 백엔드 timedOut) / `validateKey` / 일반 항목 값 |
 | connChoice.ts · connText.ts(+test) | 연결 고르기 순수 규칙(T12.12·T7.9): `usableGroups`(direct 만, 구독 order 순→키→무료)·`autoTarget`·`defaultPick(ov, last)`(마지막 → `"auto"` → `"E_NO_PROVIDER"`)·`requestChoice` / 연결·상태 글자 키 단일 원천(순수, 글자 키 규칙이 바뀔 때): `connName`·`shortName`·`subStateKey`·`statusKey`·`effortKey`·`modelLabel` |
-| ConnBadge.tsx · providerError.ts(+test) | 배지: `connBadge.state` 글자(`AI: <자동 대상>`·없음·확인 중) + 구독 3점(점은 aria-hidden, `<이름> <카드 상태>` 글자가 버튼 이름에, statusKey 재수출) / providerError: conns·auto·connBadge 로 백엔드 select 와 같게(확인 중 통과·자동 대상 없음·direct false·표에 없는 id) |
+| ConnBadge.tsx · providerError.ts(+test) | 배지: `connBadge.state` 글자(`AI: <자동 대상>`·없음·확인 중) + 구독 3점(점은 aria-hidden, `<이름> <카드 상태>` 글자가 버튼 이름에) / providerError: conns·auto·connBadge 로 백엔드 select 와 같게(확인 중 통과·자동 대상 없음·direct false·표에 없는 id) |
 | usage/ (usageStore·view·UsageStatus·UsageBar·UsagePopup·ProviderLogo·UsageSettings) | 사용량 공유 상태·표시 계산 / 상태줄 묶음·팝업·링크 줄·로고 / AI 절 `사용량` 묶음 |
 
 규칙

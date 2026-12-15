@@ -1,26 +1,14 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AppError, settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { clearError, getAiState, removeKey, saveKey, setModel, unlockKeys } from "./aiStore";
-import { connName, effortKey } from "./connText";
+import { removeKey, saveKey, unlockKeys } from "./aiStore";
+import { actName, takeError, type CardProps } from "./cardKit";
+import { connName } from "./connText";
 import { validateKey } from "./keyInput";
+import { ModelPick } from "./ModelPick";
 import styles from "./SubCard.module.css";
 
-export { connName };
-
 type KeyConnId = settings.KeyConnId;
-
-/** locked: 키링이 잠겨 모든 연결의 키 조작이 막힘(overview.keyLocked). listFailed: 모델 목록 조회 실패(overview.modelsFailed). */
-export type CardProps = { conn: settings.ConnRow; busy: boolean; locked: boolean; listFailed: boolean };
-
-export const actName = (name: string, key: string) => format("L_SUB_ACTION", { name, action: format(key) });
-
-/** aiStore 가 남긴 실패를 꺼낸다 — 절 위가 아니라 그 카드에 한 번만 보이도록 지운다. */
-export function takeError(): AppError | null {
-  const e = getAiState().error;
-  if (e) clearError();
-  return e;
-}
 
 /** API 키 연결 한 줄(F12·F2): 키 없음 / 끝 4자리 / 잠김. 키 원문은 입력 칸 state 에만 두고 화면에는 끝 4자리만. */
 export function KeyCard({ conn, busy, locked, listFailed }: CardProps) {
@@ -158,59 +146,5 @@ function KeyForm({ id, name, busy, onClose }: FormProps) {
         </p>
       )}
     </form>
-  );
-}
-
-/**
- * 연결별 모델·추론 강도(F12). 바꾸면 바로 저장하고, 실패하면 aiStore 가 저장된 값으로 되돌린 뒤 오류는 이 칸 아래.
- * HTTP 연결의 model null 은 고정 목록 첫 모델로 실행되므로 그 모델로 보인다.
- */
-export function ModelPick({ conn, busy, listFailed }: Omit<CardProps, "locked">) {
-  const [failed, setFailed] = useState<AppError | null>(null);
-  const errId = `${useId()}-err`;
-  const name = connName(conn.id);
-  const { model, effort, models, efforts } = conn.choice;
-  const save = async (m: string | null, e: settings.Effort | null) => {
-    setFailed(null);
-    if (!(await setModel(conn.id, m, e))) setFailed(takeError());
-  };
-  const common = { className: styles.input, "aria-describedby": failed ? errId : undefined } as const;
-  return (
-    <div className={`${styles.more} ${styles.pick}`}>
-      <div className={styles.row}>
-        <label>
-          {format("L_AI_MODEL")}
-          <select {...common} data-testid={`model_${conn.id}`} aria-label={actName(name, "L_AI_MODEL")} value={model ?? models[0] ?? ""} disabled={busy} onChange={(e) => void save(e.target.value, effort)}>
-            {models.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {format("L_AI_EFFORT")}
-          <select
-            {...common}
-            data-testid={`effort_${conn.id}`}
-            aria-label={actName(name, "L_AI_EFFORT")}
-            value={effort ?? ""}
-            disabled={busy || efforts.length === 0}
-            onChange={(e) => void save(model, e.target.value as settings.Effort)}
-          >
-            {efforts.length === 0 && <option value="">{format("L_AI_EFFORT_UNSUPPORTED")}</option>}
-            {efforts.map((v) => (
-              <option key={v} value={v}>
-                {format(effortKey(v))}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {listFailed && <p className={styles.hint}>{format("L_AI_MODELS_FAILED")}</p>}
-      {failed && (
-        <p id={errId} className={styles.err} role="alert">
-          {formatError(failed)}
-        </p>
-      )}
-    </div>
   );
 }

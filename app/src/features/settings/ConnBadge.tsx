@@ -5,8 +5,6 @@ import { connName, statusKey } from "./connText";
 import styles from "./Settings.module.css";
 import badgeStyles from "./ConnBadge.module.css";
 
-export { statusKey };
-
 type Lamp = settings.AiOverview["connBadge"]["dots"][number]["lamp"];
 
 const Dot = ({ lamp }: { lamp: Lamp }) => (

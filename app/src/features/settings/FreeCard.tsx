@@ -2,8 +2,10 @@ import { useState } from "react";
 import type { AppError } from "../../ipc";
 import { format } from "../../ui/messages";
 import { logout, unlockKeys } from "./aiStore";
-import { actName, connName, ModelPick, takeError, type CardProps } from "./KeyCard";
+import { connName } from "./connText";
+import { actName, takeError, type CardProps } from "./cardKit";
 import { cancel, start, useLogin } from "./loginStore";
+import { ModelPick } from "./ModelPick";
 import { cardText } from "./SubCard";
 import styles from "./SubCard.module.css";
 
