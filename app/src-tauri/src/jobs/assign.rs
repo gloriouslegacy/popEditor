@@ -13,7 +13,7 @@ pub(super) fn assign(
     req: &mut Request,
     photos: bool,
 ) -> Result<(Vec<Template>, Vec<usize>), AppError> {
-    let none = || AppError::new(ErrorCode::Required, &[("field", "template")]);
+    let none = || AppError::new(ErrorCode::Required, &[("field", "L_FIELD_TEMPLATE")]);
     let chosen = req.chosen.as_ref().map(|t| t.id.clone());
     let pool = req.chosen.take().into_iter();
     let pool: Vec<Template> = pool.chain(std::mem::take(&mut req.templates)).collect();

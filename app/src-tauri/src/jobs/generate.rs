@@ -230,7 +230,7 @@ fn resolve_choice(req: &Request, provider: &'static str) -> Result<ModelChoice, 
 /// shortcut: 요청 문서 크기 전용 코드가 없어 가장 가까운 E_RANGE(KiB)로 둔다, 오류 코드 표에 전용 코드를 더하면 그것으로.
 fn too_large(e: PromptTooLarge) -> AppError {
     let max = (prompt::MAX_BYTES / 1024).to_string();
-    let params = [("field", "request"), ("min", "1"), ("max", &*max)];
+    let params = [("field", "L_FIELD_REQUEST"), ("min", "1"), ("max", &*max)];
     AppError::new(ErrorCode::Range, &params).with_cause(format!("prompt bytes={}", e.bytes))
 }
 

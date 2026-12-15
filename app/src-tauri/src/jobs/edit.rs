@@ -94,7 +94,7 @@ pub(crate) fn edit(
     })?;
     // 입력 시안이 검증을 통과했으면 결과도 통과한다(apply_ops). 실패는 들어온 시안 몫이라 재요청하지 않는다.
     checked.map_err(|why| {
-        let params = [("field", "design"), ("example", "Design")];
+        let params = [("field", "L_FIELD_DESIGN"), ("example", "Design")];
         let e = AppError::new(ErrorCode::Format, &params).with_cause(why);
         // 앞의 class=ok 는 응답 해석 성공(시도 줄), 이 줄이 결과 검증 거부의 종단이다.
         log::log!(target: "jobs", e.level(), "edit provider={provider} class=refused {ZERO} {}", e.for_log());
@@ -131,7 +131,7 @@ fn prepare(req: &EditRequest, providers: &Providers) -> Result<(&'static str, Ru
 /// generate 의 `too_large` 와 같은 번역(E_RANGE KiB, 같은 shortcut — 요청 문서 크기 전용 코드 없음).
 fn too_large(e: PromptTooLarge) -> AppError {
     let max = (MAX_BYTES / 1024).to_string();
-    let params = [("field", "request"), ("min", "1"), ("max", &*max)];
+    let params = [("field", "L_FIELD_REQUEST"), ("min", "1"), ("max", &*max)];
     AppError::new(ErrorCode::Range, &params).with_cause(format!("prompt bytes={}", e.bytes))
 }
 

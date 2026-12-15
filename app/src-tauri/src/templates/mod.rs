@@ -134,7 +134,7 @@ fn clip(s: &str, max: usize) -> String {
 }
 
 /// 정규화된 템플릿의 이름(1~40)·기준 캔버스 크기·시안 검사. 첫 오류 하나로 거부.
-/// 이름은 E_REQUIRED·E_RANGE(field name), 시안 쪽은 사용자가 고칠 칸이 없어 E_FORMAT(field design) + 원인.
+/// 이름은 E_REQUIRED·E_RANGE(field name), 시안 쪽은 사용자가 고칠 칸이 없어 E_FORMAT(field L_FIELD_DESIGN) + 원인.
 fn check(t: &Template) -> Result<(), AppError> {
     let frame = frame(t);
     for invalid in validate_preset(&frame) {
@@ -179,6 +179,6 @@ fn frame(t: &Template) -> Preset {
 }
 
 fn design_error(cause: impl std::fmt::Display) -> AppError {
-    let params = [("field", "design"), ("example", "Design")];
+    let params = [("field", "L_FIELD_DESIGN"), ("example", "Design")];
     AppError::new(ErrorCode::Format, &params).with_cause(cause)
 }

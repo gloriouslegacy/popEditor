@@ -1,6 +1,7 @@
 use super::*;
 use crate::ai::run::{Cause as RunCause, RunError};
 use crate::ai::{self, Board, Login, Plan, RunErrorKind, StatusRow};
+use crate::error::Lang;
 use crate::jobs::events::JobEvent;
 use crate::jobs::Cause;
 use serde_json::{json, Value};
@@ -276,8 +277,16 @@ fn result_failing_validation_is_refused_without_retry() {
     d.canvas.w = 1000;
     let fake = Fake::new(vec![reply(json!([]))]);
     let (event, result, _) = go(request(&p, &d, "제목 크게"), &fake);
-    let params = [("field", "design"), ("example", "Design")];
+    let params = [("field", "L_FIELD_DESIGN"), ("example", "Design")];
     let error = AppError::new(ErrorCode::Format, &params);
+    assert_eq!(
+        error.message_in(Lang::En),
+        "Design: Check the format (Design)."
+    );
+    assert_eq!(
+        error.message_in(Lang::Ko),
+        "시안 형식이 올바르지 않습니다 (Design)"
+    );
     assert_eq!(result, Err(Failure::Refused(error)));
     assert_eq!(fake.calls(), 1);
     assert_eq!(event["error"]["code"], "E_FORMAT");

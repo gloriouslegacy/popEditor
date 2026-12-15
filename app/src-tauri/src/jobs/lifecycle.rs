@@ -85,11 +85,12 @@ pub(super) fn gather(
 ) -> Result<Inputs, AppError> {
     let required = |field| AppError::new(ErrorCode::Required, &[("field", field)]);
     let preset = presets::load(&app.state::<presets::PresetStore>(), &req.preset_id)?;
-    let preset = preset.ok_or_else(|| required("preset"))?;
+    let preset = preset.ok_or_else(|| required("L_FIELD_PRESET"))?;
     let store = app.state::<templates::TemplateStore>();
     let (templates, chosen) = match &req.template_id {
         Some(id) => {
-            let chosen = templates::load(&store, id)?.ok_or_else(|| required("template"))?;
+            let chosen =
+                templates::load(&store, id)?.ok_or_else(|| required("L_FIELD_TEMPLATE"))?;
             (Vec::new(), Some(chosen))
         }
         None => (templates::candidates(&store)?, None),
