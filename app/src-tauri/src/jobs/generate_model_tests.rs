@@ -85,9 +85,13 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
         (
             Some("claude-x"),
             Some("low"),
-            format_error("model", "CLI 기본값"),
+            format_error("model", "L_AI_MODEL_DEFAULT"),
         ),
-        (Some("-p"), Some("low"), format_error("model", "CLI 기본값")),
+        (
+            Some("-p"),
+            Some("low"),
+            format_error("model", "L_AI_MODEL_DEFAULT"),
+        ),
         (None, Some("ultra"), format_error("effort", "low")),
         (None, None, format_error("effort", "low")),
     ];
@@ -145,7 +149,7 @@ fn auto_applies_choice_when_runner_matches_the_shown_provider() {
     assert_eq!(seen, [("claude".to_owned(), want)]);
     let outside = pick("claude", Some("claude-x"), Some("low"));
     let (result, seen) = go(&env, auto(Some(&outside)));
-    assert_eq!(result.err(), format_error("model", "CLI 기본값"));
+    assert_eq!(result.err(), format_error("model", "L_AI_MODEL_DEFAULT"));
     assert!(seen.is_empty(), "CLI must not run");
 }
 

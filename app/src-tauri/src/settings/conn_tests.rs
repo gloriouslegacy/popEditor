@@ -136,7 +136,7 @@ fn t12_26_set_model_seven_connections() {
         let ov = set_model(&c, id, model, effort).unwrap_or_else(|e| panic!("{id}: {e:?}"));
         assert_eq!(conn(&ov, id).choice.model, model, "{id}");
     }
-    let model_err = format_error("model", "CLI 기본값");
+    let model_err = format_error("model", "L_AI_MODEL_DEFAULT");
     let effort_err = format_error("effort", "low");
     let no_effort = format_error("effort", "null");
     let bad = [

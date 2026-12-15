@@ -377,7 +377,7 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
     let rows = [
         (
             pick("claude", Some("gpt-9"), Some("low")),
-            format("model", "CLI 기본값"),
+            format("model", "L_AI_MODEL_DEFAULT"),
         ),
         (pick("claude", None, Some("ultra")), format("effort", "low")),
         (pick("claude", None, None), format("effort", "low")),

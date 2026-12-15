@@ -98,7 +98,9 @@ pub(crate) fn validate(
     };
     let model = match model {
         None => None,
-        Some(m) => Some(find_model(id, cat, m).ok_or_else(|| format("model", "CLI 기본값"))?),
+        Some(m) => {
+            Some(find_model(id, cat, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?)
+        }
     };
     let effort = match effort {
         None if cat.efforts.is_empty() => None,
@@ -236,7 +238,7 @@ mod tests {
                 &[("field", field), ("example", example)],
             ))
         };
-        let model_err = err("model", "CLI 기본값");
+        let model_err = err("model", "L_AI_MODEL_DEFAULT");
         assert_eq!(validate("claude", Some("claude-x"), Some("low")), model_err);
         assert_eq!(validate("claude", Some("sonnet"), Some("low")), model_err);
         assert_eq!(validate("claude", Some("-p"), Some("low")), model_err);
@@ -249,6 +251,21 @@ mod tests {
         let codex_model = validate("codex", Some("claude-sonnet-5-5"), None);
         assert_eq!(codex_model, model_err);
         assert_eq!(validate("agy", None, Some("low")), err("effort", "null"));
+    }
+
+    /// T14.5: 모델·강도 형식 오류 params 는 키·값만 — 한글 0.
+    #[test]
+    fn format_error_params_have_no_hangul() {
+        let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+        for e in [
+            validate("claude", Some("-p"), Some("low")),
+            validate("claude", None, None),
+            validate("agy", None, Some("low")),
+        ] {
+            let wire = serde_json::to_value(e.unwrap_err()).expect("serializes");
+            let params = wire["params"].to_string();
+            assert!(!params.chars().any(hangul), "{params}");
+        }
     }
 
     #[test]

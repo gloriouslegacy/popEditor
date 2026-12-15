@@ -373,7 +373,7 @@ fn t2_9_set_model_outside_catalog_is_e_format() {
     let f = Fixture::new("model-format");
     let c = f.ctx();
     let (model_err, effort_err) = (
-        format_error("model", "CLI 기본값"),
+        format_error("model", "L_AI_MODEL_DEFAULT"),
         format_error("effort", "low"),
     );
     assert_eq!(

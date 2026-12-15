@@ -342,7 +342,7 @@ fn set_model_rejects_and_keeps_memory_on_write_failure() {
     fs::create_dir(&dir).unwrap();
     let store = SettingsStore::load(&dir);
     let err = store.set_model("claude", Some("claude-x"), Some("low"));
-    let model_err = [("field", "model"), ("example", "CLI 기본값")];
+    let model_err = [("field", "model"), ("example", "L_AI_MODEL_DEFAULT")];
     assert_eq!(err, Err(AppError::new(ErrorCode::Format, &model_err)));
     let id_err = AppError::new(ErrorCode::Format, &[("field", "id"), ("example", "claude")]);
     assert_eq!(store.set_model("zz", None, None), Err(id_err));
