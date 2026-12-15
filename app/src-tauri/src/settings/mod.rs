@@ -1,10 +1,11 @@
 // settings: 앱 설정 파일 `settings.json`(spec F2·F12, formatVersion 2)과 상태 `SettingsStore`.
-// 파일 읽기·쓰기·정규화는 store.rs, v1 이전은 migrate.rs, 일반 항목은 general.rs.
+// 파일 읽기·쓰기·정규화는 store.rs, v1 이전은 migrate.rs, 일반 항목은 general.rs, 기본 스킬 켜기는 skill_prefs.rs.
 // 키 원문·끝 4자리는 여기 타입에 칸이 없다(파일에 저장하지 않음).
 mod commands;
 mod general;
 mod migrate;
 mod model_cache;
+mod skill_prefs;
 mod store;
 
 pub(crate) use commands::conn_commands::*;
@@ -23,6 +24,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 
 use self::general::General;
+use self::skill_prefs::SkillPrefs;
 use crate::ai::conn::CONNS;
 use crate::ai::model::{self, ModelChoice};
 use crate::error::{AppError, ErrorCode};
@@ -39,6 +41,7 @@ pub(crate) struct Prefs {
     pub(crate) models: BTreeMap<String, ModelPref>,
     pub(crate) usage: UsagePrefs,
     pub(crate) general: General,
+    pub(crate) skills: SkillPrefs,
 }
 
 /// 파일의 연결 한 칸 `{"model":..,"effort":..}`(null = CLI 기본값·지정 안 함). 문자열 그대로 읽어 손상으로 보지 않고,
@@ -141,8 +144,8 @@ impl SettingsStore {
             })
             .collect();
         let (order, disabled, general) = (&next.order, &next.disabled, &next.general);
-        let usage = &next.usage;
-        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} models={models:?} usage={usage:?} general={general:?}");
+        let (usage, skills) = (&next.usage, &next.skills);
+        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} models={models:?} usage={usage:?} general={general:?} skills={skills:?}");
         *prefs = next;
         Ok(())
     }
