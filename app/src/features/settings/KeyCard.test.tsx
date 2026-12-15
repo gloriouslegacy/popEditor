@@ -90,6 +90,14 @@ describe("T2.6 대체 키 카드 상태(끝 4자리만)", () => {
     expect(screen.getByTestId("keyState_google")).toHaveTextContent(/^••••$/);
   });
 
+  it("강도를 지원하지 않는 키 연결이면 강도 칸은 지원 안 함·비활성", async () => {
+    await open(ov({ google: { keyLast4: "g000", choice: { model: null, effort: null, models: ["google-1"], efforts: [] } } }));
+    const effort = card("google").getByRole("combobox", { name: "Google 추론 강도" });
+    expect(effort).toHaveDisplayValue("지원 안 함");
+    expect(effort).toBeDisabled();
+    expect(card("google").getByRole("combobox", { name: "Google 모델" })).toBeEnabled();
+  });
+
   it("모델 목록 조회 실패면 회색 안내", async () => {
     await open(ov({ openai: { keyLast4: "7f3a" } }, { modelsFailed: ["openai"] }));
     expect(card("openai").getByText("목록을 받아 오지 못해 기본 목록을 보입니다")).toBeInTheDocument();
@@ -197,7 +205,7 @@ describe("T12.16 키링 잠김 → 키·OpenRouter 조작 모두 막음", () => 
     expect(names("anthropic")).toEqual(["Anthropic 잠금 풀기"]);
     expect(card("openai").getByRole("button", { name: "OpenAI API 키 등록" })).toBeDisabled();
     expect(screen.getByTestId("freeState")).toHaveTextContent("잠김");
-    expect(card("openrouter").queryAllByRole("button")).toHaveLength(0);
+    expect(names("openrouter")).toEqual(["OpenRouter 잠금 풀기"]);
     expect(card("openrouter").queryByRole("combobox")).not.toBeInTheDocument();
 
     // 잠금 해제 창을 닫으면 오류 없이 잠긴 개요가 온다.
@@ -221,6 +229,26 @@ describe("T12.16 키링 잠김 → 키·OpenRouter 조작 모두 막음", () => 
     await user.click(card("anthropic").getByRole("button", { name: "Anthropic 잠금 풀기" }));
     expect(card("anthropic").getByRole("alert")).toHaveTextContent("E_KEY_UNLOCK");
     expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("잠김");
+  });
+
+  it("OpenRouter 잠김 → 잠금 풀기: 실패는 그 카드에 잠김 유지, 풀린 뒤 연결됨·연결 해제·모델 칸", async () => {
+    const user = userEvent.setup();
+    const { AppError } = await open(lockedOv());
+    const unlock = card("openrouter").getByRole("button", { name: "OpenRouter 잠금 풀기" });
+    m.unlockKeys.mockRejectedValueOnce(new AppError("E_KEY_UNLOCK", "settings_unlock_keys E_KEY_UNLOCK", {}));
+    await user.click(unlock);
+    expect(card("openrouter").getByRole("alert")).toHaveTextContent("E_KEY_UNLOCK: 잠금을 풀지 못했습니다. 잠시 뒤 다시 시도하세요");
+    expect(screen.getByTestId("freeState")).toHaveTextContent("잠김");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    m.unlockKeys.mockResolvedValueOnce(ov({ openrouter: { keyLast4: "or99" } }));
+    await user.click(card("openrouter").getByRole("button", { name: "OpenRouter 잠금 풀기" }));
+    expect(m.unlockKeys).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("freeState")).toHaveTextContent("연결됨");
+    expect(card("openrouter").queryByRole("alert")).not.toBeInTheDocument();
+    expect(names("openrouter")).toEqual(["OpenRouter 연결 해제"]);
+    expect(card("openrouter").getByRole("button", { name: "OpenRouter 연결 해제" })).toBeEnabled();
+    expect(card("openrouter").getByRole("combobox", { name: "OpenRouter 모델" })).toHaveValue("or/a:free");
   });
 });
 

@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   loginCode: vi.fn(),
   logout: vi.fn(),
   openLink: vi.fn(),
+  setModel: vi.fn(),
 }));
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -26,22 +27,24 @@ type Lamp = NonNullable<settings.ConnRow["lamp"]>;
 type OnEvent = (e: settings.LoginEvent) => void;
 
 const SUBS: settings.SubId[] = ["claude", "codex", "agy"];
-const sub = (id: settings.SubId, [state, lamp]: [State, Lamp]): settings.ConnRow => ({
+type Choices = Partial<Record<settings.SubId, settings.ModelChoice>>;
+const NO_CHOICE: settings.ModelChoice = { model: null, effort: null, models: [], efforts: [] };
+const sub = (id: settings.SubId, [state, lamp]: [State, Lamp], choice = NO_CHOICE): settings.ConnRow => ({
   id,
   group: "sub",
   transport: "cli",
   state,
   lamp,
   auto: false,
-  direct: state === "connected",
+  direct: state === "connected" || state === "notSubscription",
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice,
 });
 /** 구독 카드 3장. 덮어쓰지 않은 연결은 연결됨(초록). */
-const ov = (over: Partial<Record<settings.SubId, [State, Lamp]>> = {}, order = SUBS): AiOverview =>
-  makeOverview({ order: [...order], conns: SUBS.map((id) => sub(id, over[id] ?? ["connected", "green"])) });
+const ov = (over: Partial<Record<settings.SubId, [State, Lamp]>> = {}, order = SUBS, choices: Choices = {}): AiOverview =>
+  makeOverview({ order: [...order], conns: SUBS.map((id) => sub(id, over[id] ?? ["connected", "green"], choices[id])) });
 
 /** 저장소는 모듈 단위 상태라 테스트마다 새로 불러온다. */
 async function open(overview: AiOverview) {
@@ -126,14 +129,23 @@ describe("T12.13 구독 카드 상태 9종", () => {
     expect(m.recheck).toHaveBeenCalledTimes(1);
   });
 
-  it("공식 설치 안내는 누를 때만 펼친다", async () => {
-    await open(ov({ codex: ["notInstalled", "gray"] }));
-    const guide = btn("codex", "Codex 공식 설치 안내");
-    expect(guide).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Codex CLI 를 설치하세요: npm install -g @openai/codex")).not.toBeInTheDocument();
-    await userEvent.click(guide);
-    expect(guide).toHaveAttribute("aria-expanded", "true");
-    expect(card("codex").getByText("Codex CLI 를 설치하세요: npm install -g @openai/codex")).toBeInTheDocument();
+  it("공식 설치 안내는 누를 때만 펼친다: 설치 명령 한 줄 + 도움 한 줄", async () => {
+    const missing: [State, Lamp] = ["notInstalled", "gray"];
+    await open(ov({ claude: missing, codex: missing, agy: missing }));
+    const lines: [settings.SubId, string, string, string][] = [
+      ["claude", "Claude", "Claude Code 를 설치하세요: npm install -g @anthropic-ai/claude-code", "설치가 잘 안 되면 Claude에게 'Claude Code 설치 방법'을 물어보거나 검색해 보세요."],
+      ["codex", "Codex", "Codex CLI 를 설치하세요: npm install -g @openai/codex", "설치가 잘 안 되면 ChatGPT에게 'Codex CLI 설치 방법'을 물어보거나 검색해 보세요."],
+      ["agy", "Antigravity", "Antigravity CLI 를 설치하세요: https://antigravity.google/cli/install", "설치가 잘 안 되면 Gemini에게 'Antigravity CLI 설치 방법'을 물어보거나 검색해 보세요."],
+    ];
+    for (const [id, name, install, help] of lines) {
+      const guide = btn(id, `${name} 공식 설치 안내`);
+      expect(guide).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByText(install)).not.toBeInTheDocument();
+      await userEvent.click(guide);
+      expect(guide).toHaveAttribute("aria-expanded", "true");
+      expect(card(id).getByText(install)).toBeInTheDocument();
+      expect(card(id).getByText(help)).toBeInTheDocument();
+    }
   });
 
   it("쓰지 않기 → setEnabled(false), 실패하면 연결됨으로 돌아가고 오류는 그 카드에", async () => {
@@ -286,5 +298,45 @@ describe("T12.15 CLI 로그아웃·다른 계정 확인창", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "다른 계정으로 로그인" }));
     expect(m.login).toHaveBeenCalledExactlyOnceWith("claude", true, expect.any(Function));
     expect(screen.getByTestId("state_claude")).toHaveTextContent("로그인하는 중…");
+  });
+});
+
+describe("T2.9 구독 카드 모델·추론 강도(화면)", () => {
+  const CLAUDE: settings.ModelChoice = { model: null, effort: "low", models: ["claude-opus-5-5", "claude-sonnet-5-5"], efforts: ["low", "high"] };
+  const pick = (id: string, what: "모델" | "추론 강도") => card(id).getByRole("combobox", { name: `${id === "claude" ? "Claude" : "Codex"} ${what}` });
+
+  it("직접 고를 수 있는 카드에만 칸: 모델 null → CLI 기본값, 강도 미지원 → 지원 안 함 비활성", async () => {
+    await open(ov({ codex: ["notSubscription", "yellow"], agy: ["loginNeeded", "gray"] }, SUBS, { claude: CLAUDE }));
+    expect(pick("claude", "모델")).toHaveDisplayValue("CLI 기본값");
+    expect([...pick("claude", "모델").querySelectorAll("option")].map((o) => o.textContent)).toEqual(["CLI 기본값", "claude-opus-5-5", "claude-sonnet-5-5"]);
+    expect(pick("claude", "추론 강도")).toHaveDisplayValue("낮음");
+    expect(pick("claude", "추론 강도")).toBeEnabled();
+    expect(pick("codex", "모델")).toHaveDisplayValue("CLI 기본값");
+    expect(pick("codex", "추론 강도")).toHaveDisplayValue("지원 안 함");
+    expect(pick("codex", "추론 강도")).toBeDisabled();
+    expect(card("agy").queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("바로 저장(CLI 기본값 = null), 실패하면 저장된 값으로 되돌리고 오류는 그 카드에", async () => {
+    const user = userEvent.setup();
+    const { AppError } = await open(ov({}, SUBS, { claude: CLAUDE }));
+    m.setModel.mockResolvedValueOnce(ov({}, SUBS, { claude: { ...CLAUDE, model: "claude-sonnet-5-5" } }));
+    await user.selectOptions(pick("claude", "모델"), "claude-sonnet-5-5");
+    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("claude", "claude-sonnet-5-5", "low");
+    expect(pick("claude", "모델")).toHaveValue("claude-sonnet-5-5");
+
+    m.setModel.mockResolvedValueOnce(ov({}, SUBS, { claude: CLAUDE }));
+    await user.selectOptions(pick("claude", "모델"), "CLI 기본값");
+    expect(m.setModel).toHaveBeenLastCalledWith("claude", null, "low");
+    expect(pick("claude", "모델")).toHaveDisplayValue("CLI 기본값");
+
+    m.setModel.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_model E_SAVE", { path: "settings.json" }));
+    await user.selectOptions(pick("claude", "추론 강도"), "high");
+    expect(m.setModel).toHaveBeenLastCalledWith("claude", null, "high");
+    expect(pick("claude", "추론 강도")).toHaveValue("low");
+    const alert = card("claude").getByRole("alert");
+    expect(alert).toHaveTextContent("E_SAVE");
+    expect(pick("claude", "추론 강도")).toHaveAttribute("aria-describedby", alert.id);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 });

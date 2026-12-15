@@ -95,7 +95,7 @@ describe("AiSection 묶음(F12)", () => {
     expect(ids("[data-testid^=sub_], [data-testid^=keyCard_], [data-testid=freeCard]")).toEqual([]);
   });
 
-  it("키링 잠김(overview.keyLocked) → 키 없는 카드도 등록·삭제 막힘, OpenRouter 버튼 없음 / 모델 조회 실패는 그 카드만 안내(T12.16)", async () => {
+  it("키링 잠김(overview.keyLocked) → 키 없는 카드도 등록·삭제 막힘, OpenRouter 는 잠금 풀기만 / 모델 조회 실패는 그 카드만 안내(T12.16)", async () => {
     const lockedConn = { keyLocked: true };
     await open(
       ov({ anthropic: lockedConn, openrouter: lockedConn, openai: { keyLast4: "7f3a" }, google: { keyLast4: "9g9g" } }, { keyLocked: true, modelsFailed: ["google"] }),
@@ -103,7 +103,7 @@ describe("AiSection 묶음(F12)", () => {
     expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("잠김");
     expect(keyCard("openai").getByRole("button", { name: "OpenAI API 키 등록" })).toBeDisabled();
     expect(keyCard("openai").getByRole("button", { name: "OpenAI 키 삭제" })).toBeDisabled();
-    expect(within(screen.getByTestId("freeCard")).queryAllByRole("button")).toHaveLength(0);
+    expect(within(screen.getByTestId("freeCard")).queryAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["OpenRouter 잠금 풀기"]);
     expect(keyCard("google").getByText(format("L_AI_MODELS_FAILED"))).toBeInTheDocument();
     expect(keyCard("openai").queryByText(format("L_AI_MODELS_FAILED"))).not.toBeInTheDocument();
   });

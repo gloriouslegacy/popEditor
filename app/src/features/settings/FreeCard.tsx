@@ -1,17 +1,15 @@
 import { useState } from "react";
 import type { AppError } from "../../ipc";
-import { format, formatError } from "../../ui/messages";
-import { logout } from "./aiStore";
+import { format } from "../../ui/messages";
+import { logout, unlockKeys } from "./aiStore";
 import { actName, connName, ModelPick, takeError, type CardProps } from "./KeyCard";
 import { cancel, start, useLogin } from "./loginStore";
+import { cardText } from "./SubCard";
 import styles from "./SubCard.module.css";
-
-/** 백엔드가 카드 문구 키(params.card)를 실어 보낸 실패는 그 문구로, 나머지는 `코드: 문구`. */
-const cardText = (e: AppError) => (e.params.card ? `${e.code}: ${format(e.params.card)}` : formatError(e));
 
 /**
  * OpenRouter 무료 연결 한 줄(F12): 브라우저 로그인(PKCE)으로 키를 받아 키링에 두고, `연결 해제` 는 그 키링 항목 삭제.
- * 키 원문·끝 4자리는 보이지 않고 상태만. 키링이 잠겼거나 다른 연결이 로그인 중이면 조작을 막는다.
+ * 키 원문·끝 4자리는 보이지 않고 상태만. 키링이 잠겼거나 다른 연결이 로그인 중이면 조작을 막고, 자기 키가 잠겼으면 `잠금 풀기` 만(KeyCard 와 같음).
  */
 export function FreeCard({ conn, busy, locked, listFailed }: CardProps) {
   const login = useLogin();
@@ -36,6 +34,11 @@ export function FreeCard({ conn, busy, locked, listFailed }: CardProps) {
     setLocal(null);
     void start("openrouter", false);
   };
+  const unlock = async () => {
+    setLocal(null);
+    await unlockKeys();
+    setLocal(takeError());
+  };
   const btn = { type: "button", className: styles.btn } as const;
   return (
     <li className={`${styles.card} ${styles.key}`} data-testid="freeCard">
@@ -49,7 +52,11 @@ export function FreeCard({ conn, busy, locked, listFailed }: CardProps) {
           <button {...btn} aria-label={actName(name, "L_SUB_LOGIN_CANCEL")} disabled={login.step === "starting"} onClick={() => void cancel()}>
             {format("L_SUB_LOGIN_CANCEL")}
           </button>
-        ) : conn.keyLocked ? null : linked ? (
+        ) : conn.keyLocked ? (
+          <button {...btn} data-testid="unlock_openrouter" aria-label={actName(name, "L_AI_KEY_UNLOCK")} disabled={busy} onClick={() => void unlock()}>
+            {format("L_AI_KEY_UNLOCK")}
+          </button>
+        ) : linked ? (
           <button {...btn} aria-label={actName(name, "L_AI_OR_DISCONNECT")} disabled={off} onClick={() => void disconnect()}>
             {format("L_AI_OR_DISCONNECT")}
           </button>

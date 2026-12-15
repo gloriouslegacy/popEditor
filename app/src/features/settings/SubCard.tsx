@@ -3,7 +3,8 @@ import { asAppError, settings, type AppError } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
 import { format, formatError } from "../../ui/messages";
-import { clearError, getAiState, logout, move, recheck, setEnabled } from "./aiStore";
+import { clearError, getAiState, logout, move, recheck, setEnabled, setModel } from "./aiStore";
+import { actName, takeError } from "./KeyCard";
 import { cancel, start, submitCode, useLogin } from "./loginStore";
 import styles from "./SubCard.module.css";
 import { ProviderLogo } from "./usage/ProviderLogo";
@@ -27,7 +28,7 @@ const upper = (id: string) => id.toUpperCase();
 /** camelCase 상태 → 카탈로그 키(loginNeeded → L_SUB_LOGIN_NEEDED). */
 const stateKey = (s: State) => `L_SUB_${s.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
 /** 백엔드가 카드 문구 키(params.card)를 실어 보낸 실패는 그 문구로, 나머지는 `코드: 문구`. */
-const cardText = (e: AppError) => (e.params.card ? `${e.code}: ${format(e.params.card)}` : formatError(e));
+export const cardText = (e: AppError) => (e.params.card ? `${e.code}: ${format(e.params.card)}` : formatError(e));
 
 /** 상태별 버튼(명세 F12 구독 카드). agy 는 로그인·로그아웃 버튼 없이 터미널 안내만(단계 7 실측 전). */
 function buttonsFor(id: SubId, state: State, c: Ctx): Btn[] {
@@ -115,6 +116,7 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
       {state === "notInstalled" && guide && <Guide keys={[`L_AI_GUIDE_INSTALL_${upper(id)}`, `L_AI_GUIDE_INSTALL_HELP_${upper(id)}`]} />}
       {state === "loginNeeded" && id === "agy" && <Guide keys={["L_AI_GUIDE_LOGIN_AGY"]} />}
       {active && <LoginPanel name={name} errId={error ? errId : undefined} onError={setLocal} />}
+      {conn.direct && !active && <CliPick conn={conn} name={name} busy={busy} />}
       {error && (
         <p id={errId} className={`${styles.more} ${styles.err}`} role="alert">
           {cardText(error)}
@@ -148,6 +150,58 @@ const Guide = ({ keys }: { keys: string[] }) => (
     ))}
   </div>
 );
+
+/**
+ * CLI 구독의 모델·추론 강도(F2·F12): 모델은 앱 카탈로그만, 맨 위 `CLI 기본값`(= null, 모델 인자 없음). 강도 미지원은 칸을 끄고 `지원 안 함`.
+ * ModelPick 은 null 을 첫 모델로 보이므로(HTTP 연결 규칙) 따로 둔다. 바로 저장, 실패하면 aiStore 가 되돌리고 오류는 이 칸 아래.
+ */
+function CliPick({ conn, name, busy }: { conn: settings.ConnRow; name: string; busy: boolean }) {
+  const [failed, setFailed] = useState<AppError | null>(null);
+  const errId = `${useId()}-err`;
+  const { model, effort, models, efforts } = conn.choice;
+  const save = async (m: string | null, e: settings.Effort | null) => {
+    setFailed(null);
+    if (!(await setModel(conn.id, m, e))) setFailed(takeError());
+  };
+  const common = { className: styles.input, "aria-describedby": failed ? errId : undefined } as const;
+  return (
+    <div className={`${styles.more} ${styles.pick}`}>
+      <div className={styles.row}>
+        <label>
+          {format("L_AI_MODEL")}
+          <select {...common} aria-label={actName(name, "L_AI_MODEL")} value={model ?? ""} disabled={busy} onChange={(e) => void save(e.target.value || null, effort)}>
+            <option value="">{format("L_AI_MODEL_DEFAULT")}</option>
+            {models.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {format("L_AI_EFFORT")}
+          <select
+            {...common}
+            aria-label={actName(name, "L_AI_EFFORT")}
+            value={effort ?? ""}
+            disabled={busy || efforts.length === 0}
+            onChange={(e) => void save(model, e.target.value as settings.Effort)}
+          >
+            {efforts.length === 0 && <option value="">{format("L_AI_EFFORT_UNSUPPORTED")}</option>}
+            {efforts.map((v) => (
+              <option key={v} value={v}>
+                {format(`L_AI_EFFORT_${v.toUpperCase()}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {failed && (
+        <p id={errId} className={styles.err} role="alert">
+          {formatError(failed)}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** 이 카드의 로그인 진행: 안내, 시작 응답 뒤 주소 `열기`·`복사`(백엔드가 허용 호스트 주소를 보냈을 때만)와 코드 칸. */
 function LoginPanel({ name, errId, onError }: { name: string; errId?: string; onError: (e: AppError) => void }) {
