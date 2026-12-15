@@ -127,6 +127,18 @@ pub struct Limits {
     pub usage_account_id_max_chars: usize,
     /// `codex app-server` 사용량 조회 한 번의 마감.
     pub usage_app_server_deadline_secs: u64,
+    /// 모델 목록 조회 한 번의 마감(spec F12, connect.md V-9).
+    pub model_list_deadline_secs: u64,
+    /// 모델 목록 응답 바이트 상한. 넘으면 실패.
+    pub model_list_max_bytes: usize,
+    /// 모델 목록에서 쓰는 항목 수 상한.
+    pub model_list_max_items: usize,
+    /// OpenRouter 모델 목록 응답 바이트 상한(목록이 커서 따로 둔다).
+    pub open_router_model_list_max_bytes: usize,
+    /// OpenRouter 모델 목록 항목 수 상한.
+    pub open_router_model_list_max_items: usize,
+    /// `models-cache.json` 바이트 상한.
+    pub models_cache_max_bytes: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -206,6 +218,12 @@ mod tests {
         assert_eq!(get().usage_token_max_chars, 8192);
         assert_eq!(get().usage_account_id_max_chars, 128);
         assert_eq!(get().usage_app_server_deadline_secs, 40);
+        assert_eq!(get().model_list_deadline_secs, 10);
+        assert_eq!(get().model_list_max_bytes, 1 << 20);
+        assert_eq!(get().model_list_max_items, 500);
+        assert_eq!(get().open_router_model_list_max_bytes, 4 << 20);
+        assert_eq!(get().open_router_model_list_max_items, 2000);
+        assert_eq!(get().models_cache_max_bytes, 1 << 20);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

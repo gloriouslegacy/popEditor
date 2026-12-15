@@ -77,5 +77,11 @@
   "usageTokenFileMaxBytes": 65536,
   "usageTokenMaxChars": 8192,
   "usageAccountIdMaxChars": 128,
-  "usageAppServerDeadlineSecs": 40
+  "usageAppServerDeadlineSecs": 40,
+  "modelListDeadlineSecs": 10,
+  "modelListMaxBytes": 1048576,
+  "modelListMaxItems": 500,
+  "openRouterModelListMaxBytes": 4194304,
+  "openRouterModelListMaxItems": 2000,
+  "modelsCacheMaxBytes": 1048576
 }

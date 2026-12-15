@@ -160,6 +160,7 @@
 
 ## V-9 모델 목록 조회·캐시
 - **결정**:
+  - 표현(메인 결정 2026-12-15, 아래 `String` 문구를 대신함): `ModelChoice` 는 `&'static str` + Copy 그대로 두고, 조회한 ID 는 ai 등록부(`ai/fetched.rs`)가 중복 없이 한 번만 고정해 둔다(개수 상한). `validate`·`normalize` 는 HTTP 연결에서만 고정 목록 ∪ 등록부를 보고 CLI 는 고정 목록만(argv 보장). `models-cache.json` 은 설정 파일을 읽기 전에 등록부에 넣는다(읽기 정규화가 목록 밖 모델을 기본값으로 바꾸므로). 조회 모델 강도는 HTTP 강도 전송 발주로 미룸, HTTP 기본 모델은 고정 목록 첫 모델, ChatGPT 조회는 P21 토큰 뒤
   - 고정 목록은 데이터 파일 `src-tauri/src/ai/catalog.json`(`include_str!`)에 둔다(연결별 모델 ID·짧은 이름표·지원 강도). `ai/catalog.rs` 가 읽고 검증한다. 모델 갱신 = 데이터 파일 한 곳.
   - `ModelChoice` 규칙: **CLI 연결은 지금처럼 고정 목록만**(argv 로 가므로 `&'static str`). **HTTP 연결은 `String`**(JSON 본문에만). 허용 = 고정 목록 ∪ 마지막 조회값, 문자 규칙 1~128자 `[A-Za-z0-9._:/-]`(F12 무결성).
   - 조회(`ai/http/models.rs`): anthropic·openai `GET /v1/models` · google `GET /v1beta/models`(generateContent 지원만 [추정]) · chatgpt `GET /v1/models` 중 `visibility=="list"` · openrouter `GET /api/v1/models` 중 가격이 문자열 `"0"` 이고 `"-1"`(동적 라우터)이 아닌 것 ∩ 고정 무료 목록.

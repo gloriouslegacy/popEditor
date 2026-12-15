@@ -84,6 +84,12 @@ const RUST_LIMIT_KEYS = [
   "usageTokenMaxChars",
   "usageAccountIdMaxChars",
   "usageAppServerDeadlineSecs",
+  "modelListDeadlineSecs",
+  "modelListMaxBytes",
+  "modelListMaxItems",
+  "openRouterModelListMaxBytes",
+  "openRouterModelListMaxItems",
+  "modelsCacheMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);
