@@ -84,7 +84,7 @@ export type General = {
  * connBadge(F10 배지): state `conn` 이면 자동 대상은 `auto`, dots 는 구독 점(우선순위 순). */
 export type AiOverview = {
   rows: ProviderRowDto[];
-  order: string[];
+  order: SubId[];
   usage: UsagePrefs;
   general: General;
   badge: "checking" | "none" | "provider";

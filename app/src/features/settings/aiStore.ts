@@ -64,16 +64,36 @@ export async function recheck(): Promise<void> {
   await run(settings.recheck);
 }
 
+/** 로그인 끝 이벤트가 실어 온 개요(백엔드가 재확인한 값)로 바꾼다. */
+export const replaceOverview = (overview: settings.AiOverview): void => set({ overview });
+
+/** 백엔드가 이미 재확인한 상태를 다시 읽는다(CLI 재확인 없음). busy 중이면 그 요청의 응답이 대신한다. */
+export const reload = (): Promise<boolean> => run(settings.get);
+
+// shortcut: id 는 string — ProviderRow.tsx 가 옛 행 id(string)로 부른다, 구독 카드(F5b)가 그 행을 대신하면 SubId 로 좁힘.
 /** 우선순위를 한 칸 위(-1)·아래(1)로. 끝이면 아무것도 안 한다. */
 export async function move(id: string, dir: -1 | 1): Promise<void> {
   const ov = state.overview;
   if (!ov) return;
-  const i = ov.order.indexOf(id);
+  const i = ov.order.findIndex((o) => o === id);
   const j = i + dir;
   if (i < 0 || j < 0 || j >= ov.order.length) return;
   const order = [...ov.order];
   [order[i], order[j]] = [order[j], order[i]];
   await run(() => settings.setOrder(order), { ...ov, order });
+}
+
+/** '이 앱에서 쓰지 않음'(false)·'다시 쓰기'(true). 요청이 성공했을 때만 true. */
+export async function setEnabled(id: settings.SubId, enabled: boolean): Promise<boolean> {
+  const ov = state.overview;
+  if (!ov) return false;
+  const disabled = ov.disabled.filter((d) => d !== id).concat(enabled ? [] : [id]);
+  return run(() => settings.setEnabled(id, enabled), { ...ov, disabled });
+}
+
+/** CLI 로그아웃·OpenRouter 연결 해제. 결과 상태는 백엔드가 재확인해 돌려주므로 낙관 갱신 없음. 성공했을 때만 true. */
+export async function logout(id: settings.LoginConn): Promise<boolean> {
+  return run(() => settings.logout(id));
 }
 
 /** 모델(null = CLI 기본값)·강도를 함께 보낸다. 값 검사는 백엔드(E_FORMAT). 요청이 성공했을 때만 true. */

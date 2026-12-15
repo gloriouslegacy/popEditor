@@ -9,6 +9,8 @@ const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
   setOrder: vi.fn(),
+  setEnabled: vi.fn(),
+  logout: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
 }));
@@ -112,7 +114,7 @@ describe("load", () => {
 describe("move", () => {
   it("낙관 갱신으로 order 를 먼저 바꾸고 setOrder 응답으로 교체한다", async () => {
     const s = await loaded();
-    const reply = { ...OVERVIEW, order: ["codex", "claude", "agy"], defaultProvider: "codex" };
+    const reply: AiOverview = { ...OVERVIEW, order: ["codex", "claude", "agy"], defaultProvider: "codex" };
     let resolve!: (v: AiOverview) => void;
     m.setOrder.mockReturnValueOnce(new Promise((r) => (resolve = r)));
     const p = s.move("codex", -1);
@@ -150,6 +152,53 @@ describe("move", () => {
     expect(s.getAiState().error?.code).toBe("E_IPC");
     expect(errSpy).toHaveBeenCalledExactlyOnceWith("settings E_IPC");
     errSpy.mockRestore();
+  });
+});
+
+describe("setEnabled · logout", () => {
+  it("쓰지 않음은 disabled 를 먼저 바꾸고 응답으로 교체한다(true)", async () => {
+    const s = await loaded();
+    const reply = makeOverview({ ...OVERVIEW, disabled: ["codex"], auto: "claude" });
+    let resolve!: (v: AiOverview) => void;
+    m.setEnabled.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const p = s.setEnabled("codex", false);
+    expect(m.setEnabled).toHaveBeenCalledWith("codex", false);
+    expect(s.getAiState().overview?.disabled).toEqual(["codex"]);
+    resolve(reply);
+    expect(await p).toBe(true);
+    expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
+  });
+
+  it("다시 쓰기는 disabled 에서 빼고, 실패(E_SAVE)면 원복·false", async () => {
+    const s = await fresh();
+    const off = makeOverview({ ...OVERVIEW, disabled: ["agy"] });
+    m.get.mockResolvedValueOnce(off);
+    await s.load();
+    let reject!: (e: unknown) => void;
+    m.setEnabled.mockReturnValueOnce(new Promise((_, r) => (reject = r)));
+    const p = s.setEnabled("agy", true);
+    expect(s.getAiState().overview?.disabled).toEqual([]);
+    reject(new s.AppError("E_SAVE", "settings_set_enabled E_SAVE", { path: "settings.json" }));
+    expect(await p).toBe(false);
+    expect(s.getAiState().overview).toBe(off);
+    expect(s.getAiState().error?.code).toBe("E_SAVE");
+  });
+
+  it("로그아웃은 응답 개요로 교체한다(true)", async () => {
+    const s = await loaded();
+    const reply = makeOverview({ ...OVERVIEW, auto: "codex" });
+    m.logout.mockResolvedValueOnce(reply);
+    expect(await s.logout("claude")).toBe(true);
+    expect(m.logout).toHaveBeenCalledExactlyOnceWith("claude");
+    expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
+  });
+
+  it("로그아웃 실패(E_LOGIN)면 개요 그대로·error·false", async () => {
+    const s = await loaded();
+    m.logout.mockRejectedValueOnce(new s.AppError("E_LOGIN", "settings_logout E_LOGIN", { provider: "Codex" }));
+    expect(await s.logout("codex")).toBe(false);
+    expect(s.getAiState().overview).toBe(OVERVIEW);
+    expect(s.getAiState().error?.code).toBe("E_LOGIN");
   });
 });
 
