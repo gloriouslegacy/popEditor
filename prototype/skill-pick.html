@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 시안 생성</title>
+<!--
+  버리는 GUI 목업. 시안 생성 프롬프트와 편집 화면 대화 수정 입력칸에서 스킬을 부르는 모양: 맨 앞 / 또는 $ 를 치면 팝업(뒤 글자로 거름, 위아래·Enter·Esc),
+  고르면 입력칸 위 칩(× 로 뺌)이 되고 친 글자는 지운다. 맞는 스킬이 0개면 팝업을 닫고 글자는 그대로 둔다($9.99 같은 글).
+  켜 둔 '스스로 쓰기' 스킬과 칩 스킬의 본문 합계가 128KB를 넘으면 보내기를 막고 입력칸 아래에 알림과 '설정 열기'를 보인다.
+  스킬 목록은 settings-skills.html 과 같은 가짜 데이터(KB = 본문 크기). 앱 창 위 조작 줄로 화면·예시·테마를 바꾼다.
+  주소로도 줄 수 있다: ?screen=generate|editor&demo=start|pop|over&theme=light
+-->
+<style>
+  /* shell:start */
+  /* 모든 화면에 글자까지 같은 블록(기준 사본 editor.html): 색, 공통 컨트롤, 앱 창(OS 기본 제목줄 흉내·위 가로 메뉴·상태줄). 값은 docs/design/ui.md */
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; accent-color:var(--acc); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  a { color:var(--acc-text); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.pri:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--acc-text); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:40px; padding:3px; cursor:pointer; }
+  input:is([type=checkbox], [type=radio]) { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .dot { display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; }
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  #toast { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); padding:8px 16px; border:1px solid var(--field); border-radius:4px; background:var(--panel); }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "notice" auto "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  #winFrame > main { grid-area:main; min-width:0; min-height:0; overflow:auto; }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  #winTitle { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  .titlebar .cap:hover { background:var(--raise); }
+  .titlebar .cap.x:hover { background:#c42b1c; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #navSettings { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusLeft { flex:1; min-width:0; display:flex; gap:16px; overflow:hidden; }
+  #connBadge { display:flex; align-items:center; gap:16px; height:28px; color:inherit; text-decoration:none; }
+  #connBadge:hover { color:var(--text); }
+  #connBadge:focus-visible { outline-offset:-2px; }
+  /* shell:end */
+
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; }
+  /* 앱 창 밖 위 조작 줄을 쌓으려고 껍데기의 한 화면 높이만 푼다(usage-bar.html 과 같은 값) */
+  body { height:auto; min-height:100vh; flex-direction:column; gap:16px; padding-bottom:24px; }
+  #winFrame { flex:none; height:clamp(700px, 100vh - 64px, 800px); }
+  #demoBar { align-self:stretch; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 16px; padding:8px; background:var(--panel); }
+  .seg { display:flex; flex:none; }
+  .seg button { height:32px; padding:0 12px; border:1px solid var(--field); background:var(--bg); cursor:pointer; }
+  .seg button + button { margin-left:-1px; }
+  .seg button:first-child { border-radius:4px 0 0 4px; }
+  .seg button:last-child { border-radius:0 4px 4px 0; }
+  .seg button[aria-pressed=true] { position:relative; border-color:var(--acc); background:var(--acc); color:var(--on-acc); font-weight:600; }
+
+  #gen { height:100%; display:grid; grid-template-columns:352px minmax(0,1fr); }
+  #edit { height:100%; display:grid; grid-template:"bar bar bar" 48px "chat stage props" minmax(0,1fr) / 320px minmax(0,1fr) 240px; }
+  .col { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  .pad { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:16px; }
+  .lbl { display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px; line-height:16px; color:var(--dim); }
+  .cnt { font-variant-numeric:tabular-nums; }
+  #prompt { height:144px; }
+  #chat { height:80px; }
+  .hint { display:block; margin-top:4px; }
+  .foot { display:flex; align-items:center; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
+  .foot .btn { margin-left:auto; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .chips:empty { display:none; }
+  .chip { display:inline-flex; align-items:center; gap:4px; max-width:100%; height:28px; padding-left:8px; border:1px solid var(--field); border-radius:14px; background:var(--raise); font-size:12px; }
+  .chip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip button { flex:none; display:flex; align-items:center; justify-content:center; width:28px; height:26px; padding:0; border:0; border-radius:0 13px 13px 0; background:none; cursor:pointer; }
+  .chip button:hover { background:var(--line); }
+  .over { display:grid; grid-template-columns:16px minmax(0,1fr); gap:4px 8px; margin-top:8px; padding:8px 12px; border:1px solid var(--bad); border-radius:4px; }
+  .over svg { margin-top:2px; color:var(--bad); }
+  .over b { color:var(--bad); font-weight:600; }
+  .over a { grid-column:2; justify-self:start; }
+  #skPop { position:fixed; z-index:5; max-height:248px; margin:0; padding:4px 0; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:0 4px 16px rgba(0,0,0,.4); }
+  #skPop [role=option] { display:flex; align-items:baseline; gap:8px; height:32px; padding:6px 12px; white-space:nowrap; cursor:pointer; }
+  #skPop [role=option]:hover { background:var(--raise); }
+  #skPop [aria-selected=true] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); }
+  #skPop b { min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+  #skPop small { flex:0 1000 auto; min-width:40px; overflow:hidden; text-overflow:ellipsis; }
+  #genWork { display:grid; place-content:center; justify-items:center; gap:8px; color:var(--dim); }
+  #bar { grid-area:bar; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar small { flex:1; margin-left:4px; }
+  #chatCol { grid-area:chat; }
+  #msgs { display:flex; flex-direction:column; gap:8px; }
+  #msgs b { display:block; font-size:12px; line-height:16px; font-weight:600; color:var(--dim); }
+  #msgs .me { align-self:flex-end; max-width:90%; padding:4px 8px; border-radius:4px; background:var(--raise); }
+  #composer { padding:8px 16px 12px; border-top:1px solid var(--line); }
+  #composer .row { display:flex; justify-content:flex-end; margin-top:8px; }
+  #stage { grid-area:stage; display:grid; place-items:center; min-height:0; background:var(--bg); }
+  #poster { height:calc(100% - 48px); aspect-ratio:9/16; display:flex; flex-direction:column; justify-content:center; gap:8px; padding:24px; background:linear-gradient(#5a0c18, #2a0610); color:#fff; }
+  #poster b { font-size:32px; line-height:1.2; }
+  #poster span { font-size:48px; font-weight:800; line-height:1.1; color:#f5c542; }
+  #poster small { color:#fff; }
+  #props { grid-area:props; border-left:1px solid var(--line); }
+  #props h2 { padding:12px 16px 4px; }
+  #props p { display:flex; align-items:center; height:32px; padding:0 16px; }
+</style>
+<script>
+  { // 테마는 화면이 그려지기 전에 정한다. 설정 목업 파일들과 localStorage 'pe_theme' 를 함께 쓴다
+    const q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') localStorage.setItem('pe_theme', q);
+    document.documentElement.dataset.theme = localStorage.getItem('pe_theme') || 'dark';
+  }
+</script>
+</head>
+<body data-screen="generate">
+<!-- 목업 조작 줄(실제 앱에는 없음) -->
+<div id="demoBar">
+  <small>목업 전용</small>
+  <div class="seg" role="group" aria-label="화면" data-d="generate"><button type="button" data-k="screen" data-v="generate">시안 생성</button><button type="button" data-k="screen" data-v="editor">대화 수정</button></div>
+  <div class="seg" role="group" aria-label="예시" data-d="start"><button type="button" data-k="demo" data-v="start">처음</button><button type="button" data-k="demo" data-v="pop">팝업</button><button type="button" data-k="demo" data-v="over">합계 초과</button></div>
+  <div class="seg" role="group" aria-label="테마"><button type="button" data-k="theme" data-v="dark">다크</button><button type="button" data-k="theme" data-v="light">라이트</button></div>
+</div>
+<script>document.body.dataset.screen = new URLSearchParams(location.search).get('screen') === 'editor' ? 'editor' : 'generate';</script>
+<!-- shell:start -->
+<!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·가로 메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+</svg>
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span id="winTitle">popEditor</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap x"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html" data-screen="home"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html" data-screen="projects"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html" data-screen="presets"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html" data-screen="generate"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="editor.html" data-screen="editor"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html" data-screen="export"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="index.html#settings" id="navSettings" data-screen="settings"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+  <script>
+    { // 현재 화면 강조와 제목은 <body data-screen> 값으로 정한다(없으면 홈). 화면이 그려지기 전에 맞추려고 메뉴 바로 뒤에 둔다
+      const cur = document.querySelector(`#topNav a[data-screen="${document.body.dataset.screen}"]`) || document.querySelector('#topNav a');
+      cur.setAttribute('aria-current', 'page');
+      document.title = document.getElementById('winTitle').textContent = 'popEditor - ' + cur.textContent;
+    }
+  </script>
+<!-- shell:end -->
+
+<svg hidden>
+  <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5v9A1.5 1.5 0 0 0 6.5 12h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5v9a1.5 1.5 0 0 1 1.5-1.5h4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+</svg>
+<main>
+  <span data-status id="state" role="status"></span>
+  <div id="gen" hidden>
+    <div class="col">
+      <div class="pad">
+        <h1>시안 생성</h1>
+        <div><label for="preset">프리셋</label><select id="preset"><option>본관 1F 세로 DID, 1080×1920</option><option>에스컬레이터 가로, 1920×1080</option></select></div>
+        <div>
+          <div class="lbl"><label for="prompt">프롬프트</label><span class="cnt" id="cnt_gen"></span></div>
+          <div class="chips" id="chips_gen"></div>
+          <textarea id="prompt" maxlength="2000" role="combobox" aria-autocomplete="list" aria-controls="skPop" aria-expanded="false" aria-describedby="hint_gen"></textarea>
+          <small class="hint" id="hint_gen">맨 앞에 / 나 $를 치면 스킬을 고를 수 있습니다.</small>
+          <div class="over" id="over_gen" role="alert" hidden><svg class="ic"><use href="#i-warn"/></svg><p></p><a class="btn" href="settings-skills.html">설정 열기</a></div>
+        </div>
+      </div>
+      <div class="foot"><button class="btn pri" id="go_gen">시안 만들기</button></div>
+    </div>
+    <div id="genWork"><svg class="ic"><use href="#i-spark"/></svg><p>시안을 만들면 여기에 나옵니다.</p></div>
+  </div>
+
+  <div id="edit" hidden>
+    <div id="bar"><h1>가을정기세일 시안 1</h1><small>본관 1F 세로 DID, 1080×1920</small><a class="btn pri" href="export.html">출력</a></div>
+    <section class="col" id="chatCol">
+      <div class="pad">
+        <h2>AI 대화</h2>
+        <div id="msgs" aria-live="polite">
+          <p class="me">제목을 더 크게 해 주세요.</p>
+          <div><b>AI</b>제목 글자를 120에서 150으로 키웠습니다.</div>
+        </div>
+      </div>
+      <div id="composer">
+        <div class="lbl"><label for="chat">수정 요청</label><span class="cnt" id="cnt_edit"></span></div>
+        <div class="chips" id="chips_edit"></div>
+        <textarea id="chat" maxlength="1000" role="combobox" aria-autocomplete="list" aria-controls="skPop" aria-expanded="false" aria-describedby="hint_edit"></textarea>
+        <small class="hint" id="hint_edit">맨 앞에 / 나 $를 치면 스킬을 고를 수 있습니다.</small>
+        <div class="over" id="over_edit" role="alert" hidden><svg class="ic"><use href="#i-warn"/></svg><p></p><a class="btn" href="settings-skills.html">설정 열기</a></div>
+        <div class="row"><button class="btn" id="go_edit">보내기</button></div>
+      </div>
+    </section>
+    <div id="stage"><div id="poster"><b>가을 정기 세일</b><span>최대 50%</span><small>10.3 – 10.12 본관 1F</small></div></div>
+    <section id="props"><h2>요소</h2><p>제목</p><p>할인율</p><p>기간</p><p>배경</p></section>
+  </div>
+  <div id="skPop" role="listbox" aria-label="스킬" hidden></div>
+</main>
+
+<!-- shell:start -->
+<!-- 앱 창 껍데기 아래(모든 화면 같은 블록): 상태줄(왼쪽 화면별 문구, 오른쪽 AI 상태·버전) + 껍데기 스크립트 -->
+  <footer id="statusBar">
+    <span id="statusLeft"></span>
+    <a id="connBadge" href="index.html#settings" title="AI 설정 열기"></a>
+    <span>v0.1.0</span>
+  </footer>
+</div>
+<script>
+  document.querySelectorAll('[data-status]').forEach(el => document.getElementById('statusLeft').append(el));
+
+  // AI 배지: 'AI: <자동 선택 연결>' + 구독 4개 점(가짜 상태, 색은 CSS 변수 이름). 상태를 바꾸는 화면은 paintBadge(자동, [[글자, 색], …]) 로 다시 그린다
+  function paintBadge(auto = 'Claude', subs = [['Claude 연결됨 · Max', 'ok'], ['ChatGPT 로그인 필요', 'field'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]) {
+    document.getElementById('connBadge').innerHTML = `<span>AI: ${auto}</span>` + subs.map(([t, c]) => `<span><i class="dot" style="background:var(--${c})"></i>${t}</span>`).join('');
+  }
+  paintBadge();
+</script>
+<!-- shell:end -->
+
+<script>
+  const $ = id => document.getElementById(id), P = new URLSearchParams(location.search);
+  // settings-skills.html 과 같은 가짜 스킬. kb = 본문 크기, where: gen 시안 생성 · edit 대화 수정, auto = 스스로 쓰기
+  const SK = [
+    { name:'copy-polish', title:'카피 다듬기', kb:3 },
+    { name:'sale-copy', title:'세일/할인 문구', kb:3 },
+    { name:'event-notice', title:'행사 안내문', kb:2 },
+    { name:'english-polish', title:'영어 문구 다듬기', kb:2 },
+    { name:'brand-tone', title:'우리 매장 말투', kb:40, auto:true, where:['gen'] },
+    { name:'price-check', title:'가격 표기 점검', kb:4, where:['edit'] },
+    { name:'season-catalog', title:'시즌 상품 설명 모음', kb:50 },
+    { name:'store-guide-2026-floor-parking-holiday', title:'층별 안내·주차·휴무일 기준 (본관·신관 공통, 2026년 개정판)', kb:90 },
+    { name:'winter-sale-2025', title:'지난 겨울 세일 문구', kb:6, on:false, where:['gen'] },
+  ].map(s => ({ auto:false, on:true, where:['gen', 'edit'], ...s }));
+  const LIMIT_KB = 128, by = n => SK.find(s => s.name === n);
+  const place = document.body.dataset.screen === 'editor' ? 'edit' : 'gen', ta = $(place === 'gen' ? 'prompt' : 'chat'), pop = $('skPop');
+  const demo = P.get('demo') || 'start', chips = [];
+  let hits = [], sel = 0, cut = 0;
+
+  function paint() { // 칩·글자 수·합계 초과 알림. 칩은 글자 수에 세지 않는다
+    $('chips_' + place).innerHTML = chips.map(n => `<span class="chip"><svg class="ic"><use href="#i-book"/></svg><span>${by(n).title}</span>` +
+      `<button type="button" data-n="${n}" aria-label="${by(n).title} 빼기" title="빼기"><svg class="ic"><use href="#i-x"/></svg></button></span>`).join('');
+    const used = new Set([...SK.filter(s => s.on && s.auto && s.where.includes(place)).map(s => s.name), ...chips]);
+    const kb = [...used].reduce((sum, n) => sum + by(n).kb, 0), over = kb > LIMIT_KB;
+    $('over_' + place).hidden = !over;
+    $('over_' + place).querySelector('p').innerHTML = `<b>스킬이 너무 길어 보낼 수 없습니다.</b><br>켜 둔 '스스로 쓰기' 스킬과 고른 스킬이 합쳐서 ${kb}KB입니다.<br>${LIMIT_KB}KB 안으로 줄이려면 칩을 빼거나 설정에서 스킬을 끄세요.`;
+    $('go_' + place).disabled = over || !ta.value.trim();
+    $('cnt_' + place).textContent = `${ta.value.length}/${ta.maxLength}`;
+  }
+  function closePop() {
+    pop.hidden = true;
+    ta.setAttribute('aria-expanded', 'false');
+    ta.removeAttribute('aria-activedescendant');
+  }
+  function drawPop() { // 입력칸 아래에 열고, 상태줄 위까지 자리가 모자라면 위로 연다
+    pop.innerHTML = hits.map((s, i) => `<div role="option" id="o_${i}" data-i="${i}" aria-selected="${i === sel}"><b>${s.title}</b><small>${s.name}</small></div>`).join('');
+    pop.hidden = false;
+    ta.setAttribute('aria-expanded', 'true');
+    ta.setAttribute('aria-activedescendant', 'o_' + sel);
+    const r = ta.getBoundingClientRect(), h = pop.offsetHeight;
+    pop.style.width = Math.max(r.width, 288) + 'px';
+    pop.style.left = r.left + 'px';
+    pop.style.top = (r.bottom + 4 + h > $('statusBar').getBoundingClientRect().top ? r.top - 4 - h : r.bottom + 4) + 'px';
+    $('o_' + sel).scrollIntoView({ block:'nearest' });
+  }
+  function scan() { // 맨 앞 / 또는 $ 뒤 글자로 켜진 스킬(이 화면이 쓰는 곳)을 거른다. 맞는 것이 없으면 닫고 친 글자는 그대로 둔다
+    const m = /^[/$](\S*)$/.exec(ta.value.slice(0, ta.selectionStart)), q = m?.[1].toLowerCase();
+    hits = m ? SK.filter(s => s.on && s.where.includes(place) && !chips.includes(s.name) && `${s.title} ${s.name}`.toLowerCase().includes(q)) : [];
+    [sel, cut] = [0, m?.[0].length || 0];
+    hits.length ? drawPop() : closePop();
+  }
+  function pick(s) { // 칩으로 올리고 친 / 또는 $ 와 거른 글자는 지운다
+    chips.push(s.name);
+    ta.value = ta.value.slice(cut);
+    ta.setSelectionRange(0, 0);
+    closePop();
+    paint();
+    ta.focus();
+  }
+
+  ta.addEventListener('input', () => { scan(); paint(); });
+  ta.addEventListener('keydown', e => {
+    if (pop.hidden || e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; drawPop(); }
+    else if (e.key === 'Enter') pick(hits[sel]);
+    else if (e.key === 'Escape') closePop();
+    else return;
+    e.preventDefault();
+  });
+  ta.addEventListener('blur', closePop);
+  pop.onmousedown = e => { // 누르는 동안 입력칸 포커스를 지킨다
+    e.preventDefault();
+    const o = e.target.closest('[data-i]');
+    if (o) pick(hits[o.dataset.i]);
+  };
+  $('chips_' + place).onclick = e => {
+    const b = e.target.closest('button[data-n]');
+    if (!b) return;
+    chips.splice(chips.indexOf(b.dataset.n), 1);
+    paint();
+    ta.focus();
+  };
+  $('go_' + place).onclick = () => { // 보내면 칩을 비운다(실패·취소 때는 입력 글과 함께 남김)
+    chips.length = 0;
+    ta.value = '';
+    paint();
+    $('state').textContent = place === 'gen' ? '시안을 만드는 중입니다.' : '수정 요청을 보냈습니다.';
+  };
+
+  const theme = () => document.querySelectorAll('[data-k=theme]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === document.documentElement.dataset.theme));
+  $('demoBar').onclick = e => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    if (b.dataset.k !== 'theme') return P.set(b.dataset.k, b.dataset.v), location.search = P;
+    localStorage.setItem('pe_theme', document.documentElement.dataset.theme = b.dataset.v);
+    theme();
+  };
+  document.querySelectorAll('[data-k=screen], [data-k=demo]').forEach(b => b.setAttribute('aria-pressed', (P.get(b.dataset.k) || b.parentElement.dataset.d) === b.dataset.v));
+  theme();
+  paintBadge('Claude', [['Claude 연결됨 · Max', 'ok'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]); // 2026-12-15 ChatGPT 연결 없앰
+
+  $(place).hidden = false;
+  $('state').textContent = place === 'gen' ? '시안을 만들 준비가 되었습니다.' : '자동 저장됨 10:42';
+  const START = { // 예시 상태: 처음(칩 2개), 팝업('/다듬' 을 친 상태), 합계 초과(큰 스킬 칩)
+    gen: { start:[['sale-copy', 'event-notice'], '봄맞이 30% 할인 포스터. 3월 2일~10일, 본관 1F 입구용.'], pop:[['event-notice'], '/다듬'],
+      over:[['sale-copy', 'store-guide-2026-floor-parking-holiday'], '봄맞이 30% 할인 포스터. 층별 안내를 아래에 넣어 주세요.'] },
+    edit: { start:[['price-check', 'english-polish'], '가격 숫자를 더 크게 해 주세요.'], pop:[['price-check'], '/다듬'],
+      over:[['season-catalog', 'store-guide-2026-floor-parking-holiday'], '상품 설명과 층별 안내를 아래에 더해 주세요.'] },
+  }[place][demo] || [[], ''];
+  chips.push(...START[0]);
+  ta.value = START[1];
+  paint();
+  if (demo === 'pop') { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); scan(); }
+</script>
+</body>
+</html>

@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>popEditor - 홈</title>
+<title>popEditor - 설정</title>
 <!--
-  버리는 GUI 목업. 홈 화면 위에 연 큰 설정 창의 '스킬' 절(기본 스킬 4개·내 스킬 1개, 모두 가짜 데이터).
-  설정 창 틀(setwin:start~setwin:end 네 곳)은 settings-ai.html·settings-general.html 과 글자까지 같다. 테마는 localStorage 'pe_theme'(주소 ?theme=light 로도 줌).
-  찾기·쓰는 방식·켜기 스위치는 화면 안에서만 바뀐다. '추가'·행 끝 메뉴 항목과 '새로 만들기'는 모양만(누르면 메뉴만 닫힘).
-  스크린샷용: 주소 뒤 ?click=addBtn 이나 ?click=more_brand-guide#g_mine 처럼 누를 단추 id 와 스크롤할 묶음을 준다.
+  버리는 GUI 목업. 홈 화면 위에 연 큰 설정 창의 '스킬' 절(기본 스킬 4개·내 스킬 5개, 모두 가짜 데이터, 저장은 이 페이지 안에서만).
+  설정 창 틀(setwin:start~setwin:end 네 곳)은 settings-ai.html·settings-general.html 과 글자까지 같다. 테마는 localStorage 'pe_theme'(앱 창 위 조작 줄 또는 ?theme=light).
+  폴더·zip 고르기와 내보내기 저장 위치는 OS 파일 창이라 그리지 않고 고른 뒤 결과만 보인다(폴더 = 새 스킬·버린 파일 3개, zip = 같은 이름 확인).
+  스크린샷용: ?click=addBtn&click=m_paste 처럼 누를 단추 id 를 차례로 준다(m_<동작>은 메뉴 항목, more_<이름>은 행 끝 메뉴). ?full=1 은 내 스킬 200개 상태.
 -->
 <style>
   /* shell:start */
@@ -69,21 +69,6 @@
 
   main { padding:24px; word-break:keep-all; }
   .head { display:flex; align-items:center; justify-content:space-between; }
-  main section { margin-top:24px; }
-  #flow { display:flex; gap:4px; margin:8px 0 0; padding:0 0 24px; border-bottom:1px solid var(--line); list-style:none; }
-  #flow li { flex:1; display:flex; align-items:center; gap:4px; }
-  #flow li:first-child { margin-left:-8px; }
-  #flow li > svg { color:var(--field); }
-  #flow a { flex:1; display:grid; grid-template-columns:16px 1fr; align-content:start; align-items:center; gap:4px 8px; height:100%; padding:8px; border-radius:4px; color:var(--text); text-decoration:none; }
-  #flow b { font-weight:600; }
-  #flow p { grid-column:2; color:var(--dim); }
-  #recent { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:8px; }
-  #recent a { overflow:hidden; border:1px solid var(--line); border-radius:4px; color:var(--text); text-decoration:none; }
-  #recent .thumb { display:flex; align-items:center; justify-content:center; height:216px; background:var(--bg); }
-  #recent .art { position:relative; }
-  #recent i { position:absolute; }
-  #recent .info { display:grid; gap:4px; padding:12px; }
-  #recent b { font-weight:600; }
 
   /* setwin:start */
   /* 설정 창 틀(세 파일 같은 블록): 라이트 색(제안 값), 가림막, 창, 왼쪽 절 목록. 도구줄을 쓸 수 있게 모달이 아닌 창 + 가림막으로 연다 */
@@ -107,19 +92,37 @@
   .sw-scroll { overflow:auto; padding:0 24px 24px; }
   /* setwin:end */
 
-  .sw-scroll { display:grid; align-content:start; gap:24px; }
+  /* 앱 창 밖 위 조작 줄을 쌓으려고 껍데기의 한 화면 높이만 푼다(usage-bar.html 과 같은 값) */
+  body { height:auto; min-height:100vh; flex-direction:column; gap:16px; padding-bottom:24px; }
+  #winFrame { flex:none; height:clamp(700px, 100vh - 64px, 800px); }
+  #demoBar { position:relative; z-index:4; align-self:stretch; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px 16px; padding:8px; background:var(--panel); }
+  .sw-scroll { display:grid; align-content:start; gap:16px; }
   .find { display:grid; gap:4px; max-width:360px; }
-  .grp { display:grid; gap:8px; }
-  .grp h3 { margin:0; font-size:14px; line-height:20px; font-weight:600; }
+  #note { display:flex; gap:8px; padding:8px 12px; border:1px solid var(--line); border-left:4px solid var(--acc-text); border-radius:4px; }
+  #note.bad { border-left-color:var(--bad); }
+  #note.bad svg { color:var(--bad); }
+  #note svg { margin-top:2px; }
   .box { margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:4px; }
-  .box > li { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:16px; padding:12px 16px; }
+  .box > li { display:grid; grid-template-columns:minmax(0,1fr) 96px auto auto; align-items:center; gap:16px; padding:12px 16px; }
   .box > li + li { border-top:1px solid var(--line); }
   .nm { display:flex; align-items:center; gap:8px; min-width:0; }
-  .nm b { font-weight:600; }
+  .nm b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .nm small { flex:0 1000 auto; min-width:48px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .desc { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .info small { display:block; }
+  .when { display:flex; align-items:center; gap:4px; font-size:12px; line-height:16px; }
   .tag { flex:none; padding:0 8px; border:1px solid var(--field); border-radius:4px; font-size:12px; line-height:18px; color:var(--dim); white-space:nowrap; }
   .tag.gray { border-color:transparent; background:var(--raise); }
+  dialog.m form { gap:12px; }
+  dialog.wide { width:560px; }
+  .fld { display:grid; align-content:start; gap:4px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  #fBody { height:144px; }
+  #pText { height:200px; font-family:ui-monospace, monospace; font-size:12px; }
+  fieldset { display:grid; align-content:start; gap:4px; margin:0; padding:0; border:0; }
+  legend { margin-bottom:4px; padding:0; font-size:12px; color:var(--dim); }
+  .opt { display:flex; align-items:center; gap:8px; min-height:28px; font-size:14px; color:var(--text); cursor:pointer; }
+  .btn.danger { color:var(--bad); }
   .seg { display:flex; flex:none; }
   .seg button { height:32px; padding:0 12px; border:1px solid var(--field); background:var(--bg); white-space:nowrap; cursor:pointer; }
   .seg button + button { margin-left:-1px; }
@@ -147,7 +150,13 @@
 </script>
 <!-- setwin:end -->
 </head>
-<body data-screen="home">
+<body data-screen="settings">
+<!-- 목업 조작 줄(실제 앱에는 없음) -->
+<div id="demoBar">
+  <small>목업 전용</small>
+  <div class="seg" id="dTheme" role="group" aria-label="테마"><button type="button" data-v="dark">다크</button><button type="button" data-v="light">라이트</button></div>
+  <label class="opt"><input type="checkbox" id="dFull">내 스킬 200개</label>
+</div>
 <!-- shell:start -->
 <!-- 앱 창 껍데기 위(모든 화면 같은 블록): 제목줄·가로 메뉴. 최소화·최대화·닫기는 모양만(동작 없음) -->
 <svg hidden>
@@ -186,25 +195,13 @@
 <!-- shell:end -->
 
 <svg hidden>
-  <symbol id="i-next" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></symbol>
   <symbol id="i-down" viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></symbol>
   <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 16 16"><path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71M12.25 1.75v2.75H9.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
 </svg>
 <main>
   <div class="head"><h1>홈</h1><a class="btn pri" href="generate.html">새 시안 만들기</a></div>
-  <section>
-    <h2>작업 흐름</h2>
-    <ol id="flow">
-      <li><a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><b>프리셋 고르기</b><p>화면 크기와 브랜드 규칙을 고릅니다.</p></a></li>
-      <li><svg class="ic"><use href="#i-next"/></svg><a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><b>시안 생성</b><p>요청을 적고 AI가 만든 시안을 비교합니다.</p></a></li>
-      <li><svg class="ic"><use href="#i-next"/></svg><a href="editor.html"><svg class="ic"><use href="#i-pen"/></svg><b>편집</b><p>AI 대화나 직접 편집으로 고칩니다.</p></a></li>
-      <li><svg class="ic"><use href="#i-next"/></svg><a href="export.html"><svg class="ic"><use href="#i-out"/></svg><b>출력</b><p>PNG, JPG, PDF, .ai 파일로 내보냅니다.</p></a></li>
-    </ol>
-  </section>
-  <section>
-    <div class="head"><h2>최근 프로젝트</h2><a href="projects.html">모든 프로젝트 보기</a></div>
-    <div id="recent"></div>
-  </section>
 </main>
 
 <!-- shell:start -->
@@ -246,17 +243,58 @@
 <!-- setwin:end -->
   <div class="sw-main">
     <div class="sw-title"><h2>스킬</h2>
-      <div><button class="btn pri" type="button" id="addBtn" aria-haspopup="menu" aria-expanded="false">추가<svg class="ic"><use href="#i-down"/></svg></button><button class="btn" type="button" id="newBtn">새로 만들기</button></div></div>
+      <div><button class="btn pri" type="button" id="addBtn" aria-haspopup="menu" aria-expanded="false">추가<svg class="ic"><use href="#i-down"/></svg></button><button class="btn" type="button" id="newBtn" data-m="make">새로 만들기</button></div></div>
     <div class="sw-scroll">
-      <p>스킬은 AI에게 주는 작업 설명서입니다. 켜 둔 스킬은 입력칸에서 / 또는 $로 부르거나, '스스로 쓰기'면 AI가 늘 참고합니다.</p>
-      <div class="find"><label for="q">찾기</label><input type="search" id="q" placeholder="제목, 이름, 설명으로 찾기" autocomplete="off"></div>
-      <section class="grp" id="g_base"><h3>기본</h3><ul class="box" id="baseList"></ul></section>
-      <section class="grp" id="g_mine"><h3>내 스킬</h3><ul class="box" id="mineList"></ul></section>
+      <p>스킬은 AI에게 주는 작업 설명서입니다.<br>켜 둔 스킬은 시안 생성 프롬프트나 대화 수정 입력칸 맨 앞에서 / 또는 $를 쳐서 부릅니다.<br>켜 둔 '스스로 쓰기' 스킬은 쓰는 곳(시안 생성·대화 수정)의 요청에 늘 들어갑니다.</p>
+      <div id="note" role="status" hidden><svg class="ic"><use id="noteIc" href="#i-info"/></svg><p id="noteText"></p></div>
+      <div class="find"><label for="q">찾기</label><input type="search" id="q" placeholder="제목, 이름, 설명" autocomplete="off"></div>
+      <ul class="box" id="list" aria-label="스킬 목록"></ul>
       <p id="none" hidden>찾는 스킬이 없습니다.</p>
     </div>
   </div>
   <ul id="menu" role="menu" hidden></ul>
 </dialog>
+
+<dialog id="formDlg" class="m wide" aria-labelledby="fHead"><form id="fForm" novalidate>
+  <h2 id="fHead">새 스킬</h2>
+  <div class="two">
+    <div class="fld"><label for="fName">이름</label><input id="fName" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="fNameHelp eName">
+      <small id="fNameHelp">영문 소문자, 숫자, -만 씁니다.<br>폴더 이름이 됩니다.</small><p class="err" id="eName" hidden></p></div>
+    <div class="fld"><label for="fTitle">제목</label><input id="fTitle" maxlength="60" aria-describedby="eTitle"><p class="err" id="eTitle" hidden></p></div>
+  </div>
+  <div class="fld"><label for="fDesc">설명</label><input id="fDesc" maxlength="200"></div>
+  <div class="fld"><label for="fBody">본문</label><textarea id="fBody" aria-describedby="eBody"></textarea><p class="err" id="eBody" hidden></p></div>
+  <div class="two">
+    <fieldset><legend>쓰는 때</legend>
+      <label class="opt"><input type="radio" name="when" value="manual">부를 때만</label>
+      <label class="opt"><input type="radio" name="when" value="auto">스스로 쓰기</label>
+      <small>스스로 쓰기는 켜 두면 쓰는 곳의 요청에 늘 넣습니다.</small></fieldset>
+    <fieldset><legend>쓰는 곳</legend>
+      <label class="opt"><input type="checkbox" name="where" value="gen" id="fGen" aria-describedby="eWhere">시안 생성</label>
+      <label class="opt"><input type="checkbox" name="where" value="edit">대화 수정</label>
+      <p class="err" id="eWhere" hidden></p></fieldset>
+  </div>
+  <div class="row"><button class="btn" type="button" data-close>취소</button><button class="btn pri" id="fSave">저장</button></div>
+</form></dialog>
+
+<dialog id="pasteDlg" class="m wide" aria-labelledby="pHead"><form id="pForm" novalidate>
+  <h2 id="pHead">글 붙여넣기</h2>
+  <div class="fld"><label for="pText">SKILL.md 내용</label><textarea id="pText" spellcheck="false" aria-describedby="pHelp ePaste"></textarea>
+    <small id="pHelp">맨 위 --- 사이에 name과 description이 있어야 합니다.</small><p class="err" id="ePaste" hidden></p></div>
+  <div class="row"><button class="btn" type="button" data-close>취소</button><button class="btn pri">가져오기</button></div>
+</form></dialog>
+
+<dialog id="linkDlg" class="m wide" aria-labelledby="lHead"><form id="lForm" novalidate>
+  <h2 id="lHead">공개 GitHub 스킬 폴더 링크</h2>
+  <div class="fld"><label for="lUrl">스킬 폴더 링크</label><input id="lUrl" type="url" spellcheck="false" aria-describedby="lHelp eLink">
+    <small id="lHelp">https://github.com/주인/저장소/tree/브랜치/폴더 꼴의 링크만 받습니다.<br>그 폴더의 SKILL.md 하나만 내려받습니다.</small><p class="err" id="eLink" hidden></p></div>
+  <div class="row"><button class="btn" type="button" data-close>취소</button><button class="btn pri" id="lGo">가져오기</button></div>
+</form></dialog>
+
+<dialog id="askDlg" class="m" aria-labelledby="aHead"><form method="dialog">
+  <h2 id="aHead"></h2><p id="aBody"></p>
+  <div class="row"><button class="btn" value="no">취소</button><button class="btn pri" id="aOk" value="ok"></button></div>
+</form></dialog>
 
 <script>
   // setwin:start
@@ -271,92 +309,191 @@
   $('connBadge').onclick = $('navSettings').onclick = e => { e.preventDefault(); openSettings(); };
   // setwin:end
 
-  // 최근 프로젝트: index.html 과 같은 가짜 데이터
-  $('recent').innerHTML = [
-    { name:'가을 정기세일 본관 1F', preset:'본관 1F 세로 DID', at:'2026-12-04 09:42', w:1080, h:1920, bg:'#7a1020', acc:'#f5c542' },
-    { name:'겨울 신상품 에스컬레이터', preset:'에스컬레이터 가로', at:'2026-12-03 17:15', w:1920, h:1080, bg:'#1d3557', acc:'#e9f1f7' },
-    { name:'아트리움 크리스마스', preset:'아트리움 비디오월 2×2', at:'2026-12-02 11:08', w:3840, h:2160, bg:'#14532d', acc:'#ef4444' },
-  ].map(p => {
-    const k = 184 / Math.max(p.w, p.h);
-    return `<a href="editor.html"><div class="thumb"><div class="art" style="width:${p.w * k}px;height:${p.h * k}px;background:${p.bg}">` +
-      `<i style="left:12%;top:12%;width:60%;height:9%;background:#fff"></i><i style="right:10%;top:38%;height:34%;aspect-ratio:1;border-radius:50%;background:${p.acc}"></i>` +
-      `<i style="left:12%;bottom:10%;width:76%;height:7%;background:${p.acc}"></i></div></div>` +
-      `<div class="info"><b>${p.name}</b><small>${p.preset}</small><small>${p.at} 수정</small></div></a>`;
-  }).join('');
-
-  // 가짜 스킬. auto = 스스로 쓰기(아니면 부를 때만), script = 가져온 묶음에 스크립트가 들어 있었음
+  // 가짜 스킬(skill-pick.html 과 같은 목록). 기본 4종은 처음에 켜짐·부를 때만·쓰는 곳 둘 다. where: gen 시안 생성 · edit 대화 수정
   const SKILLS = [
-    { id:'event-poster', desc:'행사 포스터 문구·배치 원칙', base:true, auto:true, on:true },
-    { id:'sale-banner', desc:'할인 배너 가격·기간 표기', base:true, auto:false, on:true },
-    { id:'public-notice', desc:'공공 안내문 존댓말·필수 항목', base:true, auto:false, on:true },
-    { id:'copy-polish', desc:'문구를 짧고 분명하게', base:true, auto:true, on:false },
-    { id:'brand-guide', desc:'우리 기관 색·로고 규칙', base:false, auto:true, on:true, script:true },
-  ];
-  const ADD = [['폴더에서'], ['zip 파일에서'], ['GitHub 링크로'], ['글 붙여넣기']];
-  const menu = $('menu');
-  let opener = null;
+    { name:'copy-polish', title:'카피 다듬기', desc:'제목과 문구를 짧고 또렷하게 고칩니다.', base:true },
+    { name:'sale-copy', title:'세일/할인 문구', desc:'할인율, 가격, 기간을 빠짐없이 눈에 띄게 씁니다.', base:true },
+    { name:'event-notice', title:'행사 안내문', desc:'일시, 장소, 대상, 문의처를 순서대로 담습니다.', base:true },
+    { name:'english-polish', title:'영어 문구 다듬기', desc:'영어 문구를 자연스럽고 짧게 고칩니다.', base:true },
+    { name:'brand-tone', title:'우리 매장 말투', desc:'매장 말투와 쓰지 않는 표현을 지킵니다.', auto:true, where:['gen'] },
+    { name:'price-check', title:'가격 표기 점검', desc:'가격과 할인율의 숫자 표기를 한 가지로 맞춥니다.', where:['edit'] },
+    { name:'season-catalog', title:'시즌 상품 설명 모음', desc:'이번 시즌 주력 상품 40종의 이름, 소재, 가격대를 담았습니다.' },
+    { name:'store-guide-2026-floor-parking-holiday', title:'층별 안내·주차·휴무일 기준 (본관·신관 공통, 2026년 개정판)',
+      desc:'층별 매장 배치, 주차 요금과 무료 주차 조건, 정기 휴무일과 명절 영업시간을 안내문에 쓸 때 지킬 기준입니다.' },
+    { name:'winter-sale-2025', title:'지난 겨울 세일 문구', desc:'', on:false, where:['gen'] },
+  ].map(s => ({ auto:false, on:true, where:['gen', 'edit'], ...s }));
+  const WHERE = { gen:'시안 생성', edit:'대화 수정' };
+  const ADD = [['폴더 고르기', 'folder'], ['zip 파일 고르기', 'zip'], ['글 붙여넣기', 'paste'], ['공개 GitHub 스킬 폴더 링크', 'link']];
+  const NEW = new Set(['make', 'copy', 'folder', 'zip', 'paste', 'link']); // 내 스킬이 하나 늘 수 있는 동작
+  const menu = $('menu'), byName = n => SKILLS.find(s => s.name === n.toLowerCase()), wait = ms => new Promise(r => setTimeout(r, ms));
+  let opener = null, target = null, editing = null, full = false;
 
-  const row = s => `<li data-id="${s.id}"><div class="info"><div class="nm"><b>${s.id}</b>` +
-    (s.base ? '<span class="tag">기본</span>' : '') + (s.script ? '<span class="tag gray">스크립트는 쓰지 않습니다</span>' : '') + '</div>' +
-    `<div class="desc">${s.desc}</div><small>쓰는 곳: 시안 생성 · 대화 수정</small></div>` +
-    `<div class="seg" role="group" aria-label="${s.id} 쓰는 방식"><button type="button" id="auto_${s.id}" data-act="auto" aria-pressed="${s.auto}">스스로 쓰기</button>` +
-    `<button type="button" id="call_${s.id}" data-act="call" aria-pressed="${!s.auto}">부를 때만</button></div>` +
-    `<button class="sw" type="button" role="switch" id="on_${s.id}" data-act="on" aria-checked="${s.on}" aria-label="${s.id} 켜기"></button>` +
-    `<button class="btn ico" type="button" id="more_${s.id}" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${s.id} 더 보기" title="더 보기">` +
+  const row = s => `<li data-name="${s.name}"><div class="info"><div class="nm"><b>${s.title}</b><small>${s.name}</small>` +
+    `<span class="tag${s.base ? '' : ' gray'}">${s.base ? '기본' : '내 스킬'}</span></div>` +
+    (s.desc ? `<div class="desc">${s.desc}</div>` : '') + `<small>쓰는 곳: ${s.where.map(w => WHERE[w]).join(', ')}</small></div>` +
+    `<span class="when">${s.auto ? '<svg class="ic"><use href="#i-auto"/></svg>스스로 쓰기' : '부를 때만'}</span>` +
+    `<button class="sw" type="button" role="switch" id="on_${s.name}" data-act="on" aria-checked="${s.on}" aria-label="${s.title} 켜기"></button>` +
+    `<button class="btn ico" type="button" id="more_${s.name}" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${s.title} 더 보기" title="더 보기">` +
     '<svg class="ic"><use href="#i-dots"/></svg></button></li>';
 
-  function render() {
+  function render() { // 기본 4종(고정 순) 다음 내 스킬(이름 순). 찾기는 제목·이름·설명
     const focus = document.activeElement.id, q = $('q').value.trim().toLowerCase();
-    const hit = SKILLS.filter(s => (s.id + ' ' + s.desc).toLowerCase().includes(q));
-    for (const [list, base] of [['baseList', true], ['mineList', false]]) {
-      const rows = hit.filter(s => s.base === base);
-      $(list).innerHTML = rows.map(row).join('');
-      $(list).parentElement.hidden = !rows.length;
-    }
+    const hit = [...SKILLS.filter(s => s.base), ...SKILLS.filter(s => !s.base).sort((a, b) => a.name.localeCompare(b.name))]
+      .filter(s => `${s.title} ${s.name} ${s.desc}`.toLowerCase().includes(q));
+    $('list').innerHTML = hit.map(row).join('');
+    $('list').hidden = !hit.length;
     $('none').hidden = hit.length > 0;
-    if (focus !== 'q') $(focus)?.focus();
+    if (focus && focus !== 'q') $(focus)?.focus();
   }
+  function note(lines, bad = false) {
+    $('note').hidden = false;
+    $('note').classList.toggle('bad', bad);
+    $('noteIc').setAttribute('href', bad ? '#i-warn' : '#i-info');
+    $('noteText').innerHTML = lines.join('<br>');
+  }
+  const ask = (head, body, ok, danger = false) => new Promise(done => {
+    [$('aHead').textContent, $('aBody').textContent, $('aOk').textContent, $('aOk').className] = [head, body, ok, 'btn ' + (danger ? 'danger' : 'pri')];
+    $('askDlg').returnValue = '';
+    $('askDlg').onclose = () => done($('askDlg').returnValue === 'ok');
+    $('askDlg').showModal();
+  });
+  async function put(s, lines, was = null) { // 저장·가져오기 공통: 기본 이름 거부 → 같은 이름 확인 → 넣기 → 안내. was = 편집 중인 원래 스킬
+    const old = byName(s.name);
+    if (old?.base) return note([`'${s.name}'은(는) 기본 스킬 이름이라 쓸 수 없습니다.`], true), false;
+    if (old && old !== was && !await ask('같은 이름의 스킬이 있습니다', `'${old.name}' 스킬을 새 내용으로 덮어쓸까요?`, '덮어쓰기')) return false;
+    for (const x of [was, old]) if (x && SKILLS.includes(x)) SKILLS.splice(SKILLS.indexOf(x), 1);
+    SKILLS.push({ auto:false, on:true, where:['gen', 'edit'], ...s });
+    render();
+    return note(lines), true;
+  }
+  function openDlg(id) {
+    $(id).querySelectorAll('.err').forEach(p => p.hidden = true);
+    $(id).querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+    $(id).showModal();
+  }
+  function form(s, mode) { // 새로 만들기(s 없음)·편집·복제. 복제 이름은 <이름>-copy, 겹치면 -copy-2…(64자를 넘으면 앞을 자름)
+    editing = mode === 'edit' ? s : null;
+    let name = s?.name || '';
+    for (let i = 1; mode === 'copy' && (i === 1 || byName(name)); i++) {
+      const sfx = i === 1 ? '-copy' : '-copy-' + i;
+      name = s.name.slice(0, 64 - sfx.length).replace(/-+$/, '') + sfx;
+    }
+    $('fHead').textContent = { edit:'스킬 편집', copy:'스킬 복제' }[mode] || '새 스킬';
+    [$('fName').value, $('fTitle').value, $('fDesc').value] = [name, s?.title || '', s?.desc || ''];
+    $('fBody').value = s ? `# ${s.title}\n\n- 한 줄에 한 가지만 말합니다.\n- 숫자와 날짜는 원문 그대로 둡니다.` : '';
+    $('fForm').when.value = s?.auto ? 'auto' : 'manual';
+    $('fForm').querySelectorAll('[name=where]').forEach(c => c.checked = s ? s.where.includes(c.value) : true);
+    openDlg('formDlg');
+  }
+  const ACT = {
+    make: () => form(null), edit: s => form(s, 'edit'), copy: s => form(s, 'copy'),
+    folder: () => put({ name:'menu-board', title:'메뉴판 문구', desc:'메뉴 이름과 가격을 줄을 맞춰 씁니다.' }, ["'메뉴판 문구' 스킬을 가져왔습니다.", '3개 파일은 가져오지 않았습니다.']),
+    zip: () => put({ name:'price-check', title:'가격 표기 점검', desc:'가격과 할인율의 숫자 표기를 한 가지로 맞춥니다.', where:['edit'] }, ["'가격 표기 점검' 스킬을 가져왔습니다.", '2개 파일은 가져오지 않았습니다.']),
+    paste: () => (openDlg('pasteDlg'), $('pText').setSelectionRange(0, 0), $('pText').scrollTop = 0), link: () => openDlg('linkDlg'),
+    export: s => note([`'${s.title}' 스킬을 ${s.name}.zip 파일로 내보냈습니다.`]),
+    del: async s => {
+      if (!await ask('스킬 삭제', `'${s.title}' 스킬을 지울까요? 지운 스킬은 되돌릴 수 없습니다.`, '삭제', true)) return;
+      SKILLS.splice(SKILLS.indexOf(s), 1);
+      render();
+      note([`'${s.title}' 스킬을 지웠습니다.`]);
+    },
+  };
+  const busy = (btn, on, text) => { btn.disabled = on; btn.textContent = text; };
+  function fieldErr(id, input, text) { // 오류는 그 칸 아래에, 칸은 aria-invalid 로 표시
+    [$(id).textContent, $(id).hidden] = [text, !text];
+    text ? $(input).setAttribute('aria-invalid', 'true') : $(input).removeAttribute('aria-invalid');
+  }
+
+  $('fForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = { name:$('fName').value.trim(), title:$('fTitle').value.trim(), desc:$('fDesc').value.trim(), body:$('fBody').value,
+      auto:$('fForm').when.value === 'auto', where:[...$('fForm').querySelectorAll('[name=where]:checked')].map(c => c.value) };
+    const err = [ // 화면 검사는 빠른 안내용. 같은 검사를 저장하는 쪽(백엔드)이 다시 한다
+      ['eName', 'fName', !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(v.name) ? '영문 소문자와 숫자로 쓰고, -는 글자 사이에만 넣으세요.'
+        : /^(con|nul|aux|prn|com[1-9]|lpt[1-9])$/.test(v.name) ? '이 이름은 쓸 수 없습니다. 다른 이름을 넣으세요.'
+        : byName(v.name)?.base ? '기본 스킬과 같은 이름은 쓸 수 없습니다.' : ''],
+      ['eTitle', 'fTitle', v.title ? '' : '제목을 넣으세요.'],
+      ['eBody', 'fBody', v.body.trim() ? '' : '본문을 넣으세요.'],
+      ['eWhere', 'fGen', v.where.length ? '' : '쓰는 곳을 하나 이상 고르세요.'],
+    ];
+    err.forEach(a => fieldErr(...a));
+    const bad = err.find(a => a[2]);
+    if (bad) return $(bad[1]).focus();
+    busy($('fSave'), true, '저장하는 중…');
+    await wait(500);
+    busy($('fSave'), false, '저장');
+    const { body, ...meta } = v;
+    if (await put({ ...meta, on:editing ? editing.on : true }, [`'${v.title}' 스킬을 저장했습니다.`], editing)) $('formDlg').close();
+  };
+  $('pText').value = '---\nname: Brand_Voice\ndescription: ' + '매장 안내 방송과 포스터 문구에 같은 말투를 씁니다. '.repeat(12).trim() +
+    '\nlicense: MIT\nmetadata:\n  popeditor-when: "auto"\n---\n\n# 브랜드 말투\n\n- 존댓말로 짧게 씁니다.\n- 느낌표는 한 문구에 하나까지 씁니다.\n';
+  $('pForm').onsubmit = e => { // 이름·설명이 규칙 밖이면 고쳐서 받고, 스스로 쓰기는 부를 때만으로 낮춘다
+    e.preventDefault();
+    const head = /^---\n([\s\S]*?)\n---(\n|$)/.exec($('pText').value.replace(/\r\n/g, '\n'))?.[1] || '';
+    const raw = /^name:\s*(.+)$/m.exec(head)?.[1].trim(), desc = /^description:\s*(.*)$/m.exec(head)?.[1].trim(), ok = raw && desc !== undefined;
+    fieldErr('ePaste', 'pText', ok ? '' : 'SKILL.md 형식이 아닙니다. 맨 위 --- 사이에 name과 description을 넣으세요.');
+    if (!ok) return $('pText').focus();
+    const name = raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'skill';
+    const fixed = name !== raw || desc.length > 200 || /popeditor-when:\s*"?auto/.test(head);
+    $('pasteDlg').close();
+    put({ name, title:name, desc:desc.slice(0, 200) }, [`'${name}' 스킬을 가져왔습니다.`, ...(fixed ? ['일부 칸을 고쳐서 가져왔습니다.'] : [])]);
+  };
+  $('lUrl').value = 'https://github.com/example-org/poster-skills';
+  $('lForm').onsubmit = async e => { // tree/<브랜치>/<폴더> 꼴만 받고 저장소 첫 화면은 거부. 폴더 이름에 missing 이 들면 '찾을 수 없음' 예시
+    e.preventDefault();
+    const u = $('lUrl').value.trim(), ok = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/tree\/[\w.-]+\/[\w.-]+(\/[\w.-]+)*$/.test(u) && !/\/\.\.?(\/|$)/.test(u);
+    fieldErr('eLink', 'lUrl', ok ? '' : '스킬 폴더 링크가 아닙니다. 저장소 첫 화면 링크는 받지 않습니다.');
+    if (!ok) return $('lUrl').focus();
+    busy($('lGo'), true, '가져오는 중…');
+    await wait(700);
+    busy($('lGo'), false, '가져오기');
+    if (u.includes('missing')) return fieldErr('eLink', 'lUrl', '스킬을 찾을 수 없습니다. 공개 저장소의 폴더인지 확인하세요.');
+    $('linkDlg').close();
+    put({ name:'holiday-hours', title:'휴무일 안내', desc:'명절과 정기 휴무 안내 문구를 씁니다.' }, ["'휴무일 안내' 스킬을 가져왔습니다."]);
+  };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
   function closeMenu() {
     if (!opener) return;
     opener.setAttribute('aria-expanded', 'false');
-    menu.hidden = true;
-    opener = null;
+    [menu.hidden, opener] = [true, null];
   }
   function openMenu(btn, items) { // 누른 단추 아래 오른쪽 끝에 맞추고, 아래 자리가 모자라면 위로 연다
     opener = btn;
     btn.setAttribute('aria-expanded', 'true');
-    menu.innerHTML = items.map(([t, cls = '']) => `<li role="none"><button type="button" role="menuitem" class="${cls}">${t}</button></li>`).join('');
+    menu.innerHTML = items.map(([t, act, cls = '']) => `<li role="none"><button type="button" role="menuitem" id="m_${act}" data-m="${act}" class="${cls}">${t}</button></li>`).join('');
     menu.hidden = false;
     const r = btn.getBoundingClientRect(), h = menu.offsetHeight;
     menu.style.top = (r.bottom + 4 + h > innerHeight ? r.top - 4 - h : r.bottom + 4) + 'px';
     menu.style.left = r.right - menu.offsetWidth + 'px';
   }
   dlg.onclick = e => {
-    const b = e.target.closest('button'), was = opener;
+    const b = e.target.closest('button'), was = opener, m = b?.dataset.m;
     closeMenu();
-    if (!b || b === was || b.closest('#menu')) return;
+    if (m) return NEW.has(m) && full ? note(['내 스킬이 200개라 더 만들 수 없습니다.', '쓰지 않는 스킬을 지운 뒤 다시 하세요.'], true) : ACT[m](target);
+    if (!b || b === was) return;
     if (b.id === 'addBtn') return openMenu(b, ADD);
-    const s = SKILLS.find(x => x.id === b.closest('[data-id]')?.dataset.id);
-    if (!s) return;
-    if (b.dataset.act === 'more') return openMenu(b, [['내용 보기'], ['직접 고치기'], ['사본 만들기'], ['내보내기'], s.base ? ['숨기기'] : ['삭제', 'danger']]);
-    if (b.dataset.act === 'on') s.on = !s.on; else s.auto = b.dataset.act === 'auto';
-    render();
+    const s = target = byName(b.closest('[data-name]')?.dataset.name || '');
+    if (b.dataset.act === 'more') return openMenu(b, s.base ? [['복제', 'copy'], ['내보내기', 'export']] : [['편집', 'edit'], ['복제', 'copy'], ['내보내기', 'export'], ['삭제', 'del', 'danger']]);
+    if (b.dataset.act === 'on') { s.on = !s.on; render(); }
   };
-  document.addEventListener('keydown', e => { // 메뉴가 열려 있으면 Esc 는 메뉴만 닫는다(창 닫기보다 먼저 받음)
-    if (e.key !== 'Escape' || !opener) return;
-    const was = opener;
-    closeMenu();
-    was.focus();
+  document.addEventListener('keydown', e => { // Esc 는 위에 뜬 창·메뉴부터 닫는다(설정 창 닫기보다 먼저 받음)
+    if (e.key !== 'Escape' || !opener && !document.querySelector('dialog.m[open]')) return;
     e.stopImmediatePropagation();
+    if (opener) { const was = opener; closeMenu(); was.focus(); }
   }, true);
   $('q').oninput = render;
+  const theme = () => $('dTheme').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === document.documentElement.dataset.theme));
+  $('dTheme').onclick = e => { if (e.target.dataset.v) localStorage.setItem('pe_theme', document.documentElement.dataset.theme = e.target.dataset.v), theme(); };
+  $('dFull').onchange = e => full = e.target.checked;
 
+  paintBadge('Claude', [['Claude 연결됨 · Max', 'ok'], ['Codex 로그인하는 중…', 'acc-text'], ['Antigravity 설치되지 않음', 'field']]); // 2026-12-15 ChatGPT 연결 없앰
+  full = $('dFull').checked = new URLSearchParams(location.search).has('full');
+  theme();
   render();
   showSec('skills');
   openSettings();
   document.activeElement.blur();
-  if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
   new URLSearchParams(location.search).getAll('click').forEach(id => $(id)?.click());
 </script>
 </body>
