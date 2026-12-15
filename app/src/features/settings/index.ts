@@ -1,5 +1,5 @@
 export { ConnBadge } from "./ConnBadge";
-export { SettingsDialog } from "./SettingsDialog";
+export { SettingsWindow } from "./SettingsWindow";
 export { load as loadAiOverview, useAiOverview } from "./aiStore";
 export { setGeneral, useGeneral } from "./generalStore";
 export { statusKey } from "./ConnBadge";

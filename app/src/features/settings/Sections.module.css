@@ -1,0 +1,172 @@
+/* 설정 창 일반·정보 절: 모양은 prototype/settings-general.html(.box·.seg·.sw)을 손으로 옮김 */
+.section {
+  word-break: keep-all;
+}
+
+.box {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.box > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+}
+
+.box > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sub {
+  display: block;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.err {
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.seg {
+  display: flex;
+  flex: none;
+}
+
+.seg label {
+  position: relative;
+}
+
+.seg label + label {
+  margin-left: -1px;
+}
+
+/* 고르는 칸은 라디오 그대로(키보드 화살표·읽기 프로그램), 보이는 모양만 이어 붙인 단추 */
+.seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seg span {
+  display: flex;
+  align-items: center;
+  min-width: 64px;
+  height: var(--control-height);
+  justify-content: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--field);
+  background: var(--bg);
+}
+
+.seg label:first-child span {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.seg label:last-child span {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.seg input:checked + span {
+  position: relative;
+  border-color: var(--acc);
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.seg input:focus-visible + span {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--acc-text);
+  outline-offset: 1px;
+}
+
+.sw {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+}
+
+.sw::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1);
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+
+.sw[aria-checked="true"]::before {
+  border-color: var(--acc);
+  background: var(--acc);
+}
+
+.sw[aria-checked="true"]::after {
+  left: 24px;
+  background: var(--on-acc);
+}
+
+.btn {
+  flex: none;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not([aria-disabled="true"]) {
+  background: var(--line);
+}
+
+.link {
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acc-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+:is(.sw, .seg input, .btn)[aria-disabled="true"] {
+  cursor: default;
+}
+
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+}

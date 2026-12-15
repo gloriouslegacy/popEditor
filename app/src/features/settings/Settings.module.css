@@ -1,24 +1,7 @@
 /* 모양은 prototype/index.html #settings(.cell·.more·.dot)를 손으로 옮김(D2), 값은 tokens.css 변수. */
-.bg {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.modal {
+.section {
   display: grid;
   gap: var(--space-4);
-  width: 960px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
   word-break: keep-all;
 }
 

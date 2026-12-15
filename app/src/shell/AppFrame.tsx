@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SaveStatus } from "../features/editor";
-import { ConnBadge, SettingsDialog, UsageStatus, loadAiOverview } from "../features/settings";
+import { ConnBadge, SettingsWindow, UsageStatus, loadAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
 import { format } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
@@ -110,7 +110,7 @@ export function AppFrame() {
           connBadge={<ConnBadge onClick={() => setSettingsOpen(true)} />}
         />
       </div>
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsWindow open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

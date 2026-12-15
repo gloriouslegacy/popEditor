@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -64,19 +63,19 @@ const NONE_INSTALLED: AiOverview = {
 };
 
 /** 저장소는 모듈 단위 상태라 테스트마다 새로 불러온다. AppError 도 같은 모듈 그래프에서 꺼낸다. */
-async function open(overview: AiOverview | null, onClose = vi.fn()) {
+async function open(overview: AiOverview | null) {
   vi.resetModules();
-  const { SettingsDialog, loadAiOverview } = await import("./index");
+  const { loadAiOverview } = await import("./index");
+  const { AiSection } = await import("./AiSection");
   const { AppError } = await import("../../ipc");
   if (overview) m.get.mockResolvedValueOnce(overview);
   else m.get.mockReturnValueOnce(new Promise(() => {}));
-  const { rerender } = render(<SettingsDialog open onClose={onClose} />);
+  render(<AiSection />);
   await act(async () => {
     if (overview) await loadAiOverview();
     else void loadAiOverview();
   });
-  const reopen = (isOpen: boolean) => rerender(<SettingsDialog open={isOpen} onClose={onClose} />);
-  return { AppError, onClose, reopen };
+  return { AppError };
 }
 
 /** 표의 행 순서대로 제공자 이름(펼침 칸 행에는 이름이 없다). */
@@ -93,10 +92,9 @@ beforeEach(() => {
   Object.values(m).forEach((f) => f.mockReset());
 });
 
-describe("SettingsDialog 표시", () => {
+describe("AiSection 표시", () => {
   it("명세 예시 → 3행 문구·점 클래스·설치 안내(T2.1)", async () => {
     await open(EXAMPLE);
-    expect(screen.getByRole("heading", { name: format("L_AI_TITLE") })).toBeInTheDocument();
     expect(screen.getByText("이 컴퓨터에 설치된 AI CLI를 실행합니다.")).toBeInTheDocument();
     expect(screen.getByText("무료 계정 사용 여부와 한도는 제공자마다 다릅니다.")).toBeInTheDocument();
     expect(screen.getByText("키는 이 컴퓨터의 암호 저장소에 저장됩니다.")).toBeInTheDocument();
@@ -163,7 +161,6 @@ describe("SettingsDialog 표시", () => {
     await open(null);
     expect(screen.getByRole("status")).toHaveTextContent("확인 중");
     expect(screen.getByTestId("recheck")).toBeDisabled();
-    expect(screen.getByTestId("close")).toBeEnabled();
   });
 
   it("끝 행의 위·아래 버튼은 비활성", async () => {
@@ -174,7 +171,7 @@ describe("SettingsDialog 표시", () => {
   });
 });
 
-describe("SettingsDialog 조작", () => {
+describe("AiSection 조작", () => {
   it("set_order E_SAVE → 순서 원복 + 오류 문구", async () => {
     const { AppError } = await open(EXAMPLE);
     m.setOrder.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
@@ -287,35 +284,6 @@ describe("SettingsDialog 조작", () => {
     expect(input).not.toHaveAttribute("aria-describedby");
   });
 
-  it("Tab·Shift+Tab 은 창 안에서만 돈다(비활성 요소 제외)", async () => {
-    render(<button>창 밖</button>);
-    await open(EXAMPLE);
-    const dialog = screen.getByTestId("settings");
-    // Claude 행의 위로 버튼은 비활성이라 첫 요소는 아래로 버튼이다.
-    const first = within(rowOf("Claude")).getByRole("button", { name: "아래로" });
-    const last = screen.getByTestId("close");
-
-    expect(dialog).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    expect(last).toHaveFocus();
-    await userEvent.tab();
-    expect(first).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    expect(last).toHaveFocus();
-
-    act(() => dialog.focus());
-    await userEvent.tab();
-    expect(first).toHaveFocus();
-    // 가운데에서는 다음 요소로 그대로 간다.
-    await userEvent.tab();
-    expect(within(rowOf("Claude")).getByRole("button", { name: "로그인 안내" })).toHaveFocus();
-
-    // 누른 버튼이 비활성이 되어 포커스가 창 밖으로 빠져도 Tab 이면 돌아온다.
-    act(() => (document.activeElement as HTMLElement).blur());
-    await userEvent.tab();
-    expect(first).toHaveFocus();
-  });
-
   it("잠김 → 저장·삭제 막힘, 풀기 거절이면 그대로, 풀리면 정상(T2.8)", async () => {
     const locked = patch("claude", { keyLocked: true });
     await open(locked);
@@ -346,40 +314,6 @@ describe("SettingsDialog 조작", () => {
     expect(claude.getByText("사용 가능")).toBeInTheDocument();
     expect(screen.getByTestId("keyDel_claude")).toBeEnabled();
     expect(screen.getByTestId("keyAdd_codex")).toBeEnabled();
-  });
-
-  it.each(["닫기", "Esc"])("열면 포커스가 창 안으로, %s 로 닫으면 연 버튼으로", async (how) => {
-    const { SettingsDialog } = await import("./index");
-    function Host() {
-      const [isOpen, setOpen] = useState(false);
-      return (
-        <>
-          <button onClick={() => setOpen(true)}>열기</button>
-          <SettingsDialog open={isOpen} onClose={() => setOpen(false)} />
-        </>
-      );
-    }
-    render(<Host />);
-    const opener = screen.getByRole("button", { name: "열기" });
-    await userEvent.click(opener);
-    expect(screen.getByTestId("settings")).toContainElement(document.activeElement as HTMLElement);
-    if (how === "Esc") await userEvent.keyboard("{Escape}");
-    else await userEvent.click(screen.getByTestId("close"));
-    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
-    expect(opener).toHaveFocus();
-  });
-
-  it("오류 뒤 닫았다 다시 열면 지난 오류가 보이지 않는다", async () => {
-    const { AppError, reopen } = await open(EXAMPLE);
-    m.setOrder.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
-    await userEvent.click(within(rowOf("Claude")).getByRole("button", { name: "아래로" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("E_SAVE");
-
-    reopen(false);
-    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
-    reopen(true);
-    expect(screen.getByTestId("settings")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("모델·강도 현재 값과 목록, 강도 미지원 행은 지원 안 함으로 비활성(T2.9)", async () => {
@@ -440,16 +374,5 @@ describe("SettingsDialog 조작", () => {
     await userEvent.selectOptions(screen.getByTestId("effort_claude"), "낮음");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("effort_claude")).toHaveValue("low");
-  });
-
-  it("닫기 버튼·Esc → onClose, open=false 면 그리지 않는다", async () => {
-    const { onClose } = await open(EXAMPLE);
-    await userEvent.click(screen.getByTestId("close"));
-    await userEvent.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(2);
-
-    const { SettingsDialog } = await import("./index");
-    const { container } = render(<SettingsDialog open={false} onClose={onClose} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

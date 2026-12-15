@@ -62,13 +62,13 @@ const saves = () => [m.settings.setModel, m.settings.setOrder].flatMap((f) => f.
 /** AI 개요 저장소는 모듈 단위라 테스트마다 새로 불러온다. load = false 면 첫 상태 확인 전. withDialog 는 다시 확인 버튼용. */
 async function renderScreen({ load = true, withDialog = false } = {}) {
   vi.resetModules();
-  const { loadAiOverview, SettingsDialog } = await import("../settings");
+  const { loadAiOverview, SettingsWindow } = await import("../settings");
   const { GenerateScreen } = await import("./index");
   if (load) await loadAiOverview();
   render(
     <>
       <GenerateScreen title="시안 생성" navigate={vi.fn()} />
-      {withDialog && <SettingsDialog open onClose={vi.fn()} />}
+      {withDialog && <SettingsWindow open onClose={vi.fn()} />}
     </>,
   );
   await screen.findByRole("option", { name: "본관 1F 세로 DID, 1080×1920" });

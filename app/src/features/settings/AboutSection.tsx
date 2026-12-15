@@ -1,0 +1,90 @@
+import { useEffect, useId, useState } from "react";
+import { app, asAppError, settings, update, type AppError } from "../../ipc";
+import { format, formatError } from "../../ui/messages";
+import { Switch, useGeneralSave } from "./GeneralSection";
+import styles from "./Sections.module.css";
+
+type Found = Extract<update.UpdateCheck, { status: "available" }>;
+type CheckState = "checking" | "latest" | "failed" | null;
+
+const CHECK_TEXT = { checking: "I_UPDATE_CHECKING", latest: "I_UPDATE_LATEST", failed: "I_UPDATE_CHECK_FAILED" } as const;
+
+/** 설정 창 `정보` 절(F12·F1): 버전·지금 확인·자동 업데이트 확인·오픈 소스. 새 버전 알림줄은 부른 쪽(shell) 몫이다. */
+export function AboutSection({ onUpdateFound }: { onUpdateFound: (info: Found) => void }) {
+  const { general, saving, error, save } = useGeneralSave();
+  const [version, setVersion] = useState("");
+  const [check, setCheck] = useState<CheckState>(null);
+  const [linkError, setLinkError] = useState<AppError | null>(null);
+  const id = useId();
+
+  useEffect(() => {
+    app.version().then(
+      (v) => setVersion(format("L_ABOUT_VERSION", { version: v })),
+      (e: unknown) => setVersion(formatError(asAppError(e, "app_version", "settings"))),
+    );
+  }, []);
+
+  const checkNow = () => {
+    if (check === "checking") return;
+    setCheck("checking");
+    // ipc 실패(E_IPC 등)는 call 이 로그를 남겼고, 화면에는 확인 실패와 같이 보인다(shell 시작 확인과 같은 규칙).
+    void update
+      .check()
+      .catch((): update.UpdateCheck => ({ status: "failed" }))
+      .then((result) => {
+        if (result.status === "available") onUpdateFound(result);
+        setCheck(result.status === "none" ? "latest" : result.status === "failed" ? "failed" : null);
+      });
+  };
+  const openSource = () => {
+    setLinkError(null);
+    void settings.openLink("source").catch((e: unknown) => setLinkError(asAppError(e, "settings_open_link", "settings")));
+  };
+  const shownError = error ?? linkError;
+
+  return (
+    <div className={styles.section} data-testid="aboutSection">
+      <ul className={styles.box}>
+        <li>
+          <div>
+            <span>{version}</span>
+            <small className={styles.sub} role="status">
+              {check && format(CHECK_TEXT[check])}
+            </small>
+          </div>
+          <button type="button" className={styles.btn} aria-disabled={check === "checking"} onClick={checkNow}>
+            {format("L_ABOUT_CHECK")}
+          </button>
+        </li>
+        {general && (
+          <li>
+            <div>
+              <span id={`${id}a`}>{format("L_ABOUT_AUTO_UPDATE")}</span>
+              <small id={`${id}d`} className={styles.sub}>
+                {format("L_ABOUT_AUTO_UPDATE_HINT")}
+              </small>
+            </div>
+            <Switch
+              on={general.autoUpdate}
+              labelledBy={`${id}a`}
+              describedBy={`${id}d`}
+              busy={saving}
+              onToggle={() => save({ autoUpdate: !general.autoUpdate })}
+            />
+          </li>
+        )}
+        <li>
+          <span>{format("L_ABOUT_SOURCE")}</span>
+          <button type="button" className={styles.link} onClick={openSource}>
+            {format("L_ABOUT_SOURCE_LINK")}
+          </button>
+        </li>
+      </ul>
+      {shownError && (
+        <p className={styles.err} role="alert">
+          {formatError(shownError)}
+        </p>
+      )}
+    </div>
+  );
+}

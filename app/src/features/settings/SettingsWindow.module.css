@@ -1,0 +1,100 @@
+/* 설정 창 틀: 모양은 prototype/settings-general.html(#veil·#settings·.sw-*)을 손으로 옮김, 값은 tokens.css 변수 */
+.veil {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.win {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template:
+    "head head" 48px
+    "nav main" minmax(0, 1fr)
+    / 184px minmax(0, 1fr);
+  width: 960px;
+  height: 680px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  word-break: keep-all;
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-2) 0 var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--line);
+}
+
+.nav {
+  grid-area: nav;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--line);
+}
+
+.nav button {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav button:hover {
+  background: var(--hover);
+}
+
+.nav button[aria-current] {
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.main {
+  grid-area: main;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.scroll {
+  overflow: auto;
+  padding: 0 var(--space-5) var(--space-5);
+}

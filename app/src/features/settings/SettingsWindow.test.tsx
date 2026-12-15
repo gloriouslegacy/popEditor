@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { makeOverview } from "../../ipc/overview.testkit";
+
+// 저장소는 모듈 단위 상태라 resetModules 로 새로 불러온다. 그때도 같은 모의 함수를 쓰도록 hoisted.
+const m = vi.hoisted(() => ({
+  app: { version: vi.fn() },
+  update: { check: vi.fn(), install: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setGeneral: vi.fn(), openLink: vi.fn() },
+}));
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  ...m,
+}));
+
+type Section = "ai" | "general" | "about";
+
+beforeEach(() => {
+  m.settings.get.mockReset().mockResolvedValue(makeOverview());
+  m.settings.recheck.mockReset();
+  m.app.version.mockReset().mockResolvedValue("0.0.1");
+  m.update.check.mockReset().mockResolvedValue({ status: "none" });
+});
+
+/** 창을 연 버튼과 함께 그린다. loaded=false 면 상태를 받기 전(확인 중)에 머문다. */
+async function show({ section, loaded = true }: { section?: Section; loaded?: boolean } = {}) {
+  vi.resetModules();
+  const { SettingsWindow, loadAiOverview } = await import("./index");
+  const { AppError } = await import("../../ipc");
+  if (!loaded) m.settings.get.mockReturnValueOnce(new Promise(() => {}));
+  const onClose = vi.fn();
+  function Host() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>열기</button>
+        <SettingsWindow
+          open={open}
+          section={section}
+          onClose={() => {
+            onClose();
+            setOpen(false);
+          }}
+        />
+      </>
+    );
+  }
+  render(<Host />);
+  await act(async () => {
+    if (loaded) await loadAiOverview();
+    else void loadAiOverview();
+  });
+  const opener = screen.getByRole("button", { name: "열기" });
+  await userEvent.click(opener);
+  return { AppError, onClose, opener };
+}
+
+const win = () => within(screen.getByTestId("settings"));
+const tab = (name: string) => win().getByRole("button", { name });
+/** 지금 절: 목록의 현재 표시·본문 제목·본문이 함께 바뀐다. */
+function expectSection(name: string, testId: string) {
+  expect(win().getByRole("button", { current: "page" })).toHaveTextContent(name);
+  expect(win().getByRole("heading", { level: 3 })).toHaveTextContent(name);
+  expect(screen.getByTestId(testId)).toBeInTheDocument();
+}
+
+describe("SettingsWindow 틀", () => {
+  it("제목·닫기·절 목록 AI·일반·정보, 기본 절은 AI, 확인 중에도 닫기는 켜짐(T12.11)", async () => {
+    await show({ loaded: false });
+    expect(screen.getByRole("dialog", { name: "설정" })).toBe(screen.getByTestId("settings"));
+    expect(win().getByRole("navigation", { name: "설정 절" })).toBeInTheDocument();
+    expect(within(win().getByRole("navigation")).getAllByRole("button").map((b) => b.textContent)).toEqual(["AI", "일반", "정보"]);
+    expectSection("AI", "aiSection");
+    expect(win().getByRole("status")).toHaveTextContent("확인 중");
+    expect(win().getByRole("button", { name: "닫기" })).toBeEnabled();
+  });
+
+  it.each(["닫기", "Esc"])("열면 포커스가 창 안으로, %s 로 닫으면 연 버튼으로", async (how) => {
+    const { opener } = await show();
+    expect(screen.getByTestId("settings")).toContainElement(document.activeElement as HTMLElement);
+    if (how === "Esc") await userEvent.keyboard("{Escape}");
+    else await userEvent.click(screen.getByTestId("close"));
+    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+  });
+
+  it("닫기 버튼·Esc → onClose, open=false 면 그리지 않는다", async () => {
+    const { onClose, opener } = await show();
+    await userEvent.click(screen.getByTestId("close"));
+    await userEvent.click(opener);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    const { SettingsWindow } = await import("./index");
+    const { container } = render(<SettingsWindow open={false} onClose={onClose} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("Tab·Shift+Tab 은 창 안에서만 돈다(비활성 요소 제외)", async () => {
+    await show();
+    const dialog = screen.getByTestId("settings");
+    const first = screen.getByTestId("close");
+    const last = screen.getByTestId("recheck");
+
+    expect(dialog).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(last).toHaveFocus();
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(last).toHaveFocus();
+
+    act(() => dialog.focus());
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+    // 가운데에서는 다음 요소로 그대로 간다.
+    await userEvent.tab();
+    expect(tab("AI")).toHaveFocus();
+
+    // 누른 버튼이 비활성이 되어 포커스가 창 밖으로 빠져도 Tab 이면 돌아온다.
+    act(() => (document.activeElement as HTMLElement).blur());
+    await userEvent.tab();
+    expect(first).toHaveFocus();
+  });
+
+  it("오류 뒤 닫았다 다시 열면 지난 오류가 보이지 않는다", async () => {
+    const { AppError, opener } = await show();
+    m.settings.recheck.mockRejectedValueOnce(new AppError("E_SAVE", "settings_recheck E_SAVE", { path: "settings.json" }));
+    await userEvent.click(screen.getByTestId("recheck"));
+    expect(win().getByRole("alert")).toHaveTextContent("E_SAVE");
+
+    await userEvent.click(screen.getByTestId("close"));
+    expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
+    await userEvent.click(opener);
+    expect(screen.getByTestId("settings")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("SettingsWindow 절 이동(T12.11)", () => {
+  it("목록을 누르면 그 절로 바뀌고 현재 표시가 옮겨 간다", async () => {
+    await show();
+    await userEvent.click(tab("일반"));
+    expectSection("일반", "generalSection");
+    expect(screen.queryByTestId("aiSection")).not.toBeInTheDocument();
+    await userEvent.click(tab("정보"));
+    expectSection("정보", "aboutSection");
+    expect(await win().findByText("버전 0.0.1")).toBeInTheDocument();
+    await userEvent.click(tab("AI"));
+    expectSection("AI", "aiSection");
+    expect(win().getAllByRole("button", { current: "page" })).toHaveLength(1);
+  });
+
+  it("키보드 Tab 으로 목록에 가서 Enter·Space 로 절을 바꾼다", async () => {
+    await show();
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(tab("일반")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expectSection("일반", "generalSection");
+    await userEvent.tab();
+    expect(tab("정보")).toHaveFocus();
+    await userEvent.keyboard(" ");
+    expectSection("정보", "aboutSection");
+    expect(tab("정보")).toHaveFocus();
+  });
+
+  it.each([
+    ["general", "일반", "generalSection"],
+    ["about", "정보", "aboutSection"],
+  ] as const)("시작 절 %s → 그 절부터, 다른 절을 보다 닫고 다시 열어도 시작 절부터", async (section, name, testId) => {
+    const { opener } = await show({ section });
+    expectSection(name, testId);
+    await userEvent.click(tab("AI"));
+    expectSection("AI", "aiSection");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(opener);
+    expectSection(name, testId);
+  });
+});
