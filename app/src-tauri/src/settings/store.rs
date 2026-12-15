@@ -1,5 +1,5 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
-// 형식 formatVersion 2 `{ai:{order,disabled,models, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 형식 formatVersion 2 `{ai:{order,disabled,models, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, export:{lastDir}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
 // 옛 `ai.chatgpt` 칸은 읽지 않아 다음 저장 때 사라진다(칸 제거는 버전 유지, connect.md V-3 2026-12-15).
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
 // 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::commands::usage_prefs;
+use super::export_prefs::{self, ExportPrefs};
 use super::general::{self, General};
 use super::skill_prefs::{self, SkillPrefs};
 use super::{migrate, ModelPref, Prefs, UsagePrefs};
@@ -38,6 +39,7 @@ struct FileOut<'a> {
     format_version: u64,
     ai: AiOut<'a>,
     skills: &'a SkillPrefs,
+    export: &'a ExportPrefs,
     general: &'a General,
 }
 
@@ -130,6 +132,7 @@ fn from_v2(root: &Value) -> Prefs {
         usage: usage_prefs::from_value(ai),
         general: general::from_value(&root["general"]),
         skills: skill_prefs::from_value(&root["skills"]),
+        export: export_prefs::from_value(&root["export"]),
     })
 }
 
@@ -177,6 +180,7 @@ pub(super) fn write(dir: &Path, prefs: &Prefs, v1: Option<&[u8]>) -> Result<(), 
             usage: &prefs.usage,
         },
         skills: &prefs.skills,
+        export: &prefs.export,
         general: &prefs.general,
     };
     let json = serde_json::to_vec(&file).expect("Prefs serializes to JSON (string keys only)");
