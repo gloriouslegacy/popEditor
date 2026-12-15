@@ -1,16 +1,15 @@
-# 세션 메모 (갱신 2026-12-15 · 커밋 da29987 기준)
+# 세션 메모 (갱신 2026-12-15 · 커밋 750d4ec 기준)
 ## 끝낸 것
-- 단계 5.5 전부 + P30 실제 확인 ○(OpenRouter 로그인·생성·Anthropic 키 생성·agy 상태·팝업 닫힘) — s55 표·명세 F12 상태 `완료` 표시와 로드맵 5.5 상태 갱신은 아직
-- 5.5b 끝난 발주: #0~#9 · #11~#24 (#3a~d·#7 r2·#21b·#21 r2 포함). 화면 언어 상태·shell 적용·설정 언어 줄·날짜/숫자 표기·백엔드 Lang·두 문구 파일 시험(T14.1)
-- 안내 파일 갱신: ui·shell·assets·ai·ai/auth·settings(Rust)·features/settings
-## 도는 중 (이 세션)
-- #7b ai/model.rs `CLI 기본값` example 키화 · #25 presets.duplicate·templates.save language 인자(TS) · #26 projects.create language(TS) · #33 치명 대화상자 OS 언어 · #34 로그인 완료 페이지 두 언어 · #10 presets fileNameExample 한글 0
+- 단계 5.5 완료 표시(명세 F12 상태·s55 P30·로드맵 5.5) · 단계 5.5b 발주 36건 전부 커밋·푸시, 명세 F14 상태 `완료`·로드맵 5.5b `완료`
+- 마지막 묶음: #29·#30·#33(c275614) · #28·#31(bcb39ca) · #32·#32b 기본 템플릿 이름 키·중복은 ko·en 두 글 비교(f9b7deb) · #35 T14.9 한글 리터럴 0 스캔(750d4ec, `L_FMT_*` 5키 추가 — 메인 결정, 화면 글 불변)
+- 시험: cargo workspace 1091 · npm 65 파일 1519
 ## 다음에
-1. 위 6건 검토(#33·#34 는 security-reviewer 도) → 커밋
-2. #27 assets.paste language(TS, #25 뒤 — 같은 ipc.files.test) → #28 presets 복사본 · #29 템플릿 자리표시 · #30 프로젝트 이름 · #31 붙여넣은 이미지 이름 · #32 내장 템플릿 이름 → #35 T14.9 한글 리터럴 0(마지막)
-3. error.rs dead_code expect: `from_tag` 는 #33, `from_arg` 는 #28 이 부를 때 지움
-4. P30 완료 표시(s55 표·F12) · 로드맵 5.5 · 5.5b 끝나면 단계 끝 구조 점검(architect)
+1. 단계 5.5b 끝 구조 점검(architect) → 결과 반영
+2. 로드맵 다음 단계 5.6 스킬 — 착수 전 명세 F 추가(사용자 인터뷰)
 ## 열린 것
-- 칩 계정 종류(S-5) · image_input 겹침 · TS shorts 필수화 · login_slot pub(super) · settings_login Err 카드 · usage/ L_CONN 자체 조립 · ConnPopover L_CONN_TAG 조립 · platform allow(dead_code) · Intl 객체 매 호출 생성(목록 커지면 캐시) · 읽기용 개수 후보(usage view `{used}/{limit}` 쉼표) · 시험 픽스처 provider "Claude" 2곳
-- 사용자 확인: Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 잘림 · 영어 요청 생성·수정 1회씩 · 실제 웹뷰 날짜 글자
-- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · 동시 발주 땐 바꾼 파일만 rustfmt · 안내 파일은 Write 전체 재작성(셸 python 차단)
+- 분할 대기: platform/other.rs 350줄 · core/conform.rs 386 · presets/store.rs 500(시험 포함 상한) · assets/clipboard.rs 345
+- `{p}` 토큰 Rust·TS 두 곳 · 기본 템플릿 판정 두 곳(갤러리 `builtin`·카드 id 접두) · 스캐너 `#[cfg(test)]` 비항목 오인 가능(지금 없음)·sanity 하한 50
+- generate 시험 모의 데이터(result·screen·job.test)의 기본 템플릿 이름이 아직 한국어 글(DEV Missing key 경고만)
+- 칩 계정 종류(S-5) · image_input 겹침 · TS shorts 필수화 · login_slot pub(super) · settings_login Err 카드 · usage/ L_CONN 조립 · ConnPopover L_CONN_TAG 조립 · platform allow(dead_code) · Intl 객체 매 호출 생성 · usage view `{used}/{limit}` 쉼표 · 시험 픽스처 provider "Claude" 2곳 · FontList FontFace 시험 가끔 실패
+- 사용자 확인: Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 잘림 · 영어 요청 생성·수정 1회씩 · 실제 웹뷰 날짜 글자 · Windows 치명 대화상자 언어(단계 7)
+- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · 동시 발주 땐 바꾼 파일만 rustfmt · 안내 파일은 Write 전체 재작성
