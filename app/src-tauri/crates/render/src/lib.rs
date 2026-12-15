@@ -6,6 +6,8 @@ mod font_info;
 mod image_fit;
 mod layout;
 mod layout_chars;
+mod path_d;
+pub mod scene;
 mod svg_clean;
 mod svg_css;
 mod svg_limits;
@@ -15,4 +17,5 @@ pub use image_fit::{image_fit, FitError, ImageKind};
 pub use layout::{
     layout, Align, FontKey, FontSet, Glyph, LayoutError, Line, Run, TextInput, TextLayout,
 };
+pub use path_d::{PathError, PathSeg};
 pub use svg_clean::{svg_clean, SvgError, MAX_SVG_BYTES};

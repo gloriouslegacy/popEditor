@@ -8,6 +8,10 @@ publish = false
 name = "popeditor_render"
 
 [dependencies]
+# 시안 타입(Design) — scene 입력(render.md R1, render → core).
+popeditor-core = { path = "../core" }
+# 도형 path d 해석(호 → 곡선). Apache-2.0 OR MIT, 판 고정(s6-precheck P0b).
+svgtypes = "=0.16.2"
 # 폰트 이름·OS/2 파싱(render.md R3). MIT OR Apache-2.0
 ttf-parser = "0.25.1"
 # SVG 정리용 XML 파서 — DTD 엔티티 확장·노드 수 상한 내장. MIT OR Apache-2.0
