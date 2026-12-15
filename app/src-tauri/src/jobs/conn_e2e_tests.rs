@@ -227,6 +227,7 @@ fn generate(provider: &str, board: Board, fake: &Fake) -> (Vec<Value>, usize) {
         chosen: all.into_iter().find(|t| t.id == TEMPLATE),
         board,
         choices: BTreeMap::new(),
+        skills: Vec::new(),
     };
     let run = |input: &RunInput| fake.run(input);
     drive(fake, |emit| {
@@ -244,6 +245,7 @@ fn edit(board: Board, fake: &Fake) -> (Vec<Value>, usize) {
         selected: Some(TITLE.to_owned()),
         provider: fake.id.to_owned(),
         choice: None,
+        skills: Vec::new(),
     };
     let store = JobStore::new();
     let job = accept_edit(&store, &req).expect("accepted");
@@ -252,7 +254,9 @@ fn edit(board: Board, fake: &Fake) -> (Vec<Value>, usize) {
         choices: BTreeMap::new(),
     };
     let run = |input: &RunInput| fake.run(input);
-    drive(fake, |emit| run_edit(&store, job, &req, inputs, &run, emit))
+    drive(fake, |emit| {
+        run_edit(&store, job, &req, Ok((inputs, Vec::new())), &run, emit)
+    })
 }
 
 fn kinds(events: &[Value]) -> Vec<&str> {

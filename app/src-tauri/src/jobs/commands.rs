@@ -15,6 +15,7 @@ use crate::ai::usage::UsageCache;
 use crate::assets::TmpAssets;
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
+use crate::skills::{SkillStore, BUILTIN_COUNT};
 
 /// 로그에 남기는 사용자 문자열 상한(char).
 const LOG_CHARS: usize = 16;
@@ -34,6 +35,9 @@ pub(crate) struct GenerateRequest {
     pub(super) provider: String,
     /// 모델·추론 강도(이번 요청만). 없으면 실행 대상 제공자의 설정값.
     pub(super) choice: Option<ChoiceRequest>,
+    /// 칩으로 고른 스킬 이름(고른 순). 넣을지는 작업 스레드의 `skills::for_request` 가 정한다.
+    #[serde(default)]
+    pub(super) skills: Vec<String>,
 }
 
 /// 생성 시작: 검사하고 자리를 잡은 뒤 작업 ID 를 바로 돌려준다. 진행·결과는 `on_event`
@@ -46,8 +50,9 @@ pub(crate) async fn jobs_generate(
 ) -> Result<String, AppError> {
     let (n, k) = (request.count, request.attachments.len());
     let ctx = format!(
-        "provider={:?} count={n} attachments={k}",
-        clip(&request.provider)
+        "provider={:?} count={n} attachments={k} skills={}",
+        clip(&request.provider),
+        request.skills.len()
     );
     let tmp = app.state::<TmpAssets>();
     let job = match accept(&app.state::<JobStore>(), &request, &|k| from_tmp(&tmp, k)) {
@@ -64,7 +69,7 @@ pub(crate) async fn jobs_generate(
     }
     let store = app.state::<JobStore>().inner().clone();
     let work = move |store: &JobStore, emit: &mut dyn FnMut(JobEvent)| {
-        let inputs = gather(&app, &request);
+        let inputs = gather(&app, &request, &app.state::<SkillStore>());
         let usage = app.state::<UsageCache>();
         let mut emit = |e: JobEvent| {
             e.resume_usage(&usage);
@@ -91,8 +96,8 @@ pub(crate) fn jobs_cancel(store: State<'_, JobStore>, job_id: String) -> Result<
 /// tmp 자산 키 → 첨부(없으면 None).
 type Lookup<'a> = &'a dyn Fn(&str) -> Option<Attached>;
 
-/// 검사 순서: 프롬프트(필수·1~2000자) → 첨부(최대 10개·키 형식·tmp 에 있음) → 자리(동시 1개).
-/// 어긋나면 작업을 만들지 않는다.
+/// 검사 순서: 프롬프트(필수·1~2000자) → 첨부(최대 10개·키 형식·tmp 에 있음) → 스킬 칩(개수·이름 길이)
+/// → 자리(동시 1개). 어긋나면 작업을 만들지 않는다.
 fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accepted, AppError> {
     let prompt = text(
         "prompt",
@@ -107,6 +112,7 @@ fn accept(store: &JobStore, req: &GenerateRequest, tmp: Lookup) -> Result<Accept
     }
     let attachments = req.attachments.iter().map(|k| attached(k, tmp));
     let attachments = attachments.collect::<Result<_, _>>()?;
+    chips(&req.skills)?;
     let Slot { id, seed, cancel } = Slot::take(store, "generate")?;
     Ok(Accepted {
         id,
@@ -129,6 +135,21 @@ pub(super) fn text<'a>(field: &str, s: &'a str, max: usize) -> Result<&'a str, A
         return Err(AppError::new(ErrorCode::Range, &params));
     }
     Ok(s)
+}
+
+/// 칩 이름 사전 검사(크기만): 개수는 내 스킬 상한 + 기본 스킬 수, 이름은 글자 수. 어긋나면 E_FORMAT field `skills`.
+/// 있음·켜짐·쓰는 곳은 작업 스레드에서 스킬 파일을 읽고 판정한다.
+pub(super) fn chips(names: &[String]) -> Result<(), AppError> {
+    let limits = popeditor_core::limits::get();
+    let bad = || format_error("skills", "L_SKILL_CHIP_EXAMPLE");
+    if names.len() > limits.skills_mine_max + BUILTIN_COUNT {
+        return Err(bad().with_cause(format!("skill chips count={}", names.len())));
+    }
+    let long = |s: &String| s.chars().count() > limits.skill_name_max_chars;
+    match names.iter().position(long) {
+        Some(i) => Err(bad().with_cause(format!("skill chip name too long index={i}"))),
+        None => Ok(()),
+    }
 }
 
 /// 형식(`<sha256>.<ext>`)이 틀리거나 tmp 에 없으면 E_FORMAT(원인으로 구분).
@@ -165,3 +186,7 @@ pub(super) fn clip(s: &str) -> String {
 #[cfg(test)]
 #[path = "commands_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "skills_generate_tests.rs"]
+mod skills_tests;

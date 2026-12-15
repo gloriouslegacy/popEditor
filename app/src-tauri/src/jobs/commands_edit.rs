@@ -1,5 +1,5 @@
 // jobs_edit 명령(spec F7, s5-structure 결정 4): 작업 ID 를 바로 돌려주고 진행은 Channel. 경계 검사는 accept_edit,
-// CLI 실행은 spawn_blocking 에서 JobStore 락 밖으로. 공용 경계 도우미(text·format_error·clip)는 commands.
+// CLI 실행은 spawn_blocking 에서 JobStore 락 밖으로. 공용 경계 도우미(text·chips·format_error·clip)는 commands.
 use std::sync::Arc;
 
 use popeditor_core::{validate_design, validate_preset, Design, Preset};
@@ -9,7 +9,7 @@ use serde_json::value::RawValue;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
-use super::commands::{clip, format_error, text};
+use super::commands::{chips, clip, format_error, text};
 use super::edit::{edit, EditRequest};
 use super::events::JobEvent;
 use super::generate::{ChoiceRequest, Run};
@@ -22,6 +22,8 @@ use crate::ai::model::{self, ModelChoice};
 use crate::ai::usage::UsageCache;
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
+use crate::settings::SettingsStore;
+use crate::skills::{self, Picked, Place, SkillStore};
 
 /// AI 대화 수정 요청(화면 → 백엔드, spec F7). 시안·프리셋은 화면이 넘기고 결과 저장도 화면 몫이다.
 #[derive(Deserialize)]
@@ -39,6 +41,9 @@ pub(crate) struct EditJobRequest {
     pub(super) provider: String,
     /// 모델·추론 강도(이번 요청만, provider 와 같은 제공자만). 없으면 그 제공자의 설정값.
     pub(super) choice: Option<ChoiceRequest>,
+    /// 칩으로 고른 스킬 이름(고른 순). 넣을지는 작업 스레드의 `skills::for_request` 가 정한다.
+    #[serde(default)]
+    pub(super) skills: Vec<String>,
 }
 
 /// 경계 검사를 통과하고 자리를 잡은 수정 작업.
@@ -60,10 +65,11 @@ pub(crate) async fn jobs_edit(
     on_event: Channel<JobEvent>,
 ) -> Result<String, AppError> {
     let ctx = format!(
-        "provider={:?} project={:?} selected={}",
+        "provider={:?} project={:?} selected={} skills={}",
         clip(&request.provider),
         request.project_id.chars().take(6).collect::<String>(),
-        request.selected.is_some()
+        request.selected.is_some(),
+        request.skills.len()
     );
     let job = match accept_edit(&app.state::<JobStore>(), &request) {
         Ok(job) => job,
@@ -79,7 +85,9 @@ pub(crate) async fn jobs_edit(
     }
     let store = app.state::<JobStore>().inner().clone();
     let work = move |store: &JobStore, emit: &mut dyn FnMut(JobEvent)| {
-        let inputs = providers(&app);
+        let (skill_store, settings) = (app.state::<SkillStore>(), app.state::<SettingsStore>());
+        let picked = skills::for_request(&skill_store, &settings, Place::Edit, &request.skills);
+        let inputs = picked.map(|skills| (providers(&app), skills));
         let usage = app.state::<UsageCache>();
         let mut emit = |e: JobEvent| {
             e.resume_usage(&usage);
@@ -91,17 +99,18 @@ pub(crate) async fn jobs_edit(
     Ok(id)
 }
 
-/// 수정 작업 한 번(블로킹 스레드): 공용 `finish` 에 edit 실행을 넘긴다. 제공자 사용 불가는 edit 의 실행 전 판정(failed).
+/// 수정 작업 한 번(블로킹 스레드): 공용 `finish` 에 edit 실행을 넘긴다. `inputs` 는 제공자 재료와 고른 스킬 —
+/// 스킬 판정 실패(E_FORMAT·E_SKILL_TOTAL)는 started 전 failed. 제공자 사용 불가는 edit 의 실행 전 판정(failed).
 pub(super) fn run_edit(
     store: &JobStore,
     job: EditAccepted,
     req: &EditJobRequest,
-    inputs: ProviderInputs,
+    inputs: Result<(ProviderInputs, Vec<Picked>), AppError>,
     run: &dyn Run,
     emit: &mut dyn FnMut(JobEvent),
 ) {
     let Slot { id, seed, cancel } = &job.slot;
-    let work = |p: ProviderInputs, emit: &mut dyn FnMut(JobEvent)| {
+    let work = |(p, skills): (ProviderInputs, Vec<Picked>), emit: &mut dyn FnMut(JobEvent)| {
         let providers = Providers { board: &p.board };
         let request = EditRequest {
             preset: &job.preset,
@@ -111,6 +120,7 @@ pub(super) fn run_edit(
             provider: &req.provider,
             choices: p.choices,
             choice: job.choice,
+            skills: &skills,
             seed: *seed,
             cancel: Arc::clone(cancel),
         };
@@ -118,12 +128,13 @@ pub(super) fn run_edit(
         let result = edit(request, &providers, run, &mut notify);
         JobEvent::edited(result, &providers)
     };
-    finish(store, id, cancel, "edit", Ok(inputs), work, emit);
+    finish(store, id, cancel, "edit", inputs, work, emit);
 }
 
 /// 수정 검사 순서: 문장(trim 1~editMessageMaxChars) → projectId 형식 → 연결 id(연결 표에 있는 id 만, auto 없음) →
 /// choice(provider 와 같음, 그 카탈로그 = generate 와 같은 `model::validate`) → 프리셋·시안 바이트 상한·
-/// 파싱·검증 → 선택 요소 id(시안에 있음) → 자리(생성·수정 공용 동시 1개). 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
+/// 파싱·검증 → 선택 요소 id(시안에 있음) → 스킬 칩(개수·이름 길이) → 자리(생성·수정 공용 동시 1개).
+/// 어긋나면 작업을 만들지 않는다(CLI 실행 없음).
 pub(super) fn accept_edit(
     store: &JobStore,
     req: &EditJobRequest,
@@ -156,6 +167,7 @@ pub(super) fn accept_edit(
             return Err(e.with_cause(format!("selected not in design id={:?}", clip(sel))));
         }
     }
+    chips(&req.skills)?;
     Ok(EditAccepted {
         slot: Slot::take(store, "edit")?,
         message: message.to_owned(),
@@ -183,3 +195,7 @@ fn parse<T: DeserializeOwned>(field: &str, example: &str, raw: &RawValue) -> Res
         |e: serde_json::Error| format_error(field, example).with_cause(format!("input {e:?}"));
     serde_json::from_str(raw.get()).map_err(bad)
 }
+
+#[cfg(test)]
+#[path = "skills_edit_tests.rs"]
+mod skills_tests;

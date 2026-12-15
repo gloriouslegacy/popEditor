@@ -19,7 +19,6 @@ const SKILL_FILE: &str = "SKILL.md";
 const MIB: f64 = 1_048_576.0;
 
 /// SKILL.md 원문 바이트. 조각은 skills 링크 검사를 거친 값이지만 URL 경로에 넣기 전에 여기서 다시 본다.
-#[expect(dead_code, reason = "skills 링크 가져오기(F15 B8c)가 부름")]
 pub(crate) fn fetch(
     owner: &str,
     repo: &str,

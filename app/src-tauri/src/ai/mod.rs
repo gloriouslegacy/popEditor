@@ -22,7 +22,6 @@ mod status;
 pub(crate) mod usage;
 mod workdir;
 
-#[expect(unused_imports, reason = "skills 링크 가져오기(F15 B8c)가 부름")]
 pub(crate) use http::skill_fetch as skill_source;
 pub(crate) use overview::{board, Badge, Board, Inputs, Lamp, SubState};
 #[cfg(test)]

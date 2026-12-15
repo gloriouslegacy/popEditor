@@ -21,6 +21,7 @@ use crate::ai::model::ModelChoice;
 use crate::ai::{self, Board, StatusCache};
 use crate::error::{AppError, ErrorCode};
 use crate::settings::SettingsStore;
+use crate::skills::{self, Picked, Place, SkillStore};
 use crate::{logging, presets, templates};
 
 /// 잡은 작업 자리(JobStore 동시 1개, 생성·수정 공용): 작업 ID(16hex)·시드·취소 플래그.
@@ -64,6 +65,8 @@ pub(super) struct Inputs {
     pub(super) board: Board,
     /// 설정의 연결별 모델·강도.
     pub(super) choices: BTreeMap<String, ModelChoice>,
+    /// 지시문 스킬 구역에 넣을 스킬(자동 → 칩 순).
+    pub(super) skills: Vec<Picked>,
 }
 
 /// 제공자 재료(생성·수정 공용).
@@ -73,8 +76,13 @@ pub(super) struct ProviderInputs {
     pub(super) choices: BTreeMap<String, ModelChoice>,
 }
 
-/// 없는 프리셋·템플릿 = E_REQUIRED. 제공자 재료는 `providers`.
-pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, AppError> {
+/// 없는 프리셋·템플릿 = E_REQUIRED. 스킬은 칩 판정·합계 상한(E_FORMAT·E_SKILL_TOTAL)까지 여기서 — 실패면
+/// started 전 `failed`. 스킬 파일 읽기는 SkillStore 쓰기 락을 잡지 않는다. 제공자 재료는 `providers`.
+pub(super) fn gather(
+    app: &AppHandle,
+    req: &GenerateRequest,
+    skill_store: &SkillStore,
+) -> Result<Inputs, AppError> {
     let required = |field| AppError::new(ErrorCode::Required, &[("field", field)]);
     let preset = presets::load(&app.state::<presets::PresetStore>(), &req.preset_id)?;
     let preset = preset.ok_or_else(|| required("preset"))?;
@@ -86,6 +94,8 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
         }
         None => (templates::candidates(&store)?, None),
     };
+    let settings = app.state::<SettingsStore>();
+    let skills = skills::for_request(skill_store, &settings, Place::Generate, &req.skills)?;
     let p = providers(app);
     Ok(Inputs {
         preset,
@@ -93,6 +103,7 @@ pub(super) fn gather(app: &AppHandle, req: &GenerateRequest) -> Result<Inputs, A
         chosen,
         board: p.board,
         choices: p.choices,
+        skills,
     })
 }
 
@@ -223,6 +234,7 @@ fn execute(
         provider: &req.provider,
         choices: inputs.choices,
         choice: req.choice.as_ref(),
+        skills: &inputs.skills,
         seed: job.seed,
         cancel: Arc::clone(&job.cancel),
     };

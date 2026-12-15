@@ -13,6 +13,7 @@ use crate::ai::conn::{Transport, CONNS};
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::error::{AppError, ErrorCode};
+use crate::skills::Picked;
 use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
@@ -61,6 +62,8 @@ pub(crate) struct Request<'a> {
     pub choices: BTreeMap<String, ModelChoice>,
     /// 실행 대상이 `choice.provider` 면 설정 대신 이 값(목록 밖·미지원 = E_FORMAT, 실행 안 함). 설정은 바꾸지 않는다.
     pub choice: Option<&'a ChoiceRequest>,
+    /// 지시문 스킬 구역(비면 구역 없음 — 문서 바이트 불변).
+    pub skills: &'a [Picked],
     /// 템플릿 배정과 요소 ID 의 난수.
     pub seed: u64,
     pub cancel: Arc<AtomicBool>,
@@ -161,7 +164,7 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         attachments: &attachments.collect::<Vec<_>>(),
         delivery,
         prompt: req.prompt,
-        skills: &[],
+        skills: req.skills,
         seed: req.seed,
     })
     .map_err(too_large)?;

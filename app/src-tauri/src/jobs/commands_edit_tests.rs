@@ -18,6 +18,7 @@ fn edit_request() -> EditJobRequest {
         selected: Some(TITLE.to_owned()),
         provider: "claude".to_owned(),
         choice: None,
+        skills: Vec::new(),
     }
 }
 
@@ -26,11 +27,15 @@ fn provider_inputs() -> ProviderInputs {
     ProviderInputs { board, choices }
 }
 
+fn ready() -> Result<(ProviderInputs, Vec<crate::skills::Picked>), AppError> {
+    Ok((provider_inputs(), Vec::new()))
+}
+
 /// 수정 작업 한 번을 끝까지 돌리고 이벤트를 JSON 으로 모은다.
 fn go_edit(store: &JobStore, req: &EditJobRequest, p: ProviderInputs, run: &dyn Run) -> Vec<Value> {
     let job = accept_edit(store, req).expect("accepted");
     let mut events = Vec::new();
-    run_edit(store, job, req, p, run, &mut |e| {
+    run_edit(store, job, req, Ok((p, Vec::new())), run, &mut |e| {
         events.push(serde_json::to_value(e).unwrap())
     });
     events
@@ -283,7 +288,7 @@ fn t7_6_edit_cancel_kills_tree_and_generate_is_refused_while_editing() {
     let (second, cancelled_at) = std::thread::scope(|s| {
         let worker = s.spawn(|| {
             let run = |input: &RunInput| run_in(&dir, input);
-            run_edit(&store, job, &req, provider_inputs(), &run, &mut |e| {
+            run_edit(&store, job, &req, ready(), &run, &mut |e| {
                 tx.send(serde_json::to_value(e).unwrap()).unwrap()
             });
         });
@@ -421,7 +426,7 @@ fn t13_success_on_the_rested_connection_resumes_its_usage_fetch() {
         let (store, req) = (JobStore::new(), edit_request());
         let job = accept_edit(&store, &req).expect("accepted");
         let run = |_: &RunInput| Ok(ops().to_string());
-        run_edit(&store, job, &req, provider_inputs(), &run, emit);
+        run_edit(&store, job, &req, ready(), &run, emit);
     };
     type Flow<'a> = &'a dyn Fn(&mut dyn FnMut(JobEvent));
     let flows: [(Flow, &str); 2] = [(&generate, "done"), (&edit, "edited")];

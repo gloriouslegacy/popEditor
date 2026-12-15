@@ -83,6 +83,7 @@ fn real_cli_bench() {
                 .map(|c| (c.id.to_owned(), prefs.choice(c.id)))
                 .collect(),
             choice: None,
+            skills: &[],
             seed: round,
             cancel: Arc::new(AtomicBool::new(false)),
         };

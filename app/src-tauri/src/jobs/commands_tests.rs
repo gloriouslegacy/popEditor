@@ -58,6 +58,7 @@ fn inputs() -> Inputs {
             order: &ids.map(String::from),
         }),
         choices: BTreeMap::new(),
+        skills: Vec::new(),
     }
 }
 
@@ -70,6 +71,7 @@ fn request() -> GenerateRequest {
         count: 1,
         provider: "auto".to_owned(),
         choice: None,
+        skills: Vec::new(),
     }
 }
 

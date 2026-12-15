@@ -124,6 +124,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         skills::skills_import_folder,
         skills::skills_import_zip,
         skills::skills_import_text,
+        skills::skills_import_link,
         skills::skills_export,
         smoke::smoke_ready,
         templates::templates_list,

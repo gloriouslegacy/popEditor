@@ -91,6 +91,7 @@ fn real_cli_edit_bench() {
                 model: None,
                 effort: Some(Effort::Low),
             }),
+            skills: &[],
             seed: round << 32,
             cancel: Arc::new(AtomicBool::new(false)),
         };

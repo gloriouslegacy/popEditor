@@ -151,6 +151,7 @@ pub(super) fn request(p: &Preset) -> Request<'_> {
         provider: AUTO,
         choices: BTreeMap::new(),
         choice: None,
+        skills: &[],
         seed: 0x1234_5678_9abc_def0,
         cancel: Arc::new(AtomicBool::new(false)),
     }

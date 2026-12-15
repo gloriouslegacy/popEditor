@@ -120,13 +120,9 @@ error_codes! {
     Network => "E_NETWORK" [] Fault,
     AiBusy => "E_AI_BUSY" ["provider"] Fault,
     Cancelled => "E_CANCELLED" [] Rejected,
-    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
     SkillLink => "E_SKILL_LINK" [] Rejected,
-    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
     SkillDownload => "E_SKILL_DOWNLOAD" [] Fault,
-    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
     SkillNotFound => "E_SKILL_NOT_FOUND" [] Rejected,
-    #[cfg_attr(not(test), expect(dead_code, reason = "jobs 스킬 합계 검사(F15)가 만든다"))]
     SkillTotal => "E_SKILL_TOTAL" ["limit"] Rejected,
 }
 

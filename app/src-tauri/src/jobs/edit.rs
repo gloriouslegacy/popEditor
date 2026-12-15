@@ -16,6 +16,7 @@ use super::select::Providers;
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{RunInput, DEADLINE};
 use crate::error::{AppError, ErrorCode};
+use crate::skills::Picked;
 
 /// 실패 줄의 개수 칸(적용 수를 모를 때).
 const ZERO: &str = "ops=0/0 skipped=0";
@@ -33,6 +34,8 @@ pub(crate) struct EditRequest<'a> {
     pub choices: BTreeMap<String, ModelChoice>,
     /// 요청 choice(이번 요청만, 경계에서 검사됨). 있으면 설정 대신 이 값. 설정은 바꾸지 않는다.
     pub choice: Option<ModelChoice>,
+    /// 지시문 스킬 구역에 넣을 스킬(자동 → 칩 순, 작업 스레드가 고름).
+    pub skills: &'a [Picked],
     /// 작업 시드(새 요소 ID).
     pub seed: u64,
     pub cancel: Arc<AtomicBool>,
@@ -109,7 +112,7 @@ fn prepare(req: &EditRequest, providers: &Providers) -> Result<(&'static str, Ru
         design: req.design,
         selected: req.selected,
         message: req.message,
-        skills: &[],
+        skills: req.skills,
         seed: req.seed,
     })
     .map_err(too_large)?;
