@@ -318,7 +318,7 @@
 - 첫 조회 중 → `···` / 실패 + 쓸 수 있는 옛 값 있음 → 옛 값 + 경고 표시 / 실패 + 옛 값 없음 → `--`, 팝업에 `사용량을 읽지 못했습니다`
 - 옛 값을 쓰는 시간: 보통 실패 30분, 429·토큰 거절(401)은 24시간. 초기화 시각이 지난 창의 옛 값은 어느 경우든 보이지 않는다
 - 실패한 연결의 자동 조회 간격은 30초부터 두 배씩, 최대 15분(성공하면 되돌림). 429 면 `Retry-After`(초·날짜 형식, 1시간으로 자름, 없으면 5분) 동안 자동 조회를 쉰다. 직접 새로고침은 이 대기를 무시하고 바로 조회한다(생성·로그인 중 CLI 조회를 미루는 규칙은 그대로)
-- Codex: `config.toml` 에 `profile` 이나 다른 `chatgpt_base_url` 이 있으면 토큰 대신 공식 `codex app-server` 로 조회한다. API 키로 로그인한 Codex 는 숨김
+- Codex: `config.toml` 에 `profile` 이나 다른 `chatgpt_base_url` 이 있으면 토큰 대신 공식 `codex app-server` 로 조회한다. API 키로 로그인한 Codex 는 숨김 — 응답 `UsageRow.hidden=true`(창·오류 없음)로 알리고 화면은 그 연결을 상태줄·팝업에서 뺀다(2026-12-15 사용자 확정)
 - Codex 조회가 401 이면 앱은 토큰을 갱신하지 않고, 그 연결로 시안 생성·수정이 성공하거나 다시 로그인하거나 직접 새로고침을 누를 때까지 자동 조회를 쉰다. 팝업에 `Codex 로 시안을 한 번 만들면 다시 읽습니다`. 그 밖 실패는 `사용량을 읽지 못했습니다`
 - `연결됨` 이 아닌 구독 연결, `이 앱에서 쓰지 않음`, 상태줄 표시 끔, 키 없는 OpenRouter 는 상태줄과 팝업에서 모두 빼고 자동 조회도 하지 않는다. `구독 사용량 조회` 를 끄면 Claude·Codex·Antigravity 를 숨기고 CLI 조회도 토큰 파일 읽기도 하지 않는다(OpenRouter 는 그대로). 보일 연결도 링크 줄도 없으면 묶음 전체를 숨기고, 링크 줄만 있으면 `사용` 글자만 남아 누르면 팝업이 열린다(새로고침은 숨김)
 - Antigravity: 버전이 1.5.22 이상이면 `agy usage`, 1.1.11 이상 1.5.22 미만이면 `agy -p /usage`(`연결됨` 일 때만), 그보다 옛 버전이거나 버전을 모르면 조회하지 않고 `--` + `Antigravity 를 업데이트하면 사용량을 볼 수 있습니다`. 응답에 모델을 실행한 흔적(턴 수 1 이상)이 있으면 그 값을 쓰지 않고 앱을 끌 때까지 다시 조회하지 않는다(`--`)
@@ -338,7 +338,7 @@
 불변: F12 의 연결 상태 9종·자동 선택·배지·`사용량 관리`(ChatGPT) 링크
 가정:
 - Claude: `claude -p "/usage" --output-format json --verbose --no-session-persistence --safe-mode --tools "" --permission-mode dontAsk` 의 `usage_report.rate_limits.limits[]`(`kind` session·weekly_all·weekly_scoped, `percent` 0~100·`resets_at`·`scope`) [실측 2026-12-14, 2.1.346 — 약 3초, 토큰·턴 0]. 문서에 없는 칸이라 없으면 실패로 처리. 로그인이 만료됐으면 CLI 가 스스로 갱신하는 중일 수 있어 마감은 30초로 넉넉히 둔다(갱신 도중 끊기면 로그인이 풀릴 수 있음 [추정]. 앱 종료·로그아웃·스위치 끔으로 취소할 때도 같은 위험이 있으나 남은 프로세스 0개를 우선함)
-- Codex 토큰: `$CODEX_HOME`(없으면 `~/.codex`) 의 `auth.json` → `tokens.access_token`·`tokens.account_id`. `GET https://chatgpt.com/backend-api/wham/usage`, 헤더 `Authorization: Bearer`·`ChatGPT-Account-Id`. 값 `rate_limit.primary_window`·`secondary_window` 의 `used_percent`·`limit_window_seconds`(18000 = 5시간, 604800 = 주간, 모르면 앞이 5시간)·`reset_at`(초), `plan_type` [공개 코드로 확인, 실행은 단계 7]. 마감 10초
+- Codex 토큰: `$CODEX_HOME`(없거나 빈 값이면 `~/.codex`. 상대 경로는 앱 실행 폴더 기준으로 그대로 쓰고 `~` 는 풀지 않음 — 2026-12-15 사용자 확정, 빈 값은 공식 CLI 와 같게 메인 결정. app-server 로 조회할 때도 같은 폴더를 절대 경로로 넘김) 의 `auth.json` → `tokens.access_token`·`tokens.account_id`. `GET https://chatgpt.com/backend-api/wham/usage`, 헤더 `Authorization: Bearer`·`ChatGPT-Account-Id`. 값 `rate_limit.primary_window`·`secondary_window` 의 `used_percent`·`limit_window_seconds`(18000 = 5시간, 604800 = 주간, 모르면 앞이 5시간)·`reset_at`(초), `plan_type` [공개 코드로 확인, 실행은 단계 7]. 마감 10초
 - Codex app-server: 줄 단위 JSON 으로 `initialize` → `initialized` → `account/rateLimits/read`, 응답까지 stdin 을 열어 둠. `usedPercent`·`windowDurationMins`·`resetsAt` [공식 문서, 실행은 단계 7]. 마감 40초
 - Antigravity 칸 이름(`command.data.groups[].buckets[]` 의 `window`·`remaining_fraction`·`reset_time`·`disabled`)은 [추정], 단계 7. 사용 % = 100 − 남은 비율×100, `disabled` 는 뺌. 상태줄과 팝업 모두 Gemini 묶음만 보인다(다른 묶음은 단계 7 확인 뒤). 마감 30초. 로그아웃 상태의 `-p` 는 브라우저를 열 수 있어 **배포 전 필수 확인**(connect.md [모름] 표)
 - OpenRouter: `GET https://openrouter.ai/api/v1/key` 의 `free_model_daily_requests`(`used`·`limit`, UTC 하루 기준) [공식 문서, 실제 호출은 P30]. 마감 10초
