@@ -18,6 +18,7 @@ const EMPTY: Usage = Usage {
     plan: None,
     fetched_at: None,
     failure: None,
+    hidden: false,
 };
 
 /// 실행마다 `runs` 에 한 줄 남기고 `action` 을 하는 가짜 claude 를 `Fixture.usage` 가 찾는 폴더에 쓴다.

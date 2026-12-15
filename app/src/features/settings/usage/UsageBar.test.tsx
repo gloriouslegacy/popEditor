@@ -18,6 +18,7 @@ const week = (provider: Provider, usedPercent: number): Row => ({
   fetchedAt: at(-10),
   error: null,
   deferred: false,
+  hidden: false,
 });
 const ROWS = { claude: week("claude", 92), codex: week("codex", 84), openrouter: week("openrouter", 40), agy: week("agy", 31) };
 const PREFS: settings.UsagePrefs = { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] };

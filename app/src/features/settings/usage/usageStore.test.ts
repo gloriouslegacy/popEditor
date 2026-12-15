@@ -52,6 +52,7 @@ const row = (provider: Provider, over: Partial<Row> = {}): Row => ({
   fetchedAt: new Date().toISOString(),
   error: null,
   deferred: false,
+  hidden: false,
   ...over,
 });
 
@@ -160,6 +161,16 @@ describe("자동 조회 시점(T13.6)", () => {
   it("키링이 잠긴 OpenRouter 도 보일 연결이다", async () => {
     const s = await started([key("openrouter", { group: "free", keyLocked: true })]);
     expect(s.getUsageState().providers).toEqual(["openrouter"]);
+  });
+
+  it("숨김 응답(API 키로 로그인한 Codex)은 상태줄·팝업에서 빠지고 자동 조회는 그대로라 로그인이 바뀌면 다시 보인다", async () => {
+    m.usage.mockImplementation((p: Provider) => Promise.resolve(row(p, p === "codex" ? { hidden: true, windows: [] } : {})));
+    const s = await started([CLAUDE, CODEX]);
+    expect(s.getUsageState().providers).toEqual(["claude"]);
+    m.usage.mockImplementation((p: Provider) => Promise.resolve(row(p)));
+    await advance(15 * MIN);
+    expect(asked()).toEqual(["claude", "codex"]);
+    expect(s.getUsageState().providers).toEqual(["claude", "codex"]);
   });
 
   it("실패한 연결은 포커스가 있을 때만 30초마다 다시 묻고 아이콘은 돌리지 않는다", async () => {

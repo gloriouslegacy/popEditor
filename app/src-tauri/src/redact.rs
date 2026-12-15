@@ -35,10 +35,6 @@ pub(crate) fn register_secret(secret: &str) {
 }
 
 /// 키 원문을 등록부에서 뺀다(키 삭제·교체 때).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "ai 키 삭제(F2 ai/keys.rs)가 호출할 crate 진입점")
-)]
 pub(crate) fn unregister_secret(secret: &str) {
     REGISTRY
         .write()

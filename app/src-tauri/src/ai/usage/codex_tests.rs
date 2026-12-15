@@ -13,6 +13,17 @@ const OTHER: &str = "codex-usage-other-secret-55cd";
 
 type Sent = [(&'static str, String)];
 
+#[path = "codex_account_tests.rs"]
+mod account;
+
+/// 결과만 보는 조회. 계정 지문은 `account` 테스트가 본다.
+fn fetch_with(
+    dir: &Path,
+    get: impl FnOnce(&Sent) -> Result<Vec<u8>, UsageFail>,
+) -> Result<CodexUsage, Failure> {
+    super::fetch_with(dir, get).1
+}
+
 fn auth() -> Value {
     json!({
         "OPENAI_API_KEY": null,
@@ -447,7 +458,7 @@ fn real_codex_usage() {
     if std::env::var("POPEDITOR_REAL_CLI").as_deref() != Ok("codex") {
         return;
     }
-    match fetch(Arc::default()).expect("usage") {
+    match fetch(Arc::default()).1.expect("usage") {
         CodexUsage::Read { windows, .. } => {
             for w in windows {
                 println!("{:?} {}%", w.kind, w.used_percent);

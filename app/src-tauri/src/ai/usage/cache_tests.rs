@@ -13,6 +13,9 @@ use std::thread::{self, JoinHandle};
 #[path = "cache_value_tests.rs"]
 mod value;
 
+#[path = "cache_codex_tests.rs"]
+mod codex;
+
 const MIN: i64 = 60;
 const HOUR: i64 = 3600;
 const LONG: Duration = Duration::from_secs(10);
@@ -152,6 +155,7 @@ fn auto_keeps_a_success_for_five_minutes() {
         plan: None,
         fetched_at: Some(at(0)),
         failure: None,
+        hidden: false,
     };
     assert_eq!(first, expected);
     let next = s.rests_for(5 * MIN, ok(20.0));
@@ -319,6 +323,7 @@ fn discard_ends_waiting_requests_without_a_new_fetch() {
         plan: None,
         fetched_at: None,
         failure: Some(Failure::Cancelled),
+        hidden: false,
     };
     until(|| joined.is_finished());
     assert_eq!(joined.join().unwrap(), dropped);

@@ -40,6 +40,7 @@ const row = (provider: Provider, windows: Window[], error: Row["error"] = null):
   fetchedAt: at(-10),
   error,
   deferred: false,
+  hidden: false,
 });
 
 const PREFS: settings.UsagePrefs = { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] };

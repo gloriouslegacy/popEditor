@@ -30,7 +30,8 @@ impl Fixture {
         let dir = write(tag, "claude", &action)?;
         let clock = Arc::new(AtomicI64::new(0));
         let now = Arc::clone(&clock);
-        let cache = UsageCache::fake(dir.clone(), move || at(now.load(Ordering::SeqCst)));
+        let cache =
+            UsageCache::fake(dir.clone(), move || at(now.load(Ordering::SeqCst))).cli_only();
         Some(Self {
             dir,
             clock,
@@ -91,7 +92,7 @@ fn rows(login: Login) -> Vec<StatusRow> {
 
 fn no_value(id: &str, error: Value, deferred: bool) -> Value {
     json!({ "provider": id, "windows": [], "plan": null, "fetchedAt": null,
-        "error": error, "deferred": deferred })
+        "error": error, "deferred": deferred, "hidden": false })
 }
 
 /// 계정·경로가 섞이고 창 순서가 뒤바뀐 CLI 출력.
@@ -156,6 +157,7 @@ fn t13_10_row_has_ordered_windows_and_no_raw_output() {
         "fetchedAt": "2030-03-17T17:46:40Z",
         "error": null,
         "deferred": false,
+        "hidden": false,
     });
     assert_eq!(f.read("claude", false), expected);
 }
@@ -236,6 +238,31 @@ fn t13_6_busy_defers_with_the_kept_value_and_runs_no_cli() {
     assert_eq!(f.runs(), 2, "끝난 뒤 다시 물으면 조회");
 }
 
+/// T13.3·T13.6: 생성·로그인 중에도 Codex 토큰 조회는 바로 하고, API 키 로그인은 창·오류 없이 숨김이다.
+#[test]
+fn t13_6_busy_still_reads_codex_tokens_and_api_key_login_is_hidden() {
+    let ask = |api_key| {
+        let cache = UsageCache::fake_codex(api_key, || at(0));
+        let rows = rows(Login::LoggedIn);
+        json(&read(
+            &cache,
+            default_prefs,
+            Some(&rows),
+            true,
+            conn("codex"),
+            true,
+        ))
+    };
+    let mut value = no_value("codex", Value::Null, false);
+    value["fetchedAt"] = json!("2030-03-17T17:46:40Z");
+    let mut hidden = value.clone();
+    hidden["hidden"] = json!(true);
+    value["windows"] = json!([{ "kind": "weekly", "model": null, "usedPercent": 40.0,
+        "resetsAt": null, "used": null, "limit": null }]);
+    assert_eq!(ask(false), value);
+    assert_eq!(ask(true), hidden);
+}
+
 /// 손자 pid 는 /proc 로 본다(`write` 가 Some 인 OS 에만 있음).
 #[test]
 fn t13_6_exit_kills_the_running_cli_and_deferred_read_does_not_wait_for_it() {
@@ -288,6 +315,7 @@ fn failure_kinds_map_to_error_codes_with_the_old_value() {
         plan: Some("plus".into()),
         fetched_at: Some(at(0)),
         failure,
+        hidden: false,
     };
     for (failure, error) in [
         (None, None),
@@ -300,7 +328,7 @@ fn failure_kinds_map_to_error_codes_with_the_old_value() {
         (Some(Failure::KeyStore), Some("failed")),
         (Some(Failure::KeyLocked), Some("keyLocked")),
     ] {
-        let row = to_row("claude", Some(usage(failure)), false);
+        let row = to_row("claude", Some((usage(failure), false)));
         assert_eq!(row.error, error, "{failure:?}");
         assert_eq!(row.windows[0].kind, "freeToday");
         assert_eq!(row.plan.as_deref(), Some("plus"));
@@ -352,6 +380,7 @@ fn t13_5_openrouter_row_has_counts_key_locked_and_no_key() {
         "fetchedAt": "2030-03-17T17:47:40Z",
         "error": null,
         "deferred": false,
+        "hidden": false,
     });
     assert_eq!(ask(), value);
     assert_eq!(ask(), no_value("openrouter", json!("keyLocked"), false));

@@ -30,6 +30,8 @@ pub(crate) struct UsageRow {
     error: Option<&'static str>,
     /// CLI 조회를 미뤄 보관 값만 실었다(화면이 다시 묻는다).
     deferred: bool,
+    /// 보일 사용량이 없는 로그인(API 키로 로그인한 Codex). 화면이 그 연결을 뺀다.
+    hidden: bool,
 }
 
 /// kind `fiveHour` | `weekly` | `modelWeekly` | `freeToday`. used·limit 은 `freeToday` 의 요청 수.
@@ -88,7 +90,7 @@ fn from_args(provider: &Value, force: &Value) -> Result<(&'static Conn, bool), A
     Ok((conn, force))
 }
 
-/// `busy` 는 시안 생성·수정이나 로그인·로그아웃이 도는 중: 그동안 CLI 연결은 조회하지 않고 보관 값만 준다.
+/// `busy` 는 시안 생성·수정이나 로그인·로그아웃이 도는 중: 그동안 CLI 를 띄워야 하는 조회는 하지 않고 보관 값만 준다.
 fn read(
     cache: &UsageCache,
     prefs: impl Fn() -> Prefs,
@@ -100,17 +102,14 @@ fn read(
     if !allowed(&prefs(), rows, conn) {
         return empty(conn.id, None);
     }
-    let deferred = busy && conn.transport == Transport::Cli;
-    let usage = match deferred {
-        true => cache.kept(conn.id),
-        false => cache.get(conn.id, force),
-    };
+    let cli = !busy || conn.transport != Transport::Cli;
+    let got = cache.get_with(conn.id, force, cli);
     // 위에서 설정을 읽은 직후 꺼져 값 버리기가 조회보다 먼저 끝났으면 새 값이 남는다.
     if !allowed(&prefs(), rows, conn) {
         cache.discard(conn.id);
         return empty(conn.id, None);
     }
-    to_row(conn.id, usage, deferred)
+    to_row(conn.id, got)
 }
 
 /// 구독은 `구독 사용량 조회` 가 켜져 있고 `연결됨` 일 때만 읽는다. 로그인 중이면 그 앞 상태로 본다.
@@ -137,12 +136,13 @@ fn empty(provider: &'static str, error: Option<&'static str>) -> UsageRow {
         fetched_at: None,
         error,
         deferred: false,
+        hidden: false,
     }
 }
 
-/// 조회 방법이 없는 연결(None)은 `failed`.
-fn to_row(provider: &'static str, usage: Option<Usage>, deferred: bool) -> UsageRow {
-    let Some(mut usage) = usage else {
+/// `got` 은 캐시의 값과 미룸 여부. 조회 방법이 없는 연결(None)은 `failed`.
+fn to_row(provider: &'static str, got: Option<(Usage, bool)>) -> UsageRow {
+    let Some((mut usage, deferred)) = got else {
         return empty(provider, Some("failed"));
     };
     usage.windows.sort_by(|a, b| a.kind.cmp(&b.kind));
@@ -153,6 +153,7 @@ fn to_row(provider: &'static str, usage: Option<Usage>, deferred: bool) -> Usage
         fetched_at: usage.fetched_at.map(rfc3339),
         error: usage.failure.and_then(error_str),
         deferred,
+        hidden: usage.hidden,
     }
 }
 

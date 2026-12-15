@@ -87,7 +87,8 @@ function publish(): void {
   state = {
     prefs,
     saving: draft !== null,
-    providers: overview && prefs ? shown(prefs, overview) : [],
+    // 숨김 응답(API 키 로그인)은 보이지만 않고 조회 대상에는 남아 로그인이 바뀌면 다시 보인다.
+    providers: overview && prefs ? shown(prefs, overview).filter((p) => !tracks.get(p)?.row?.hidden) : [],
     rows,
     links: overview ? usageLinks(overview) : [],
     refreshing: [...tracks.values()].some((t) => t.spin),
@@ -106,7 +107,7 @@ async function ask(provider: Provider, force: boolean): Promise<void> {
   publish();
   const row = await settings.usage(provider, force).catch((e: unknown): Row => {
     asAppError(e, "settings_usage");
-    return { provider, windows: [], plan: null, fetchedAt: null, error: "failed", deferred: false };
+    return { provider, windows: [], plan: null, fetchedAt: null, error: "failed", deferred: false, hidden: false };
   });
   if (tracks.get(provider) !== track) return;
   const delay = row.deferred ? DEFERRED_MS : row.error !== null ? FAILED_MS : REGULAR_MS;

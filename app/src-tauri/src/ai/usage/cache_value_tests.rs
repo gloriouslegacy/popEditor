@@ -14,6 +14,7 @@ fn nothing(failure: Failure) -> Usage {
         plan: None,
         fetched_at: None,
         failure: Some(failure),
+        hidden: false,
     }
 }
 

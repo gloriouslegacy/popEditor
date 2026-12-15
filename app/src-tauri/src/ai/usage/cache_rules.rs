@@ -32,16 +32,34 @@ impl Conn {
             plan: value.and_then(|(_, reading)| reading.plan.clone()),
             fetched_at: value.map(|(at, _)| *at),
             failure: self.failure,
+            hidden: self.hidden,
         }
     }
 
-    pub(super) fn land(&mut self, fetched: &Fetched, now: DateTime<Utc>) {
+    /// 조회한 계정(`account`)이 앞과 다르면(어느 한쪽만 모르는 때 포함) 앞 값을 버린다:
+    /// 다른 계정 값을 옛 값으로 보이지 않게. 조회가 실패하거나 미뤄져도 버린다.
+    pub(super) fn switch_account(&mut self, account: Option<u64>) {
+        if account != self.account {
+            self.value = None;
+            self.account = account;
+        }
+    }
+
+    pub(super) fn land(
+        &mut self,
+        fetched: &Fetched,
+        hidden: bool,
+        account: Option<u64>,
+        now: DateTime<Utc>,
+    ) {
         let limits = limits::get();
         self.running = None;
         self.last_done = Some(now);
         self.failure = fetched.as_ref().err().copied();
+        self.hidden = hidden;
         let resumed = std::mem::take(&mut self.resumed);
-        if let Some(Failure::KeyMissing | Failure::KeyLocked) = self.failure {
+        self.switch_account(account);
+        if matches!(self.failure, Some(Failure::KeyMissing | Failure::KeyLocked)) {
             self.value = None;
         }
         self.rest = match fetched {

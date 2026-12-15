@@ -56,6 +56,7 @@ beforeEach(() => {
     fetchedAt: new Date().toISOString(),
     error: null,
     deferred: false,
+    hidden: false,
   }));
   // jsdom 에 ResizeObserver 가 없다(알림 없음 → 칩을 접지 않음).
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });

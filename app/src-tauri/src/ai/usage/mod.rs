@@ -1,20 +1,8 @@
 // ai usage: 연결별 AI 사용량을 읽어 공통 값으로 바꾼다(spec F13). 해석은 순수 함수, 실행은 연결 파일마다 하나.
 // 실패는 종류만 올리고 로그는 남기지 않는다(CLI 출력 원문·경로가 실리지 않게, 종단은 cache).
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "401 뒤 조회 재개(F13 T13.3)가 부름")
-)]
 mod cache;
 mod claude;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
-)]
 mod codex;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "cache 에 Codex 조회(F13 T13.3)를 이으면 부름")
-)]
 mod codex_server;
 mod openrouter;
 

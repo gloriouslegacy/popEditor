@@ -84,7 +84,8 @@ export type UsageWindow = { usedPercent: number; resetsAt: string | null } & (
 );
 
 /** 연결 하나의 사용량. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 온다.
- * deferred = 생성·로그인이 도는 동안이라 조회하지 않고 보관 값만 줌(끝난 뒤 다시 물어야 한다). */
+ * deferred = 생성·로그인이 도는 동안이라 조회하지 않고 보관 값만 줌(끝난 뒤 다시 물어야 한다).
+ * hidden = 보일 사용량이 없는 로그인(API 키로 로그인한 Codex) — 화면이 그 연결을 뺀다. */
 export type UsageRow = {
   provider: UsageProvider;
   windows: UsageWindow[];
@@ -92,6 +93,7 @@ export type UsageRow = {
   fetchedAt: string | null;
   error: "failed" | "denied" | "limited" | "outdated" | "keyLocked" | null;
   deferred: boolean;
+  hidden: boolean;
 };
 
 /** 첫 확인이 진행 중이면 끝날 때까지 기다린다. */

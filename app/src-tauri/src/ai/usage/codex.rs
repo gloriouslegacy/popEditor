@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::ffi::OsString;
 use std::fs::{self, File, Metadata};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -30,8 +31,12 @@ pub(super) enum CodexUsage {
     NotSubscription,
 }
 
-pub(super) fn fetch(cancel: Arc<AtomicBool>) -> Result<CodexUsage, Failure> {
-    fetch_with(&home()?, |auth| usage::get(Target::Codex, auth, &cancel))
+/// 계정 지문과 결과. 지문은 계정 ID 를 읽었으면 조회가 실패해도 낸다.
+pub(super) fn fetch(cancel: Arc<AtomicBool>) -> (Option<u64>, Result<CodexUsage, Failure>) {
+    match home() {
+        Ok(dir) => fetch_with(&dir, |auth| usage::get(Target::Codex, auth, &cancel)),
+        Err(e) => (None, Err(e)),
+    }
 }
 
 /// 토큰 조회와 app-server 조회가 함께 쓰는 Codex 폴더(절대 경로).
@@ -60,17 +65,28 @@ pub(super) fn codex_home(
     }
 }
 
-/// `get` 은 인증 헤더로 요청을 한 번 보낸다.
+/// `get` 은 인증 헤더로 요청을 한 번 보낸다. 설정 파일보다 로그인 파일을 먼저 읽어 설정이 깨져도 지문을 낸다.
 fn fetch_with(
     dir: &Path,
     get: impl FnOnce(&[(&'static str, String)]) -> Result<Vec<u8>, UsageFail>,
-) -> Result<CodexUsage, Failure> {
+) -> (Option<u64>, Result<CodexUsage, Failure>) {
     let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    let parsed = read(&dir.join("auth.json")).and_then(|file| match file {
+        Some(file) => parse_login(&file).ok_or(Failure::Unreadable),
+        None => Ok((None, Login::None)),
+    });
+    match parsed {
+        Ok((account, login)) => (account, usage_with(dir, login, get)),
+        Err(e) => (None, Err(e)),
+    }
+}
+
+fn usage_with(
+    dir: &Path,
+    login: Login,
+    get: impl FnOnce(&[(&'static str, String)]) -> Result<Vec<u8>, UsageFail>,
+) -> Result<CodexUsage, Failure> {
     let default_server = read(&dir.join("config.toml"))?.is_none_or(|c| uses_default_server(&c));
-    let login = match read(&dir.join("auth.json"))? {
-        Some(file) => parse_login(&file).ok_or(Failure::Unreadable)?,
-        None => Login::None,
-    };
     let body = match login {
         Login::ApiKey => return Ok(CodexUsage::NotSubscription),
         Login::Tokens(tokens) if default_server => get(&tokens.headers()).map_err(failure)?,
@@ -129,8 +145,8 @@ enum Login {
     None,
 }
 
-/// 로그인 파일에서 필요한 칸만 읽는다. 해석하지 못하면 None.
-fn parse_login(file: &[u8]) -> Option<Login> {
+/// 로그인 파일에서 필요한 칸만 읽는다. 해석하지 못하면 None. 계정 ID 를 읽었으면 그 지문도 낸다.
+fn parse_login(file: &[u8]) -> Option<(Option<u64>, Login)> {
     #[derive(Deserialize)]
     struct AuthFile {
         tokens: Option<Pair>,
@@ -149,14 +165,22 @@ fn parse_login(file: &[u8]) -> Option<Login> {
         (Some(pair), _) => {
             let access = printable(pair.access_token, limits.usage_token_max_chars);
             let account = printable(pair.account_id, limits.usage_account_id_max_chars);
+            let print = account.as_deref().map(fingerprint);
             match access.zip(account) {
-                Some((access, account)) => Login::Tokens(Tokens::new(access, account)),
-                None => Login::None,
+                Some((access, account)) => (print, Login::Tokens(Tokens::new(access, account))),
+                None => (print, Login::None),
             }
         }
-        (None, Some(_)) => Login::ApiKey,
-        (None, None) => Login::None,
+        (None, Some(_)) => (None, Login::ApiKey),
+        (None, None) => (None, Login::None),
     })
+}
+
+/// 계정이 바뀌었는지만 비교하는 값. 키 없는 고정 해시라 앱이 도는 동안 같은 계정은 같은 값이다.
+fn fingerprint(account: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    account.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// 1~`max` 자의 인쇄 가능 ASCII 만 통과시킨다.
