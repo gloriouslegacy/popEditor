@@ -7,8 +7,8 @@ use reqwest::Method;
 use serde_json::{json, Value};
 
 use super::classify::HttpFail;
-use super::client::{self, Request, Timing};
-use crate::ai::conn::CONNS;
+use super::client::Timing;
+use super::once::{once, OnceRequest};
 
 const URL: &str = "https://openrouter.ai/api/v1/auth/keys";
 const USER_AGENT: &str = concat!("popEditor/", env!("CARGO_PKG_VERSION"));
@@ -55,9 +55,8 @@ fn exchange_at(
         ("Accept", "application/json".to_owned()),
         ("Content-Type", "application/json".to_owned()),
     ];
-    let req = Request {
-        conn: (CONNS.iter().find(|c| c.id == "openrouter"))
-            .expect("openrouter is in the conn table"),
+    let req = OnceRequest {
+        log_id: "openrouter",
         method: Method::POST,
         url,
         headers: &headers,
@@ -67,7 +66,7 @@ fn exchange_at(
         cancel,
         timing: Timing::PROD,
     };
-    let reply = client::once(&req, URL).map_err(|fail| match fail {
+    let reply = once(&req, URL).map_err(|fail| match fail {
         HttpFail::Cancelled => ExchangeFail::Cancelled,
         HttpFail::TooLarge => ExchangeFail::BadResponse,
         HttpFail::Timeout => ExchangeFail::Network {

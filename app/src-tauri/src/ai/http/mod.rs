@@ -1,4 +1,4 @@
-// ai http: HTTPS 직접 호출(design/connect.md V-1·V-5). 네트워크는 client.rs 만, 분류·방언 파일은 순수.
+// ai http: HTTPS 직접 호출(design/connect.md V-1·V-5). 네트워크는 client.rs·once.rs 만, 분류·방언 파일은 순수.
 mod anthropic;
 pub(super) mod auth_keys;
 mod classify;
@@ -8,6 +8,7 @@ pub(crate) mod fake_server;
 mod gemini;
 mod image;
 pub(super) mod models;
+mod once;
 mod openai;
 mod openrouter;
 pub(super) mod run;

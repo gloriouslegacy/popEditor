@@ -7,7 +7,11 @@ use popeditor_core::limits;
 use reqwest::Method;
 
 use super::classify::HttpFail;
-use super::client::{self, Request, Timing};
+use super::client::Timing;
+#[cfg(test)]
+use super::client::{self, Request};
+use super::once::{once, OnceRequest};
+#[cfg(test)]
 use crate::ai::conn::CONNS;
 
 const USER_AGENT: &str = concat!("popEditor/", env!("CARGO_PKG_VERSION"));
@@ -72,9 +76,8 @@ fn get_at(
     let mut headers = auth.to_vec();
     headers.push(("User-Agent", USER_AGENT.to_owned()));
     headers.push(("Accept", "application/json".to_owned()));
-    let id = target.conn_id();
-    let req = Request {
-        conn: (CONNS.iter().find(|c| c.id == id)).expect("usage target is in the conn table"),
+    let req = OnceRequest {
+        log_id: target.conn_id(),
         method: Method::GET,
         url,
         headers: &headers,
@@ -84,7 +87,7 @@ fn get_at(
         cancel,
         timing: Timing::PROD,
     };
-    let reply = client::once(&req, target.url()).map_err(|fail| match fail {
+    let reply = once(&req, target.url()).map_err(|fail| match fail {
         HttpFail::Timeout => UsageFail::Timeout,
         HttpFail::Cancelled => UsageFail::Cancelled,
         HttpFail::TooLarge => UsageFail::TooLarge,
