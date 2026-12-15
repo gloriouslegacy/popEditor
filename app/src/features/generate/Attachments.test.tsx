@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, assets, type Imported, type presets } from "../../ipc";
 import { setLanguage } from "../../ui/messages";
@@ -268,8 +268,8 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     await idle();
     expect(rows()).toEqual(["붙여넣은 이미지 1.png", "붙여넣은 이미지 2.png"]);
     expect(pasteMock.mock.calls).toEqual([
-      [10, 1],
-      [9, 2],
+      [10, 1, "ko"],
+      [9, 2, "ko"],
     ]);
     expect(importMock).not.toHaveBeenCalled();
     await user.type(prompt(), "세일");
@@ -291,7 +291,7 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     await user.click(prompt());
     expect(ctrlV(prompt(), "")).toBe(false);
     await idle();
-    expect(pasteMock).toHaveBeenCalledExactlyOnceWith(10, 1);
+    expect(pasteMock).toHaveBeenCalledExactlyOnceWith(10, 1, "ko");
     expect(rows()).toEqual(["붙여넣은 이미지 1.png"]);
     expect(prompt()).toHaveValue("");
   });
@@ -317,6 +317,14 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     await idle();
     expect(prevented).toBe(true);
     expect(pasteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("T14.10(화면) 붙여넣는 시점의 화면 언어를 paste 에 넘긴다", async () => {
+    pasteMock.mockResolvedValue(pasted({ empty: true }));
+    renderForm();
+    act(() => setLanguage("en"));
+    ctrlV(document.body, "");
+    await waitFor(() => expect(pasteMock).toHaveBeenCalledExactlyOnceWith(10, 1, "en"));
   });
 
   it("붙일 것이 없으면 I_CLIPBOARD_EMPTY 안내를 첨부 오류 자리에", async () => {
@@ -356,7 +364,7 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     await idle();
     await user.click(pasteBtn());
     await idle();
-    expect(pasteMock).toHaveBeenCalledExactlyOnceWith(0, 1);
+    expect(pasteMock).toHaveBeenCalledExactlyOnceWith(0, 1, "ko");
     expect(fileErr().textContent).toBe("E_TOO_MANY: 첨부 파일은(는) 최대 10개입니다");
   });
 

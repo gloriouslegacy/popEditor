@@ -3,7 +3,7 @@ import { limits as L } from "../../domain";
 import { asAppError, assets, log, toAppError, type Imported } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { formatCount } from "../../ui/format";
-import { format, formatError } from "../../ui/messages";
+import { format, formatError, getLanguage } from "../../ui/messages";
 import styles from "./Attachments.module.css";
 
 /**
@@ -151,7 +151,7 @@ function usePaste({ count, onChange, setErrors, working, alive }: PasteDeps) {
     setErrors([]);
     working(true);
     try {
-      const got = await assets.paste(Math.max(0, L.attachmentsMax - count), next.current);
+      const got = await assets.paste(Math.max(0, L.attachmentsMax - count), next.current, getLanguage());
       if (!alive.current) return clearTmp();
       next.current = got.nextIndex;
       onChange((prev) => [...prev, ...got.added.map((a) => ({ ...a, size: null }))]);

@@ -30,8 +30,12 @@ export type Pasted = {
   nextIndex: number;
 };
 
-/** 클립보드 첨부(F5) — 백엔드가 OS 클립보드를 직접 읽는다. remaining 0~첨부 상한, nextIndex = 다음 `붙여넣은 이미지 <n>` 번호(≥1). */
-export const paste = (remaining: number, nextIndex: number): Promise<Pasted> => call<Pasted>("assets_paste", { remaining, nextIndex });
+/**
+ * 클립보드 첨부(F5) — 백엔드가 OS 클립보드를 직접 읽는다. remaining 0~첨부 상한, nextIndex = 다음 `붙여넣은 이미지 <n>` 번호(≥1).
+ * `language` = 화면 언어. 붙여넣은 이미지 기본 이름을 그 언어로 만든다(F14).
+ */
+export const paste = (remaining: number, nextIndex: number, language: "ko" | "en"): Promise<Pasted> =>
+  call<Pasted>("assets_paste", { remaining, nextIndex, language });
 
 /** tmp 첨부 비우기(생성 화면 이탈 때). */
 export const clearTmp = (): Promise<null> => call<null>("assets_clear_tmp");
