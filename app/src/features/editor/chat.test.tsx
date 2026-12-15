@@ -5,7 +5,15 @@ import userEvent from "@testing-library/user-event";
 import type { ChatEntry } from "../../domain";
 import type { AiOverview, ProviderRowDto } from "../../ipc";
 import { makeOverview, withConns } from "../../ipc/overview.testkit";
-import { ChatPane } from "./ChatPane";
+import type { ChatPane as Pane } from "./ChatPane";
+
+// resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted.
+const m = vi.hoisted(() => ({ get: vi.fn() }));
+
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  settings: m,
+}));
 
 const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
   id,
@@ -50,12 +58,22 @@ const ENTRIES: ChatEntry[] = [
   { at: AT, user: "가격 더 크게", provider: CLAUDE, result: "notApplied" },
 ];
 
-type Props = Parameters<typeof ChatPane>[0];
+type Props = Parameters<typeof Pane>[0];
 
-function renderPane(over: Partial<Props> = {}) {
+/** AI 개요 저장소는 모듈 단위라 테스트마다 새로 불러온다. overview null = 첫 상태 확인 전. */
+async function load(overview: AiOverview | null = OV) {
+  vi.resetModules();
+  if (overview) m.get.mockResolvedValue(overview);
+  const { loadAiOverview } = await import("../settings");
+  const { ChatPane } = await import("./ChatPane");
+  if (overview) await loadAiOverview();
+  return ChatPane;
+}
+
+async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null = OV) {
+  const ChatPane = await load(overview);
   const props: Props = {
     entries: [],
-    overview: OV,
     lastProvider: null,
     hasImage: false,
     text: "",
@@ -70,16 +88,15 @@ function renderPane(over: Partial<Props> = {}) {
     ...over,
   };
   const view = render(<ChatPane {...props} />);
-  return { props, view };
+  return { props, view, ChatPane };
 }
 
-/** 입력칸 문장을 실제로 들고 있는 부르는 쪽(P24 훅 자리). */
-function Harness(over: Partial<Props>) {
+/** 입력칸 문장을 실제로 들고 있는 부르는 쪽(P24 훅 자리). Pane = load 가 돌려준 ChatPane. */
+function Harness({ Pane: ChatPane, ...over }: Partial<Props> & { Pane: typeof Pane }) {
   const [text, setText] = useState("");
   return (
     <ChatPane
       entries={[]}
-      overview={OV}
       lastProvider={null}
       hasImage={false}
       busy={false}
@@ -98,18 +115,19 @@ function Harness(over: Partial<Props>) {
 
 const send = () => screen.getByTestId<HTMLButtonElement>("send");
 const composer = () => within(screen.getByTestId("composer"));
-/** 제공자 칸은 입력칸 안 칩의 팝업에 있다(F7 입력 2026-12-10) — 닫혀 있으면 칩을 눌러 연다. */
-async function prov() {
-  if (!screen.queryByTestId("prov")) await userEvent.click(screen.getByTestId("modelChip"));
-  return screen.getByTestId<HTMLSelectElement>("prov");
+/** 연결은 입력칸 안 칩의 팝업에서 고른다(F12) — 칩을 눌러 묶음 `conn` 의 기본 모델 줄을 누른다. */
+async function pickConn(conn: string) {
+  await userEvent.click(screen.getByTestId("connChip"));
+  const pop = within(screen.getByRole("dialog", { name: "연결과 모델" }));
+  await userEvent.click(within(pop.getByRole("group", { name: new RegExp(`^${conn}`) })).getByRole("button", { name: /^기본 모델/ }));
 }
 
 describe("ChatPane 문장 (T7.8)", () => {
   it.each([
     ["빈 문장", ""],
     ["공백만", "   \n "],
-  ])("%s → 보내기 비활성, 오류 줄 없음", (_, text) => {
-    renderPane({ text });
+  ])("%s → 보내기 비활성, 오류 줄 없음", async (_, text) => {
+    await renderPane({ text });
     expect(send()).toBeDisabled();
     expect(composer().queryByRole("alert")).toBeNull();
   });
@@ -118,22 +136,22 @@ describe("ChatPane 문장 (T7.8)", () => {
     ["1자", "가"],
     ["1000자", "가".repeat(1000)],
     ["1000 코드 포인트(UTF-16 2000)", "😀".repeat(1000)],
-  ])("%s → 보내기 활성", (_, text) => {
-    renderPane({ text });
+  ])("%s → 보내기 활성", async (_, text) => {
+    await renderPane({ text });
     expect(send()).toBeEnabled();
     expect(composer().queryByRole("alert")).toBeNull();
   });
 
-  it("1001자 → 보내기 비활성 + E_RANGE 칸 옆", () => {
-    renderPane({ text: "가".repeat(1001) });
+  it("1001자 → 보내기 비활성 + E_RANGE 칸 옆", async () => {
+    await renderPane({ text: "가".repeat(1001) });
     expect(send()).toBeDisabled();
     expect(composer().getByRole("alert")).toHaveTextContent("E_RANGE: 수정 요청은(는) 1~1000 사이여야 합니다");
     expect(screen.getByLabelText("수정 요청")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("입력 뒤 보내기 → 앞뒤 공백 뺀 문장과 기본 제공자", async () => {
+  it("입력 뒤 보내기 → 앞뒤 공백 뺀 문장과 자동 대상 연결", async () => {
     const onSend = vi.fn();
-    render(<Harness onSend={onSend} />);
+    render(<Harness Pane={await load()} onSend={onSend} />);
     await userEvent.type(screen.getByLabelText("수정 요청"), "  제목 더 크게 ");
     await userEvent.click(send());
     expect(onSend).toHaveBeenCalledExactlyOnceWith("제목 더 크게", "claude", null);
@@ -142,7 +160,7 @@ describe("ChatPane 문장 (T7.8)", () => {
 
 describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
   it("작업 중 → 보내기 비활성, 경과 초 표시, 취소 → onCancel", async () => {
-    const { props, view } = renderPane({ text: "가격 강조", busy: true, elapsed: 3 });
+    const { props, view, ChatPane } = await renderPane({ text: "가격 강조", busy: true, elapsed: 3 });
     expect(send()).toBeDisabled();
     const progress = within(screen.getByTestId("edit-progress"));
     expect(progress.getByText("3초")).toBeInTheDocument();
@@ -154,14 +172,14 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
     expect(progress.getByText("4초")).toBeInTheDocument();
   });
 
-  it("작업이 없으면 진행 표시 없음", () => {
-    renderPane();
+  it("작업이 없으면 진행 표시 없음", async () => {
+    await renderPane();
     expect(screen.queryByTestId("edit-progress")).toBeNull();
   });
 
   it("실패 → FailPanel 문구·다시 시도 → onRetry(same)", async () => {
     const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: { provider: "Claude", sec: "180" } }, provider: CLAUDE, retryOther: null };
-    const { props } = renderPane({ fail, text: "배경을 더 밝게" });
+    const { props } = await renderPane({ fail, text: "배경을 더 밝게" });
     const panel = within(screen.getByTestId("fail"));
     expect(panel.getByText(/^E_TIMEOUT: /)).toBeInTheDocument();
     await userEvent.click(panel.getByRole("button", { name: "다시 시도" }));
@@ -169,9 +187,9 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
     expect(screen.getByLabelText("수정 요청")).toHaveValue("배경을 더 밝게");
   });
 
-  it("실패 묶음은 수정용 제목·안내, 생성 문구 없음", () => {
+  it("실패 묶음은 수정용 제목·안내, 생성 문구 없음", async () => {
     const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null };
-    renderPane({ fail });
+    await renderPane({ fail });
     const panel = within(screen.getByTestId("fail"));
     expect(panel.getByRole("heading", { name: "수정하지 못했습니다" })).toBeInTheDocument();
     expect(panel.getByText("입력한 수정 요청은 그대로 있습니다.")).toBeInTheDocument();
@@ -179,88 +197,89 @@ describe("ChatPane 진행·실패 (T7.6·T7.3)", () => {
     expect(panel.queryByText("입력한 내용과 첨부 파일은 그대로 있습니다.")).toBeNull();
   });
 
-  it("진행 문구는 status 역할, 경과 초 줄은 아님", () => {
-    renderPane({ busy: true, elapsed: 3 });
+  it("진행 문구는 status 역할, 경과 초 줄은 아님", async () => {
+    await renderPane({ busy: true, elapsed: 3 });
     const status = within(screen.getByTestId("edit-progress")).getByRole("status");
     expect(status).toHaveTextContent(/^AI가 고치는 중입니다\.$/);
   });
 
-  it("작업 중이면 실패 묶음 대신 진행", () => {
+  it("작업 중이면 실패 묶음 대신 진행", async () => {
     const fail = { phase: "failed" as const, error: { code: "E_TIMEOUT", message: "", params: {} }, provider: CLAUDE, retryOther: null };
-    renderPane({ fail, busy: true });
+    await renderPane({ fail, busy: true });
     expect(screen.queryByTestId("fail")).toBeNull();
     expect(screen.getByTestId("edit-progress")).toBeInTheDocument();
   });
 });
 
-describe("ChatPane 제공자 기본값 (T7.9)", () => {
-  it("마지막 사용 제공자가 사용 가능 → 그것", async () => {
-    renderPane({ lastProvider: "codex" });
-    expect(await prov()).toHaveValue("codex");
-  });
-
+describe("ChatPane 연결 (T7.9)", () => {
   it.each([
     ["사용 불가", "agy"],
     ["목록에 없음", "gone"],
     ["없음", null],
-  ])("마지막 사용 제공자 %s → F2 기본", async (_, last) => {
-    renderPane({ lastProvider: last, text: "가" });
-    expect(await prov()).toHaveValue("claude");
+  ])("마지막 사용 연결 %s → 자동, 보내기 활성", async (_, last) => {
+    await renderPane({ lastProvider: last, text: "가" });
+    expect(screen.getByTestId("connChip")).toHaveTextContent("자동 · CLI 기본값");
     expect(send()).toBeEnabled();
   });
 
-  it("자동 항목은 없다", async () => {
-    renderPane();
-    expect(within(await prov()).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["claude", "codex", "agy"]);
-  });
-
-  it("사용 가능한 제공자 없음 → E_NO_PROVIDER + 설정 열기, 보내기 비활성", async () => {
-    const { props } = renderPane({ overview: NONE, lastProvider: "claude", text: "가" });
+  it("사용 가능한 연결 없음 → 칩에 E_NO_PROVIDER 문구(alert 줄 없음) + 설정 열기, 보내기 비활성", async () => {
+    const { props } = await renderPane({ lastProvider: "claude", text: "가" }, NONE);
     const field = composer();
-    expect(field.getByRole("alert")).toHaveTextContent("E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다");
+    expect(screen.getByTestId("connChip")).toHaveTextContent("사용할 수 있는 AI 제공자가 없습니다");
+    expect(field.queryByRole("alert")).toBeNull();
     expect(send()).toBeDisabled();
     await userEvent.click(field.getByRole("button", { name: "설정 열기" }));
     expect(props.onOpenSettings).toHaveBeenCalledOnce();
   });
 
-  it("첫 확인 전 → 오류 없이 보내기 비활성(고를 제공자 없음)", () => {
-    renderPane({ overview: null, text: "가" });
+  it("첫 확인 전 → 오류 없이 보내기 비활성(고를 연결 없음)", async () => {
+    await renderPane({ text: "가" }, null);
     expect(screen.queryByText(/E_NO_PROVIDER/)).toBeNull();
     expect(send()).toBeDisabled();
   });
 
-  it("직접 고른 제공자로 보낸다", async () => {
+  it("직접 고른 연결로 보낸다(그 연결의 설정값 choice)", async () => {
     const onSend = vi.fn();
-    render(<Harness onSend={onSend} lastProvider="claude" />);
-    await userEvent.selectOptions(await prov(), "codex");
+    render(<Harness Pane={await load()} onSend={onSend} lastProvider="claude" />);
+    await pickConn("Codex");
     await userEvent.type(screen.getByLabelText("수정 요청"), "가격 강조");
     await userEvent.click(send());
-    expect(onSend).toHaveBeenCalledExactlyOnceWith("가격 강조", "codex", null);
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("가격 강조", "codex", { provider: "codex", model: null, effort: null });
+  });
+});
+
+describe("ChatPane 맞춤법 (F12 일반 항목)", () => {
+  it.each([
+    ["켬", true, "true"],
+    ["끔", false, "false"],
+  ])("%s → 입력칸 spellcheck=%s", async (_, spellcheck, attr) => {
+    await renderPane({}, withConns({ ...OV, general: { ...OV.general, spellcheck } }));
+    expect(screen.getByLabelText("수정 요청")).toHaveAttribute("spellcheck", attr);
   });
 });
 
 describe("ChatPane 이미지 안내", () => {
-  it("이미지 요소 없음 → 안내 없음", () => {
-    renderPane();
+  it("이미지 요소 없음 → 안내 없음", async () => {
+    await renderPane();
     expect(screen.queryByTestId("imgNote")).toBeNull();
   });
 
-  it("이미지 요소 있음 → 제공자와 무관하게 안내", async () => {
-    render(<Harness hasImage />);
+  it("이미지 요소 있음 → 연결과 무관하게 안내", async () => {
+    render(<Harness Pane={await load()} hasImage />);
     expect(screen.getByTestId("imgNote")).toHaveTextContent("이미지는 설명 글로 바꿔 전달됩니다.");
-    await userEvent.selectOptions(await prov(), "codex");
+    await pickConn("Codex");
     expect(screen.getByTestId("imgNote")).toBeInTheDocument();
   });
 });
 
 describe("ChatPane 기록 (T7.1·T7.3·T7.11 화면)", () => {
-  it("빈 기록 → 안내 한 줄", () => {
-    renderPane();
+  it("빈 기록 → 안내 한 줄", async () => {
+    await renderPane();
     expect(within(screen.getByTestId("msgs")).getByText("어디를 고칠까요?")).toBeInTheDocument();
   });
 
-  it("빈 기록 → 안내 아래 예시 요청 버튼, 기록이 있으면 숨김", () => {
-    const { props, view } = renderPane();
+  it("빈 기록 → 안내 아래 예시 요청 버튼, 기록이 있으면 숨김", async () => {
+    const { props, view, ChatPane } = await renderPane();
     const group = within(screen.getByTestId("msgs")).getByRole("group", { name: "어디를 고칠까요?" });
     const names = within(group).getAllByRole("button").map((b) => b.textContent);
     expect(names).toEqual(["제목을 더 크게", "가격을 눈에 띄게 강조", "배경과 글자 대비 높이기", "로고를 오른쪽 위로"]);
@@ -271,28 +290,28 @@ describe("ChatPane 기록 (T7.1·T7.3·T7.11 화면)", () => {
 
   it("예시 요청 → 입력칸에 채우고 포커스, 보내지 않음", async () => {
     const onSend = vi.fn();
-    render(<Harness onSend={onSend} />);
+    render(<Harness Pane={await load()} onSend={onSend} />);
     await userEvent.click(screen.getByRole("button", { name: "로고를 오른쪽 위로" }));
     expect(screen.getByLabelText("수정 요청")).toHaveValue("로고를 오른쪽 위로");
     expect(screen.getByLabelText("수정 요청")).toHaveFocus();
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("작업 중 → 예시 요청 버튼 끔", () => {
-    renderPane({ busy: true });
+  it("작업 중 → 예시 요청 버튼 끔", async () => {
+    await renderPane({ busy: true });
     expect(screen.getByRole("button", { name: "제목을 더 크게" })).toBeDisabled();
   });
 
-  it("기록 영역은 키보드로 포커스 가능, 이름은 대화 칸 제목", () => {
-    renderPane({ entries: ENTRIES });
+  it("기록 영역은 키보드로 포커스 가능, 이름은 대화 칸 제목", async () => {
+    await renderPane({ entries: ENTRIES });
     const log = screen.getByRole("log", { name: "AI 대화" });
     expect(log).toHaveAttribute("tabindex", "0");
     log.focus();
     expect(log).toHaveFocus();
   });
 
-  it("성공·실패·취소·적용 안 함 줄", () => {
-    renderPane({ entries: ENTRIES });
+  it("성공·실패·취소·적용 안 함 줄", async () => {
+    await renderPane({ entries: ENTRIES });
     const lines = within(screen.getByTestId("msgs"))
       .getAllByRole("paragraph")
       .map((p) => p.textContent);

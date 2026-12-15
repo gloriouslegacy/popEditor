@@ -18,6 +18,8 @@ type Props = {
   onManage: () => void;
   /** 작업 중(T7.12). */
   disabled?: boolean;
+  /** true 면 팝업을 칩 대신 부른 쪽의 가장 가까운 위치 기준 조상(position 이 있는 상자) 폭에 맞춘다. 기본은 칩 왼쪽 기준 320px. */
+  popoverFill?: boolean;
 };
 
 function chipLabel(ov: settings.AiOverview, value: ConnValue | null): string {
@@ -43,7 +45,7 @@ function fitValue(ov: settings.AiOverview, value: ConnValue | null, last: string
 }
 
 /** 생성·편집기의 연결 칩(F12): `<연결 또는 자동> · <모델>` 을 보이고, 누르면 위로 ConnPopover. Esc·바깥 클릭으로 닫는다. */
-export function ConnChip({ value, onChange, lastProvider, onManage, disabled = false }: Props) {
+export function ConnChip({ value, onChange, lastProvider, onManage, disabled = false, popoverFill = false }: Props) {
   const { overview: ov } = useAiOverview();
   const [open, setOpen] = useState(false);
   const [maxHeight, setMaxHeight] = useState(0);
@@ -76,6 +78,7 @@ export function ConnChip({ value, onChange, lastProvider, onManage, disabled = f
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open, close]);
 
+  const fill = popoverFill ? ` ${styles.fill}` : "";
   const label = !ov || checking ? format("L_SUB_CHECKING") : chipLabel(ov, value);
   const toggle = () => {
     if (open) return close();
@@ -84,7 +87,7 @@ export function ConnChip({ value, onChange, lastProvider, onManage, disabled = f
   };
 
   return (
-    <div ref={wrap} className={styles.wrap}>
+    <div ref={wrap} className={styles.wrap + fill}>
       <button
         ref={chip}
         type="button"
@@ -102,7 +105,7 @@ export function ConnChip({ value, onChange, lastProvider, onManage, disabled = f
         <Icon name="up" />
       </button>
       {open && ov && (
-        <div className={styles.anchor} style={{ maxHeight }}>
+        <div className={styles.anchor + fill} style={{ maxHeight }}>
           <ConnPopover
             id={popId}
             ov={ov}

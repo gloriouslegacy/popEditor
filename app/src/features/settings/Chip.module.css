@@ -1,7 +1,19 @@
 /* 연결 칩과 위로 여는 팝업(F12). 값은 tokens.css 변수만. */
+/* 부른 쪽 띠가 pointer-events: none 이어도 칩·팝업은 누를 수 있게. */
 .wrap {
   position: relative;
   min-width: 0;
+  pointer-events: auto;
+}
+
+/* popoverFill: 팝업이 부른 쪽 위치 기준 상자 폭을 채운다. */
+.wrap.fill {
+  position: static;
+}
+
+.anchor.fill {
+  right: 0;
+  width: auto;
 }
 
 .chip {

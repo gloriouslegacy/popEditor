@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatEntry, ProjectMeta } from "../../domain";
 import { AppError, log, projects } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { useAiOverview } from "../settings";
 import { ChatPane } from "./ChatPane";
 import { EditConfirm } from "./EditConfirm";
 import type { Autosave } from "./useAutosave";
@@ -62,7 +61,6 @@ type ColumnProps = {
 
 /** 왼쪽 단(AI 대화). 작업이 끝나면 포커스를 수정 요청 입력칸으로(다른 칸에서 편집 중이면 그대로). */
 export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings }: ColumnProps) {
-  const { overview } = useAiOverview();
   const box = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(false);
   useEffect(() => {
@@ -76,7 +74,6 @@ export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings
     <div ref={box} data-testid="chatPane">
       <ChatPane
         entries={entries}
-        overview={overview}
         lastProvider={lastProvider}
         hasImage={hasImage}
         text={ai.text}

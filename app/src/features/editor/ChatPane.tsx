@@ -3,9 +3,8 @@ import { limits as L, type ChatEntry } from "../../domain";
 import type { AiOverview, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { FailPanel } from "../generate";
-import { providerError } from "../settings";
+import { autoTarget, ConnChip, providerError, requestChoice, useAiOverview, useGeneral, type ConnValue } from "../settings";
 import { EditProgress } from "./EditProgress";
-import { ModelChip } from "./ModelChip";
 import styles from "./Chat.module.css";
 
 type FailProps = ComponentProps<typeof FailPanel>;
@@ -13,11 +12,15 @@ type FailProps = ComponentProps<typeof FailPanel>;
 /** 빈 대화의 예시 요청(F7 입력 2026-12-10) — 누르면 입력칸에 채우기만 한다. */
 const EXAMPLES = ["L_EDIT_EX_TITLE", "L_EDIT_EX_PRICE", "L_EDIT_EX_CONTRAST", "L_EDIT_EX_LOGO"];
 
-/** 기본 제공자(F7 입력): 마지막 사용 제공자가 지금 사용 가능하면 그것, 아니면 F2 기본 제공자(없으면 null). */
-function initialProvider(ov: AiOverview | null, last: string | null): string | null {
-  if (!ov) return null;
-  const usable = ov.rows.some((r) => r.id === last && r.unusableReason === null);
-  return usable ? last : ov.defaultProvider;
+/**
+ * 칩 값 → 보낼 연결 id(null = 고를 연결 없음)와 choice(생성 화면 connRequest 와 같은 규칙: 고른 연결의 설정값에 이번 요청 모델·강도를 덮음).
+ * jobs_edit 는 auto 를 받지 않아 자동이면 자동 대상 id 를 보내고 choice 는 없다(그 연결의 설정값).
+ */
+function connRequest(ov: AiOverview | null, v: ConnValue | null): { provider: string | null; choice: jobs.GenerateChoice | null } {
+  if (!ov || !v) return { provider: null, choice: null };
+  if (v.pick === "auto") return { provider: autoTarget(ov)?.id ?? null, choice: null };
+  const base = requestChoice(ov, v.pick);
+  return { provider: v.pick, choice: base && { ...base, model: v.model ?? base.model, effort: v.effort ?? base.effort } };
 }
 
 /** AI 줄(F7 출력): `<이름>: <요약>` · `<이름>: <코드>: <문구>`(취소 포함) · `<이름>: 적용 안 함`. */
@@ -31,8 +34,6 @@ function replyText(e: ChatEntry): string {
 interface Props {
   /** 저장된 대화 기록(시간 순). 표시만 한다. */
   entries: ChatEntry[];
-  /** settings 의 AI 개요(null = 아직 못 받음). */
-  overview: AiOverview | null;
   /** 프로젝트 마지막 사용 제공자 id. */
   lastProvider: string | null;
   /** 시안에 이미지 요소가 있음 → 설명 글 전달 안내. */
@@ -52,19 +53,21 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-type ComposerProps = Pick<Props, "overview" | "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings"> & {
+type ComposerProps = Pick<Props, "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings"> & {
   inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
-/** 수정 요청 입력(F7): 입력칸 + 안쪽 제공자·모델 칩 + 제공자 오류·설정 열기 + 보내기. */
+/** 수정 요청 입력(F7): 입력칸 + 안쪽 연결 칩 + 연결 오류·설정 열기 + 보내기. */
 function Composer({ inputRef, ...p }: ComposerProps) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const provider = picked ?? initialProvider(p.overview, p.lastProvider);
-  // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자가 바뀌면 버린다(F5 와 같음).
-  const [choice, setChoice] = useState<jobs.GenerateChoice | null>(null);
-  if (choice && choice.provider !== provider) setChoice(null);
-  // null = 고른 제공자 없음(자동 아님, F7 예외 = F5 실행 전 판정).
-  const provErr = providerError(p.overview, provider, false);
+  const { overview } = useAiOverview();
+  const general = useGeneral();
+  // 이번 요청의 연결·모델·강도(설정에 저장 안 함). null 이면 칩이 마지막 사용 연결 → 자동 순으로 채운다(T7.9·T12.20).
+  const [conn, setConn] = useState<ConnValue | null>(null);
+  const { provider, choice } = connRequest(overview, conn);
+  // 직접 고른 연결이 못 쓰게 돼도 칩은 그대로 두고 여기서 막는다(F5 예외, 자동 전환 없음).
+  const provErr = providerError(overview, provider, false);
+  // E_NO_PROVIDER 면 칩 글자가 이미 그 문구라 줄을 따로 두지 않는다.
+  const connAlert = provErr === formatError({ code: "E_NO_PROVIDER" }) ? null : provErr;
   const n = [...p.text.trim()].length;
   const field = format("L_FIELD_EDIT_MESSAGE");
   const textErr = n > L.editMessageMaxChars ? formatError({ code: "E_RANGE", params: { field, min: 1, max: L.editMessageMaxChars } }) : null;
@@ -90,20 +93,12 @@ function Composer({ inputRef, ...p }: ComposerProps) {
           value={p.text}
           aria-invalid={textErr ? true : undefined}
           aria-describedby={textErr ? "edit-chat-err" : undefined}
+          spellCheck={general?.spellcheck}
           onChange={(e) => p.onText(e.target.value)}
         />
-        <ModelChip
-          overview={p.overview}
-          provider={provider}
-          choice={choice}
-          onProvider={(id) => {
-            setPicked(id);
-            setChoice(null);
-          }}
-          onChoice={setChoice}
-          disabled={p.busy}
-          describedBy={provErr ? "edit-prov-err" : undefined}
-        />
+        <div className={styles.connSlot}>
+          <ConnChip value={conn} onChange={setConn} lastProvider={p.lastProvider} onManage={p.onOpenSettings} disabled={p.busy} popoverFill />
+        </div>
       </div>
       {textErr && (
         <p id="edit-chat-err" className={styles.err} role="alert">
@@ -112,9 +107,11 @@ function Composer({ inputRef, ...p }: ComposerProps) {
       )}
       {provErr && (
         <div className={styles.errRow}>
-          <p id="edit-prov-err" className={styles.err} role="alert">
-            {provErr}
-          </p>
+          {connAlert && (
+            <p className={styles.err} role="alert">
+              {connAlert}
+            </p>
+          )}
           <button type="button" className={styles.btn} onClick={p.onOpenSettings}>
             {format("L_GEN_OPEN_SETTINGS")}
           </button>

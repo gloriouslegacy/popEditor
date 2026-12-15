@@ -38,6 +38,7 @@
   min-height: 0;
   padding: var(--space-1) var(--space-4);
   overflow-y: auto;
+  font-size: var(--chat-font);
   overflow-wrap: anywhere;
 }
 
@@ -125,6 +126,7 @@
   border: 1px solid var(--field);
   border-radius: var(--radius-sm);
   background: var(--bg);
+  font-size: var(--chat-font);
   resize: none;
 }
 
@@ -156,50 +158,17 @@
   margin-top: var(--space-1);
 }
 
-.chip {
+/* 입력칸 오른쪽 아래 연결 칩. 칩 바깥 띠는 클릭을 입력칸으로 넘긴다.
+   띠는 대화 칸(256, 밖은 잘림) 양 끝 4px 까지 넓히고 안쪽 여백으로 칩을 입력칸 안 4px 에 둔다 — popoverFill 팝업이 이 폭을 채운다. */
+.connSlot {
   position: absolute;
-  right: var(--space-1);
+  right: calc(var(--space-1) - var(--space-4));
   bottom: var(--space-1);
-  max-width: calc(100% - var(--space-2));
-  height: 28px;
-  padding: 0 var(--space-2);
-  overflow: hidden;
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  font-size: var(--font-size-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.chip:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.chip:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pop {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + var(--space-1));
-  left: 0;
-  z-index: 1;
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--field);
-  border-radius: var(--radius-lg);
-  background: var(--hover);
-}
-
-/* 좁은 대화 칸(256)에서 모델 이름이 잘리지 않게 generate ModelEffortField 의 두 칸을 위아래로. 대화 칸 밖은 잘려 넓힐 수 없다. */
-.popModel > div {
-  grid-template-columns: minmax(0, 1fr);
+  left: calc(var(--space-1) - var(--space-4));
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--space-4);
+  pointer-events: none;
 }
 
 .errRow {
@@ -207,4 +176,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
+}
+
+.errRow > button {
+  grid-column: 2;
 }
