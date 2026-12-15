@@ -17,6 +17,8 @@ export type GenerateRequest = {
   count: number;
   provider: string;
   choice?: GenerateChoice | null;
+  /** 칩으로 고른 스킬 이름(고른 순, F15). 없으면 백엔드가 빈 배열로 받는다. */
+  skills?: string[];
 };
 
 /** 제공자 id·표시 이름. */
@@ -54,6 +56,8 @@ export type EditRequest = {
   provider: string;
   /** 이번 요청만의 모델·강도. `choice.provider` 는 `provider` 와 같아야 한다(다르면 E_FORMAT). 없으면 그 제공자의 설정값. */
   choice?: GenerateChoice | null;
+  /** 칩으로 고른 스킬 이름(고른 순, F15). 없으면 백엔드가 빈 배열로 받는다. */
+  skills?: string[];
 };
 
 /** 수정 진행 이벤트(백엔드 `JobEvent` 중 수정 흐름): started → [retrying] → edited | failed | cancelled.

@@ -20,6 +20,6 @@
 규칙
 - 줄 수: TS/TSX·Rust 파일 350, 테스트 500, 함수 50(컴포넌트 80), CSS 300. 인라인 시험이 든 Rust 파일은 운영 줄(첫 `#[cfg(test)] mod` 앞) ≤350 + 파일 전체 ≤500 — 넘기 전에 `<x>_tests.rs` 로 옮김(`#[cfg(test)] #[path = "<x>_tests.rs"] mod tests;`)
 - 버전 원천은 `src-tauri/Cargo.toml` 한 곳(개발 중 0.0.1). 올리면 `cargo check` 후 Cargo.lock 함께 커밋
-- `package-lock.json`·`Cargo.lock`·`src-tauri/icons/` 는 커밋한다
-- 화면 문구는 한국어·English(F14) — 카탈로그 키로만. 운영 코드(TS·Rust)에 한글 리터럴 0(T14.9, `src/test/hangulLiterals.test.ts` 가 막음 — 허용은 AI 지시문 jobs/prompt.rs·edit_prompt.rs, 주석·시험·로그 매크로·`with_cause`·속성 제외). 백엔드 오류 params 는 문구 키·id·숫자만(T14.5)
+- `package-lock.json`·`Cargo.lock`·`src-tauri/icons/` 는 커밋한다. `.vitest/`(vitest 캐시)는 커밋하지 않는다
+- 화면 문구는 한국어·English(F14) — 카탈로그 키로만. 운영 코드(TS·Rust)에 한글 리터럴 0(T14.9, `src/test/hangulLiterals.test.ts` 가 막음 — 허용은 AI 지시문 jobs/prompt.rs·edit_prompt.rs·skill_block.rs, 주석·시험·로그 매크로·`with_cause`·속성 제외). 백엔드 오류 params 는 문구 키·id·숫자만(T14.5)
 - `src/domain/`(E4 이후 생김)은 이 안내 파일을 따른다. `src/domain/gen/` 은 ts-rs 생성물(손으로 고치지 않음)

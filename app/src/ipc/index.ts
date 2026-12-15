@@ -16,6 +16,8 @@ export * as templates from "./templates";
 export type { TemplateItem } from "./templates";
 export * as projects from "./projects";
 export type { CreateRequest, ListItem, Opened, ProjectAttachment } from "./projects";
+export * as skills from "./skills";
+export type { ImportResult, SaveOutcome, SkillDoc, SkillInput, SkillRow } from "./skills";
 
 export const app = {
   version: (): Promise<string> => call<string>("app_version"),

@@ -5,6 +5,8 @@ use popeditor_core::{Design, Element, ElementKind, Preset};
 use serde_json::{json, Value};
 
 use super::prompt::{clean, data_json, skeleton, PromptTooLarge, MAX_BYTES};
+use super::skill_block;
+use crate::skills::Picked;
 
 /// 응답 와이어 스키마(core edit_wire 와 키가 같음을 core 테스트가 본다).
 pub(crate) const SCHEMA: &str = include_str!("../../../shared/ai/edit.schema.json");
@@ -38,15 +40,20 @@ pub(crate) struct EditPromptInput<'a> {
     pub selected: Option<&'a str>,
     /// 사용자 문장. 길이(1~limits editMessageMaxChars)는 명령 경계가 검사한다.
     pub message: &'a str,
+    /// 지시문 스킬 구역에 넣을 스킬(F15, 넣을 순서). 비면 구역이 없다.
+    pub skills: &'a [Picked],
+    /// 구역 표지 난수(작업 시드).
+    pub seed: u64,
 }
 
 /// 문서가 256KiB 를 넘으면 생성 문서와 같은 `PromptTooLarge`(호출부가 E_RANGE 로 바꿈).
 pub(crate) fn build(input: &EditPromptInput) -> Result<String, PromptTooLarge> {
     let doc = format!(
-        "{COMMON_RULES}\n{}\n<schema>\n{}\n</schema>\n\n<data>\n{}\n</data>\n\n<user_request>\n{}\n</user_request>\n",
+        "{COMMON_RULES}\n{}\n<schema>\n{}\n</schema>\n\n<data>\n{}\n</data>\n\n{}<user_request>\n{}\n</user_request>\n",
         request_rules(input),
         SCHEMA.trim(),
         data_json(&data(input)),
+        skill_block::render(input.skills, input.seed),
         data_json(&json!(clean(input.message))),
     );
     match doc.len() {

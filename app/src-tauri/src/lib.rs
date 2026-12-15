@@ -43,6 +43,7 @@ pub fn run() {
             focus_main_window(app);
             smoke::on_second_instance(app);
         }))
+        .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("popasset", |ctx, req| popasset(ctx.app_handle(), &req))
         .invoke_handler(commands())
         .setup(setup)
@@ -120,6 +121,10 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         skills::skills_save,
         skills::skills_delete,
         skills::skills_set_enabled,
+        skills::skills_import_folder,
+        skills::skills_import_zip,
+        skills::skills_import_text,
+        skills::skills_export,
         smoke::smoke_ready,
         templates::templates_list,
         templates::templates_save,

@@ -109,6 +109,8 @@ fn prepare(req: &EditRequest, providers: &Providers) -> Result<(&'static str, Ru
         design: req.design,
         selected: req.selected,
         message: req.message,
+        skills: &[],
+        seed: req.seed,
     })
     .map_err(too_large)?;
     let input = RunInput {

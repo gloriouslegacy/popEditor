@@ -45,6 +45,8 @@ fn run(
         attachments: &attachments,
         delivery,
         prompt,
+        skills: &[],
+        seed: 0,
     })
 }
 
@@ -192,6 +194,23 @@ fn zero_width_characters_are_removed_but_required_texts_keep_them() {
     assert_eq!(data["brand"]["requiredTexts"], json!([text]));
 }
 
+/// 서식 제어·변형 선택자는 빠지고, 폭 있는 한글 채움 문자는 공백이 된다.
+#[test]
+fn format_controls_variation_selectors_and_fillers_are_cleaned() {
+    let singles = ['\u{00AD}', '\u{034F}', '\u{180E}', '\u{2065}'];
+    let removed = (singles.into_iter())
+        .chain('\u{206A}'..='\u{206F}')
+        .chain('\u{FE00}'..='\u{FE0F}')
+        .chain('\u{E0100}'..='\u{E01EF}');
+    let one = |c: char| clean(&format!("봄{c}세일"));
+    for c in removed {
+        assert_eq!(one(c), "봄세일", "U+{:04X}", c as u32);
+    }
+    for c in ['\u{115F}', '\u{1160}', '\u{3164}', '\u{FFA0}'] {
+        assert_eq!(one(c), "봄 세일", "U+{:04X}", c as u32);
+    }
+}
+
 /// ZWJ 이모지 묶음(가족)과 ZWNJ 가 필요한 페르시아어는 그대로 나간다.
 #[test]
 fn zwnj_and_zwj_are_kept_for_emoji_and_other_scripts() {
@@ -222,6 +241,8 @@ fn photo_doc(ids: &[usize], names: &[&str]) -> String {
         attachments: &attachments,
         delivery: Files,
         prompt: "봄",
+        skills: &[],
+        seed: 0,
     };
     build(&input).unwrap()
 }

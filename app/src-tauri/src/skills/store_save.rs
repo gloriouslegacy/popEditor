@@ -112,6 +112,16 @@ impl SkillStore {
         })
     }
 
+    /// 내보내기용 내 스킬 (이름, SKILL.md 전문) — 앞머리는 읽은 원문 그대로라 모르는 줄이 남는다(T15.9).
+    /// 없으면 None, 손상이면 E_FILE_BROKEN.
+    pub(crate) fn file_text(&self, name: &str) -> Result<Option<(String, String)>, AppError> {
+        let Some(folder) = self.find(name)? else {
+            return Ok(None);
+        };
+        let (front, skill) = self.load(&folder).map_err(broken)?;
+        Ok(Some((skill.meta.name, join(&front, &skill.body))))
+    }
+
     /// 옛 SKILL.md 앞머리를 읽고 고칠 수 있으면 우리 칸만 바꾸고, 아니면 새 앞머리.
     fn front_for(&self, old: Option<&str>, meta: &Meta) -> Result<String, AppError> {
         if let Some((front, _)) = old.and_then(|f| self.load(f).ok()) {

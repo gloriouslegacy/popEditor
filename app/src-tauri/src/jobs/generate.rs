@@ -161,6 +161,8 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
         attachments: &attachments.collect::<Vec<_>>(),
         delivery,
         prompt: req.prompt,
+        skills: &[],
+        seed: req.seed,
     })
     .map_err(too_large)?;
     if photos {

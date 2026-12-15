@@ -44,10 +44,10 @@
 | `skills_import_folder` | `overwrite` | `ImportOutcome` | 백엔드가 폴더 대화상자를 연다(경로는 IPC 를 건너지 않음) |
 | `skills_import_zip` | `overwrite` | `ImportOutcome` | 백엔드가 파일 대화상자를 연다(`.zip`) |
 | `skills_import_text` | raw 본문(UTF-8 바이트) + 헤더 `x-overwrite: 0\|1` | `ImportOutcome` | 붙여넣기. 같은 이름 확인 뒤 다시 저장할 때도 이 명령을 쓴다 |
-| `skills_import_link` | `url, overwrite` | `ImportOutcome` | 형식 검사 → `ai::skill_source::fetch` |
-| `skills_export` | `name, language` | `{status:"saved"\|"cancelled"}` | 저장 대화상자(기본 파일 이름 `<이름>.zip`) → zip `<이름>/SKILL.md` 한 항목 → `storage::write_atomic`. language 는 기본 스킬 제목·설명 글을 고르는 데만(`error::text_in`) |
+| `skills_import_link` | `link, overwrite` | `ImportOutcome` | 형식 검사 → `ai::skill_source::fetch` |
+| `skills_export` | `name, language` | `{status:"saved", file}` · 취소 `null` | 저장 대화상자(기본 파일 이름 `<이름>.zip`) → zip `<이름>/SKILL.md` 한 항목 → `storage::write_atomic`. language 는 기본 스킬 제목·설명 글을 고르는 데만(`error::text_in`) |
 
-`ImportOutcome = {status:"saved"|"exists"|"cancelled", row?, name, text?, skipped, fixed}`
+`ImportOutcome = {status:"saved"|"exists", row?, name, text?, skipped, fixed}` · 대화상자 취소는 `null`(2026-12-16 메인 결정, B7c·F1_r2)
 - `exists` 이면 `text` = 고쳐 받기를 마친 SKILL.md 전문이다. 화면이 확인을 받은 뒤 `skills_import_text(text, overwrite=1)` 로 다시 보낸다. 백엔드는 대기 상태를 두지 않는다(무상태).
 - `skipped` = 버린 파일 수 → `I_SKILL_SKIPPED_FILES`, `fixed` → `I_SKILL_FIXED`. 깃허브는 SKILL.md 만 받으므로 skipped 가 늘 0이다.
 - 포기하는 것: 확인 왕복 때 본문이 화면을 한 번 더 지난다(최대 ~130KiB). 비밀값이 아닌 사용자 내용이라 받아들인다.

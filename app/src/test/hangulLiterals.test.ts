@@ -21,6 +21,7 @@ const EXCLUDED = [
 const ALLOWED: Record<string, string> = {
   "src-tauri/src/jobs/prompt.rs": "AI 생성 지시문은 한국어 한 벌(F14)",
   "src-tauri/src/jobs/edit_prompt.rs": "AI 수정 지시문은 한국어 한 벌(F14)",
+  "src-tauri/src/jobs/skill_block.rs": "AI 지시문 스킬 구역 문구는 한국어 한 벌(F14·F15)",
 };
 
 function appPath(key: string): string {

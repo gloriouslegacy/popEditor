@@ -1,7 +1,9 @@
 // jobs prompt: AI 에 stdin 으로 보낼 요청 문서 조립(spec F5, s4-structure §3, 순수).
 // 사용자·파일에서 온 글은 전부 <data>·<user_request> 안 한 줄 JSON 으로만 넣고 `<` 를 < 로 바꿔
 // 구분자를 흉내 낼 수 없게 한다. 자산 키·로컬 경로는 넣지 않는다.
+use super::skill_block;
 use crate::ai::run::ImageExt;
+use crate::skills::Picked;
 use popeditor_core::{
     apply_brand, AssetInfo, Canvas, Design, Element, ElementKind, Preset, RequiredTextPlacement,
     Role,
@@ -41,6 +43,10 @@ pub(crate) struct PromptInput<'a> {
     pub attachments: &'a [(ImageExt, &'a AssetInfo)],
     pub delivery: Delivery,
     pub prompt: &'a str,
+    /// 지시문 스킬 구역에 넣을 스킬(F15, 넣을 순서). 비면 구역이 없다.
+    pub skills: &'a [Picked],
+    /// 구역 표지 난수(작업 시드).
+    pub seed: u64,
 }
 
 /// 첨부 전달 방식(connect.md V-8). 그림으로 보내지 않는 첨부는 이름·형식·픽셀 크기 글로만 알린다.
@@ -72,10 +78,11 @@ pub(crate) struct PromptTooLarge {
 
 pub(crate) fn build(input: &PromptInput) -> Result<String, PromptTooLarge> {
     let doc = format!(
-        "{COMMON_RULES}\n{}\n<schema>\n{}\n</schema>\n\n<data>\n{}\n</data>\n\n<user_request>\n{}\n</user_request>\n",
+        "{COMMON_RULES}\n{}\n<schema>\n{}\n</schema>\n\n<data>\n{}\n</data>\n\n{}<user_request>\n{}\n</user_request>\n",
         request_rules(input),
         SCHEMA.trim(),
         data_json(&data(input)),
+        skill_block::render(input.skills, input.seed),
         data_json(&json!(clean(input.prompt))),
     );
     match doc.len() {
@@ -255,14 +262,21 @@ pub(super) fn data_json(v: &Value) -> String {
     v.to_string().replace('<', "\\u003c")
 }
 
-/// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그 문자는 공백으로, 폭 없는 문자는 뺀다.
+/// 줄바꿈은 `\n` 하나로, 그 밖의 제어 문자와 안 보이는 줄·방향·태그·한글 채움 문자는 공백으로,
+/// 폭 없는 문자(서식 제어·변형 선택자 포함)는 뺀다.
 /// ZWNJ·ZWJ(U+200C·U+200D)는 이모지 묶음·여러 문자 체계의 글자 모양에 필요해 남긴다.
 pub(super) fn clean(text: &str) -> String {
     let hidden = |c: char| {
         c.is_control()
             || matches!(c, '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{E0000}'..='\u{E007F}')
+            || matches!(c, '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}')
     };
-    let zero_width = |c: &char| matches!(c, '\u{061C}' | '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
+    let zero_width = |c: &char| {
+        matches!(c, '\u{061C}' | '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{2060}'..='\u{2065}' | '\u{FEFF}')
+            || matches!(c, '\u{00AD}' | '\u{034F}' | '\u{180E}')
+            || matches!(c, '\u{206A}'..='\u{206F}' | '\u{FE00}'..='\u{FE0F}')
+            || matches!(c, '\u{E0100}'..='\u{E01EF}')
+    };
     text.replace("\r\n", "\n")
         .chars()
         .filter(|c| !zero_width(c))

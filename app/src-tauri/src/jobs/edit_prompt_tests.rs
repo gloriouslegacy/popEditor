@@ -32,6 +32,8 @@ fn run(d: &Design, selected: Option<&str>, message: &str) -> Result<String, Prom
         design: d,
         selected,
         message,
+        skills: &[],
+        seed: 0,
     })
 }
 

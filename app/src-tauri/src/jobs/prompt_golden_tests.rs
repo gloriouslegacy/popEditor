@@ -35,6 +35,8 @@ fn generate_doc() -> String {
         attachments: &[(ImageExt::Png, &info)],
         delivery: Delivery::Files,
         prompt: "봄 세일 포스터, 따뜻한 분위기",
+        skills: &[],
+        seed: 0,
     })
     .unwrap()
 }
@@ -47,6 +49,8 @@ fn edit_doc() -> String {
         design: &design,
         selected: Some(&design.elements[0].id),
         message: "제목을 더 크게",
+        skills: &[],
+        seed: 0,
     })
     .unwrap()
 }
