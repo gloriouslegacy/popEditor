@@ -28,6 +28,8 @@ serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.11"
 # presets 등 저장 파일 ID(16 hex, OS 난수 — design-format F3).
 getrandom = "0.3"
+# ai/auth PKCE·state·nonce base64url(MIT OR Apache-2.0, 잠금 파일에 이미 있음 — connect.md V-6).
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 # presets 로고 PNG/JPEG 헤더 크기 확인(MIT, 의존 없음 — usvg 경유로 이미 잠금 파일에 있음).
 imagesize = "0.15"
 # assets 첨부 PDF/.ai 첫 페이지 → PNG(순수 Rust, MIT OR Apache-2.0, rust-version 1.92 — render.md R6, 2026-12-09 사용자 확정).
