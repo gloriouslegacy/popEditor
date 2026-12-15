@@ -1,7 +1,7 @@
-import type { settings } from "../../ipc";
-import { format, formatError } from "../../ui/messages";
+import type { settings } from "../../../ipc";
+import { format, formatError } from "../../../ui/messages";
 import { autoTarget } from "./connChoice";
-import { connName, statusKey } from "./connText";
+import { connName, statusKey } from "../connText";
 
 /**
  * 연결 검사(F5 예외, F7 도 같음) — 백엔드 jobs select 와 같은 규칙: 자동은 자동 대상(구독만)이 없으면 E_NO_PROVIDER,

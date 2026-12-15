@@ -1,4 +1,4 @@
-import type { jobs, settings } from "../../ipc";
+import type { jobs, settings } from "../../../ipc";
 
 /** 생성·편집기에서 고른 연결. `"auto"` = 자동(구독 우선순위상 첫 연결됨). */
 export type ConnPick = "auto" | settings.ConnId;

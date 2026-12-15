@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { settings } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
+import type { settings } from "../../../ipc";
+import { makeOverview } from "../../../ipc/overview.testkit";
 import { autoTarget, defaultPick, requestChoice, usableGroups } from "./connChoice";
 
 type Row = settings.ConnRow;

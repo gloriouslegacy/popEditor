@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AiOverview, settings } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
+import type { AiOverview, settings } from "../../../ipc";
+import { makeOverview } from "../../../ipc/overview.testkit";
 import { providerError } from "./providerError";
 
 const conn = (id: settings.ConnId, over: Partial<settings.ConnRow> = {}): settings.ConnRow => ({

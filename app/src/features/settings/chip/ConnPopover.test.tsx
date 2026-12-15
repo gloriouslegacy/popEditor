@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import type { settings } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
-import { replaceOverview } from "./aiStore";
-import { ConnChip, type ConnValue } from "./index";
+import type { settings } from "../../../ipc";
+import { makeOverview } from "../../../ipc/overview.testkit";
+import { replaceOverview } from "../aiStore";
+import { ConnChip, type ConnValue } from "../index";
 
 type Row = settings.ConnRow;
 

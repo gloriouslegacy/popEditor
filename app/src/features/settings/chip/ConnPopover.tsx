@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
-import type { settings } from "../../ipc";
-import { Icon } from "../../ui/Icon";
-import { format } from "../../ui/messages";
+import type { settings } from "../../../ipc";
+import { Icon } from "../../../ui/Icon";
+import { format } from "../../../ui/messages";
 import { autoTarget, usableGroups, type ConnPick } from "./connChoice";
-import { connName, effortKey, modelShort, shortName } from "./connText";
+import { connName, effortKey, modelShort, shortName } from "../connText";
 import styles from "./Chip.module.css";
 
 /** 이번 요청에 쓸 연결·모델·강도. model·effort null = 그 연결의 설정값(`기본`), 자동이면 늘 null. */

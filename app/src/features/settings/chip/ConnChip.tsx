@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { settings } from "../../ipc";
-import { Icon } from "../../ui/Icon";
-import { format } from "../../ui/messages";
-import { useAiOverview } from "./aiStore";
+import type { settings } from "../../../ipc";
+import { Icon } from "../../../ui/Icon";
+import { format } from "../../../ui/messages";
+import { useAiOverview } from "../aiStore";
 import { autoTarget, defaultPick } from "./connChoice";
 import { ConnPopover, type ConnValue } from "./ConnPopover";
-import { modelShort, shortName } from "./connText";
+import { modelShort, shortName } from "../connText";
 import styles from "./Chip.module.css";
 
 type Props = {
