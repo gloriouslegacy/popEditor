@@ -55,6 +55,88 @@
 - 한국어 존댓말, 한 줄에 한 문장. 메뉴 이름과 화면 안 이름을 같게: 홈·프로젝트·프리셋·시안 생성·편집·출력·설정
 - 화면에 S·F 번호, 단계 표시, 목업 설명을 두지 않는다
 
+### English
+단계 5.5b(F14) 영어 문구의 기준. en 문구는 아래 용어표와 표기 규칙을 따른다. 한국어 문구 규칙은 위 그대로.
+
+표기 규칙
+- 대소문자: 문장형(Sentence case) — 첫 글자만 대문자. 고유명사·상표는 원래 표기
+- 복수형 없는 표현: `Items: 3`, `Variants: 3` 처럼 라벨 + 숫자. `{n} item(s)` 금지
+- 자리표시 `{name}` 은 그대로 두고, 영어 어순에 맞게 순서는 바꿔도 된다
+- 길이: ko 보다 1.3배 넘게 길면 줄인다(버튼·탭·칩·상태 글자 우선)
+- 말투: 존댓말 대신 중립 평서·명령형(`Select a variant.`). `please`·`you` 는 되도록 쓰지 않음
+- 언어 이름은 자기 언어로: `한국어`·`English`
+- 상표 이름은 그대로: Claude·Codex·Antigravity·OpenRouter·ChatGPT·GitHub·PNG·JPG·PDF
+- 끝 마침표: 문장은 `.`, 버튼·라벨·탭·상태 글자·칩은 없음. 말줄임은 `…`(`Checking…`)
+- 오류 문형: 실패 `Couldn't <동작>.` / 안내 `Check <대상>.` / 불가 `<대상> isn't available.` 뒤에 다음 행동 한 문장
+
+용어표 (ko → en)
+| ko | en |
+|---|---|
+| 홈 | Home |
+| 프로젝트 | Projects |
+| 프리셋 | Presets |
+| 시안 생성 | Generate |
+| 편집 | Editor |
+| 출력 | Export |
+| 설정 | Settings |
+| AI(설정 절) | AI |
+| 일반(설정 절) | General |
+| 정보(설정 절) | About |
+| 새 시안 만들기 | Create a new design |
+| 작업 흐름 | Workflow |
+| 최근 프로젝트 | Recent projects |
+| 저장 | Save |
+| 자동 저장됨 {time} | Autosaved {time} |
+| 내보내기 | Export |
+| 시안 만들기 | Generate |
+| 고치기·수정 | Edit |
+| 되돌리기 | Undo |
+| 취소 | Cancel |
+| 닫기 | Close |
+| 삭제 | Delete |
+| 복제 | Duplicate |
+| 이름 변경 | Rename |
+| 적용 | Apply |
+| 다시 시도 | Try again |
+| 다시 확인 | Check again |
+| 로그인 | Log in |
+| 로그아웃 | Log out |
+| 연결 | Connect |
+| 연결 해제 | Disconnect |
+| 잠금 풀기 | Unlock |
+| 시안 | Design |
+| 시안 비교 | Compare designs |
+| 프리셋(개념) | Preset |
+| 템플릿 | Template |
+| 내 템플릿 | My templates |
+| 브랜드 킷 | Brand kit |
+| 첨부 파일 | Attachments |
+| 연결(개념) | Connection |
+| 구독 | Subscription |
+| 구독으로 연결 | Connect with a subscription |
+| API 키 | API key |
+| 무료로 써 보기 | Try for free |
+| 자동 | Auto |
+| 사용량 | Usage |
+| 프로젝트(개념) | Project |
+| 요소 | Layers |
+| 속성 | Properties |
+| AI 대화 | AI chat |
+| 확인 중… (상태 1) | Checking… |
+| 설치되지 않음 (상태 2) | Not installed |
+| 로그인 필요 (상태 3) | Login required |
+| 로그인하는 중… (상태 4) | Logging in… |
+| 연결됨 (상태 5) | Connected |
+| 구독이 아닌 방식으로 로그인됨 (상태 6) | Logged in without a subscription |
+| 연결을 확인하지 못했습니다 (상태 7) | Couldn't check the connection |
+| 무료 계정 사용 불가 (상태 8) | Free accounts aren't supported |
+| 이 앱에서 쓰지 않음 (상태 9) | Not used in this app |
+| {x}을(를) 저장하지 못했습니다 | Couldn't save {x}. |
+| {x}을(를) 확인하세요 | Check {x}. |
+| {x}을(를) 사용할 수 없습니다 | {x} isn't available. |
+| 잠시 뒤 다시 시도하세요 | Try again in a moment. |
+| 항목 3개 | Items: 3 |
+
 ## 정한 화면 (2026-12-09 사용자 확정, 명세 공통·F2 에 반영)
 - 홈: `새 시안 만들기` 버튼 + 작업 흐름 4단계(프리셋 고르기·시안 생성·편집·출력) + 최근 프로젝트. 화면 목록 표는 뺀다
 - AI 설정(단계 5.5, 큰 설정 창의 AI 절): 맨 위 소개 + `다시 확인` → `구독으로 연결`(카드 3장) → `API 키`(카드 3장, 키 저장 안내는 카드 아래 한 번만) → `무료로 써 보기 (OpenRouter)` 카드 → 사용량 묶음. 표가 아니라 카드 배치. ~~키 입력칸은 `API 키 등록` 을 누를 때만 펼침(옛 표 배치)~~ → 카드 배치로 대체됨
