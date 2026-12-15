@@ -1,5 +1,5 @@
 // 화면 테스트 공용 AiOverview 고정값. 테스트만 import 한다(운영 코드에서 import 금지).
-import type { AiOverview, ProviderRowDto, SubId } from "./settings";
+import type { AiOverview, ConnRow, ProviderRowDto, SubId } from "./settings";
 
 const SUBS: SubId[] = ["claude", "codex", "agy"];
 
@@ -34,3 +34,25 @@ export const makeOverview = (over: Partial<AiOverview> = {}): AiOverview => ({
   keyLocked: false,
   ...over,
 });
+
+const SUB_OF: Record<NonNullable<ProviderRowDto["unusableReason"]>, [ConnRow["state"], NonNullable<ConnRow["lamp"]>]> = {
+  notInstalled: ["notInstalled", "gray"],
+  expired: ["loginNeeded", "gray"],
+  loggedOut: ["loginNeeded", "gray"],
+  checkFailed: ["checkFailed", "red"],
+  freePlan: ["freeBlocked", "red"],
+};
+
+/** 옛 rows·badge·defaultProvider 꼴 고정값에 같은 뜻의 새 칸(구독 conns·auto·connBadge)을 채운다.
+ * 옛 칸으로 그리는 생성·편집기 화면 테스트용 — 판정(providerError)은 새 칸을 본다. */
+export function withConns(ov: AiOverview): AiOverview {
+  const conns = ov.rows.map((r): ConnRow => {
+    const [state, lamp] = r.unusableReason ? SUB_OF[r.unusableReason] : (["connected", "green"] as const);
+    const direct = state === "connected";
+    const id = r.id as SubId;
+    return { id, group: "sub", transport: "cli", state, lamp, auto: direct, direct, keyLast4: null, keyLocked: false, imageInput: r.imageInput, choice: r.choice };
+  });
+  const state = ov.badge === "provider" ? "conn" : ov.badge;
+  const dots = conns.map((c) => ({ id: c.id as SubId, lamp: c.lamp ?? "gray" }));
+  return { ...ov, conns, auto: ov.defaultProvider as SubId | null, connBadge: { state, dots } };
+}

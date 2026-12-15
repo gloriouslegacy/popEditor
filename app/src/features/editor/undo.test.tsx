@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, DesignChange, Preset, ProjectMeta } from "../../domain";
 import { fonts, jobs, presets, projects, settings, type AiOverview, type Opened } from "../../ipc";
+import { withConns } from "../../ipc/overview.testkit";
 import { loadAiOverview } from "../settings";
 import { EditorScreen } from "./index";
 import { MAX_WAIT_MS } from "./useAutosave";
@@ -29,12 +30,12 @@ const PRESET = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, safeM
 const META = { v: 1, id: ID, name: "가을 정기세일", presetSourceId: "p1", preset: PRESET, lastProvider: "claude" } as ProjectMeta;
 const OPENED: Opened = { meta: META, design: DESIGN };
 const CLAUDE = { id: "claude", name: "Claude" };
-const OV = {
+const OV = withConns({
   rows: [{ id: "claude", displayName: "Claude", unusableReason: null, choice: { model: null, effort: null, models: [], efforts: [] } }],
   order: ["claude"],
   badge: "provider",
   defaultProvider: "claude",
-} as unknown as AiOverview;
+} as unknown as AiOverview);
 const user = userEvent.setup();
 
 const editMock = vi.mocked(jobs.edit);

@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, app, smoke, update, type AiOverview, type ProviderRowDto } from "../ipc";
+import { AppError, app, smoke, update, type AiOverview, type settings } from "../ipc";
 import { makeOverview } from "../ipc/overview.testkit";
 import { AppFrame } from "./AppFrame";
 import { SCREENS, type Screen, type ScreenId } from "./screens";
@@ -189,52 +189,44 @@ describe("AppFrame 창 끌어 놓기", () => {
   });
 });
 
-const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
+type Conn = AiOverview["conns"][number];
+type SubId = settings.SubId;
+type SubRow = [SubId, NonNullable<Conn["state"]>, NonNullable<Conn["lamp"]>];
+
+const sub = ([id, state, lamp]: SubRow): Conn => ({
   id,
-  displayName,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
-  keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
-  ...over,
-});
-
-// 명세 F2 예시: Claude 만료·Codex 미설치·Gemini 로그인됨(무료) → 기본 agy, 점 빨강·회색·초록.
-const EXAMPLE = makeOverview({
-  rows: [
-    row("claude", "Claude", { login: "expired", plan: "unknown", unusableReason: "expired", dot: "red" }),
-    row("codex", "ChatGPT/Codex", { installed: false, login: "loggedOut", plan: "unknown", unusableReason: "notInstalled", dot: "gray" }),
-    row("agy", "Gemini/Antigravity", { plan: "free", imageInput: false, keySupported: false }),
-  ],
-  defaultProvider: "agy",
-});
-
-const NONE_INSTALLED: AiOverview = {
-  ...EXAMPLE,
-  rows: EXAMPLE.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
-  badge: "none",
-  defaultProvider: null,
-};
-
-const CLAUDE_CONN: AiOverview["conns"][number] = {
-  id: "claude",
   group: "sub",
   transport: "cli",
-  state: "connected",
-  lamp: "green",
-  auto: true,
-  direct: true,
+  state,
+  lamp,
+  auto: state === "connected",
+  direct: state === "connected" || state === "notSubscription",
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
   choice: { model: null, effort: null, models: [], efforts: [] },
-};
+});
+
+/** 구독 3개(우선순위 순) 연결 행과 같은 점을 가진 배지. */
+const board = (auto: SubId | null, state: AiOverview["connBadge"]["state"], subs: SubRow[]): AiOverview =>
+  makeOverview({
+    order: subs.map(([id]) => id),
+    conns: subs.map(sub),
+    auto,
+    connBadge: { state, dots: subs.map(([id, , lamp]) => ({ id, lamp })) },
+  });
+
+// 명세 F12 예시 꼴: Claude 로그인 필요·Codex 설치되지 않음·Antigravity 연결됨 → 자동 agy, 점 회색·회색·초록.
+const EXAMPLE = board("agy", "conn", [
+  ["claude", "loginNeeded", "gray"],
+  ["codex", "notInstalled", "gray"],
+  ["agy", "connected", "green"],
+]);
+
+const SUBS: SubId[] = ["claude", "codex", "agy"];
+const NONE_INSTALLED = board(null, "none", SUBS.map((id) => [id, "notInstalled", "gray"]));
+
+const CLAUDE_CONN = sub(["claude", "connected", "green"]);
 
 /** 끝나지 않는 사용량 조회와 jsdom 에 없는 ResizeObserver. */
 function stubUsage() {
@@ -245,7 +237,7 @@ function stubUsage() {
 
 /** 배지의 점마다 [옆 글자, 점 색]. */
 const dots = () =>
-  screen.getAllByTestId("connBadgeDot").map((d) => [d.parentElement?.textContent, /green|red|gray/.exec(d.className)?.[0]]);
+  screen.getAllByTestId("connBadgeDot").map((d) => [d.parentElement?.textContent, /green|red|gray|blue|yellow/.exec(d.className)?.[0]]);
 
 /** aiStore(load 1회 표식·overview)를 비운 AppFrame. */
 async function freshFrame() {
@@ -253,9 +245,11 @@ async function freshFrame() {
   return (await import("./AppFrame")).AppFrame;
 }
 
-describe("AppFrame AI 배지·설정 모달(F2)", () => {
+describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
   beforeEach(() => {
     checkMock.mockResolvedValue({ status: "none" });
+    // 연결됨 구독이 있으면 상태줄 사용량 묶음이 조회를 시작한다.
+    stubUsage();
   });
 
   it("첫 응답 전 → AI: 확인 중, 회색 점 하나", async () => {
@@ -264,45 +258,48 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
   });
 
-  it("응답이 checking → 제공자 글자 없이 AI: 확인 중, 회색 점 하나", async () => {
-    const reply = Promise.resolve<AiOverview>({ ...EXAMPLE, badge: "checking", defaultProvider: null });
+  it("응답이 checking → 연결 이름 없이 AI: 확인 중, 구독 3개 점은 확인 중… (T12.13)", async () => {
+    const reply = Promise.resolve<AiOverview>(board(null, "checking", SUBS.map((id) => [id, "checking", "gray"])));
     m.settings.get.mockReturnValueOnce(reply);
     const Frame = await freshFrame();
     render(<Frame />);
     await act(() => reply);
-    expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
-    expect(screen.getByTestId("connBadge")).toHaveTextContent(/^AI: 확인 중$/);
+    expect(screen.getByText("AI: 확인 중")).toBeInTheDocument();
+    expect(dots()).toEqual(["Claude", "Codex", "Antigravity"].map((name) => [`${name} 확인 중…`, "gray"]));
   });
 
-  it("명세 예시(기본 agy 무료) → AI: Gemini/Antigravity, 제공자 3개의 점·상태 글자 (T2.1)", async () => {
+  it("명세 예시(자동 agy) → AI: Antigravity, 구독 3개의 점·연결 이름·상태 글자 (T12.13)", async () => {
     m.settings.get.mockResolvedValueOnce(EXAMPLE);
     const Frame = await freshFrame();
     render(<Frame />);
-    expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
+    expect(await screen.findByText("AI: Antigravity")).toBeInTheDocument();
     expect(dots()).toEqual([
-      ["Claude 로그인 만료", "red"],
-      ["ChatGPT/Codex 미설치", "gray"],
-      ["Gemini/Antigravity 사용 가능", "green"],
+      ["Claude 로그인 필요", "gray"],
+      ["Codex 설치되지 않음", "gray"],
+      ["Antigravity 연결됨", "green"],
     ]);
   });
 
-  it("셋 다 미설치 → AI: 없음, 셋 다 회색 점·미설치 (T2.5)", async () => {
+  it("셋 다 미설치 → AI: 없음, 셋 다 회색 점·설치되지 않음 (T12.13)", async () => {
     m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
     const Frame = await freshFrame();
     render(<Frame />);
     expect(await screen.findByText("AI: 없음")).toBeInTheDocument();
-    expect(dots()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity"].map((name) => [`${name} 미설치`, "gray"]));
+    expect(dots()).toEqual(["Claude", "Codex", "Antigravity"].map((name) => [`${name} 설치되지 않음`, "gray"]));
   });
 
   it.each([
-    ["loggedOut", "로그인 안 됨"],
-    ["checkFailed", "확인 실패"],
-    ["freePlan", "무료 계정 사용 불가"],
-  ] as const)("사용 불가 이유 %s → %s", async (unusableReason, text) => {
-    m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, rows: [row("claude", "Claude", { unusableReason, dot: "red" }), ...EXAMPLE.rows.slice(1)] });
+    ["loggingIn", "blue", "로그인하는 중…"],
+    ["notSubscription", "yellow", "구독이 아닌 방식으로 로그인됨"],
+    ["checkFailed", "red", "연결을 확인하지 못했습니다"],
+    ["freeBlocked", "red", "무료 계정 사용 불가"],
+    ["disabled", "gray", "이 앱에서 쓰지 않음"],
+  ] as const)("구독 상태 %s → %s 점·%s (T12.13)", async (state, lamp, text) => {
+    m.settings.get.mockResolvedValueOnce(board("agy", "conn", [["claude", state, lamp], ...SUBS.slice(1).map((id): SubRow => [id, "connected", "green"])]));
     const Frame = await freshFrame();
     render(<Frame />);
     expect(await screen.findByText(`Claude ${text}`)).toBeInTheDocument();
+    expect(dots()[0]).toEqual([`Claude ${text}`, lamp]);
   });
 
   it("배지 클릭 → 설정 모달 열림, 닫기 → 닫힘", async () => {
@@ -310,7 +307,7 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
     const Frame = await freshFrame();
     render(<Frame />);
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /^AI: Gemini\/Antigravity/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^AI: Antigravity/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("close"));
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
@@ -326,11 +323,10 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
   });
 
   it("연결된 구독이 있으면 배지 왼쪽에 사용량 묶음, 없으면 묶음 없음 (T13.1)", async () => {
-    stubUsage();
-    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+    m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
     const Plain = await freshFrame();
     const { unmount } = render(<Plain />);
-    await screen.findByText("AI: Gemini/Antigravity");
+    await screen.findByText("AI: 없음");
     expect(document.getElementById("usage")).toBeNull();
     unmount();
 
@@ -342,7 +338,6 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
   });
 
   it("StrictMode 에서도 사용량 조회는 연결당 1회", async () => {
-    stubUsage();
     m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, conns: [CLAUDE_CONN] });
     const Frame = await freshFrame();
     render(
@@ -362,7 +357,7 @@ describe("AppFrame AI 배지·설정 모달(F2)", () => {
         <Frame />
       </StrictMode>,
     );
-    expect(await screen.findByText("AI: Gemini/Antigravity")).toBeInTheDocument();
+    expect(await screen.findByText("AI: Antigravity")).toBeInTheDocument();
     expect(m.settings.get).toHaveBeenCalledOnce();
   });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, presets, ProviderRowDto } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
+import { makeOverview, withConns } from "../../ipc/overview.testkit";
 import { ProviderField } from "../settings";
 import { providerError } from "./generateDraft";
 
@@ -31,30 +31,33 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 });
 
 // Claude·Codex 사용 가능, Gemini 는 사용 불가(로그인 안 됨). 기본 = Claude.
-const OV = makeOverview({
-  rows: [
-    row("claude", "Claude"),
-    row("codex", "ChatGPT/Codex"),
-    row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
-  ],
-});
+const OV = withConns(
+  makeOverview({
+    rows: [
+      row("claude", "Claude"),
+      row("codex", "ChatGPT/Codex"),
+      row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
+    ],
+  }),
+);
 
-const NONE: AiOverview = {
+const NONE: AiOverview = withConns({
   ...OV,
   rows: OV.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
   badge: "none",
   defaultProvider: null,
-};
+});
 
-const CODEX_EXPIRED: AiOverview = {
+const CODEX_EXPIRED: AiOverview = withConns({
   ...OV,
   rows: OV.rows.map((r) => (r.id === "codex" ? { ...r, login: "expired", unusableReason: "expired", dot: "red" } : r)),
-};
+});
 
 const PRESET: presets.PresetSummary = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" };
 const NO_PROVIDER = "E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다";
-const CODEX_UNUSABLE = "E_PROVIDER_UNUSABLE: ChatGPT/Codex를 사용할 수 없습니다: 로그인 만료";
-const AGY_UNUSABLE = "E_PROVIDER_UNUSABLE: Gemini/Antigravity를 사용할 수 없습니다: 로그인 안 됨";
+// 판정 문구는 연결 짧은 이름·구독 카드 상태 글자(백엔드 select 와 같음).
+const CODEX_UNUSABLE = "E_PROVIDER_UNUSABLE: Codex를 사용할 수 없습니다: 로그인 필요";
+const AGY_UNUSABLE = "E_PROVIDER_UNUSABLE: Antigravity를 사용할 수 없습니다: 로그인 필요";
 
 const openSettings = vi.fn();
 const settingsButton = () => screen.queryByRole("button", { name: "설정 열기" });
@@ -170,7 +173,7 @@ describe("providerError", () => {
   it("첫 상태 확인 전에는 막지 않는다(백엔드가 최종 판정)", () => {
     expect(providerError(null, null)).toBeNull();
     expect(providerError(null, "codex")).toBeNull();
-    expect(providerError({ ...NONE, badge: "checking" }, null)).toBeNull();
+    expect(providerError(withConns({ ...NONE, badge: "checking" }), null)).toBeNull();
   });
 
   it("자동은 기본 제공자가 있으면 통과, 없으면 E_NO_PROVIDER. 고른 제공자는 사용 가능일 때만 통과", () => {

@@ -8,3 +8,6 @@ export { ModelEffortField } from "./ModelEffortField";
 export { providerError } from "./providerError";
 export { UsageStatus } from "./usage/UsageStatus";
 export { refreshUsageOf } from "./usage/usageStore";
+export { ConnChip } from "./ConnChip";
+export { ConnPopover, type ConnValue } from "./ConnPopover";
+export { autoTarget, defaultPick, requestChoice, usableGroups, type ConnGroup, type ConnPick } from "./connChoice";

@@ -28,8 +28,17 @@
   background: var(--bad);
 }
 
+/* 배지 점 색은 SubCard.module.css 의 lamp 와 같은 변수. */
 .gray {
-  background: var(--dim);
+  background: var(--field);
+}
+
+.blue {
+  background: var(--acc-text);
+}
+
+.yellow {
+  background: var(--warn);
 }
 
 .btn {

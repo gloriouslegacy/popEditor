@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatEntry } from "../../domain";
 import type { AiOverview, ProviderRowDto } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
+import { makeOverview, withConns } from "../../ipc/overview.testkit";
 import { ChatPane } from "./ChatPane";
 
 const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
@@ -24,20 +24,22 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 });
 
 // Claude·Codex 사용 가능(기본 Claude), Gemini 는 로그인 안 됨.
-const OV = makeOverview({
-  rows: [
-    row("claude", "Claude"),
-    row("codex", "ChatGPT/Codex", { imageInput: false }),
-    row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
-  ],
-});
+const OV = withConns(
+  makeOverview({
+    rows: [
+      row("claude", "Claude"),
+      row("codex", "ChatGPT/Codex", { imageInput: false }),
+      row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
+    ],
+  }),
+);
 
-const NONE: AiOverview = {
+const NONE: AiOverview = withConns({
   ...OV,
   rows: OV.rows.map((r) => ({ ...r, installed: false, unusableReason: "notInstalled", dot: "gray" })),
   badge: "none",
   defaultProvider: null,
-};
+});
 
 const CLAUDE = { id: "claude", name: "Claude" };
 const AT = "2026-12-09T22:10:03+09:00";

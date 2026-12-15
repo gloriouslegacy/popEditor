@@ -1,7 +1,14 @@
 import type { settings } from "../../ipc";
 import { format } from "../../ui/messages";
-import { statusKey } from "./ConnBadge";
 import styles from "./Fields.module.css";
+
+const UNUSABLE: Record<NonNullable<settings.ProviderRowDto["unusableReason"]>, string> = {
+  notInstalled: "L_AI_STATUS_NOT_INSTALLED",
+  checkFailed: "L_AI_STATUS_CHECK_FAILED",
+  expired: "L_AI_STATUS_EXPIRED",
+  loggedOut: "L_AI_STATUS_LOGGED_OUT",
+  freePlan: "L_AI_STATUS_FREE_PLAN",
+};
 
 const autoLabel = (name?: string) => (name ? format("L_GEN_PROVIDER_AUTO_NAMED", { provider: name }) : format("L_GEN_PROVIDER_AUTO"));
 const unusableLabel = (name: string, status: string) => format("L_GEN_PROVIDER_UNUSABLE", { provider: name, status });
@@ -40,7 +47,7 @@ export function ProviderField({ overview, value, error, onChange, onOpenSettings
         {allowAuto && <option value="">{autoLabel(main?.displayName)}</option>}
         {overview?.rows.map((r) => (
           <option key={r.id} value={r.id} disabled={r.unusableReason !== null}>
-            {r.unusableReason ? unusableLabel(r.displayName, format(statusKey(r))) : r.displayName}
+            {r.unusableReason ? unusableLabel(r.displayName, format(UNUSABLE[r.unusableReason])) : r.displayName}
           </option>
         ))}
       </select>
