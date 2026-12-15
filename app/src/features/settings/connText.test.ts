@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { settings } from "../../ipc";
 import { subConn } from "../../ipc/overview.testkit";
-import { connName, effortKey, modelLabel, shortName, statusKey, subStateKey } from "./connText";
+import { connName, effortKey, modelLabel, modelShort, shortName, statusKey, subStateKey } from "./connText";
 
 const key = (over: Partial<settings.ConnRow> = {}): settings.ConnRow =>
   subConn("claude", { id: "openai", group: "key", transport: "http", state: null, lamp: null, auto: false, ...over });
@@ -31,5 +31,13 @@ describe("connText", () => {
     expect(modelLabel(subConn("claude", { choice: choice(null, ["m-1"]) }))).toBe("CLI 기본값");
     expect(modelLabel(key({ choice: choice(null, ["m-1"]) }))).toBe("m-1");
     expect(modelLabel(key({ choice: choice(null, []) }))).toBe("");
+  });
+
+  it("모델 짧은 이름: 이름표에 있으면 짧은 이름, 없으면 ID, id 없으면 설정값 모델", () => {
+    const c = key({ choice: { ...choice(null, ["m-1", "m-2"]), shorts: { "m-1": "One" } } });
+    expect(modelShort(c, "m-1")).toBe("One");
+    expect(modelShort(c, "m-2")).toBe("m-2");
+    expect(modelShort(c)).toBe("One");
+    expect(modelShort(subConn("claude", { choice: choice(null, ["m-1"]) }))).toBe("CLI 기본값");
   });
 });

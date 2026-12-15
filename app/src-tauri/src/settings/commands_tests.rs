@@ -328,6 +328,7 @@ fn before_first_check_conn_badge_and_conns_are_checking() {
             "model": null, "effort": "low",
             "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
             "efforts": ["low", "medium", "high", "xhigh", "max"],
+            "shorts": {"claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet", "claude-haiku-5-5": "Haiku"},
         },
     });
     assert_eq!(ov["conns"][0], first);
@@ -405,7 +406,7 @@ fn t2_9_overview_conns_carry_choice_and_catalog() {
     let f = Fixture::new("model-overview");
     let ov = current(&f.ctx()).expect("overview");
     let codex = serde_json::to_value(&conn(&ov, "codex").choice).unwrap();
-    let none = json!({"model":null,"effort":null,"models":[],"efforts":[]});
+    let none = json!({"model":null,"effort":null,"models":[],"efforts":[],"shorts":{}});
     assert_eq!(codex, none);
     let sonnet = Some("claude-sonnet-5-5");
     let ov = model_commands::set_model(&f.ctx(), "claude", sonnet, Some("high")).expect("saved");

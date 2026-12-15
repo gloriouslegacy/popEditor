@@ -4,7 +4,8 @@ use super::super::conn_commands::{board_dto, set_enabled, Shown};
 use super::super::dto::{self, ConnRowDto};
 use super::super::model_commands::set_model;
 use super::*;
-use crate::ai::SubState;
+use crate::ai::conn::CONNS;
+use crate::ai::{catalog, fetched, SubState};
 use serde_json::json;
 
 fn conn<'a>(ov: &'a AiOverview, id: &str) -> &'a ConnRowDto {
@@ -225,7 +226,7 @@ fn board_states_and_badge_in_dto() {
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
         "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
-        "choice": {"model": null, "effort": null, "models": [], "efforts": []},
+        "choice": {"model": null, "effort": null, "models": [], "efforts": [], "shorts": {}},
     });
     assert_eq!(wire["conns"][1], codex);
     assert_eq!(wire["conns"][6]["group"], "free");
@@ -240,6 +241,27 @@ fn board_states_and_badge_in_dto() {
     assert_eq!(view(&ov, "codex"), sub("loginNeeded", "gray"));
     assert_eq!(view(&ov, "agy"), sub("disabled", "gray"));
     assert_eq!(badge(&ov), ("none", None));
+}
+
+/// F12 칩·팝업: CLI·HTTP 연결 행의 `choice.shorts` = 카탈로그 짧은 이름, 조회 모델 ID 는 없음(화면이 ID 를 씀).
+#[test]
+fn choice_shorts_are_catalog_short_names_only() {
+    fetched::put("openai", vec!["gpt-7-zeta".into()]).expect("openai registry");
+    let wire = serde_json::to_value(current(&Fixture::new("conn-shorts").ctx()).unwrap()).unwrap();
+    for (i, c) in CONNS.iter().enumerate() {
+        let want: serde_json::Map<_, _> = (catalog::models(c.id).iter())
+            .map(|m| (m.id.to_owned(), json!(m.short)))
+            .collect();
+        let got = &wire["conns"][i]["choice"]["shorts"];
+        assert_eq!(got, &json!(want), "{}", c.id);
+    }
+    let claude = &wire["conns"][0]["choice"]["shorts"];
+    assert_eq!(claude["claude-opus-5-5"], "Opus");
+    let openai = &wire["conns"][4]["choice"];
+    let models = openai["models"].as_array().unwrap();
+    assert!(models.contains(&json!("gpt-7-zeta")));
+    assert_eq!(openai["shorts"]["gpt-6.2-sol"], "Sol");
+    assert!(openai["shorts"].get("gpt-7-zeta").is_none());
 }
 
 /// 상태 9종·점 5색의 화면 문자열(로그인 중·구독이 아닌 방식은 P17·P23 이 입력을 채우면 나옴).

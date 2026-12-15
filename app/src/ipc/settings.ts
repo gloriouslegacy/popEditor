@@ -4,8 +4,14 @@ import { call } from "./invoke";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** 백엔드 `ChoiceDto`(모델·추론 강도 칸). model null = `CLI 기본값`(models 에는 없음, 화면이 맨 위에 붙임).
- * efforts 가 비면 그 제공자는 강도를 지원하지 않고 effort 는 null. */
-export type ModelChoice = { model: string | null; effort: Effort | null; models: string[]; efforts: Effort[] };
+ * efforts 가 비면 그 제공자는 강도를 지원하지 않고 effort 는 null. shorts = 카탈로그 모델 ID → 짧은 이름(조회 모델은 없음). */
+export type ModelChoice = {
+  model: string | null;
+  effort: Effort | null;
+  models: string[];
+  efforts: Effort[];
+  shorts?: Record<string, string>;
+};
 
 /** 구독 연결(기본 우선순위 순). */
 export type SubId = "claude" | "codex" | "agy";

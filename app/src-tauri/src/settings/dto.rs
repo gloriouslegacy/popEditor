@@ -1,10 +1,12 @@
 // settings 화면 DTO `AiOverview` 와 ai 값 → 화면 문자열 변환(commands.rs 의 하위 모듈).
 // 키 원문은 DTO 타입에 칸이 없다(끝 4자리만).
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::ai::conn::{Group, Transport, CONNS};
-use crate::ai::fetched;
 use crate::ai::model::{self, Effort};
+use crate::ai::{catalog, fetched};
 use crate::ai::{Badge, Lamp, SubState};
 use crate::settings::{General, Prefs, UsagePrefs};
 
@@ -74,6 +76,7 @@ pub(crate) struct SubDotDto {
 /// 모델·추론 강도 칸: 현재 값과 고를 수 있는 목록. model null = `CLI 기본값`(목록 `models` 에는 없음, 화면이 맨 위에 붙임),
 /// effort `low`|`medium`|`high`|`xhigh`|`max`, null = 지원 안 함(`efforts` 가 빔).
 /// models = 고정 목록 순서 그대로 + 고정 목록에 없는 조회 모델 이름순(HTTP 연결만, V-9).
+/// shorts = 고정 모델 ID → 짧은 이름(catalog.json). 조회 모델은 짧은 이름이 없어 화면이 ID 를 쓴다(F12).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChoiceDto {
@@ -81,6 +84,7 @@ pub(crate) struct ChoiceDto {
     pub(super) effort: Option<Effort>,
     pub(super) models: Vec<&'static str>,
     pub(super) efforts: &'static [Effort],
+    pub(super) shorts: BTreeMap<&'static str, &'static str>,
 }
 
 pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
@@ -99,6 +103,10 @@ pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
         effort: now.effort,
         models,
         efforts: cat.efforts,
+        shorts: catalog::models(id)
+            .iter()
+            .map(|m| (m.id, m.short))
+            .collect(),
     }
 }
 

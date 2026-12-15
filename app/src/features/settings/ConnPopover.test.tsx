@@ -91,6 +91,28 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     ]);
   });
 
+  it("모델 짧은 이름: 이름표 있는 모델은 칩·팝업에 짧은 이름 + 회색 ID, 없는 모델(조회)은 ID 만", async () => {
+    const shorts = { "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet" };
+    const named = CONNS.map((c) => (c.id === "claude" || c.id === "anthropic" ? { ...c, choice: { ...c.choice, models: [...c.choice.models, "my-tuned"], shorts } } : c));
+    const { chip, user } = setup(makeOverview({ ...OV, conns: named }), { value: { pick: "anthropic", model: null, effort: null } });
+    expect(chip).toHaveTextContent("Anthropic 키 · Sonnet");
+    await user.click(chip);
+    const claude = block("Claude구독");
+    expect(within(claude).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "기본 모델 · CLI 기본값",
+      "Opus claude-opus-5-5",
+      "Sonnet claude-sonnet-5-5",
+      "my-tuned",
+    ]);
+    expect(within(block("AnthropicAPI 키")).getByRole("button", { name: "기본 모델 · Sonnet" })).toBeInTheDocument();
+    expect(within(claude).getByText("claude-opus-5-5").className).toMatch(/modelId/);
+    expect(within(claude).queryByText("my-tuned", { selector: "small" })).toBeNull();
+    await user.click(within(claude).getByRole("button", { name: "Opus claude-opus-5-5" }));
+    expect(chip).toHaveTextContent("Claude · Opus");
+    await user.click(within(block("Claude구독")).getByRole("button", { name: "my-tuned" }));
+    expect(chip).toHaveTextContent("Claude · my-tuned");
+  });
+
   it("자동 대상이 없으면 자동 줄이 없다", async () => {
     const { chip, user } = setup(makeOverview({ conns: CONNS, auto: null }), { last: "openai" });
     expect(chip).toHaveTextContent("OpenAI 키");

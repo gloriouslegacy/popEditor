@@ -3,7 +3,7 @@ import type { settings } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import { autoTarget, usableGroups, type ConnPick } from "./connChoice";
-import { connName, effortKey, modelLabel, shortName } from "./connText";
+import { connName, effortKey, modelShort, shortName } from "./connText";
 import styles from "./Chip.module.css";
 
 /** 이번 요청에 쓸 연결·모델·강도. model·effort null = 그 연결의 설정값(`기본`), 자동이면 늘 null. */
@@ -32,13 +32,17 @@ function ConnBlock({ conn, value, onChange }: { conn: Conn; value: ConnValue | n
         <span className={styles.tag}>{format(`L_CONN_TAG_${conn.group.toUpperCase()}`)}</span>
       </h3>
       <Row on={mine && value.model === null} onPick={() => pick(null)}>
-        {format("L_CONN_POP_DEFAULT", { model: modelLabel(conn) })}
+        {format("L_CONN_POP_DEFAULT", { model: modelShort(conn) })}
       </Row>
-      {conn.choice.models.map((m) => (
-        <Row key={m} on={mine && value.model === m} onPick={() => pick(m)}>
-          <b>{m}</b>
-        </Row>
-      ))}
+      {conn.choice.models.map((m) => {
+        const short = modelShort(conn, m);
+        return (
+          <Row key={m} on={mine && value.model === m} onPick={() => pick(m)}>
+            <b>{short}</b>
+            {short !== m && <> <small className={styles.modelId}>{m}</small></>}
+          </Row>
+        );
+      })}
     </div>
   );
 }
@@ -104,7 +108,7 @@ export function ConnPopover({ ov, value, onChange, onManage, onClose, id }: Prop
     <div ref={ref} id={id} role="dialog" aria-label={format("L_CONN_POP")} className={styles.pop} onKeyDown={onKeyDown}>
       {auto && (
         <Row on={value?.pick === "auto"} onPick={() => onChange({ pick: "auto", model: null, effort: null })}>
-          {format("L_CONN_POP_AUTO", { name: shortName(auto), model: modelLabel(auto) })}
+          {format("L_CONN_POP_AUTO", { name: shortName(auto), model: modelShort(auto) })}
         </Row>
       )}
       {usableGroups(ov).flatMap((g) => g.conns.map((c) => <ConnBlock key={c.id} conn={c} value={value} onChange={onChange} />))}

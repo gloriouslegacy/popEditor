@@ -24,7 +24,12 @@ export function statusKey({ state, direct, keyLocked }: Conn): string {
 /** 추론 강도 글자 키(low → L_AI_EFFORT_LOW). */
 export const effortKey = (e: settings.Effort) => `L_AI_EFFORT_${e.toUpperCase()}`;
 
-// shortcut: 모델 짧은 이름표(Opus 등)가 백엔드 catalog 에만 있어 모델 ID 를 그대로 보인다, 개요 choice 에 이름표 칸이 생기면 바꾼다.
 /** 설정값 모델 표시: CLI 는 null = `CLI 기본값`, HTTP 는 null = 첫 모델(백엔드 규칙). */
 export const modelLabel = (c: Conn) =>
   c.choice.model ?? (c.transport === "cli" ? format("L_AI_MODEL_DEFAULT") : (c.choice.models[0] ?? ""));
+
+/** 칩·팝업 모델 글자(F12): 짧은 이름표가 있으면 그것, 없으면(조회 모델) ID. id null = 설정값 모델(`modelLabel`). */
+export function modelShort(c: Conn, id: string | null = null): string {
+  const m = id ?? modelLabel(c);
+  return c.choice.shorts?.[m] ?? m;
+}
