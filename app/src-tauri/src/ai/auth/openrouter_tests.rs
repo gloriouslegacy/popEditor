@@ -87,7 +87,7 @@ fn get(port: u16, target: &str) -> String {
 }
 
 fn login_err() -> AppError {
-    AppError::new(ErrorCode::Login, &[("provider", short_name(ID))])
+    AppError::new(ErrorCode::Login, &[("provider", "L_CONN_OPENROUTER")])
 }
 
 fn card_err(card: &str) -> AppError {

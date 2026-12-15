@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { AiOverview, settings } from "../../ipc";
 import { makeOverview } from "../../ipc/overview.testkit";
+import { format } from "../../ui/messages";
 import { validateKey } from "./keyInput";
 
 // 같은 모의 함수를 resetModules 뒤에도 쓰도록 hoisted 로 만든다.
@@ -87,6 +88,12 @@ describe("validateKey", () => {
 
   it("코드 포인트 513개는 거부", () => {
     expect(validateKey("😀".repeat(513))?.code).toBe("E_FORMAT");
+  });
+
+  it("params 는 백엔드와 같은 문구 키·max(한글 없음), 보이는 글은 그대로", () => {
+    const err = validateKey("")!;
+    expect(err.params).toEqual({ field: "apiKey", example: "L_EXAMPLE_CHARS_NO_SPACE", max: "512" });
+    expect(format(err.code, err.params)).toContain("(1~512자, 공백 없이)");
   });
 });
 

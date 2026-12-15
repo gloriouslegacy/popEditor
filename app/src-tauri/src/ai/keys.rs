@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 const MAX_CHARS: usize = 512;
 const LAST: usize = 4;
-/// E_FORMAT 예시는 원문 없이 고정 문구.
-const KEY_EXAMPLE: &str = "1~512자, 공백 없이";
+/// E_FORMAT 예시는 원문 없이 문구 키(F14). 키 문구의 `{max}` 는 화면이 같은 params 의 `max` 로 채운다.
+const KEY_EXAMPLE: &str = "L_EXAMPLE_CHARS_NO_SPACE";
 
 /// 자격 증명 target 조립은 여기 한 곳. 테스트 빌드는 프로세스마다 다른 접두를 써서 Windows 실제 사용자 키
 /// (`popeditor:claude` 등)를 덮거나 지우지 않는다. `cfg(test)` 는 OS 분기가 아니라 허용(CLAUDE.md `#[cfg]` 금지는 OS 분기).
@@ -54,7 +54,11 @@ pub(crate) fn validate(key: &str) -> Result<(), AppError> {
     }
     Err(AppError::new(
         ErrorCode::Format,
-        &[("field", "apiKey"), ("example", KEY_EXAMPLE)],
+        &[
+            ("field", "apiKey"),
+            ("example", KEY_EXAMPLE),
+            ("max", &MAX_CHARS.to_string()),
+        ],
     ))
 }
 
@@ -90,10 +94,11 @@ pub(crate) fn save_login(id: &str, key: &str) -> Result<(), AppError> {
         return Err(provider_error());
     };
     if !(1..=MAX_CHARS).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
-        let provider = crate::error::text(c.label_key);
         let n = key.len();
         let cause = format!("login key format rejected provider={id:?} len={n}");
-        return Err(AppError::new(ErrorCode::Login, &[("provider", provider)]).with_cause(cause));
+        return Err(
+            AppError::new(ErrorCode::Login, &[("provider", c.label_key)]).with_cause(cause),
+        );
     }
     redact::register_secret(key);
     platform::cred_write(&target(name), key).map_err(|e| keystore_error("write", id, &e))?;

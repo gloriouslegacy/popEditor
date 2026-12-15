@@ -13,12 +13,42 @@ fn format_err(field: &str, example: &str) -> AppError {
     AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
 }
 
+fn key_err() -> AppError {
+    AppError::new(
+        ErrorCode::Format,
+        &[
+            ("field", "apiKey"),
+            ("example", "L_EXAMPLE_CHARS_NO_SPACE"),
+            ("max", "512"),
+        ],
+    )
+}
+
+/// T14.5: 화면으로 가는 params 에 한글이 없다(문구 키·숫자만).
+fn params_have_no_hangul(err: &AppError) {
+    let wire = serde_json::to_value(err).expect("serializes");
+    let params = wire["params"].to_string();
+    let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+    assert!(!params.chars().any(hangul), "{params}");
+}
+
+#[test]
+fn key_and_login_errors_carry_keys_not_korean_text() {
+    let format = validate("").expect_err("rejected");
+    params_have_no_hangul(&format);
+    assert_eq!(format, key_err());
+    let _guard = store_lock();
+    let login = save_login("openrouter", "sk a").expect_err("rejected");
+    params_have_no_hangul(&login);
+    assert_eq!(login, login_err());
+}
+
 #[test]
 fn rejects_empty_too_long_and_whitespace_without_echoing_key() {
     let long = "a".repeat(MAX_CHARS + 1);
     for key in ["", &long, "sk-a b", "sk-a\tb", "sk-a\u{3000}b", "key\n"] {
         let err = validate(key).expect_err("rejected");
-        assert_eq!(err, format_err("apiKey", KEY_EXAMPLE), "{key:?}");
+        assert_eq!(err, key_err(), "{key:?}");
         let wire = serde_json::to_string(&err).expect("serializes");
         if !key.is_empty() {
             assert!(!format!("{err:?}{wire}").contains(key), "{key:?}");
@@ -94,8 +124,7 @@ fn conn_ids_use_table_targets_and_save_only_api_keys() {
 }
 
 fn login_err() -> AppError {
-    let provider = super::super::conn::short_name("openrouter");
-    AppError::new(ErrorCode::Login, &[("provider", provider)])
+    AppError::new(ErrorCode::Login, &[("provider", "L_CONN_OPENROUTER")])
 }
 
 #[test]
@@ -171,7 +200,7 @@ fn load_tells_keystore_failure_for_openrouter() {
 fn rejects_control_chars_without_echoing_key() {
     for key in ["sk-a\0b", "sk-a\u{1b}b", "sk-a\u{7}b"] {
         let err = validate(key).expect_err("rejected");
-        assert_eq!(err, format_err("apiKey", KEY_EXAMPLE), "{key:?}");
+        assert_eq!(err, key_err(), "{key:?}");
         let wire = serde_json::to_string(&err).expect("serializes");
         assert!(!format!("{err:?}{wire}").contains(key), "{key:?}");
     }
@@ -189,7 +218,7 @@ fn test_target_never_uses_real_prefix() {
 fn save_load_redact_overwrite_delete() {
     let _guard = store_lock();
     let key = "popeditor-keys-test-SENTINEL-9f3a";
-    let bad = Err(format_err("apiKey", KEY_EXAMPLE));
+    let bad = Err(key_err());
     assert_eq!(save("anthropic", "bad key"), bad);
     assert_eq!(load("anthropic"), Ok(None));
     assert_eq!(save("anthropic", key), Ok("9f3a".to_owned()));
