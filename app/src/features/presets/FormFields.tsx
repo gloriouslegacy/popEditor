@@ -77,6 +77,9 @@ export function ResolutionFields({ s }: { s: Section }) {
   );
 }
 
+/** presets_validate 가 파일명 예시의 `{project}` 자리에 넣는 고정 토큰(Rust presets EXAMPLE_PROJECT). */
+const EXAMPLE_PROJECT = "{p}";
+
 /** #out: 출력 형식(1개 이상)·DPI·파일명 규칙·예시(#fprev, presets.validate 결과). */
 export function OutputFields({ s, example }: { s: Section; example: string | null }) {
   const outputs = s.draft.preset.outputs;
@@ -101,7 +104,7 @@ export function OutputFields({ s, example }: { s: Section; example: string | nul
       <TextInput field="dpi" testId="dpi" s={s} />
       <TextInput field="fileNamePattern" testId="fname" s={s} />
       <p className={styles.note} data-testid="fprev">
-        {example !== null && format("L_FILE_NAME_EXAMPLE", { example })}
+        {example !== null && format("L_FILE_NAME_EXAMPLE", { example: example.replaceAll(EXAMPLE_PROJECT, format("L_PRESET_EXAMPLE_PROJECT")) })}
       </p>
     </section>
   );

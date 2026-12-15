@@ -408,7 +408,7 @@ pub(super) mod tests {
         let checked = validate(&store, input("본관 1F 세로"), TODAY).unwrap();
         assert!(checked.errors.is_empty() && checked.warnings.is_empty());
         let example = checked.file_name_example.as_deref();
-        assert_eq!(example, Some("봄세일_본관 1F 세로_1.png"));
+        assert_eq!(example, Some("{p}_본관 1F 세로_1.png"));
     }
 
     #[test]

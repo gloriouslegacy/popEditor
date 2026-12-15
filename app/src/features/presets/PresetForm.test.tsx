@@ -6,6 +6,7 @@ import { AppError, presets } from "../../ipc";
 import { PresetsScreen } from "./index";
 import { PresetForm } from "./PresetForm";
 import { newPreset } from "./presetDraft";
+import { setLanguage } from "../../ui/messages";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
@@ -33,7 +34,7 @@ const P1: Preset = {
 };
 const SUMMARY: presets.PresetSummary = { id: "p1", name: "본관 1F 세로", w: 1920, h: 1080, orientation: "landscape" };
 const OK: presets.ValidateResult = { errors: [], warnings: [], fileNameExample: null };
-const EXAMPLE = "봄세일_본관 1F 세로_1.png";
+const EXAMPLE = "{p}_본관 1F 세로_1.png";
 const TILE = "W_TILE_UNEVEN: 타일 크기가 고르지 않습니다(나머지 px 는 마지막 열·행에 더함)";
 
 const deferred = <T,>() => {
@@ -135,10 +136,17 @@ describe("PresetForm validate", () => {
     validateMock.mockResolvedValue({ ...OK, fileNameExample: EXAMPLE });
     await retype("fname", "{project}_{preset}_{n}");
     await waitFor(() => expect(validateMock).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText(`예시: ${EXAMPLE}`)).toBeInTheDocument();
+    expect(await screen.findByText("예시: 봄세일_본관 1F 세로_1.png")).toBeInTheDocument();
     expect(validateMock).toHaveBeenLastCalledWith({ ...P1, fileNamePattern: "{project}_{preset}_{n}" });
     await new Promise((r) => setTimeout(r, 400));
     expect(validateMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("en 이면 예시 프로젝트 토큰을 en 문구로 바꿔 보인다", async () => {
+    setLanguage("en");
+    validateMock.mockResolvedValue({ ...OK, fileNameExample: `${EXAMPLE}-{p}` });
+    renderForm();
+    expect(await screen.findByText("Example: SpringSale_본관 1F 세로_1.png-SpringSale")).toBeInTheDocument();
   });
 
   it("오래된 응답은 새 결과를 덮지 않는다", async () => {

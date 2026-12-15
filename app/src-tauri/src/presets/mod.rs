@@ -25,8 +25,9 @@ pub(crate) use store::PresetStore;
 /// 경고 키(문구는 화면 카탈로그). params 는 문자열 맵.
 const W_TILE_UNEVEN: &str = "W_TILE_UNEVEN";
 const W_PDF_PAGE_TOO_LARGE: &str = "W_PDF_PAGE_TOO_LARGE";
-/// 파일명 예시의 `{project}` 값(명세 F3 예시).
-const EXAMPLE_PROJECT: &str = "봄세일";
+/// 파일명 예시의 `{project}` 자리 고정 토큰. 화면이 `L_PRESET_EXAMPLE_PROJECT` 로 바꾼다(F14, s55b Q3).
+/// 규칙에서는 알 수 없는 토큰이라 규칙 글자로는 나올 수 없고, ko 예시 `봄세일` 과 같은 3자라 길이 검사가 같다.
+const EXAMPLE_PROJECT: &str = "{p}";
 
 /// 목록 한 줄. 방향은 저장하지 않고 w·h 로 계산(landscape | portrait | square).
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -118,7 +119,7 @@ pub(crate) fn presets_delete(store: State<'_, PresetStore>, id: String) -> Resul
         .map(drop)
 }
 
-/// 저장 전 검사: 오류 전부·경고·파일명 예시(`{project}`=봄세일, n=1, 오늘 날짜). 파일은 쓰지 않는다.
+/// 저장 전 검사: 오류 전부·경고·파일명 예시(`{project}`=EXAMPLE_PROJECT, n=1, 오늘 날짜). 파일은 쓰지 않는다.
 #[tauri::command]
 pub(crate) fn presets_validate(
     store: State<'_, PresetStore>,
