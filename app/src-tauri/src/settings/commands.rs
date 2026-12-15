@@ -265,6 +265,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         usage: prefs.usage.clone(),
         badge,
         default_provider,
+        models_failed: model_commands::models_failed(),
     })
 }
 

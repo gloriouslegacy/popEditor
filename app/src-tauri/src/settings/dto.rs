@@ -2,7 +2,8 @@
 // 키 원문은 DTO 타입에 칸이 없다(끝 4자리만).
 use serde::Serialize;
 
-use crate::ai::conn::{Group, Transport};
+use crate::ai::conn::{Group, Transport, CONNS};
+use crate::ai::fetched;
 use crate::ai::model::{self, Effort};
 use crate::ai::{Badge, Dot, Lamp, Login, Plan, SubState};
 use crate::settings::{Prefs, UsagePrefs};
@@ -19,6 +20,8 @@ pub(crate) struct AiOverview {
     /// `checking` | `none` | `provider`(기본 제공자 id 는 `default_provider`).
     pub(super) badge: &'static str,
     pub(super) default_provider: Option<&'static str>,
+    /// 이번 세션에 모델 목록 조회가 실패한 연결 id(연결 표 순서). 화면은 그 연결 목록에 회색 안내.
+    pub(super) models_failed: Vec<&'static str>,
     #[serde(flatten)]
     pub(super) board: BoardDto,
 }
@@ -98,21 +101,31 @@ pub(crate) struct ProviderRowDto {
 
 /// 모델·추론 강도 칸: 현재 값과 고를 수 있는 목록. model null = `CLI 기본값`(목록 `models` 에는 없음, 화면이 맨 위에 붙임),
 /// effort `low`|`medium`|`high`|`xhigh`|`max`, null = 지원 안 함(`efforts` 가 빔).
+/// models = 고정 목록 순서 그대로 + 고정 목록에 없는 조회 모델 이름순(HTTP 연결만, V-9).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChoiceDto {
     pub(super) model: Option<&'static str>,
     pub(super) effort: Option<Effort>,
-    pub(super) models: &'static [&'static str],
+    pub(super) models: Vec<&'static str>,
     pub(super) efforts: &'static [Effort],
 }
 
 pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
     let (now, cat) = (prefs.choice(id), model::catalog(id));
+    let mut models = cat.models.to_vec();
+    // 옛 CLI 행과 CLI 연결은 등록부가 늘 비어 읽지 않는다(build 가 연결마다 등록부를 한 번만 읽게).
+    if CONNS
+        .iter()
+        .any(|c| c.id == id && c.transport == Transport::Http)
+    {
+        let fetched = fetched::ids(id).into_iter();
+        models.extend(fetched.filter(|m| !cat.models.contains(m)));
+    }
     ChoiceDto {
         model: now.model,
         effort: now.effort,
-        models: cat.models,
+        models,
         efforts: cat.efforts,
     }
 }
