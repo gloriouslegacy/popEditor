@@ -103,7 +103,8 @@ describe("SettingsWindow 틀", () => {
     await show();
     const dialog = screen.getByTestId("settings");
     const first = screen.getByTestId("close");
-    const last = screen.getByTestId("recheck");
+    // `다시 확인` 이 AI 절 맨 위로 옮겨져 끝 요소는 절 맨 아래 컨트롤이다.
+    const last = [...dialog.querySelectorAll<HTMLElement>("button:enabled, select:enabled, input:enabled")].at(-1);
 
     expect(dialog).toHaveFocus();
     await userEvent.tab({ shift: true });
