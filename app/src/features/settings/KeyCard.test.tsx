@@ -214,7 +214,7 @@ describe("T12.16 키링 잠김 → 키·OpenRouter 조작 모두 막음", () => 
     expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("잠김");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    m.unlockKeys.mockResolvedValueOnce(ov({ anthropic: { keyLast4: "a1b2" }, openrouter: { keyLast4: "or99" } }));
+    m.unlockKeys.mockResolvedValueOnce(ov({ anthropic: { keyLast4: "a1b2" }, openrouter: { direct: true } }));
     await user.click(card("anthropic").getByRole("button", { name: "Anthropic 잠금 풀기" }));
     expect(m.unlockKeys).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("••••a1b2");
@@ -241,7 +241,7 @@ describe("T12.16 키링 잠김 → 키·OpenRouter 조작 모두 막음", () => 
     expect(screen.getByTestId("freeState")).toHaveTextContent("잠김");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
 
-    m.unlockKeys.mockResolvedValueOnce(ov({ openrouter: { keyLast4: "or99" } }));
+    m.unlockKeys.mockResolvedValueOnce(ov({ openrouter: { direct: true } }));
     await user.click(card("openrouter").getByRole("button", { name: "OpenRouter 잠금 풀기" }));
     expect(m.unlockKeys).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("freeState")).toHaveTextContent("연결됨");
@@ -282,7 +282,7 @@ describe("T2.8 OpenRouter 로그인·취소·연결 해제(화면)", () => {
     expect(card("openrouter").getByRole("button", { name: "OpenRouter로 연결" })).toBeEnabled();
   });
 
-  it("로그인 끝 → 연결됨(끝 4자리 안 보임)·모델 칸, 연결 해제 → logout(openrouter), 실패는 카드에", async () => {
+  it("finished 개요에서 OpenRouter 가 direct true·keyLast4 null 이면 연결됨·연결 해제·모델 칸, 연결 해제 → logout(openrouter), 실패는 카드에", async () => {
     const user = userEvent.setup();
     const { AppError } = await open(ov());
     let emit: OnEvent = () => {};
@@ -291,9 +291,9 @@ describe("T2.8 OpenRouter 로그인·취소·연결 해제(화면)", () => {
       return () => {};
     });
     await user.click(card("openrouter").getByRole("button", { name: "OpenRouter로 연결" }));
-    await act(async () => emit({ type: "finished", overview: ov({ openrouter: { keyLast4: "or99" } }) }));
+    await act(async () => emit({ type: "finished", overview: ov({ openrouter: { direct: true } }) }));
     expect(screen.getByTestId("freeState")).toHaveTextContent("연결됨");
-    expect(screen.getByTestId("freeCard")).not.toHaveTextContent("or99");
+    expect(names("openrouter")).toEqual(["OpenRouter 연결 해제"]);
     expect(card("openrouter").getByRole("combobox", { name: "OpenRouter 모델" })).toHaveValue("or/a:free");
     expect(card("openrouter").getByRole("combobox", { name: "OpenRouter 추론 강도" })).toBeDisabled();
 
@@ -307,6 +307,21 @@ describe("T2.8 OpenRouter 로그인·취소·연결 해제(화면)", () => {
     await user.click(card("openrouter").getByRole("button", { name: "OpenRouter 연결 해제" }));
     expect(screen.getByTestId("freeState")).toBeEmptyDOMElement();
     expect(card("openrouter").queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("finished 개요에서 OpenRouter 가 direct false·keyLast4 null 이면 OpenRouter로 연결", async () => {
+    const user = userEvent.setup();
+    await open(ov());
+    let emit: OnEvent = () => {};
+    m.login.mockImplementationOnce(async (_c: string, _s: boolean, on: OnEvent) => {
+      emit = on;
+      return () => {};
+    });
+    await user.click(card("openrouter").getByRole("button", { name: "OpenRouter로 연결" }));
+    await act(async () => emit({ type: "finished", overview: ov({ openrouter: { direct: false } }) }));
+    expect(screen.getByTestId("freeState")).toBeEmptyDOMElement();
+    expect(names("openrouter")).toEqual(["OpenRouter로 연결"]);
+    expect(card("openrouter").queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("로그인 실패 이벤트는 카드 안에, 다시 연결할 수 있다", async () => {

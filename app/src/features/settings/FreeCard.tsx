@@ -18,7 +18,7 @@ export function FreeCard({ conn, busy, locked, listFailed }: CardProps) {
   const [local, setLocal] = useState<AppError | null>(null);
   const name = connName("openrouter");
   const active = login.conn === "openrouter";
-  const linked = conn.keyLast4 !== null;
+  const linked = conn.direct;
   const error = login.failed?.conn === "openrouter" ? login.failed.error : local;
   const off = busy || locked || login.conn !== null;
   const [stateKey, lamp] = conn.keyLocked
