@@ -544,6 +544,7 @@
   "L_SKILL_NAME_HINT_FOLDER": "Also used as the folder name.",
   "L_SKILL_NAME_EXAMPLE": "lowercase letters and digits, - only between them, e.g. brand-tone",
   "L_SKILL_NAME_RESERVED": "con, nul, aux, prn, com1-9 and lpt1-9 aren't allowed",
+  "L_SKILL_TEXT_EXAMPLE": "no line breaks, control or text direction characters",
   "L_SKILL_WHEN_HINT": "An enabled skill set to 'Use automatically' goes into every matching request.",
   "L_SKILL_SAVING": "Saving…",
   "L_SKILL_IMPORT": "Import",

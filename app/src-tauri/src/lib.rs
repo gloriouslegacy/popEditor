@@ -10,6 +10,7 @@ mod presets;
 mod projects;
 mod redact;
 mod settings;
+mod skills;
 mod smoke;
 mod storage;
 mod templates;
