@@ -263,6 +263,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
         rows: rows_dto,
         order: prefs.order,
         usage: prefs.usage.clone(),
+        general: prefs.general,
         badge,
         default_provider,
         models_failed: model_commands::models_failed(),
@@ -275,6 +276,8 @@ mod boundary;
 pub(super) mod conn_commands;
 #[path = "dto.rs"]
 mod dto;
+#[path = "general_commands.rs"]
+pub(super) mod general_commands;
 #[path = "login_commands.rs"]
 pub(super) mod login_commands;
 #[path = "login_session.rs"]

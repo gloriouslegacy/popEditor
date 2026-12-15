@@ -104,6 +104,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         settings::settings_set_model,
         settings::settings_refresh_models,
         settings::settings_set_usage,
+        settings::settings_set_general,
         settings::settings_usage,
         settings::settings_save_key,
         settings::settings_delete_key,
@@ -172,7 +173,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(DataDir(dir));
     // 설정의 창은 `create: false`: tauri 가 setup 전에 만들면 막힌 폴더에서 패닉하고, 치명 대화상자 뒤에 빈 창이 보인다.
     let main = &app.config().app.windows[0];
-    WebviewWindowBuilder::from_config(app.handle(), main)?.build()?;
+    let theme = app.state::<settings::SettingsStore>().get().general.theme;
+    WebviewWindowBuilder::from_config(app.handle(), main)?
+        .theme(settings::window_theme(theme))
+        .build()?;
     Ok(())
 }
 

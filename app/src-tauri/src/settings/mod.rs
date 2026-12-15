@@ -8,6 +8,7 @@ mod model_cache;
 mod store;
 
 pub(crate) use commands::conn_commands::*;
+pub(crate) use commands::general_commands::*;
 pub(crate) use commands::login_commands::*;
 pub(crate) use commands::login_session::*;
 pub(crate) use commands::model_commands::*;

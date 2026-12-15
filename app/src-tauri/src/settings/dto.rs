@@ -6,7 +6,7 @@ use crate::ai::conn::{Group, Transport, CONNS};
 use crate::ai::fetched;
 use crate::ai::model::{self, Effort};
 use crate::ai::{Badge, Dot, Lamp, Login, Plan, SubState};
-use crate::settings::{Prefs, UsagePrefs};
+use crate::settings::{General, Prefs, UsagePrefs};
 
 /// 설정 창 전체. 첫 확인 전이면 rows 의 login `checking`·dot `gray`, badge `checking`.
 /// rows·badge·defaultProvider 는 단계 5 화면(CLI 3행)용, 화면 발주가 conns·connBadge 로 옮기면 지운다.
@@ -17,6 +17,7 @@ pub(crate) struct AiOverview {
     /// 구독 우선순위 3개.
     pub(super) order: Vec<String>,
     pub(super) usage: UsagePrefs,
+    pub(super) general: General,
     /// `checking` | `none` | `provider`(기본 제공자 id 는 `default_provider`).
     pub(super) badge: &'static str,
     pub(super) default_provider: Option<&'static str>,
