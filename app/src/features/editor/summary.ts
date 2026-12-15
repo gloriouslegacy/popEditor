@@ -1,4 +1,5 @@
 import { limits as L, type BoxPos, type BoxSize, type Design, type DesignChange, type FontRef, type Stroke } from "../../domain";
+import { formatCount } from "../../ui/format";
 import { format, type MessageParams } from "../../ui/messages";
 
 /** 요약에 이름을 다 적는 변경 수(spec F7 메인 결정 M2). 나머지는 `외 <n>건`. */
@@ -40,5 +41,5 @@ export function summarize(changes: DesignChange[], before: Design, after: Design
   if (changes.length === 0) return format("L_EDIT_NO_CHANGE");
   const list = changes.slice(0, SHOWN).map((c) => line(c, [after, before])).join(", ");
   const rest = changes.length - SHOWN;
-  return clip(rest > 0 ? format("L_EDIT_SUM_MORE", { list, n: rest }) : list);
+  return clip(rest > 0 ? format("L_EDIT_SUM_MORE", { list, n: formatCount(rest) }) : list);
 }

@@ -266,6 +266,7 @@ describe("summary (T7.10)", () => {
   it("5개까지는 모두, 넘으면 5개 + 외 <n>건", () => {
     expect(summarize(sizes(5), DESIGN, AFTER).split(", ")).toHaveLength(5);
     expect(summarize(sizes(7), DESIGN, AFTER)).toBe("제목 0→1px, 제목 1→2px, 제목 2→3px, 제목 3→4px, 제목 4→5px 외 2건");
+    expect(summarize(sizes(1005), DESIGN, AFTER)).toMatch(/ 외 1,000건$/);
   });
 
   it("역할 없는 요소는 시안에서 종류를 찾아 이름(지운 것은 앞 시안에서)", () => {

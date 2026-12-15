@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 import { limits as L } from "../../domain";
 import { asAppError, assets, log, toAppError, type Imported } from "../../ipc";
 import { Icon } from "../../ui/Icon";
+import { formatCount } from "../../ui/format";
 import { format, formatError } from "../../ui/messages";
 import styles from "./Attachments.module.css";
 
@@ -19,7 +20,7 @@ const ACCEPT = ".png,.jpg,.jpeg,.svg,.pdf,.ai";
 const KB = 1024;
 
 const sizeText = (n: number): string =>
-  n >= KB * KB ? format("L_SIZE_MB", { n: (n / KB / KB).toFixed(1) }) : format("L_SIZE_KB", { n: Math.max(1, Math.round(n / KB)) });
+  n >= KB * KB ? format("L_SIZE_MB", { n: (n / KB / KB).toFixed(1) }) : format("L_SIZE_KB", { n: formatCount(Math.max(1, Math.round(n / KB))) });
 
 /** `코드: 문구`, hint param(카탈로그 키, 예 SVG 다시 저장 안내)이 있으면 덧붙인다. */
 const errorText = (e: { code: string; params: Record<string, string> }): string => (e.params.hint ? `${formatError(e)} ${format(e.params.hint)}` : formatError(e));

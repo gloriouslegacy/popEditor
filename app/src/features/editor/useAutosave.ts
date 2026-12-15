@@ -10,11 +10,11 @@ export const MAX_WAIT_MS = 1000;
 /** 실패 뒤 최신 값으로 다시 시도하는 간격(F10 예시). */
 export const RETRY_MS = 30_000;
 
-/** 상태줄이 보는 자동 저장 상태. savedAt 은 표시용 `HH:MM`. */
+/** 상태줄이 보는 자동 저장 상태. savedAt 은 그릴 때 화면 언어로 표기한다(언어를 바꾸면 바로 따름). */
 export type SaveState =
   | { status: "idle" }
   | { status: "saving" }
-  | { status: "saved"; savedAt: string }
+  | { status: "saved"; savedAt: Date }
   | { status: "error"; error: AppError };
 
 // editor 화면과 shell 상태줄(SaveStatus)이 함께 보는 모듈 단위 저장소.
@@ -35,8 +35,6 @@ function subscribe(listener: () => void): () => void {
 export function useSaveState(): SaveState {
   return useSyncExternalStore(subscribe, () => state);
 }
-
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 // 백엔드 오류는 백엔드가 이미 남겼다(D6-1). AppError 가 아닌 값(버그)만 E_IPC 로 보이고 한 줄.
 function asAppError(e: unknown): AppError {
@@ -92,7 +90,7 @@ class Saver {
     this.inflight = saveOnce(this.id, design).then(
       () => {
         this.saving = false;
-        this.show({ status: "saved", savedAt: hhmm(new Date()) });
+        this.show({ status: "saved", savedAt: new Date() });
         if (this.pending !== undefined) this.flush();
       },
       (e: unknown) => {
@@ -133,7 +131,7 @@ class Saver {
       this.flush();
       const result = await action();
       this.pending = undefined;
-      this.show({ status: "saved", savedAt: hhmm(new Date()) });
+      this.show({ status: "saved", savedAt: new Date() });
       return result;
     } finally {
       this.held--;

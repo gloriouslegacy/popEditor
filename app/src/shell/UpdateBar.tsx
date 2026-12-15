@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { log, toAppError, update } from "../ipc";
+import { log, toAppError, update, type AppError } from "../ipc";
 import { format, formatError } from "../ui/messages";
 import styles from "./UpdateBar.module.css";
 
@@ -7,7 +7,7 @@ import styles from "./UpdateBar.module.css";
 export function UpdateBar({ version }: { version: string }) {
   const [hidden, setHidden] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
 
   if (hidden) return null;
 
@@ -20,14 +20,14 @@ export function UpdateBar({ version }: { version: string }) {
     } catch (e) {
       const err = toAppError(e, "update_install");
       if (err !== e) log.error("update_install E_IPC");
-      setError(formatError(err));
+      setError(err);
       setInstalling(false);
     }
   };
 
   return (
     <div className={styles.updateBar} role="status">
-      <span className={error ? styles.error : undefined}>{error ?? format("I_UPDATE_AVAILABLE", { version })}</span>
+      <span className={error ? styles.error : undefined}>{error ? formatError(error) : format("I_UPDATE_AVAILABLE", { version })}</span>
       <button type="button" className={`${styles.btn} ${styles.primary}`} disabled={installing} onClick={install}>
         {format("L_UPDATE_NOW")}
       </button>

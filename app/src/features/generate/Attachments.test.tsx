@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, assets, type Imported, type presets } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { GenerateForm } from "./GenerateForm";
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -136,6 +137,13 @@ describe("목록·제출", () => {
     await user.click(go());
     const input = { presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: null };
     expect(onSubmit.mock.calls).toEqual([[input, [{ key: keyOf("sale_badge.svg"), name: "sale_badge.svg", mime: "image/png", w: 10, h: 10 }]]]);
+  });
+
+  it.each(["ko", "en"] as const)("%s 크기는 천 단위 쉼표(T14.4)", async (lang) => {
+    setLanguage(lang);
+    renderForm();
+    await user.upload(screen.getByTestId("fileInput"), [fileOf("wide.png", 1_048_000)]);
+    expect(await screen.findByText("1,023KB")).toBeInTheDocument();
   });
 
   it("PDF 참고만(key null)은 안내하고 제출 키에 넣지 않는다", async () => {

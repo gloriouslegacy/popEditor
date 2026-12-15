@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, update } from "../ipc";
+import { setLanguage } from "../ui/messages";
 import { UpdateBar } from "./UpdateBar";
 
 vi.mock("../ipc", async (importOriginal) => ({
@@ -69,6 +70,16 @@ describe("UpdateBar", () => {
     await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
     expect(screen.queryByText("E_UPDATE_DOWNLOAD: 업데이트를 내려받지 못했습니다")).not.toBeInTheDocument();
     expect(screen.getByText("새 버전 0.2.0 —")).toBeInTheDocument();
+  });
+
+  it("오류가 보인 뒤 화면 언어를 en 으로 바꾸면 오류 문구도 en 으로 다시 그린다(F14 T14.3)", async () => {
+    installMock.mockRejectedValueOnce(new AppError("E_UPDATE_VERIFY", "update_install E_UPDATE_VERIFY"));
+    const { rerender } = render(<UpdateBar version="0.2.0" />);
+    await userEvent.click(screen.getByRole("button", { name: "지금 재시작" }));
+    expect(await screen.findByText("E_UPDATE_VERIFY: 업데이트 파일을 확인할 수 없어 설치하지 않았습니다")).toBeInTheDocument();
+    act(() => setLanguage("en"));
+    rerender(<UpdateBar version="0.2.0" />);
+    expect(screen.getByText("E_UPDATE_VERIFY: Couldn't verify the update, so it wasn't installed.")).toBeInTheDocument();
   });
 
   it("install 이 성공(resolve)하면 앱 재시작까지 두 버튼을 비활성으로 둔다", async () => {

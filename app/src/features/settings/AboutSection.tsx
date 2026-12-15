@@ -12,15 +12,15 @@ const CHECK_TEXT = { checking: "I_UPDATE_CHECKING", latest: "I_UPDATE_LATEST", f
 /** 설정 창 `정보` 절(F12·F1): 버전·지금 확인·자동 업데이트 확인·오픈 소스. 새 버전 알림줄은 부른 쪽(shell) 몫이다. */
 export function AboutSection({ onUpdateFound }: { onUpdateFound: (info: Found) => void }) {
   const { general, saving, error, save } = useGeneralSave();
-  const [version, setVersion] = useState("");
+  const [version, setVersion] = useState<string | AppError>("");
   const [check, setCheck] = useState<CheckState>(null);
   const [linkError, setLinkError] = useState<AppError | null>(null);
   const id = useId();
 
   useEffect(() => {
     app.version().then(
-      (v) => setVersion(format("L_ABOUT_VERSION", { version: v })),
-      (e: unknown) => setVersion(formatError(asAppError(e, "app_version", "settings"))),
+      (v) => setVersion(v),
+      (e: unknown) => setVersion(asAppError(e, "app_version", "settings")),
     );
   }, []);
 
@@ -47,7 +47,7 @@ export function AboutSection({ onUpdateFound }: { onUpdateFound: (info: Found) =
       <ul className={styles.box}>
         <li>
           <div>
-            <span>{version}</span>
+            <span>{typeof version === "string" ? version && format("L_ABOUT_VERSION", { version }) : formatError(version)}</span>
             <small className={styles.sub} role="status">
               {check && format(CHECK_TEXT[check])}
             </small>

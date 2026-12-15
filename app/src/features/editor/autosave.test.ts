@@ -4,6 +4,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, ProjectMeta } from "../../domain";
 import { AppError, log, projects } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { SaveStatus } from "./index";
 import { useAutosave } from "./useAutosave";
 
@@ -93,7 +94,19 @@ describe("T10.2 자동 저장", () => {
     expect(saveMock).toHaveBeenCalledTimes(2);
     expect(saveMock).toHaveBeenLastCalledWith(ID, v(3));
     await tick(0);
-    expect(screen.getByText(/^자동 저장됨 \d\d:\d\d$/)).toBeInTheDocument();
+    expect(screen.getByText(/^자동 저장됨 오[전후]\s\d{1,2}:\d\d$/)).toBeInTheDocument();
+  });
+
+  it("저장 시각은 그릴 때 화면 언어로 표기한다(T14.4 ko 오후 3:04 · en 3:04 PM)", async () => {
+    vi.setSystemTime(new Date(2026, 11, 15, 15, 4));
+    const { result } = mount();
+    const { rerender } = showStatus();
+    act(() => result.current.edit(v(1)));
+    await tick(300);
+    expect(screen.getByText(/^자동 저장됨 오후\s3:04$/)).toBeInTheDocument();
+    act(() => setLanguage("en"));
+    rerender(createElement(SaveStatus));
+    expect(screen.getByText(/^Autosaved 3:04\sPM$/)).toBeInTheDocument();
   });
 
   it("실패하면 E_SAVE 표시·화면 값 유지, 30초마다 최신 값으로 재시도하고 성공하면 멈춘다", async () => {
