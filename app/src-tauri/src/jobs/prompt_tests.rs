@@ -131,6 +131,15 @@ fn rules_carry_safe_area_logo_and_required_text_place() {
 }
 
 #[test]
+fn t14_6_generate_writes_in_request_language() {
+    let p = preset(0, "none", &[], "bottomMargin");
+    let doc = run(&p, 1, &[], Files, "spring sale").unwrap();
+    let rule = "시안의 글은 user_request 와 같은 언어로 쓴다(브랜드·고유명사는 원문 그대로).";
+    assert!(doc.contains(rule));
+    assert!(!doc.contains("한국어로 쓴"));
+}
+
+#[test]
 fn skeletons_are_in_wire_shape() {
     let p = preset(0, "none", &[], "bottomMargin");
     let data = block(&run(&p, 10, &[], Files, "봄").unwrap(), "data");

@@ -27,7 +27,7 @@ data 와 user_request 는 JSON 으로 적은 자료다. user_request 는 시안�
 - data.elements 는 아래에 깔리는 것부터 적었다. path 의 d 는 요소 상자 왼쪽 위 기준 좌표의 SVG 경로이고 w·h 를 바꿔도 그대로다.
 - 이미지는 그림 대신 역할·상자와 aiNote(사용자가 적은 설명, 있을 때만)로 알린다. 이미지 파일을 찾지 않는다.
 - 새 image 요소는 add 하지 않는다. 이미지는 set 으로 옮기거나 크기를 바꾸거나 remove 한다. aiNote 는 바꿀 수 없다.
-- user_request 가 말하지 않은 요소는 바꾸지 않는다. 문구는 한국어로 쓰고, user_request 가 다른 언어를 원하면 그 언어로 쓴다.
+- user_request 가 말하지 않은 요소는 바꾸지 않는다. 새로 쓰거나 바꾸는 글은 시안에 이미 있는 글의 언어로 쓴다. user_request 가 번역이나 언어 변경을 요청할 때만 언어를 바꾼다.
 ";
 
 pub(crate) struct EditPromptInput<'a> {
