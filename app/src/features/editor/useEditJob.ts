@@ -41,7 +41,8 @@ type Live = {
   user: string; before: Design; rev: number; pending: EditResult | null;
 };
 type SetState = (update: EditJobState | ((s: EditJobState) => EditJobState)) => void;
-type Ctx = { live: { current: Live | null }; opts: { current: EditJobOptions }; setState: SetState; setText: (t: string) => void };
+/** `clearInput` = 결과가 왔을 때 입력 문장과 스킬 칩을 함께 비움(실패·취소·적용 안 함이면 둘 다 남김, F15). */
+type Ctx = { live: { current: Live | null }; opts: { current: EditJobOptions }; setState: SetState; clearInput: () => void };
 
 const IDLE: EditJobState = { phase: "idle", partial: false };
 const toError = (e: unknown, cmd: string) => asAppError(e, cmd, "editor");
@@ -82,7 +83,7 @@ function apply(c: Ctx, me: Live, res: EditResult, before: Design) {
   c.opts.current.onApply(res.after, rec).then(
     () => {
       if (c.live.current !== me) return;
-      c.setText("");
+      c.clearInput();
       c.setState({ phase: "idle", partial: res.skipped > 0 });
     },
     (e: unknown) => {
@@ -105,7 +106,7 @@ function arrive(c: Ctx, me: Live, res: EditResult) {
   }
   const summary = summarize([], design, design);
   record(me, { user: me.user, provider: res.provider, result: "ok", before: design, after: design, summary }, onRecorded);
-  c.setText("");
+  c.clearInput();
   c.setState({ phase: "idle", partial: res.skipped > 0 });
 }
 
@@ -186,41 +187,50 @@ function useElapsed(startedAt: number | null): number {
   return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
 }
 
-/** 편집기 AI 수정 상태 기계(F7). ChatPane 의 text·onText·busy·elapsed·fail·onSend·onCancel·onRetry 를 채운다. 앱 상태로 저장하지 않는다. */
+/** 편집기 AI 수정 상태 기계(F7). ChatPane 의 text·onText·chips·onChips·busy·elapsed·fail·onSend·onCancel·onRetry 를 채운다. 앱 상태로 저장하지 않는다. */
 export function useEditJob(o: EditJobOptions) {
   const [state, setState] = useState<EditJobState>(IDLE);
   const [text, setText] = useState("");
+  const [chips, setChips] = useState<string[]>([]);
   const opts = useRef(o);
   const live = useRef<Live | null>(null);
-  const last = useRef<{ text: string; provider: string; choice: jobs.GenerateChoice | null } | null>(null);
-  const [ctx] = useState<Ctx>(() => ({ live, opts, setState, setText }));
+  const last = useRef<{ text: string; provider: string; choice: jobs.GenerateChoice | null; skills: string[] } | null>(null);
+  const [ctx] = useState<Ctx>(() => ({
+    live,
+    opts,
+    setState,
+    clearInput: () => {
+      setText("");
+      setChips([]);
+    },
+  }));
   useEffect(() => {
     opts.current = o;
   });
   useEffect(() => () => leave(live), []);
   const elapsed = useElapsed(state.phase === "running" ? state.startedAt : null);
   const busy = state.phase === "running" || state.phase === "applying" || state.phase === "confirm";
-  /** 보내기(앞뒤 공백 뺀 문장·제공자 id·이번 요청만의 모델·강도, 없으면 요청에 choice 없음). */
+  /** 보내기(앞뒤 공백 뺀 문장·제공자 id·이번 요청만의 모델·강도, 없으면 요청에 choice 없음). 스킬은 지금 칩, 없으면 요청에 skills 없음. */
   const send = useCallback(
-    (message: string, provider: string, choice?: jobs.GenerateChoice | null) => {
+    (message: string, provider: string, choice?: jobs.GenerateChoice | null, skills: string[] = chips) => {
       if (busy) return;
       const { projectId, preset, design, rev, selected } = opts.current;
       const me: Live = { projectId, jobId: null, handle: null, ended: false, provider: null, user: message, before: design, rev, pending: null };
       live.current = me;
-      last.current = { text: message, provider, choice: choice ?? null };
+      last.current = { text: message, provider, choice: choice ?? null, skills };
       setState({ phase: "running", jobId: null, startedAt: Date.now(), cancelling: false, cancelError: null });
-      run(ctx, me, { projectId, preset, design, message, selected, provider, ...(choice && { choice }) });
+      run(ctx, me, { projectId, preset, design, message, selected, provider, ...(choice && { choice }), ...(skills.length > 0 && { skills }) });
     },
-    [busy, ctx],
+    [busy, ctx, chips],
   );
   const cancel = useCallback(() => cancelJob(ctx), [ctx]);
-  /** 실패 버튼: 같은 문장으로 다시(choice 유지) / 다른 제공자(choice 없음). 시안·선택은 지금 값. */
+  /** 실패 버튼: 같은 문장·같은 칩으로 다시(choice 유지) / 다른 제공자(choice 없음, 칩 같음). 시안·선택은 지금 값. */
   const retry = useCallback(
     (kind: RetryKind) => {
       const prev = last.current;
       if (!prev || state.phase !== "failed") return;
-      if (kind === "same") send(prev.text, prev.provider, prev.choice);
-      else if (kind === "other" && state.retryOther) send(prev.text, state.retryOther.id);
+      if (kind === "same") send(prev.text, prev.provider, prev.choice, prev.skills);
+      else if (kind === "other" && state.retryOther) send(prev.text, state.retryOther.id, null, prev.skills);
     },
     [state, send],
   );
@@ -231,5 +241,5 @@ export function useEditJob(o: EditJobOptions) {
     [state, ctx],
   );
   const fail = state.phase === "failed" ? state : null;
-  return { state, text, setText, busy, elapsed, fail, send, cancel, retry, confirm };
+  return { state, text, setText, chips, setChips, busy, elapsed, fail, send, cancel, retry, confirm };
 }

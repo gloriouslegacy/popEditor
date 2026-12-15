@@ -49,6 +49,8 @@ async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null
     hasImage: false,
     text: "",
     onText: vi.fn(),
+    chips: [],
+    onChips: vi.fn(),
     busy: false,
     elapsed: 0,
     fail: null,
@@ -56,6 +58,7 @@ async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null
     onCancel: vi.fn(),
     onRetry: vi.fn(),
     onOpenSettings: vi.fn(),
+    onOpenSkills: vi.fn(),
     ...over,
   };
   return { props, ChatPane, view: render(<ChatPane {...props} />) };
@@ -73,6 +76,8 @@ async function renderWired({ lastProvider = null as string | null, withDialog = 
         hasImage={false}
         text={job.text}
         onText={job.setText}
+        chips={job.chips}
+        onChips={job.setChips}
         busy={job.busy}
         elapsed={job.elapsed}
         fail={job.fail}
@@ -80,6 +85,7 @@ async function renderWired({ lastProvider = null as string | null, withDialog = 
         onCancel={job.cancel}
         onRetry={job.retry}
         onOpenSettings={vi.fn()}
+        onOpenSkills={vi.fn()}
       />
     );
   }

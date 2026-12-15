@@ -49,6 +49,8 @@ async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null
     hasImage: false,
     text: "",
     onText: vi.fn(),
+    chips: [],
+    onChips: vi.fn(),
     busy: false,
     elapsed: 0,
     fail: null,
@@ -56,6 +58,7 @@ async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null
     onCancel: vi.fn(),
     onRetry: vi.fn(),
     onOpenSettings: vi.fn(),
+    onOpenSkills: vi.fn(),
     ...over,
   };
   const view = render(<ChatPane {...props} />);
@@ -70,6 +73,8 @@ function Harness({ Pane: ChatPane, ...over }: Partial<Props> & { Pane: typeof Pa
       entries={[]}
       lastProvider={null}
       hasImage={false}
+      chips={[]}
+      onChips={vi.fn()}
       busy={false}
       elapsed={0}
       fail={null}
@@ -77,6 +82,7 @@ function Harness({ Pane: ChatPane, ...over }: Partial<Props> & { Pane: typeof Pa
       onCancel={vi.fn()}
       onRetry={vi.fn()}
       onOpenSettings={vi.fn()}
+      onOpenSkills={vi.fn()}
       {...over}
       text={text}
       onText={setText}

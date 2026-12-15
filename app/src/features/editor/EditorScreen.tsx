@@ -84,7 +84,7 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
 }
 
 /** 편집 화면(F7·F8·F10): 열린 프로젝트를 편집·자동 저장, AI 대화 수정·되돌리기, 최신 프리셋 다시 적용·내 템플릿 저장. 폰트 목록이 오면 그린다. */
-export function EditorScreen({ title, projectId = "", navigate }: ScreenProps) {
+export function EditorScreen({ title, projectId = "", navigate, openSettings }: ScreenProps) {
   const project = useProject(projectId);
   const { loaded } = project;
   const [families, setFamilies] = useState<fonts.FontFamily[] | null>(null);
@@ -105,7 +105,17 @@ export function EditorScreen({ title, projectId = "", navigate }: ScreenProps) {
 
   if (!loaded || "error" in loaded) return <NotOpen title={title} error={loaded?.error} />;
   if (!deps) return <NotOpen title={title} />;
-  return <EditorBody opened={loaded.opened} projectId={projectId} deps={deps} families={families} project={project} navigate={navigate} />;
+  return (
+    <EditorBody
+      opened={loaded.opened}
+      projectId={projectId}
+      deps={deps}
+      families={families}
+      project={project}
+      navigate={navigate}
+      openSettings={openSettings}
+    />
+  );
 }
 
 type BodyProps = {
@@ -115,10 +125,11 @@ type BodyProps = {
   families: fonts.FontFamily[] | null;
   project: ReturnType<typeof useProject>;
   navigate: ScreenProps["navigate"];
+  openSettings: ScreenProps["openSettings"];
 };
 
 /** 작업 중(AI 수정)에는 되돌리기·재적용을 끈다(F7, 보내기는 ChatPane 이 끈다). 되돌리기는 기록의 canUndo 일 때만. */
-function EditorBody({ opened, projectId, deps, families, project, navigate }: BodyProps) {
+function EditorBody({ opened, projectId, deps, families, project, navigate, openSettings }: BodyProps) {
   const { autosave, run, gone, history, historyError, setCanUndo, reloadHistory } = project;
   const editor = useEditor(opened.design, deps, autosave);
   const { meta } = opened;
@@ -138,6 +149,7 @@ function EditorBody({ opened, projectId, deps, families, project, navigate }: Bo
       lastProvider={meta.lastProvider ?? null}
       hasImage={design.elements.some((e) => e.kind === "image")}
       onOpenSettings={() => navigate("settings")}
+      onOpenSkills={() => openSettings?.("skills")}
     />
   );
   return (

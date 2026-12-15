@@ -1,9 +1,23 @@
-import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type RefObject, type SyntheticEvent } from "react";
 import { limits as L, type ChatEntry } from "../../domain";
-import type { AiOverview, jobs } from "../../ipc";
+import type { AiOverview, AppError, jobs } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { FailPanel } from "../generate";
-import { autoTarget, ConnChip, providerError, requestChoice, useAiOverview, useGeneral, type ConnValue } from "../settings";
+import {
+  autoTarget,
+  ConnChip,
+  providerError,
+  requestChoice,
+  SkillChips,
+  skillComboProps,
+  SkillPopup,
+  skillsOver,
+  useAiOverview,
+  useGeneral,
+  useSkills,
+  useSkillTrigger,
+  type ConnValue,
+} from "../settings";
 import { EditProgress } from "./EditProgress";
 import styles from "./Chat.module.css";
 
@@ -41,26 +55,68 @@ interface Props {
   /** 입력칸 문장(취소·실패 뒤에도 남기도록 부르는 쪽이 가진다). */
   text: string;
   onText: (text: string) => void;
+  /** 고른 스킬 칩 이름(고른 순, F15). 문장과 같이 부르는 쪽이 가진다. */
+  chips: string[];
+  onChips: (update: (chips: string[]) => string[]) => void;
   busy: boolean;
   /** 진행 중 경과 초. */
   elapsed: number;
   fail: FailProps["state"] | null;
-  /** 앞뒤 공백을 뺀 문장, 고른 제공자 id, 이번 요청만의 모델·강도(null = 그 제공자 설정값). */
+  /** 앞뒤 공백을 뺀 문장, 고른 제공자 id, 이번 요청만의 모델·강도(null = 그 제공자 설정값). 스킬은 부르는 쪽이 가진 chips. */
   onSend: (text: string, provider: string, choice: jobs.GenerateChoice | null) => void;
   /** null = 취소 버튼 숨김(결과 적용·덮어쓰기 확인 중). */
   onCancel: (() => void) | null;
   onRetry: FailProps["onRetry"];
   onOpenSettings: () => void;
+  /** 스킬 합계 초과 안내 옆 설정 열기(설정 창 스킬 절, F15). */
+  onOpenSkills: () => void;
 }
 
-type ComposerProps = Pick<Props, "lastProvider" | "text" | "onText" | "busy" | "onSend" | "onOpenSettings"> & {
+type ComposerProps = Pick<Props, "lastProvider" | "text" | "onText" | "chips" | "onChips" | "busy" | "onSend" | "onOpenSettings" | "onOpenSkills"> & {
   inputRef: RefObject<HTMLTextAreaElement | null>;
 };
 
-/** 수정 요청 입력(F7): 입력칸 + 안쪽 연결 칩 + 연결 오류·설정 열기 + 보내기. */
+/**
+ * 입력칸 맨 앞 `/`·`$` 스킬 칩(F15). 팝업은 입력칸 위로(대화 칸 입력은 화면 아래쪽), 목록 id 는 생성 입력칸과 겹치지 않게 useId.
+ * 입력칸을 떠나면 팝업을 닫고, 칩 `×` 뒤에는 입력칸으로 포커스. error = 보낼 수 없는 칩·합계 초과.
+ */
+function useChatSkills({ chips, onChips, onText, inputRef }: Pick<ComposerProps, "chips" | "onChips" | "onText" | "inputRef">) {
+  const listId = useId();
+  const { rows } = useSkills();
+  const trigger = useSkillTrigger("edit", chips, (name, rest) => {
+    onChips((c) => [...c, name]);
+    onText(rest);
+  });
+  const remove = (name: string) => {
+    onChips((c) => c.filter((n) => n !== name));
+    inputRef.current?.focus();
+  };
+  const fieldProps = {
+    ...skillComboProps(trigger, listId),
+    onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => trigger.scan(e.currentTarget),
+    onKeyDown: trigger.onKeyDown,
+    onBlur: trigger.close,
+  };
+  return { trigger, listId, fieldProps, remove, error: skillsOver(rows ?? [], "edit", chips) };
+}
+
+/** 스킬 합계 초과·쓸 수 없는 칩 안내 + 설정 열기(스킬 절) — 보내기를 막는 동안 입력칸 아래(F15). */
+function SkillAlert({ error, onOpen }: { error: AppError; onOpen: () => void }) {
+  return (
+    <div className={styles.errRow} role="alert">
+      <p className={styles.err}>{formatError(error)}</p>
+      <button type="button" className={styles.btn} onClick={onOpen}>
+        {format("L_SKILL_OPEN_SETTINGS")}
+      </button>
+    </div>
+  );
+}
+
+/** 수정 요청 입력(F7): 스킬 칩 + 입력칸 + 안쪽 연결 칩 + 연결·스킬 오류와 설정 열기 + 보내기. */
 function Composer({ inputRef, ...p }: ComposerProps) {
   const { overview } = useAiOverview();
   const general = useGeneral();
+  const skill = useChatSkills({ ...p, inputRef });
   // 이번 요청의 연결·모델·강도(설정에 저장 안 함). null 이면 칩이 마지막 사용 연결 → 자동 순으로 채운다(T7.9·T12.20).
   const [conn, setConn] = useState<ConnValue | null>(null);
   const { provider, choice } = connRequest(overview, conn);
@@ -71,7 +127,7 @@ function Composer({ inputRef, ...p }: ComposerProps) {
   const n = [...p.text.trim()].length;
   const field = format("L_FIELD_EDIT_MESSAGE");
   const textErr = n > L.editMessageMaxChars ? formatError({ code: "E_RANGE", params: { field, min: 1, max: L.editMessageMaxChars } }) : null;
-  const canSend = !p.busy && n > 0 && !textErr && !provErr && provider !== null;
+  const canSend = !p.busy && n > 0 && !textErr && !provErr && !skill.error && provider !== null;
   return (
     <form
       className={styles.composer}
@@ -84,27 +140,37 @@ function Composer({ inputRef, ...p }: ComposerProps) {
       <label className={styles.label} htmlFor="edit-chat">
         {field}
       </label>
+      <SkillChips names={p.chips} onRemove={skill.remove} />
       <div className={styles.box}>
+        <SkillPopup trigger={skill.trigger} id={skill.listId} up />
         <textarea
           ref={inputRef}
           id="edit-chat"
           data-testid="chat"
           className={styles.input}
           value={p.text}
+          {...skill.fieldProps}
           aria-invalid={textErr ? true : undefined}
-          aria-describedby={textErr ? "edit-chat-err" : undefined}
+          aria-describedby={textErr ? "edit-chat-err edit-chat-hint" : "edit-chat-hint"}
           spellCheck={general?.spellcheck}
-          onChange={(e) => p.onText(e.target.value)}
+          onChange={(e) => {
+            p.onText(e.target.value);
+            skill.trigger.scan(e.target);
+          }}
         />
         <div className={styles.connSlot}>
           <ConnChip value={conn} onChange={setConn} lastProvider={p.lastProvider} onManage={p.onOpenSettings} disabled={p.busy} popoverFill />
         </div>
       </div>
+      <small id="edit-chat-hint" className={styles.label}>
+        {format("L_SKILL_PICK_HINT")}
+      </small>
       {textErr && (
         <p id="edit-chat-err" className={styles.err} role="alert">
           {textErr}
         </p>
       )}
+      {skill.error && <SkillAlert error={skill.error} onOpen={p.onOpenSkills} />}
       {provErr && (
         <div className={styles.errRow}>
           {connAlert && (

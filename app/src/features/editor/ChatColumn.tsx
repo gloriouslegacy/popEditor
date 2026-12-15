@@ -57,10 +57,12 @@ type ColumnProps = {
   lastProvider: string | null;
   hasImage: boolean;
   onOpenSettings: () => void;
+  /** 설정 창 스킬 절 열기(F15 합계 초과 안내). */
+  onOpenSkills: () => void;
 };
 
 /** 왼쪽 단(AI 대화). 작업이 끝나면 포커스를 수정 요청 입력칸으로(다른 칸에서 편집 중이면 그대로). */
-export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings }: ColumnProps) {
+export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings, onOpenSkills }: ColumnProps) {
   const box = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(false);
   useEffect(() => {
@@ -78,6 +80,8 @@ export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings
         hasImage={hasImage}
         text={ai.text}
         onText={ai.setText}
+        chips={ai.chips}
+        onChips={ai.setChips}
         busy={ai.busy}
         elapsed={ai.elapsed}
         fail={ai.fail}
@@ -85,6 +89,7 @@ export function ChatColumn({ ai, entries, lastProvider, hasImage, onOpenSettings
         onCancel={ai.state.phase === "running" ? ai.cancel : null}
         onRetry={ai.retry}
         onOpenSettings={onOpenSettings}
+        onOpenSkills={onOpenSkills}
       />
     </div>
   );
