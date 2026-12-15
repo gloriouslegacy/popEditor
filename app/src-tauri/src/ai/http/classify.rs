@@ -5,7 +5,7 @@ use serde_json::Value;
 use crate::redact;
 
 const DETAIL_MAX_CHARS: usize = 500;
-pub(super) const UNKNOWN_DETAIL: &str = "알 수 없는 오류";
+pub(super) const UNKNOWN_DETAIL: &str = "L_AI_UNKNOWN_DETAIL";
 
 /// 실패 분류. E_ 코드는 run.rs 원인 변환이 정한다.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,8 +40,8 @@ pub(super) fn classify(status: u16, body: &[u8]) -> HttpFail {
     }
 }
 
-/// 첫 비지 않은 줄 → 등록부 키·키 패턴 가림 → 500자. 비면 `알 수 없는 오류`. `{`·`[` 로 시작하는 본문은 JSON 으로 보고
-/// 4방언 공통 `error.message` 만 쓰며, 없거나 JSON 으로 읽히지 않으면(8KiB 잘림 등) 원문 대신 `알 수 없는 오류`.
+/// 첫 비지 않은 줄 → 등록부 키·키 패턴 가림 → 500자. 비면 `UNKNOWN_DETAIL`(키 `L_AI_UNKNOWN_DETAIL`). `{`·`[` 로 시작하는
+/// 본문은 JSON 으로 보고 4방언 공통 `error.message` 만 쓰며, 없거나 JSON 으로 읽히지 않으면(8KiB 잘림 등) 원문 대신 `UNKNOWN_DETAIL`.
 fn first_line(body: &[u8]) -> String {
     let text = String::from_utf8_lossy(body);
     let json = (text.trim_start().starts_with(['{', '[']))

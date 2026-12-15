@@ -67,8 +67,16 @@ fn user(r: Result<String, RunError>) -> Result<String, AppError> {
     r.map_err(|e| e.app_error())
 }
 
+fn provider() -> &'static str {
+    CONNS
+        .iter()
+        .find(|c| c.id == "google")
+        .expect("conn")
+        .label_key
+}
+
 fn named(code: ErrorCode) -> Result<String, AppError> {
-    Err(AppError::new(code, &[("provider", "Google")]))
+    Err(AppError::new(code, &[("provider", provider())]))
 }
 
 /// 회사 스트림처럼 이벤트 이름 없이 data 만, 줄 끝은 CRLF.
@@ -205,7 +213,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
         let Cause::Cli(RunErrorKind::Cli { detail: Some(d) }) = &e.cause else {
             panic!("{:?}", e.cause);
         };
-        let params = [("provider", "Google"), ("detail", d.as_str())];
+        let params = [("provider", provider()), ("detail", d.as_str())];
         assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
         details.push(d.clone());
     }
@@ -223,7 +231,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
 fn stream_error_without_message_uses_fixed_detail() {
     let bare = json!({"error": {"code": 400, "status": "RAW-MARKER-g3"}});
     let e = go(vec![ok_stream(sse(&[bare]))]).0.expect_err("must fail");
-    let params = [("provider", "Google"), ("detail", UNKNOWN_DETAIL)];
+    let params = [("provider", provider()), ("detail", UNKNOWN_DETAIL)];
     assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
     assert!(!format!("{:?}", e.cause).contains("RAW-MARKER"));
 }

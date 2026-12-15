@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::body;
+use crate::ai::conn::CONNS;
 use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
@@ -65,8 +66,16 @@ fn user(r: Result<String, RunError>) -> Result<String, AppError> {
     r.map_err(|e| e.app_error())
 }
 
+fn provider() -> &'static str {
+    CONNS
+        .iter()
+        .find(|c| c.id == "openai")
+        .expect("conn")
+        .label_key
+}
+
 fn named(code: ErrorCode) -> Result<String, AppError> {
-    Err(AppError::new(code, &[("provider", "OpenAI")]))
+    Err(AppError::new(code, &[("provider", provider())]))
 }
 
 /// 회사 스트림처럼 data 의 `type` 도 이벤트 이름과 같게 둔다.
@@ -241,7 +250,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
         let Cause::Cli(RunErrorKind::Cli { detail: Some(d) }) = &e.cause else {
             panic!("{:?}", e.cause);
         };
-        let params = [("provider", "OpenAI"), ("detail", d.as_str())];
+        let params = [("provider", provider()), ("detail", d.as_str())];
         assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
         details.push(d.clone());
     }
@@ -265,7 +274,7 @@ fn stream_error_without_message_uses_fixed_detail() {
         let e = go(vec![ok_stream(sse(&[created(), event]))])
             .0
             .expect_err("must fail");
-        let params = [("provider", "OpenAI"), ("detail", UNKNOWN_DETAIL)];
+        let params = [("provider", provider()), ("detail", UNKNOWN_DETAIL)];
         assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
         assert!(
             !format!("{:?}", e.cause).contains("RAW-MARKER"),

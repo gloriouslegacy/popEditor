@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use super::generate::{Failure, Progress, Run};
 use super::Cause;
+use crate::ai::conn::CONNS;
 use crate::ai::run::{Cause as RunCause, RunInput};
 use crate::ai::RunErrorKind;
 use crate::error::{AppError, ErrorCode};
@@ -26,8 +27,6 @@ type Once<T> = Result<T, Result<String, Failure>>;
 pub(super) struct Call<'a> {
     pub input: &'a RunInput,
     pub provider: &'static str,
-    /// 표시 이름(E_BAD_RESPONSE 의 `{provider}`).
-    pub name: &'a str,
     /// 실패 줄의 개수 칸(예 `designs=0/3`).
     pub zero: &'a str,
 }
@@ -64,7 +63,10 @@ pub(super) fn flow_attempts<T>(
             Err(Ok(wire)) => wire,
         };
         if attempt == ATTEMPTS {
-            let error = AppError::new(ErrorCode::BadResponse, &[("provider", call.name)]);
+            // params 는 문구 키만(F14): `{provider}` 는 연결 이름 키, 화면이 문구로 바꾼다.
+            let conn = CONNS.iter().find(|c| c.id == provider);
+            let label = conn.map_or(provider, |c| c.label_key);
+            let error = AppError::new(ErrorCode::BadResponse, &[("provider", label)]);
             log(error.level(), "E_BAD_RESPONSE", zero, &wire);
             let error = error.with_cause(wire);
             return Err(Failure::Failed(provider, Cause::BadResponse, error));
@@ -140,7 +142,6 @@ mod tests {
         let call = Call {
             input: &input,
             provider: "claude",
-            name: "Claude",
             zero: "designs=0/1",
         };
         let calls = Cell::new(0);
@@ -179,7 +180,7 @@ mod tests {
         let want = failed(
             Cause::BadResponse,
             ErrorCode::BadResponse,
-            &[("provider", "Claude")],
+            &[("provider", "L_CONN_CLAUDE")],
         );
         assert_eq!(result.err(), Some(want));
         assert_eq!((events, calls), (vec![Progress::Retrying], 2));

@@ -61,13 +61,13 @@ fn app(r: Result<String, RunError>) -> Result<String, AppError> {
 /// 실측 문구 고정본(design/ai-cli.md). claude 미로그인은 종료 1 + `is_error` 봉투.
 const CLAUDE_LOGIN: &str = r#"{"is_error":true,"result":"Not logged in · Please run /login"}"#;
 const CODEX_LIMIT: &str = "■ You\u{2019}ve hit your usage limit. Try again later.";
-const AGY: &str = "Antigravity";
+const CLAUDE: &str = "L_CONN_CLAUDE";
 
 #[test]
 fn each_cli_cause_maps_to_code_and_params() {
     use ErrorCode as E;
-    let agy_detail = &[("provider", AGY), ("detail", "Error: boom")];
-    let unknown = &[("provider", "Claude"), ("detail", "알 수 없는 오류")];
+    let agy_detail = &[("provider", "L_CONN_AGY"), ("detail", "Error: boom")];
+    let unknown = &[("provider", CLAUDE), ("detail", "L_AI_UNKNOWN_DETAIL")];
     let login = format!("{}\nexit 1", ok(CLAUDE_LOGIN));
     let rows = [
         ("login", "claude", login),
@@ -77,11 +77,11 @@ fn each_cli_cause_maps_to_code_and_params() {
         ("bad", "claude", ok("not json")),
     ];
     let want = [
-        named(E::Login, "Claude"),
-        named(E::Limit, "Codex"),
+        named(E::Login, CLAUDE),
+        named(E::Limit, "L_CONN_CODEX"),
         err(E::Cli, agy_detail),
         err(E::Cli, unknown),
-        named(E::BadResponse, "Claude"),
+        named(E::BadResponse, CLAUDE),
     ];
     for ((tag, id, action), want) in rows.into_iter().zip(want) {
         let Some(dir) = write(tag, id, &action) else {
@@ -101,7 +101,7 @@ fn missing_cli_and_unknown_provider() {
     let missing = app(go(&dir, &input("claude")));
     let unknown = app(run(&input("nope")));
     std::fs::remove_dir_all(&dir).expect("cleanup");
-    assert_eq!(missing, named(ErrorCode::CliMissing, "Claude"));
+    assert_eq!(missing, named(ErrorCode::CliMissing, CLAUDE));
     assert_eq!(unknown, err(ErrorCode::NoProvider, &[]));
 }
 
@@ -116,7 +116,7 @@ fn deadline_exceeded_is_timeout() {
     let got = app(go(&dir, &req));
     let elapsed = start.elapsed();
     std::fs::remove_dir_all(&dir).expect("cleanup");
-    assert_eq!(got, err(ErrorCode::Timeout, &[("provider", "Claude")]));
+    assert_eq!(got, err(ErrorCode::Timeout, &[("provider", CLAUDE)]));
     assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
 }
 
@@ -291,6 +291,56 @@ fn level_is_info_only_for_cancelled() {
             why: None,
         };
         assert_eq!(e.level(), want, "{cause:?}");
+    }
+}
+
+fn has_hangul(s: &str) -> bool {
+    s.chars()
+        .any(|c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}'))
+}
+
+/// T14.5: 연결 7종의 run 오류 params 는 키·id·숫자만 — 값에 한글 0, provider 는 그 연결의 `L_CONN_` 키.
+#[test]
+fn run_error_params_are_keys_without_hangul() {
+    use RunErrorKind as K;
+    let file = || "a.png".to_owned();
+    // shortcut: ImagePixels 는 limit 이 아직 한국어 수 표기라 뺐다, s55b-ai-pixels(#4)에서 이 표에 넣는다.
+    let causes = [
+        Cause::NoProvider,
+        Cause::Missing,
+        Cause::Timeout,
+        Cause::Cancelled,
+        Cause::KeyRead,
+        Cause::Network,
+        Cause::Busy,
+        Cause::FileSize {
+            file: file(),
+            limit_mb: 5,
+        },
+        Cause::FileBroken { file: file() },
+        Cause::Cli(K::Limit),
+        Cause::Cli(K::Login),
+        Cause::Cli(K::Key),
+        Cause::Cli(K::Cli { detail: None }),
+        Cause::Cli(K::BadEnvelope),
+    ];
+    let http = Http {
+        key: |_| Ok(None),
+        route: Route::PROD,
+    };
+    for c in CONNS.iter() {
+        let e = run_with(&input(c.id), &|_| None, &http).expect_err("no cli, no key");
+        assert_eq!(e.provider, c.label_key, "{}", c.id);
+        for cause in &causes {
+            let cause = cause.clone();
+            let wire = serde_json::to_value(RunError { cause, ..e.clone() }.app_error());
+            let wire = wire.expect("AppError serializes");
+            for (k, v) in wire["params"].as_object().expect("params object") {
+                let v = v.as_str().expect("string param");
+                assert!(!has_hangul(v), "{} {k}={v}", c.id);
+                assert!(k != "provider" || v.starts_with("L_CONN_"), "{} {v}", c.id);
+            }
+        }
     }
 }
 

@@ -2,8 +2,7 @@
 use super::RunErrorKind;
 use crate::error::{pixels_text, AppError, ErrorCode};
 
-// shortcut: 문구 원천(messages.ko.json)에 키가 없어 여기 둔다, 카탈로그에 키가 생기면 그 문구로 바꾼다.
-const UNKNOWN_DETAIL: &str = "알 수 없는 오류";
+const UNKNOWN_DETAIL: &str = "L_AI_UNKNOWN_DETAIL";
 
 /// 실패 원인. `Cli` 는 제공자 `classify` 결과(BadEnvelope = 형식 오류, 재요청 판단은 jobs 몫).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,7 +58,7 @@ impl Cause {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunError {
-    /// 연결 짧은 이름(`L_CONN_*`, 문구의 `{provider}`). `NoProvider` 면 빈 문자열.
+    /// 연결 이름 문구 키(conn 표 `label_key`, 문구의 `{provider}` — 화면이 키를 문구로). `NoProvider` 면 빈 문자열.
     pub provider: &'static str,
     pub cause: Cause,
     /// 로그 전용 원인(봉투 사유·io 단계·OS 코드·키 저장소 원인). 키·CLI 출력 원문·프롬프트는 넣지 않는다.

@@ -13,7 +13,6 @@ use super::edit_prompt::{self, EditPromptInput};
 use super::generate::{Failure, Progress, Run};
 use super::prompt::{PromptTooLarge, MAX_BYTES};
 use super::select::Providers;
-use crate::ai::conn::short_name;
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{RunInput, DEADLINE};
 use crate::error::{AppError, ErrorCode};
@@ -55,7 +54,7 @@ pub(crate) fn edit(
     run: &dyn Run,
     notify: &mut dyn FnMut(Progress),
 ) -> Result<Edited, Failure> {
-    let (provider, name, input) = match prepare(&req, providers) {
+    let (provider, input) = match prepare(&req, providers) {
         Ok(ready) => ready,
         Err(e) => {
             log::log!(target: "jobs", e.level(), "edit provider={:?} attempt=0 class=refused {ZERO} {}", req.provider, e.for_log());
@@ -66,7 +65,6 @@ pub(crate) fn edit(
     let call = Call {
         input: &input,
         provider,
-        name,
         zero: ZERO,
     };
     let id_seed = (req.seed >> 32) as u32;
@@ -102,10 +100,7 @@ pub(crate) fn edit(
 }
 
 /// 실행 전 판정과 입력 조립: 연결 → 모델·강도 → 요청 문서.
-fn prepare(
-    req: &EditRequest,
-    providers: &Providers,
-) -> Result<(&'static str, &'static str, RunInput), AppError> {
+fn prepare(req: &EditRequest, providers: &Providers) -> Result<(&'static str, RunInput), AppError> {
     let provider = providers.resolve(req.provider).map_err(|r| r.app_error())?;
     let choice = (req.choice.or_else(|| req.choices.get(provider).copied()))
         .unwrap_or_else(|| model::normalize(provider, None, None));
@@ -125,7 +120,7 @@ fn prepare(
         deadline: DEADLINE,
         cancel: Arc::clone(&req.cancel),
     };
-    Ok((provider, short_name(provider), input))
+    Ok((provider, input))
 }
 
 /// generate 의 `too_large` 와 같은 번역(E_RANGE KiB, 같은 shortcut — 요청 문서 크기 전용 코드 없음).

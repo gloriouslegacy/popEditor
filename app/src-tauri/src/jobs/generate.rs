@@ -9,7 +9,7 @@ use super::attempts::{attempts, Call};
 use super::prompt::{self, Delivery, PromptInput, PromptTooLarge};
 use super::select::Providers;
 use super::Cause;
-use crate::ai::conn::{short_name, Transport, CONNS};
+use crate::ai::conn::{Transport, CONNS};
 use crate::ai::model::{self, ModelChoice};
 use crate::ai::run::{Attachment, ImageExt, RunError, RunInput, DEADLINE};
 use crate::error::{AppError, ErrorCode};
@@ -102,7 +102,6 @@ pub(crate) enum Failure {
 
 struct Plan {
     provider: &'static str,
-    name: &'static str,
     /// 후보 템플릿(시안을 프리셋 크기에 맞춤).
     templates: Vec<Template>,
     /// 시안 순서대로 `templates` 의 번호.
@@ -131,7 +130,6 @@ pub(crate) fn generate(
     let call = Call {
         input: &plan.input,
         provider,
-        name: plan.name,
         zero: &zero,
     };
     attempts(&call, run, notify, &|payload| {
@@ -206,7 +204,6 @@ fn prepare(req: &mut Request, providers: &Providers) -> Result<Plan, AppError> {
     };
     Ok(Plan {
         provider,
-        name: short_name(provider),
         templates: used,
         slots,
         image_as_text: (req.attachments.iter()).any(|a| !delivery.as_image(a.ext)),

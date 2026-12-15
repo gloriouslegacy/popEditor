@@ -68,8 +68,16 @@ fn user(r: Result<String, RunError>) -> Result<String, AppError> {
     r.map_err(|e| e.app_error())
 }
 
+fn provider() -> &'static str {
+    CONNS
+        .iter()
+        .find(|c| c.id == "openrouter")
+        .expect("conn")
+        .label_key
+}
+
 fn named(code: ErrorCode) -> Result<String, AppError> {
-    Err(AppError::new(code, &[("provider", "OpenRouter")]))
+    Err(AppError::new(code, &[("provider", provider())]))
 }
 
 /// 이름 없는 data 이벤트들.
@@ -197,7 +205,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
         let Cause::Cli(RunErrorKind::Cli { detail: Some(d) }) = &e.cause else {
             panic!("{:?}", e.cause);
         };
-        let params = [("provider", "OpenRouter"), ("detail", d.as_str())];
+        let params = [("provider", provider()), ("detail", d.as_str())];
         assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
         details.push(d.clone());
     }
@@ -212,7 +220,7 @@ fn other_errors_are_cli_shaped_with_key_masked() {
 fn stream_error_without_message_uses_fixed_detail() {
     let bare = error_chunk(json!({"code": "RAW-MARKER-r1"}));
     let e = go(vec![ok_stream(sse(&[bare]))]).0.expect_err("must fail");
-    let params = [("provider", "OpenRouter"), ("detail", UNKNOWN_DETAIL)];
+    let params = [("provider", provider()), ("detail", UNKNOWN_DETAIL)];
     assert_eq!(e.app_error(), AppError::new(ErrorCode::Cli, &params));
     assert!(!format!("{:?}", e.cause).contains("RAW-MARKER"));
 }

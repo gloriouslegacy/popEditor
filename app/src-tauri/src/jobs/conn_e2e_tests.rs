@@ -263,9 +263,10 @@ fn error(code: ErrorCode, params: &[(&str, &str)]) -> Value {
     serde_json::to_value(AppError::new(code, params)).unwrap()
 }
 
-/// 이름 붙은 오류(`{provider}` 하나).
+/// 이름 붙은 오류(`{provider}` 하나 = 연결 이름 문구 키, F14).
 fn named(code: ErrorCode, id: &'static str) -> Value {
-    error(code, &[("provider", short_name(id))])
+    let conn = CONNS.iter().find(|c| c.id == id).unwrap();
+    error(code, &[("provider", conn.label_key)])
 }
 
 /// 실패 이벤트 하나가 오류 `want`·재시도 대상 `retry`(None = 버튼 숨김)인지 본다.

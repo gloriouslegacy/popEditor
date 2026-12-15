@@ -1,6 +1,6 @@
 // ai run: 생성 실행 한 번(s4-structure §3) — discover → 작업 폴더(스키마·첨부 복사본) → exec(마감·취소, 키 env 없음)
 // → 분류. 프롬프트는 stdin, argv 는 provider 의 run_args(앱이 만든 값만). HTTP 연결은 `http::run` 으로(방언 확인 뒤 키 읽기).
-use super::conn::{short_name, Conn, Transport, CONNS};
+use super::conn::{Conn, Transport, CONNS};
 use super::exec::{self, ExecResult, ExecSpec};
 use super::http::run::{self as http_run, Route};
 use super::model::{self, ModelChoice};
@@ -102,7 +102,7 @@ pub(super) fn run_with(input: &RunInput, locate: Locate, http: &Http) -> Result<
     let conn = CONNS.iter().find(|c| c.id == input.provider);
     let result = match conn {
         Some(c) => dispatch(c, input, locate, http).map_err(|(cause, why)| RunError {
-            provider: short_name(c.id),
+            provider: c.label_key,
             cause,
             why,
         }),
@@ -235,7 +235,7 @@ fn payload(p: &dyn Provider, out: &CliOutput) -> Result<String, Fail> {
     Err((Cause::Cli(p.classify(out)), why))
 }
 
-/// 작업 폴더·실행 실패는 원문 없는 E_CLI(`알 수 없는 오류`)로, 단계·OS 코드·종류는 why 로(로그에만).
+/// 작업 폴더·실행 실패는 원문 없는 E_CLI(detail 없음 → `UNKNOWN_DETAIL`, 키 `L_AI_UNKNOWN_DETAIL`)로, 단계·OS 코드·종류는 why 로(로그에만).
 fn io_failure(step: &str, e: &io::Error) -> Fail {
     let why = format!(
         "{step} os_code={:?} error_kind={:?}",

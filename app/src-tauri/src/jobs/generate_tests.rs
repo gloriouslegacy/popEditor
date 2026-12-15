@@ -286,7 +286,7 @@ fn t6_3_second_bad_format_is_bad_response() {
     let want = failed(
         Cause::BadResponse,
         ErrorCode::BadResponse,
-        &[("provider", "Claude")],
+        &[("provider", "L_CONN_CLAUDE")],
     );
     let all_broken = || Reply::Designs(1, Some(0));
     let cases = [

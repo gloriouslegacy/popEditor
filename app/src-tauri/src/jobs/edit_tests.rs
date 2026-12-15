@@ -255,7 +255,7 @@ fn two_bad_formats_are_bad_response_and_ask_once_more() {
     let (p, d) = (preset(), design());
     let fake = Fake::new(vec![Ok("잡음".into()), Ok("{\"ops\": 3}".into())]);
     let (event, result, events) = go(request(&p, &d, "제목 크게"), &fake);
-    let error = AppError::new(ErrorCode::BadResponse, &[("provider", "Claude")]);
+    let error = AppError::new(ErrorCode::BadResponse, &[("provider", "L_CONN_CLAUDE")]);
     assert_eq!(
         result,
         Err(Failure::Failed("claude", Cause::BadResponse, error))
@@ -290,7 +290,7 @@ fn removing_every_element_is_rejected_as_bad_response() {
     let all = json!(d.elements.iter().map(|e| remove(&e.id)).collect::<Vec<_>>());
     let fake = Fake::new(vec![reply(all.clone()), reply(all)]);
     let (event, result, _) = go(request(&p, &d, "다 지워"), &fake);
-    let error = AppError::new(ErrorCode::BadResponse, &[("provider", "Claude")]);
+    let error = AppError::new(ErrorCode::BadResponse, &[("provider", "L_CONN_CLAUDE")]);
     assert_eq!(
         result,
         Err(Failure::Failed("claude", Cause::BadResponse, error))

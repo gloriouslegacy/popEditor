@@ -259,7 +259,7 @@ fn t6_7_failed_event_has_retry_targets_and_same_request_is_accepted_again() {
     let (_, events) = go(&store, &run);
     std::fs::remove_dir_all(&dir).expect("cleanup");
     assert_eq!(kinds(&events), ["started", "failed"], "{events:?}");
-    let error = AppError::new(ErrorCode::Limit, &[("provider", "Claude")]);
+    let error = AppError::new(ErrorCode::Limit, &[("provider", "L_CONN_CLAUDE")]);
     let want = json!({ "type": "failed", "error": error,
         "retryOther": { "id": "codex", "name": "Codex" } });
     assert_eq!(events[1], want);
