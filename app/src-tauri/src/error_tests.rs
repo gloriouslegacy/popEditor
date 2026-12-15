@@ -61,6 +61,22 @@ fn skill_notice_and_builtin_keys_exist_in_both_catalogs() {
 }
 
 #[test]
+fn export_notice_and_field_keys_exist_in_both_catalogs() {
+    let keys = [
+        "W_FONT_FALLBACK",
+        "W_FONT_OUTLINED",
+        "W_PDF_PAGE_TOO_LARGE",
+        "L_FIELD_DPI",
+        "L_FIELD_JPG_QUALITY",
+    ];
+    for lang in [Lang::Ko, Lang::En] {
+        for key in keys {
+            assert!(catalog(lang).contains_key(key), "{lang:?} {key}");
+        }
+    }
+}
+
+#[test]
 fn declared_params_match_catalog_placeholders() {
     for code in ErrorCode::ALL {
         let declared: BTreeSet<&str> = code.params().iter().copied().collect();
@@ -152,6 +168,8 @@ fn default_level_follows_code_table() {
         SkillLink,
         SkillNotFound,
         SkillTotal,
+        PathTooLong,
+        NameTooLong,
     ];
     for code in ErrorCode::ALL {
         let want = if rejected.contains(code) {

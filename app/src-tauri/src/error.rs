@@ -125,6 +125,10 @@ error_codes! {
     SkillDownload => "E_SKILL_DOWNLOAD" [] Fault,
     SkillNotFound => "E_SKILL_NOT_FOUND" [] Rejected,
     SkillTotal => "E_SKILL_TOTAL" ["limit"] Rejected,
+    #[cfg_attr(not(test), expect(dead_code, reason = "export 경로 길이 검사(F9)가 만든다"))]
+    PathTooLong => "E_PATH_TOO_LONG" [] Rejected,
+    #[cfg_attr(not(test), expect(dead_code, reason = "export 파일 이름 길이 검사(F9)가 만든다"))]
+    NameTooLong => "E_NAME_TOO_LONG" [] Rejected,
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).
