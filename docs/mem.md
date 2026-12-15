@@ -1,15 +1,16 @@
-# 세션 메모 (갱신 2026-12-15 · 커밋 f473b93 기준)
+# 세션 메모 (갱신 2026-12-15 · 커밋 36a9160 기준)
 ## 끝낸 것
-- 단계 5.5 백엔드 P1~P25 완료(P20~P22 취소 — ChatGPT 앱 직접 로그인 없앰, F12 첫 줄 a31bbf0, 연결 7종·구독 claude→codex→agy, 설정 v2 유지·옛 chatgpt 칸 읽을 때 버림). P25 일반 항목 명령·창 테마 5813690
-- 화면: F1 ipc v2(2fac8bc·db019be·5212dd8·f17caa8, 테스트 고정값 `ipc/overview.testkit` makeOverview) · F2 탭 줄(6cd049d) · F3 테마·글자 크기(29e4634) · F7a connChoice(41800c9) · F4 큰 설정 창 AI·일반·정보(9796173) + F4c 시작 확인 autoUpdate·지금 확인 알림줄(f473b93)
-- 2026-12-15 레포 공개·이력 재작성·피드백 페이지 Pages · 화면 언어 한국어·English 결정(C15, 단계 5.5b)
-- 사용자 기준: ChatGPT 로그인·F13 세부는 참고 앱 로직(묻기 전 그 코드 확인, 조사 메모는 docs/local/ 만)
+- 단계 5.5 백엔드 P1~P25(P20~P22 취소 — ChatGPT 직접 연결 없앰, 연결 7종·구독 claude→codex→agy) · 화면 F1~F10 전부(설정 창 카드·로그인 흐름·연결 칩 생성/편집기·배지 3점·옛 ProviderField·ModelEffortField·ModelChip 삭제, 커밋 4f3cc03~074dd35)
+- P30 자동 부분 1e67f69(연결 7종 종단·T12.8 키 노출 검사·오류 detail 은 JSON error.message 만·env 지우기 `cleared_envs` 단일 원천) · P31 문서 동기화 36a9160
+- 메인 결정: 칩은 직접 고른 연결을 못 쓰게 돼도 유지(F5 예외 자동 전환 없음 우선) · 편집기 자동은 autoTarget id 로 보냄(jobs_edit 는 auto 불가) · 가짜 CLI env 기록은 지우기 목록만
+- 2026-12-15 레포 공개·피드백 페이지 Pages · 화면 언어 한국어·English 결정(C15, 단계 5.5b)
 ## 다음에
-1. F5 구독 카드·로그인 흐름(F5a loginStore·aiStore order SubId → F5b SubCard·AiSection·`다시 확인` 제목줄) → F6 키·OpenRouter 카드(ProviderRow 삭제) → F7b 칩·팝오버(connChoice index 공개, 확인 중 표시) → F8 생성 → F9 편집기(ModelChip 삭제, 대화창 `--chat-font`) → F10 배지·providerError → P30 → P31
-2. 5.5b 명세 F 인터뷰(문구 키 누락 검사·날짜/숫자·폰트·AI 지시문 언어) · app/CLAUDE.md "화면 문구는 한국어" 줄은 5.5b 때
-3. 남은 안내 파일: prototype · login_session.rs 347/350 — 만지기 전에 나눔
+1. P30 실제 확인(사용자 승인 2026-12-15: OpenRouter 무료 1회 + Anthropic 키 1회) — 사용자가 `npm run tauri dev` 로 진행 중. 끝나면 데이터 폴더(~/.local/share/io.github.gloriouslegacy.popeditor) 설정·로그에서 키 형식 문자열 개수만 검사, [추정] 응답 모양 실측 기록 → s55 표 P30 완료·로드맵 5.5 상태
+2. 단계 5.5 끝 구조 점검(architect → docs/nav-drafts/s55-review.md) 결과로 정리 발주
+3. 5.5b 명세 F 인터뷰(문구 키 누락 검사·날짜/숫자·폰트·AI 지시문 언어) · app/CLAUDE.md "화면 문구는 한국어" 줄은 5.5b 때
 ## 열린 것
+- 남은 일: login_session.rs 347/350 나눈 뒤 CLI 로그인 실패 card 키 · 칩 모델 짧은 이름표(ConnRow.choice 칸) · `연결됨 · <종류>` 계정 종류 칸 · assets/pdf.rs 키 env 4개 복제 · AiOverview 옛 rows·badge·defaultProvider·testkit withConns 정리 · 모델 고르기 세 벌·Switch 두 벌
 - 사용자 확인: 실제 Claude 사용량 ±1%p · 클립보드 실기 · 설정 실제 화면 · 게이트 DENY 감사 제안
-- 단계 7 실측: 모델 목록 응답 모양 · codex app-server·auth.json · agy 출력 칸 · 루프백 Windows·`[::1]` · WebKitGTK prefers-color-scheme 즉시 반영
-- 작은 것: Switch·선택 묶음 두 벌(UsageSettings·GeneralSection) · E_SAVE 문구에 경로 노출(기존 카탈로그) · 설정 창 veil 클릭 닫기 없음 · 라이트 `--hover` 위 대비 미달 조합 금지 · client.rs 348/350
-- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · limits 키 추가 땐 `domain.test.ts` · AiOverview 칸 추가 땐 makeOverview
+- 단계 7 실측: 모델 목록 응답 모양 · codex app-server·auth.json · agy 출력 칸 · 루프백 Windows·`[::1]` · WebKitGTK prefers-color-scheme·spellcheck 사전
+- 작은 것: E_SAVE 문구에 경로 노출 · 설정 창 veil 클릭 닫기 없음 · 라이트 `--hover` 위 대비 미달 조합 금지 · client.rs 348/350 · 가짜 CLI /tmp 폴더 권한
+- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · limits 키 추가 땐 `domain.test.ts` · AiOverview 칸 추가 땐 makeOverview · 사용자 앱 실측 중엔 코드 수정 발주 금지(dev 재빌드)
