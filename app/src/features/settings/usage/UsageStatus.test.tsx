@@ -31,7 +31,7 @@ const ANTHROPIC_KEY = conn("anthropic", { group: "key", transport: "http", state
 const CONNS = [conn("codex"), conn("claude"), conn("agy", { state: "loginNeeded" }), conn("openrouter", { group: "free", transport: "http", state: null })];
 
 const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => {
-  const base = makeOverview({ rows: [], order: [], badge: "none", defaultProvider: null, conns });
+  const base = makeOverview({ order: [], conns });
   return { ...base, usage: { ...base.usage, ...usage } };
 };
 

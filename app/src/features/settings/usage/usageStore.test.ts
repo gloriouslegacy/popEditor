@@ -38,7 +38,7 @@ const key = (id: Conn["id"], over: Partial<Conn>) => conn(id, { group: "key", tr
 const OPENROUTER = key("openrouter", { group: "free", direct: true });
 
 const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview =>
-  makeOverview({ rows: [], usage: { ...PREFS, ...usage }, badge: "none", defaultProvider: null, conns });
+  makeOverview({ usage: { ...PREFS, ...usage }, conns });
 const row = (provider: Provider, over: Partial<Row> = {}): Row => ({
   provider,
   windows: [{ kind: "weekly", usedPercent: 40, resetsAt: null, model: null, used: null, limit: null }],

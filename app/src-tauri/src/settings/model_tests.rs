@@ -121,8 +121,6 @@ fn t12_7_fetched_models_follow_catalog_once_by_name() {
     for id in ["claude", "codex", "agy", "google", "openrouter"] {
         assert_eq!(conn_models(&ov, id), catalog(id), "{id}");
     }
-    let claude_row = (ov.rows.iter()).find(|r| r.id == "claude").expect("row");
-    assert_eq!(json!(claude_row.choice.models), catalog("claude"));
 }
 
 #[test]

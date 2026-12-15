@@ -23,11 +23,11 @@ mod status;
 pub(crate) mod usage;
 mod workdir;
 
-pub(crate) use overview::{
-    board, compute as overview, usable, Badge, Board, Dot, Inputs, Lamp, SubState,
-};
-pub(crate) use provider::{Login, Plan, RunErrorKind, RunRequest, SCHEMA_FILE};
+pub(crate) use overview::{board, Badge, Board, Inputs, Lamp, SubState};
+#[cfg(test)]
+pub(crate) use provider::{Login, Plan};
 use provider::{Provider, ProviderSpec};
+pub(crate) use provider::{RunErrorKind, RunRequest, SCHEMA_FILE};
 pub(crate) use status::{StatusCache, StatusRow};
 
 static CLAUDE: ProviderSpec = ProviderSpec {

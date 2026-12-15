@@ -1,4 +1,4 @@
-// ai overview 테스트(overview.rs 의 `mod tests`): 단계 5 3제공자 판정(F2) + 연결 7종 상태·자동·재시도(F12).
+// ai overview 테스트(overview.rs 의 `mod tests`): 연결 7종 상태·자동·재시도(F12).
 use super::*;
 use KeyState::{Locked, Readable};
 use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
@@ -13,98 +13,6 @@ fn row(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow
         login,
         plan,
         image_input: id != "agy",
-    }
-}
-
-fn run(rows: Option<&[StatusRow]>, order: &[&str]) -> Overview {
-    let order: Vec<String> = order.iter().map(|s| s.to_string()).collect();
-    compute(rows, &order)
-}
-
-#[test]
-fn t2_1_spec_example_expired_missing_free_picks_agy() {
-    let rows = [
-        row("claude", true, Expired, Paid),
-        row("codex", false, LoggedOut, Unknown),
-        row("agy", true, LoggedIn, Free),
-    ];
-    let got = run(Some(&rows), &ORDER);
-    assert_eq!(got.badge, Badge::Provider("agy"));
-    let want = [
-        ("claude", Dot::Red),
-        ("codex", Dot::Gray),
-        ("agy", Dot::Green),
-    ];
-    assert_eq!(got.dots, want);
-}
-
-#[test]
-fn t2_1_free_account_blocks_only_claude_account_login() {
-    let rows = ORDER.map(|id| row(id, true, LoggedIn, Free));
-    let got = run(Some(&rows), &ORDER);
-    assert_eq!(got.badge, Badge::Provider("codex"));
-    let want = [
-        ("claude", Dot::Red),
-        ("codex", Dot::Green),
-        ("agy", Dot::Green),
-    ];
-    assert_eq!(got.dots, want);
-}
-
-#[test]
-fn none_installed_is_badge_none() {
-    let rows = ORDER.map(|id| row(id, false, LoggedOut, Unknown));
-    let got = run(Some(&rows), &ORDER);
-    assert_eq!(got.badge, Badge::None);
-    assert!(got.dots.iter().all(|(_, d)| *d == Dot::Gray));
-}
-
-#[test]
-fn before_first_check_is_checking() {
-    let got = run(None, &ORDER);
-    assert_eq!((got.badge, got.dots.len()), (Badge::Checking, 0));
-}
-
-#[test]
-fn check_failed_is_not_default() {
-    let rows = [
-        row("claude", true, CheckFailed, Paid),
-        row("codex", true, LoggedIn, Paid),
-    ];
-    let got = run(Some(&rows), &ORDER);
-    assert_eq!(got.badge, Badge::Provider("codex"));
-    assert_eq!(got.dots[0], ("claude", Dot::Red));
-    let alone = run(Some(&rows[..1]), &ORDER);
-    assert_eq!(alone.badge, Badge::None);
-}
-
-#[test]
-fn order_decides_default_among_usable() {
-    let rows = ORDER.map(|id| row(id, true, LoggedIn, Paid));
-    let got = run(Some(&rows), &["agy", "claude", "codex"]);
-    assert_eq!(got.badge, Badge::Provider("agy"));
-}
-
-#[test]
-fn t2_1_claude_dot_color_by_state() {
-    // (설치, 로그인, 계정) → 점 색.
-    let table = [
-        (false, LoggedIn, Paid, Dot::Gray),
-        (false, LoggedOut, Unknown, Dot::Gray),
-        (false, Expired, Unknown, Dot::Gray),
-        (false, CheckFailed, Free, Dot::Gray),
-        (true, LoggedIn, Free, Dot::Red),
-        (true, LoggedIn, Paid, Dot::Green),
-        (true, LoggedIn, Unknown, Dot::Green),
-        (true, Expired, Paid, Dot::Red),
-        (true, CheckFailed, Unknown, Dot::Red),
-        (true, LoggedOut, Free, Dot::Gray),
-    ];
-    for (installed, login, plan, want) in table {
-        let rows = [row("claude", installed, login, plan)];
-        let got = run(Some(&rows), &ORDER);
-        let case = (installed, login, plan);
-        assert_eq!(got.dots, [("claude", want)], "{case:?}");
     }
 }
 
@@ -212,6 +120,10 @@ fn t12_13_backend_derives_all_nine_states() {
     assert_eq!(state(&b, "claude"), FreeBlocked, "free plan: claude only");
     let b = given().row("codex", true, LoggedIn, Free).board();
     assert_eq!(state(&b, "codex"), Connected);
+    for login in [LoggedIn, Expired, Login::CheckFailed] {
+        let b = given().row("claude", false, login, Free).board();
+        assert_eq!(state(&b, "claude"), NotInstalled, "{login:?}");
+    }
 }
 
 #[test]

@@ -7,12 +7,9 @@ use log::Level;
 use tauri::{AppHandle, Manager};
 
 use self::boundary::{KeyStore, OsKeys, Status};
-use self::conn_commands::Shown;
-use self::dto::{dot_str, login_str, plan_str, AiOverview, ProviderRowDto};
+use self::dto::AiOverview;
 use self::login_session::Logins;
 use super::{format_error, SettingsStore};
-use crate::ai::conn::CONNS;
-use crate::ai::keys::KeyState;
 use crate::ai::usage::UsageCache;
 use crate::ai::{self, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
@@ -132,7 +129,7 @@ fn finish(op: &str, level: Level, ctx: String, started: Instant, result: Overvie
     let ms = started.elapsed().as_millis();
     match &result {
         Ok(o) => {
-            log::log!(target: "settings", level, "{op} result=ok {ctx} badge={} ms={ms}", o.badge)
+            log::log!(target: "settings", level, "{op} result=ok {ctx} badge={} ms={ms}", o.board.conn_badge.state)
         }
         Err(e) => {
             let lv = e.level();
@@ -208,7 +205,8 @@ fn current(c: &Ctx) -> Overview {
 
 /// 키 상태와 끝 4자리(`last4` 이고 읽을 수 있을 때만 읽음). 상태 조회·읽기 실패는 그 행만 키 없음으로 보인다
 /// (오류를 반환하지 않는 복구 경로라 여기서 WARN + 원인).
-fn shown_key(c: &Ctx, id: &str, last4: bool) -> (KeyState, Option<String>) {
+fn shown_key(c: &Ctx, id: &str, last4: bool) -> (ai::keys::KeyState, Option<String>) {
+    use ai::keys::KeyState;
     let read = c.keys.status(id).and_then(|state| match state {
         KeyState::Readable if last4 => Ok((state, c.keys.last4(id)?)),
         _ => Ok((state, None)),
@@ -219,53 +217,14 @@ fn shown_key(c: &Ctx, id: &str, last4: bool) -> (KeyState, Option<String>) {
     })
 }
 
-/// 옛 행의 키는 같은 키링 항목을 쓰는 연결에서 가져온다(claude=anthropic, codex=openai). 그런 연결이 없으면(agy) None.
-fn old_key(keyed: &Shown, id: &str) -> Option<(KeyState, Option<String>)> {
-    let t = format!("popeditor:{id}");
-    let k = CONNS.iter().find(|k| k.key_target == Some(&*t))?;
-    keyed.get(k.id).cloned()
-}
-
 fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let prefs = c.store.get();
     let keyed = conn_commands::shown_keys(c);
-    let shown = ai::PROVIDERS.map(|p| old_key(&keyed, p.spec().id));
-    let ov = ai::overview(rows, &prefs.order);
-    let rows_dto = ai::PROVIDERS
-        .iter()
-        .zip(shown)
-        .map(|(p, k)| {
-            let s = p.spec();
-            let key_supported = k.is_some();
-            let (key, key_last4) = k.unwrap_or((KeyState::Missing, None));
-            let status = rows.and_then(|r| r.iter().find(|r| r.id == s.id));
-            let usable = status.map(ai::usable);
-            let dot = ov.dots.iter().find(|(id, _)| *id == s.id);
-            ProviderRowDto {
-                id: s.id,
-                display_name: s.display_name,
-                installed: status.is_some_and(|r| r.installed),
-                login: status.map_or("checking", |r| login_str(r.login)),
-                plan: status.map_or("unknown", |r| plan_str(r.plan)),
-                image_input: s.image_input,
-                key_supported,
-                key_last4,
-                key_locked: key == KeyState::Locked,
-                unusable_reason: usable.and_then(Result::err).map(|why| why.code()),
-                dot: dot.map_or("gray", |(_, d)| dot_str(*d)),
-                choice: dto::choice_dto(s.id, &prefs),
-            }
-        })
-        .collect();
-    let (badge, default_provider) = dto::old_badge(ov.badge);
     Ok(AiOverview {
         board: conn_commands::board_dto(&prefs, rows, &keyed, c.logins.logging_in()),
-        rows: rows_dto,
         order: prefs.order,
         usage: prefs.usage.clone(),
         general: prefs.general,
-        badge,
-        default_provider,
         models_failed: model_commands::models_failed(),
     })
 }

@@ -1,17 +1,10 @@
-// ai overview: 연결 7종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4) + 단계 5 의 CLI 3행 판정(spec F2,
-// settings 화면의 옛 행이 씀). 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
+// ai overview: 연결 7종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4).
+// 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
 use super::conn::{Conn, Group, CONNS};
 use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
 use std::collections::BTreeMap;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Dot {
-    Green,
-    Red,
-    Gray,
-}
 
 /// `AI: 확인 중` · `AI: 없음` · `AI: <기본 제공자>`(id).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,16 +14,9 @@ pub(crate) enum Badge {
     Provider(&'static str),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Overview {
-    /// 상태 행 순서대로 (id, 점 색). 첫 확인 전이면 빈 목록.
-    pub dots: Vec<(&'static str, Dot)>,
-    pub badge: Badge,
-}
-
 /// 사용 불가 이유(`usable` 이 보는 순서대로).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Unusable {
+enum Unusable {
     NotInstalled,
     CheckFailed,
     Expired,
@@ -38,38 +24,8 @@ pub(crate) enum Unusable {
     FreePlan,
 }
 
-impl Unusable {
-    /// 오류 params·화면으로 넘길 이유 코드(문구는 messages.ko.json 몫).
-    pub(crate) fn code(self) -> &'static str {
-        match self {
-            Self::NotInstalled => "notInstalled",
-            Self::CheckFailed => "checkFailed",
-            Self::Expired => "expired",
-            Self::LoggedOut => "loggedOut",
-            Self::FreePlan => "freePlan",
-        }
-    }
-}
-
-/// `rows` 가 None 이면 첫 확인 전(`Badge::Checking`).
-pub(crate) fn compute(rows: Option<&[StatusRow]>, order: &[String]) -> Overview {
-    let Some(rows) = rows else {
-        return Overview {
-            dots: Vec::new(),
-            badge: Badge::Checking,
-        };
-    };
-    let default = order
-        .iter()
-        .find_map(|id| rows.iter().find(|r| r.id == id && usable(r).is_ok()));
-    Overview {
-        dots: rows.iter().map(|r| (r.id, dot(usable(r)))).collect(),
-        badge: default.map_or(Badge::None, |r| Badge::Provider(r.id)),
-    }
-}
-
-/// CLI 계정 로그인 판정(spec F2 출력 칸·F12 공통, 이유는 점 색 순서대로 첫 번째). CLI 는 구독 방식이라 키를 보지 않는다.
-pub(crate) fn usable(row: &StatusRow) -> Result<(), Unusable> {
+/// CLI 계정 로그인 판정(spec F2·F12 공통, 이유는 위 순서대로 첫 번째). CLI 는 구독 방식이라 키를 보지 않는다.
+fn usable(row: &StatusRow) -> Result<(), Unusable> {
     match row.login {
         _ if !row.installed => Err(Unusable::NotInstalled),
         Login::CheckFailed => Err(Unusable::CheckFailed),
@@ -83,15 +39,6 @@ pub(crate) fn usable(row: &StatusRow) -> Result<(), Unusable> {
 /// 무료 계정 로그인으로 쓸 수 없는 제공자는 Claude 뿐(spec F2). 계정 `알 수 없음` 은 막지 않는다.
 fn free_plan_blocked(row: &StatusRow) -> bool {
     row.id == "claude" && row.plan == Plan::Free
-}
-
-fn dot(usable: Result<(), Unusable>) -> Dot {
-    use Unusable::*;
-    match usable {
-        Ok(()) => Dot::Green,
-        Err(NotInstalled | LoggedOut) => Dot::Gray,
-        Err(CheckFailed | Expired | FreePlan) => Dot::Red,
-    }
 }
 
 /// 구독 카드 상태 9종(spec F12 표). 문구는 화면 몫.
@@ -108,7 +55,7 @@ pub(crate) enum SubState {
     Disabled,
 }
 
-/// 구독 카드·배지 점 색(spec F12 표). 단계 5 의 3색 `Dot` 은 settings 화면 값이 P6 까지 쓴다.
+/// 구독 카드·배지 점 색(spec F12 표).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Lamp {
     Gray,

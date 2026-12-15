@@ -148,8 +148,9 @@ impl Drop for Fixture {
     }
 }
 
-fn row<'a>(ov: &'a AiOverview, id: &str) -> &'a ProviderRowDto {
-    ov.rows.iter().find(|r| r.id == id).expect("row")
+fn conn<'a>(ov: &'a AiOverview, id: &str) -> &'a dto::ConnRowDto {
+    let conns = &ov.board.conns;
+    conns.iter().find(|r| r.id == id).expect("conn row")
 }
 
 fn save_failed() -> AppError {
@@ -162,7 +163,7 @@ fn delete_key_writes_no_settings() {
     save_key(&f.ctx(), "anthropic", "sk-cmd-test-a9c0").expect("saved");
     f.break_dir();
     let ov = delete_key(&f.ctx(), "anthropic").expect("no write needed");
-    assert_eq!(row(&ov, "claude").key_last4, None);
+    assert_eq!(conn(&ov, "anthropic").key_last4, None);
     assert!(!f.dir.exists(), "no settings write");
 }
 
@@ -184,11 +185,11 @@ fn key_read_failure_hides_only_that_row() {
     f.keys.plant("openai", "sk-cmd-test-77aa");
     *f.keys.fail_last4.lock().unwrap() = Some("openai");
     let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-1c2d").expect("saved");
-    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("1c2d"));
-    assert_eq!(row(&ov, "codex").key_last4, None);
+    assert_eq!(conn(&ov, "anthropic").key_last4.as_deref(), Some("1c2d"));
+    assert_eq!(conn(&ov, "openai").key_last4, None);
     let order = ["codex", "claude", "agy"].map(str::to_owned).to_vec();
     let ov = set_order(&f.ctx(), order).expect("ordered");
-    assert_eq!(row(&ov, "codex").key_last4, None);
+    assert_eq!(conn(&ov, "openai").key_last4, None);
     assert_eq!(ov.order, ["codex", "claude", "agy"]);
 }
 
@@ -203,9 +204,9 @@ fn get_before_first_check_refreshes_then_uses_snapshot() {
     };
     let ov = get(&ctx).expect("overview");
     assert_eq!(status.refreshes.load(Ordering::SeqCst), 1);
-    assert_eq!(ov.badge, "provider");
-    assert_eq!(ov.default_provider, Some("claude"));
-    assert_eq!(row(&ov, "claude").login, "loggedIn");
+    assert_eq!(ov.board.conn_badge.state, "conn");
+    assert_eq!(ov.board.auto, Some("claude"));
+    assert_eq!(conn(&ov, "claude").state, Some("connected"));
     get(&ctx).expect("overview");
     assert_eq!(status.refreshes.load(Ordering::SeqCst), 1, "uses snapshot");
 }
@@ -217,21 +218,22 @@ fn keystore_failure_is_e_keystore() {
     let err = save_key(&f.ctx(), "anthropic", "sk-cmd-test-fa11").expect_err("failed");
     assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
     let ov = current(&f.ctx()).expect("overview");
-    assert_eq!(row(&ov, "claude").key_last4, None);
+    assert_eq!(conn(&ov, "anthropic").key_last4, None);
 }
 
-/// (키 잠김, 끝 4자리, 사용 불가 이유, 점).
-fn key_view<'a>(ov: &'a AiOverview, id: &str) -> (bool, Option<&'a str>, Option<&'a str>, &'a str) {
-    let r = row(ov, id);
-    (
-        r.key_locked,
-        r.key_last4.as_deref(),
-        r.unusable_reason,
-        r.dot,
-    )
+/// (키 잠김, 끝 4자리, 직접 선택).
+fn key_view<'a>(ov: &'a AiOverview, id: &str) -> (bool, Option<&'a str>, bool) {
+    let r = conn(ov, id);
+    (r.key_locked, r.key_last4.as_deref(), r.direct)
 }
 
-/// 창 닫음 → 잠김(CLI 행은 계정 로그인이라 그대로 사용 가능)·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
+/// (claude 구독 상태·점, 자동 대상).
+fn claude_view(ov: &AiOverview) -> (Option<&str>, Option<&str>, Option<&str>) {
+    let r = conn(ov, "claude");
+    (r.state, r.lamp, ov.board.auto)
+}
+
+/// 창 닫음 → 잠김(CLI 구독은 계정 로그인이라 그대로 사용 가능)·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
 /// 실제 `ai::keys` 와 잠김 흉내(이 스레드만)를 쓴다.
 #[test]
 fn t2_8_closed_window_locks_keys_until_unlock_command() {
@@ -246,12 +248,13 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
     save_key(&ctx, "anthropic", "sk-cmd-test-10cd").expect("saved");
 
     crate::platform::cred_test_lock(false);
-    let locked = (true, None, None, "green");
+    let locked = (true, None, false);
+    let cli_ok = (Some("connected"), Some("green"), Some("claude"));
     for ov in [get(&ctx), unlock_keys(&ctx)] {
         let ov = ov.expect("refusal is not an error");
-        assert_eq!(key_view(&ov, "claude"), locked);
-        assert_eq!(key_view(&ov, "codex"), (false, None, None, "green"));
-        assert_eq!(ov.default_provider, Some("claude"));
+        assert_eq!(key_view(&ov, "anthropic"), locked);
+        assert_eq!(key_view(&ov, "openai"), (false, None, false));
+        assert_eq!(claude_view(&ov), cli_ok);
     }
 
     // 창이 뜨면 풀리도록 두고, 거부가 창을 띄우지 않았음을 잠김이 남은 것으로 확인한다.
@@ -264,16 +267,15 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
         let err = result.expect_err("locked");
         assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
     }
-    assert_eq!(key_view(&current(&ctx).unwrap(), "claude"), locked);
+    assert_eq!(key_view(&current(&ctx).unwrap(), "anthropic"), locked);
 
     let ov = unlock_keys(&ctx).expect("unlocked");
-    let open = (false, Some("10cd"), None, "green");
-    assert_eq!(key_view(&ov, "claude"), open);
-    assert_eq!(ov.default_provider, Some("claude"));
+    assert_eq!(key_view(&ov, "anthropic"), (false, Some("10cd"), true));
+    assert_eq!(claude_view(&ov), cli_ok);
     let ov = save_key(&ctx, "anthropic", "sk-cmd-test-4444").expect("save works");
-    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("4444"));
+    assert_eq!(conn(&ov, "anthropic").key_last4.as_deref(), Some("4444"));
     let ov = delete_key(&ctx, "anthropic").expect("delete works");
-    assert_eq!(row(&ov, "claude").key_last4, None);
+    assert_eq!(conn(&ov, "anthropic").key_last4, None);
 }
 
 /// 저장한 키가 없으면 잠긴 저장소라도 잠김으로 보이지 않고, 저장이 창을 띄운다(거절하면 E_KEYSTORE).
@@ -286,12 +288,12 @@ fn t2_8_locked_store_without_keys_prompts_on_save() {
         ..f.ctx()
     };
     crate::platform::cred_test_lock(false);
-    assert!(!row(&current(&ctx).unwrap(), "claude").key_locked);
+    assert!(!conn(&current(&ctx).unwrap(), "anthropic").key_locked);
     let err = save_key(&ctx, "anthropic", "sk-cmd-test-5555").expect_err("refused");
     assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
     crate::platform::cred_test_lock(true);
     let ov = save_key(&ctx, "anthropic", "sk-cmd-test-6666").expect("accepted");
-    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("6666"));
+    assert_eq!(conn(&ov, "anthropic").key_last4.as_deref(), Some("6666"));
     delete_key(&ctx, "anthropic").expect("cleanup");
 }
 
@@ -312,40 +314,28 @@ fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
 }
 
 #[test]
-fn before_first_check_badge_and_rows_are_checking() {
+fn before_first_check_conn_badge_and_conns_are_checking() {
     let f = Fixture::new("checking");
     let ov = serde_json::to_value(current(&f.ctx()).expect("overview")).unwrap();
-    assert_eq!(ov["badge"], "checking");
-    assert_eq!(ov["defaultProvider"], serde_json::Value::Null);
+    assert_eq!(ov["connBadge"]["state"], "checking");
+    assert_eq!(ov["auto"], serde_json::Value::Null);
     let order = serde_json::json!(["claude", "codex", "agy"]);
     assert_eq!(ov["order"], order);
     let first = serde_json::json!({
-        "id": "claude", "displayName": "Claude", "installed": false, "login": "checking",
-        "plan": "unknown", "imageInput": true, "keySupported": true,
-        "keyLast4": null, "keyLocked": false, "unusableReason": null, "dot": "gray",
+        "id": "claude", "group": "sub", "transport": "cli", "state": "checking", "lamp": "gray",
+        "auto": false, "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": null, "effort": "low",
             "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
             "efforts": ["low", "medium", "high", "xhigh", "max"],
         },
     });
-    assert_eq!(ov["rows"][0], first);
-    let ids: Vec<_> = (0..3).map(|i| ov["rows"][i]["id"].clone()).collect();
+    assert_eq!(ov["conns"][0], first);
+    let ids: Vec<_> = (0..3).map(|i| ov["conns"][i]["id"].clone()).collect();
     assert_eq!(ids, ["claude", "codex", "agy"]);
 }
 
-/// 키 방식 지원 여부는 같은 키링 항목을 쓰는 연결이 있는지에서 온다(화면은 id 를 하드코딩하지 않음).
-#[test]
-fn key_supported_follows_shared_keyring_conn() {
-    let f = Fixture::new("key-supported");
-    let ov = current(&f.ctx()).expect("overview");
-    let flags = ["claude", "codex", "agy"].map(|id| row(&ov, id).key_supported);
-    assert_eq!(flags, [true, true, false]);
-    let wire = serde_json::to_value(&ov).unwrap();
-    assert_eq!(wire["rows"][2]["keySupported"], false);
-}
-
-/// 화면 값 한 번에 키링 조회는 키링 항목을 가진 연결 4개당 한 번(옛 행은 같은 항목을 쓰는 연결 값을 다시 씀),
+/// 화면 값 한 번에 키링 조회는 키링 항목을 가진 연결 4개당 한 번,
 /// 읽을 수 있는 API 키만 끝 4자리를 한 번 더 읽는다.
 #[test]
 fn build_reads_each_keyring_entry_once() {
@@ -354,9 +344,7 @@ fn build_reads_each_keyring_entry_once() {
     assert_eq!(f.keys.reads.swap(0, Ordering::SeqCst), 4);
     let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-4e5f").expect("saved");
     assert_eq!(f.keys.reads.load(Ordering::SeqCst), 5);
-    assert_eq!(row(&ov, "claude").key_last4.as_deref(), Some("4e5f"));
-    let anthropic = ov.board.conns.iter().find(|c| c.id == "anthropic");
-    assert_eq!(anthropic.and_then(|c| c.key_last4.as_deref()), Some("4e5f"));
+    assert_eq!(conn(&ov, "anthropic").key_last4.as_deref(), Some("4e5f"));
 }
 
 #[test]
@@ -408,20 +396,20 @@ fn t2_9_set_model_outside_catalog_is_e_format() {
     assert_eq!(err, save_failed());
 }
 
-/// T2.9: 각 행에 현재 모델·강도와 카탈로그(claude 기본 행은 위 checking 테스트). 저장하면 그 값이 행에 보이고
+/// T2.9: 각 연결 행에 현재 모델·강도와 카탈로그(claude 기본 행은 위 checking 테스트). 저장하면 그 값이 행에 보이고
 /// 재시작(새 Store) 뒤에도 같다.
 #[test]
-fn t2_9_overview_rows_carry_choice_and_catalog() {
+fn t2_9_overview_conns_carry_choice_and_catalog() {
     use crate::ai::model::Effort;
     use serde_json::json;
     let f = Fixture::new("model-overview");
     let ov = current(&f.ctx()).expect("overview");
-    let codex = serde_json::to_value(&row(&ov, "codex").choice).unwrap();
+    let codex = serde_json::to_value(&conn(&ov, "codex").choice).unwrap();
     let none = json!({"model":null,"effort":null,"models":[],"efforts":[]});
     assert_eq!(codex, none);
     let sonnet = Some("claude-sonnet-5-5");
     let ov = model_commands::set_model(&f.ctx(), "claude", sonnet, Some("high")).expect("saved");
-    let saved = serde_json::to_value(&row(&ov, "claude").choice).unwrap();
+    let saved = serde_json::to_value(&conn(&ov, "claude").choice).unwrap();
     assert_eq!(
         (&saved["model"], &saved["effort"]),
         (&json!(sonnet), &json!("high"))
