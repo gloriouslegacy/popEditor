@@ -2,7 +2,7 @@
 use super::super::discover;
 use super::super::fake_cli::{fail, ok, record, slow, tree, write};
 use super::*;
-use crate::error::{pixels_text, ErrorCode};
+use crate::error::ErrorCode;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
@@ -394,24 +394,4 @@ fn image_ext_allow_list_normalizes_and_rejects_others() {
 fn image_ext_inline_is_false_only_for_svg() {
     use ImageExt::{Jpg, Png, Svg};
     assert_eq!([Png, Jpg, Svg].map(ImageExt::inline), [true, true, false]);
-}
-
-/// spec F12 E_IMAGE_PIXELS 상한 표기: 만 단위 아래 천·백 자리 한국어, 만으로 안 나눠떨어지거나 1억 이상이면 숫자 그대로.
-#[test]
-fn pixels_text_reads_as_korean_number() {
-    for (n, want) in [
-        (40_000_000, "4천만"),
-        (10_000_000, "1천만"),
-        (25_000_000, "2천5백만"),
-        (40_500_000, "4천50만"),
-        (1_000_000, "1백만"),
-        (500_000, "50만"),
-        (10_000, "1만"),
-        (12_345_678, "12345678"),
-        (40_000_001, "40000001"),
-        (100_000_000, "100000000"),
-        (0, "0"),
-    ] {
-        assert_eq!(pixels_text(n), want, "{n}");
-    }
 }

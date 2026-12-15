@@ -127,6 +127,8 @@ fn t5_14_over_remaining_is_one_e_too_many_and_stops() {
     let got = run(&d.tmp(), files(paths), 2, 1).expect("paste");
     assert_eq!(names(&got), ["0.png", "1.png"]);
     assert_eq!(codes(&got), ["E_TOO_MANY"]);
+    let want = [("field", "L_FIELD_ATTACH"), ("n", "10")];
+    assert_eq!(got.errors[0], AppError::new(ErrorCode::TooMany, &want));
     let msg = got.errors[0].message();
     assert_eq!(msg, "첨부 파일은(는) 최대 10개입니다");
 
@@ -217,10 +219,32 @@ fn t5_14_png_over_20mb_becomes_jpg_on_white() {
 fn t5_14_over_pixel_limit_is_e_image_pixels_and_keeps_number() {
     let d = TempDir::new("pixels");
     let got = run(&d.tmp(), image(40_001, 1_000, Vec::new()), 10, 7).expect("paste");
-    let want = [("file", "붙여넣은 이미지 7.png"), ("limit", "4천만")];
+    let want = [("file", "붙여넣은 이미지 7.png"), ("limit", "40000000")];
     assert_eq!(got.errors, [AppError::new(ErrorCode::ImagePixels, &want)]);
     assert!(got.added.is_empty());
     assert_eq!(got.next_index, 7);
+}
+
+/// T14.5: 오류 params 는 문구 키·숫자만 — `file`(파일 이름, 화면 문구 아님) 밖 값에 한글 0.
+#[test]
+fn error_params_are_keys_and_numbers_without_hangul() {
+    let d = TempDir::new("params");
+    let pixels = run(&d.tmp(), image(40_001, 1_000, Vec::new()), 10, 1).expect("paste");
+    let full = run(&d.tmp(), image(1, 1, vec![0; 4]), 0, 1).expect("paste");
+    let a = d.file("a.png", &png(1, 1));
+    let many = run(&d.tmp(), files(vec![a.clone(), a]), 1, 1).expect("paste");
+    let format = run(&d.tmp(), files(Vec::new()), 11, 1).unwrap_err();
+    let errors = [&pixels.errors[0], &full.errors[0], &many.errors[0], &format];
+    let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+    for err in errors {
+        let wire = serde_json::to_value(err).expect("serializes");
+        let params = wire["params"].as_object().expect("params object");
+        assert!(!params.is_empty(), "{wire}");
+        for (k, v) in params.iter().filter(|(k, _)| *k != "file") {
+            let v = v.as_str().expect("string param");
+            assert!(!v.chars().any(hangul), "{} {k}={v}", wire["code"]);
+        }
+    }
 }
 
 #[test]

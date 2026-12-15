@@ -17,7 +17,7 @@ use serde::Serialize;
 use super::{
     broken, clean_name, import, size_error, type_error, Asset, Imported, TmpAssets, IMPORTERS,
 };
-use crate::error::{self, pixels_text, AppError, ErrorCode};
+use crate::error::{AppError, ErrorCode};
 
 /// JPG 로 바꿀 때 품질(명세 F5, 사용자 확정).
 const JPEG_QUALITY: u8 = 90;
@@ -266,7 +266,7 @@ fn from_image(tmp: &TmpAssets, w: u32, h: u32, rgba: &[u8], n: i64) -> Result<Im
     let name = format!("{PASTED_NAME} {n}.png");
     let max_px = limits.attachment_image_max_pixels;
     if u64::from(w) * u64::from(h) > max_px {
-        let limit = pixels_text(max_px);
+        let limit = max_px.to_string();
         let err = AppError::new(
             ErrorCode::ImagePixels,
             &[("file", &name), ("limit", &limit)],
@@ -331,9 +331,9 @@ fn encode_jpg(w: u32, h: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 fn too_many(max: usize, cause: &str) -> AppError {
-    let (field, n) = (error::text("L_FIELD_ATTACH"), max.to_string());
-    let err = AppError::new(ErrorCode::TooMany, &[("field", field), ("n", &n)]);
-    err.with_cause(cause)
+    let n = max.to_string();
+    let params = [("field", "L_FIELD_ATTACH"), ("n", n.as_str())];
+    AppError::new(ErrorCode::TooMany, &params).with_cause(cause)
 }
 
 fn format_error(field: &str, example: &str) -> AppError {
