@@ -28,16 +28,18 @@ pub(super) fn from_args(
     chat_font: &Value,
     spellcheck: &Value,
     auto_update: &Value,
+    language: &Value,
 ) -> Result<General, AppError> {
     Ok(General {
         theme: parse(theme).ok_or_else(|| format_error("theme", "system"))?,
         chat_font: parse(chat_font).ok_or_else(|| format_error("chatFont", "medium"))?,
         spellcheck: parse(spellcheck).ok_or_else(|| format_error("spellcheck", "true"))?,
         auto_update: parse(auto_update).ok_or_else(|| format_error("autoUpdate", "true"))?,
+        language: parse(language).ok_or_else(|| format_error("language", "system"))?,
     })
 }
 
-/// 네 값을 한 번에 저장하고 저장한 값을 돌려준 뒤 메인 창 테마를 맞춘다. 쓰기 실패 E_SAVE(메모리는 이전 값).
+/// 다섯 값을 한 번에 저장하고 저장한 값을 돌려준 뒤 메인 창 테마를 맞춘다. 쓰기 실패 E_SAVE(메모리는 이전 값).
 /// 인자를 `Value` 로 받는 이유: 자료형이 틀린 직접 호출도 Tauri 해석 오류가 아니라 E_FORMAT 이 되게.
 #[tauri::command]
 pub(crate) async fn settings_set_general(
@@ -46,10 +48,11 @@ pub(crate) async fn settings_set_general(
     chat_font: Option<Value>,
     spellcheck: Option<Value>,
     auto_update: Option<Value>,
+    language: Option<Value>,
 ) -> Result<General, AppError> {
-    let [theme, font, spell, auto] =
-        [theme, chat_font, spellcheck, auto_update].map(Option::unwrap_or_default);
-    let general = from_args(&theme, &font, &spell, &auto);
+    let [theme, font, spell, auto, lang] =
+        [theme, chat_font, spellcheck, auto_update, language].map(Option::unwrap_or_default);
+    let general = from_args(&theme, &font, &spell, &auto, &lang);
     let next = general.clone();
     run_unit("set_general", String::new(), move || {
         let next = next?;

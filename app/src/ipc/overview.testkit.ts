@@ -7,7 +7,7 @@ const SUBS: SubId[] = ["claude", "codex", "agy"];
 export const makeOverview = (over: Partial<AiOverview> = {}): AiOverview => ({
   order: [...SUBS],
   usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  general: { theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true },
+  general: { theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true, language: "system" },
   modelsFailed: [],
   conns: [],
   disabled: [],

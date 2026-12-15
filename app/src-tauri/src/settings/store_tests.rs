@@ -442,11 +442,12 @@ fn general_defaults_and_save() {
         chat_font: ChatFont::Large,
         spellcheck: false,
         auto_update: false,
+        ..General::default()
     };
     store.update(|p| p.general = changed.clone()).unwrap();
     assert_eq!(SettingsStore::load(&tmp.0).get().general, changed);
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
-    let general = r#"{"theme":"light","chatFont":"large","spellcheck":false,"autoUpdate":false}}"#;
+    let general = r#"{"theme":"light","chatFont":"large","spellcheck":false,"autoUpdate":false,"language":"system"}}"#;
     assert!(text.ends_with(&format!(r#""general":{general}"#)), "{text}");
 }
 

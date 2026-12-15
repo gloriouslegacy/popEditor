@@ -162,9 +162,9 @@ describe("settings", () => {
     ["setEnabled", () => settings.setEnabled("agy", false), "settings_set_enabled", { provider: "agy", enabled: false }],
     [
       "setGeneral",
-      () => settings.setGeneral({ theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true }),
+      () => settings.setGeneral({ theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true, language: "en" }),
       "settings_set_general",
-      { theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true },
+      { theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true, language: "en" },
     ],
     ["loginCancel", () => settings.loginCancel("openrouter"), "settings_login_cancel", { provider: "openrouter" }],
     ["loginCode", () => settings.loginCode("claude", "abc#123"), "settings_login_code", { provider: "claude", code: "abc#123" }],
@@ -193,7 +193,7 @@ describe("settings", () => {
 
   it("get 은 백엔드가 보낸 general·disabled·auto·connBadge·keyLocked 칸을 그대로 돌려준다", async () => {
     const reply = makeOverview({
-      general: { theme: "light", chatFont: "small", spellcheck: false, autoUpdate: false },
+      general: { theme: "light", chatFont: "small", spellcheck: false, autoUpdate: false, language: "ko" },
       disabled: ["codex"],
       auto: null,
       connBadge: { state: "checking", dots: [{ id: "agy", lamp: "blue" }, { id: "claude", lamp: "red" }, { id: "codex", lamp: "gray" }] },

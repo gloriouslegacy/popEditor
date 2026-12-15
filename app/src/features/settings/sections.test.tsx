@@ -18,7 +18,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
   ...m,
 }));
 
-const DEFAULTS: General = { theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true };
+const DEFAULTS: General = { theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true, language: "system" };
 const SAVE_FAILED = new AppError("E_SAVE", "settings_set_general E_SAVE", { path: "settings.json" });
 
 beforeEach(() => {

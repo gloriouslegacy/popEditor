@@ -11,7 +11,7 @@ vi.mock("../ipc", async (importOriginal) => ({
 }));
 
 type General = settings.General;
-const general = (over: Partial<General>): General => ({ theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true, ...over });
+const general = (over: Partial<General>): General => ({ theme: "system", chatFont: "medium", spellcheck: true, autoUpdate: true, language: "system", ...over });
 
 /** OS 밝기 모의. setDark 가 구독자에게 change 를 보낸다. */
 function mockOs(dark: boolean) {

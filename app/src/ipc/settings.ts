@@ -57,12 +57,13 @@ export type UsagePrefs = {
   usageHidden: UsageProvider[];
 };
 
-/** 백엔드 `General`(일반 항목, F12). */
+/** 백엔드 `General`(일반 항목, F12). language `system` = OS 언어를 따름(F14). */
 export type General = {
   theme: "system" | "dark" | "light";
   chatFont: "small" | "medium" | "large";
   spellcheck: boolean;
   autoUpdate: boolean;
+  language: "system" | "ko" | "en";
 };
 
 /** 설정 창 전체(F2). conns 는 연결 7종(표 순서).

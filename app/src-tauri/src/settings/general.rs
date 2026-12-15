@@ -1,4 +1,4 @@
-// settings::general: 일반·정보 항목(spec F12 D6) — 테마·AI 창 글자 크기·맞춤법 검사·자동 업데이트 확인.
+// settings::general: 일반·정보 항목(spec F12 D6·F14) — 테마·AI 창 글자 크기·맞춤법 검사·자동 업데이트 확인·화면 언어.
 // 읽기는 칸마다 관용: 빠진 칸은 기본값, 모르는 값은 그 칸만 기본값 + WARN(design/connect.md V-3).
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,15 @@ pub(crate) enum ChatFont {
     Large,
 }
 
+/// 화면 언어(spec F14). `system` = OS 언어를 따름(판정은 화면).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Language {
+    System,
+    Ko,
+    En,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct General {
@@ -27,6 +36,7 @@ pub(crate) struct General {
     pub(crate) chat_font: ChatFont,
     pub(crate) spellcheck: bool,
     pub(crate) auto_update: bool,
+    pub(crate) language: Language,
 }
 
 impl Default for General {
@@ -36,6 +46,7 @@ impl Default for General {
             chat_font: ChatFont::Medium,
             spellcheck: true,
             auto_update: true,
+            language: Language::System,
         }
     }
 }
@@ -48,6 +59,7 @@ pub(super) fn from_value(general: &Value) -> General {
         chat_font: field(general, "chatFont", d.chat_font),
         spellcheck: field(general, "spellcheck", d.spellcheck),
         auto_update: field(general, "autoUpdate", d.auto_update),
+        language: field(general, "language", d.language),
     }
 }
 

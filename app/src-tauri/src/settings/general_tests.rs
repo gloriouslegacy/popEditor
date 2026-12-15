@@ -1,5 +1,5 @@
 // 일반 항목 명령 테스트(general_commands.rs 의 `mod tests`): T12.24 백엔드 — 기본값·저장·재시작 왕복·목록 밖 거부·
-// 쓰기 실패·다른 칸 보존·창 테마 값.
+// 쓰기 실패·다른 칸 보존·창 테마 값. T14.2(언어 읽기)·T14.8(언어 목록 밖).
 use std::fs;
 use std::path::PathBuf;
 
@@ -10,7 +10,7 @@ use super::*;
 use crate::ai::usage::UsageCache;
 use crate::ai::StatusCache;
 use crate::error::ErrorCode;
-use crate::settings::general::ChatFont;
+use crate::settings::general::{from_value, ChatFont, Language};
 
 /// 테스트마다 다른 데이터 폴더(끝나면 지움).
 struct TempDir(PathBuf);
@@ -45,32 +45,72 @@ fn changed() -> General {
         chat_font: ChatFont::Large,
         spellcheck: false,
         auto_update: false,
+        language: Language::En,
     }
+}
+
+fn good_args() -> [Value; 5] {
+    [
+        json!("dark"),
+        json!("large"),
+        json!(false),
+        json!(false),
+        json!("en"),
+    ]
+}
+
+fn call(a: &[Value; 5]) -> Result<General, AppError> {
+    from_args(&a[0], &a[1], &a[2], &a[3], &a[4])
 }
 
 fn save(store: &SettingsStore, general: General) -> Result<(), AppError> {
     store.update(|p| p.general = general)
 }
 
-/// T12.24: 기본값(시스템·보통·켬·켬) → 네 값 저장 → 다시 켜도 같다. 칸은 파일 `general` 아래.
+/// T12.24·F14: 기본값(시스템·보통·켬·켬·시스템 언어) → 다섯 값 저장 → 다시 켜도 같다. 칸은 파일 `general` 아래,
+/// formatVersion 그대로.
 #[test]
-fn four_values_survive_restart() {
+fn five_values_survive_restart() {
     let tmp = TempDir::new("restart");
     let store = SettingsStore::load(&tmp.0);
     let shown = serde_json::to_value(store.get().general).unwrap();
-    let defaults =
-        json!({"theme": "system", "chatFont": "medium", "spellcheck": true, "autoUpdate": true});
+    let defaults = json!({"theme": "system", "chatFont": "medium", "spellcheck": true,
+        "autoUpdate": true, "language": "system"});
     assert_eq!(shown, defaults);
-    let args = [json!("dark"), json!("large"), json!(false), json!(false)];
-    let general = from_args(&args[0], &args[1], &args[2], &args[3]).unwrap();
-    save(&store, general).unwrap();
+    save(&store, call(&good_args()).unwrap()).unwrap();
     let reloaded = SettingsStore::load(&tmp.0).get().general;
     assert_eq!((store.get().general, reloaded), (changed(), changed()));
     let root: Value = serde_json::from_slice(&fs::read(tmp.file()).unwrap()).unwrap();
     assert_eq!(root["formatVersion"], 2);
-    let want =
-        json!({"theme": "dark", "chatFont": "large", "spellcheck": false, "autoUpdate": false});
+    let want = json!({"theme": "dark", "chatFont": "large", "spellcheck": false,
+        "autoUpdate": false, "language": "en"});
     assert_eq!(root["general"], want);
+}
+
+/// T14.2: 언어 칸 없음 → system, `system`·`ko`·`en` 그대로, 이상한 값 → system(그 칸만, 다른 칸은 파일 값).
+#[test]
+fn language_is_read_leniently() {
+    let others =
+        json!({"theme": "dark", "chatFont": "large", "spellcheck": false, "autoUpdate": false});
+    let want = |language| General {
+        language,
+        ..changed()
+    };
+    assert_eq!(from_value(&others), want(Language::System));
+    let cases = [
+        (json!("system"), Language::System),
+        (json!("ko"), Language::Ko),
+        (json!("en"), Language::En),
+        (json!("EN"), Language::System),
+        (json!("ja"), Language::System),
+        (json!(1), Language::System),
+        (Value::Null, Language::System),
+    ];
+    for (value, language) in cases {
+        let mut raw = others.clone();
+        raw["language"] = value.clone();
+        assert_eq!(from_value(&raw), want(language), "{value:?}");
+    }
 }
 
 /// 일반 항목 저장은 우선순위·쓰지 않음·연결별 모델·사용량 칸을 바꾸지 않는다.
@@ -89,17 +129,17 @@ fn other_fields_are_kept() {
     assert_eq!(SettingsStore::load(&tmp.0).get(), want);
 }
 
-/// T12.24: 자료형이 다른 값·빠진 값(null)·목록 밖은 E_FORMAT(field = 인자 이름), 맞는 값은 그대로.
+/// T12.24·T14.8: 자료형이 다른 값·빠진 값(null)·목록 밖은 E_FORMAT(field = 인자 이름), 맞는 값은 그대로.
 #[test]
 fn args_outside_allowed_values_are_e_format() {
-    let good = [json!("dark"), json!("large"), json!(false), json!(false)];
-    let call = |a: &[Value; 4]| from_args(&a[0], &a[1], &a[2], &a[3]);
+    let good = good_args();
     assert_eq!(call(&good), Ok(changed()));
     let cases = [
         ("theme", "system", [json!("Dark"), json!("auto"), json!(1)]),
         ("chatFont", "medium", [json!("huge"), json!(""), json!(2)]),
         ("spellcheck", "true", [json!("true"), json!(1), json!([])]),
         ("autoUpdate", "true", [json!("false"), json!(0), json!({})]),
+        ("language", "system", [json!("ja"), json!("KO"), json!(0)]),
     ];
     for (i, (field, example, bad)) in cases.into_iter().enumerate() {
         let want = AppError::new(ErrorCode::Format, &[("field", field), ("example", example)]);
