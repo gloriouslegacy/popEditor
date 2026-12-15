@@ -45,7 +45,7 @@ function fill(template: string, params: MessageParams): string {
 
 /**
  * KEY_PARAMS 값이 카탈로그의 `L_` 키면 현재 언어 문구(안의 `{x}` 는 원래 params 로 한 번)로,
- * ko 일 때 E_IMAGE_PIXELS 의 숫자 `limit` 는 만 단위로 바꾼다. 그 밖의 값은 그대로.
+ * E_IMAGE_PIXELS 의 숫자 `limit` 는 pixelsText(ko 만 단위·en 쉼표)로 바꾼다. 그 밖의 값은 그대로.
  */
 function resolveParams(code: string, params: MessageParams): MessageParams {
   const out = { ...params };
@@ -55,8 +55,7 @@ function resolveParams(code: string, params: MessageParams): MessageParams {
     if (text !== undefined) out[name] = fill(text, params);
   }
   const limit = String(params.limit);
-  // shortcut: en 은 숫자 그대로, en 표기(쉼표)는 pixelsText 가 언어를 따르게 되면(#21 s55b-fmt-date) 그쪽으로
-  if (code === "E_IMAGE_PIXELS" && language === "ko" && /^\d+$/.test(limit)) out.limit = pixelsText(Number(limit));
+  if (code === "E_IMAGE_PIXELS" && /^\d+$/.test(limit)) out.limit = pixelsText(Number(limit));
   return out;
 }
 

@@ -118,7 +118,7 @@ describe("ProjectsScreen 목록", () => {
     const c = await card(A);
     expect(c).toHaveTextContent("가을 정기세일");
     expect(c).toHaveTextContent("본관 1F 세로 DID");
-    expect(c).toHaveTextContent("2026-12-04 09:42 수정");
+    expect(c).toHaveTextContent("2026. 12. 4. 오전 9:42 수정");
     await userEvent.click(screen.getByRole("button", { name: "새 시안 만들기" }));
     expect(navigate).toHaveBeenCalledWith("generate");
   });

@@ -76,7 +76,7 @@ describe("T10.7 홈 최근 프로젝트", () => {
     expect(cards.map((c) => c.dataset.testid)).toEqual([1, 2, 3].map((n) => `recent-${item(n).id}`));
     expect(cards[0]).toHaveTextContent("프로젝트 1");
     expect(cards[0]).toHaveTextContent("프로젝트 1 프리셋");
-    expect(cards[0]).toHaveTextContent("2026-12-08 10:01 수정");
+    expect(cards[0]).toHaveTextContent("2026. 12. 8. 오전 10:01 수정");
     expect(screen.queryByText("열 수 없음")).not.toBeInTheDocument();
     // 썸네일만 보이는 3개를 차례로 연다. 손상은 열지 않는다.
     await waitFor(() => expect(openMock.mock.calls).toEqual([1, 2, 3].map((n) => [item(n).id])));

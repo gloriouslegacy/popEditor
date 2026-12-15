@@ -97,7 +97,7 @@ describe("화면 언어(F14)", () => {
       "Attachments: Check the format (1–40 characters).",
     );
     expect(format("E_IMAGE_PIXELS", { file: "a.png", limit: 40_000_000 })).toBe(
-      "a.png: Image is too large (max 40000000 pixels).",
+      "a.png: Image is too large (max 40,000,000 pixels).",
     );
   });
 
