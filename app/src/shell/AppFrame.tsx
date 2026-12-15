@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { SaveStatus } from "../features/editor";
 import { ConnBadge, SettingsWindow, UsageStatus, loadAiOverview, useAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
-import { format } from "../ui/messages";
+import { format, useLanguage } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
 import { SCREENS, type ScreenId } from "./screens";
 import { StatusBar } from "./StatusBar";
@@ -72,6 +72,8 @@ function useStartupUpdate(screenRef: RefObject<ScreenId>) {
 export function AppFrame() {
   useCancelWindowDrop();
   useGeneralAttrs();
+  // 언어가 바뀌면 껍데기부터 다시 그려 렌더 때 format 을 부르는 탭 줄·화면·설정 창 글이 함께 바뀐다(F14).
+  useLanguage();
   const [screen, setScreen] = useState<ScreenId>("home");
   const [projectId, setProjectId] = useState<string>();
   const [version, setVersion] = useState("");

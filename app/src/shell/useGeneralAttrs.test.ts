@@ -129,3 +129,48 @@ describe("useGeneralAttrs — 테마·대화 글자 크기 화면 적용(T12.11�
     expect(root.dataset.chatFont).toBe("medium");
   });
 });
+
+describe("pickLanguage — 설정 언어 → 화면 언어(F14, Rust Lang::from_tag 와 같은 규칙)", () => {
+  it.each([
+    ["system", "ko-KR", "ko"],
+    ["system", "ko", "ko"],
+    ["system", "en-US", "en"],
+    ["system", "ja-JP", "en"],
+    ["system", "", "en"],
+    ["system", "KO-KR", "en"],
+    ["ko", "en-US", "ko"],
+    ["en", "ko-KR", "en"],
+  ] as const)("%s + OS %j → %s", async (setting, os, want) => {
+    const { pickLanguage } = await import("./useGeneralAttrs");
+    expect(pickLanguage(setting, os)).toBe(want);
+  });
+});
+
+describe("useGeneralAttrs — 화면 언어·html lang(F14 T14.2·T14.3)", () => {
+  beforeEach(() => {
+    m.settings.get.mockReset();
+    m.settings.setGeneral.mockReset();
+    root.lang = "";
+  });
+
+  it("system 이면 OS 언어(navigator.language), 저장으로 고정 언어로 바꾸면 바로 따라간다", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("en-US");
+    const { store, useGeneralAttrs } = await fresh(general({ language: "system" }));
+    const { getLanguage } = await import("../ui/messages");
+    renderHook(() => useGeneralAttrs());
+    expect(root.lang).toBe("en");
+    expect(getLanguage()).toBe("en");
+    m.settings.setGeneral.mockImplementationOnce(async (g: General) => g);
+    await act(() => store.setGeneral(general({ language: "ko" })));
+    expect(root.lang).toBe("ko");
+    expect(getLanguage()).toBe("ko");
+  });
+
+  it("값을 받기 전에는 system(OS 언어)", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("ko-KR");
+    vi.resetModules();
+    const { useGeneralAttrs } = await import("./useGeneralAttrs");
+    renderHook(() => useGeneralAttrs());
+    expect(root.lang).toBe("ko");
+  });
+});
