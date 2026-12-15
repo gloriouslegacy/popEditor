@@ -110,18 +110,19 @@ pub fn normalize_preset(p: &mut Preset) {
     }
 }
 
-/// 복제 이름(F3): `<이름> 복사본`, 이미 있으면 `<이름> 복사본 2`, `3`…
-/// 이름 상한(char)을 넘으면 원 이름 끝을 잘라 맞춘다. 비교는 중복 검사와 같이 trim·소문자.
-pub fn copy_name(name: &str, existing: &[&str]) -> String {
+/// 복제 이름(F3): `<이름><suffix_one>`, 이미 있으면 `suffix_nth` 의 `{n}` 을 2, 3… 으로 채워 붙인다.
+/// 접미사 글은 호출자가 화면 언어로 넘긴다(F14). 이름 상한(char)을 넘으면 원 이름 끝을 잘라 맞춘다.
+/// 비교는 중복 검사와 같이 trim·소문자.
+pub fn copy_name(name: &str, existing: &[&str], suffix_one: &str, suffix_nth: &str) -> String {
     let max = limits().preset_name_max_chars;
     let key = |s: &str| s.trim().to_lowercase();
     let taken: Vec<String> = existing.iter().map(|s| key(s)).collect();
     let mut i = 1;
     loop {
         let suffix = if i == 1 {
-            " 복사본".to_string()
+            suffix_one.to_string()
         } else {
-            format!(" 복사본 {i}")
+            suffix_nth.replace("{n}", &i.to_string())
         };
         let keep = max.saturating_sub(suffix.chars().count());
         let candidate: String = name.chars().take(keep).chain(suffix.chars()).collect();
@@ -136,29 +137,33 @@ pub fn copy_name(name: &str, existing: &[&str]) -> String {
 mod tests {
     use super::*;
 
+    fn ko_copy(name: &str, existing: &[&str]) -> String {
+        copy_name(name, existing, " 복사본", " 복사본 {n}")
+    }
+
     #[test]
     fn t3_5_copy_name_appends_suffix() {
-        assert_eq!(copy_name("본관 1F 세로", &[]), "본관 1F 세로 복사본");
+        assert_eq!(ko_copy("본관 1F 세로", &[]), "본관 1F 세로 복사본");
+        assert_eq!(copy_name("Hall", &[], " copy", " copy {n}"), "Hall copy");
     }
 
     #[test]
     fn t3_5_copy_name_numbers_duplicates() {
         let existing = ["본관 1F 세로 복사본", "본관 1F 세로 복사본 2"];
+        assert_eq!(ko_copy("본관 1F 세로", &existing), "본관 1F 세로 복사본 3");
         assert_eq!(
-            copy_name("본관 1F 세로", &existing),
-            "본관 1F 세로 복사본 3"
-        );
-        assert_eq!(
-            copy_name("본관 1F 세로", &existing[1..]),
+            ko_copy("본관 1F 세로", &existing[1..]),
             "본관 1F 세로 복사본"
         );
+        let en = copy_name("Hall", &["Hall copy"], " copy", " copy {n}");
+        assert_eq!(en, "Hall copy 2");
     }
 
     #[test]
     fn t3_5_copy_name_compares_trimmed_case_insensitive() {
-        assert_eq!(copy_name("Hall", &["Hall", "hall 복사본"]), "Hall 복사본 2");
+        assert_eq!(ko_copy("Hall", &["Hall", "hall 복사본"]), "Hall 복사본 2");
         assert_eq!(
-            copy_name("Hall", &[" HALL 복사본 2 ", "hall 복사본"]),
+            ko_copy("Hall", &[" HALL 복사본 2 ", "hall 복사본"]),
             "Hall 복사본 3"
         );
     }
@@ -167,10 +172,10 @@ mod tests {
     fn t3_5_copy_name_truncates_to_max_chars() {
         let max = limits().preset_name_max_chars;
         let long = "가".repeat(max);
-        let copy = copy_name(&long, &[]);
+        let copy = ko_copy(&long, &[]);
         assert_eq!(copy.chars().count(), max);
         assert!(copy.ends_with(" 복사본"));
-        let second = copy_name(&long, &[copy.as_str()]);
+        let second = ko_copy(&long, &[copy.as_str()]);
         assert_eq!(second.chars().count(), max);
         assert!(second.ends_with(" 복사본 2"));
     }

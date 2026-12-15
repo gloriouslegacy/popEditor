@@ -1,7 +1,7 @@
 # app/src-tauri/crates/core — 저장 형식·도메인 규칙 (popeditor-core)
 역할: 시안·프리셋·템플릿·프로젝트·대화 기록 저장 형식, 검증 범위, 수치 한계, 파일명 규칙, AI 와이어 정규화·수정 적용·변경 요약, 형식 마이그레이션이 바뀔 때 수정된다
 설계: docs/design/design-format.md(F1~F7) · docs/design/baseline.md D3·D5 · docs/nav-drafts/s4-structure.md §1-1 · docs/nav-drafts/s5-structure.md · limits docs/nav-drafts/s4-review.md §13
-공개 진입점: `lib.rs` 재수출만 — 타입(Design·Element·Preset·Template·ProjectMeta·AssetInfo·FontRef·DesignWarning) · `limits::{get, check_all, Limits, LimitsError}` · `validate_*`·`Invalid`·`InvalidKind`·`Warning`·`preset_warnings`·`design_warnings` · `normalize_*`·`copy_name` · `refit` · `filename::{render, FileNameCtx}` · `migrate::{read::<T>, Format, Loaded, MigrateError}` · `asset_key::is_valid` · AI 생성 `ai_wire` → `from_ai` → `apply_brand` → `conform` · `layout_differs` · 템플릿 `from_design`·`Placeholders`·`fit_to` · AI 수정 `edit_wire::{parse_ops, WireOps, EditWireError}` → `apply_ops::{apply_ops, OpsApplied}` · `diff::{summarize_diff, DesignChange…}` · `history`(ChatFile·ChatEntry·ChatResult·push_entry 등)
+공개 진입점: `lib.rs` 재수출만 — 타입(Design·Element·Preset·Template·ProjectMeta·AssetInfo·FontRef·DesignWarning) · `limits::{get, check_all, Limits, LimitsError}` · `validate_*`·`Invalid`·`InvalidKind`·`Warning`·`preset_warnings`·`design_warnings` · `normalize_*`·`copy_name(name, existing, suffix_one, suffix_nth)` · `refit` · `filename::{render, FileNameCtx}` · `migrate::{read::<T>, Format, Loaded, MigrateError}` · `asset_key::is_valid` · AI 생성 `ai_wire` → `from_ai` → `apply_brand` → `conform` · `layout_differs` · 템플릿 `from_design`·`Placeholders`·`fit_to` · AI 수정 `edit_wire::{parse_ops, WireOps, EditWireError}` → `apply_ops::{apply_ops, OpsApplied}` · `diff::{summarize_diff, DesignChange…}` · `history`(ChatFile·ChatEntry·ChatResult·push_entry 등)
 
 의존
 - 들어오는 것: app 크레이트(presets·templates·projects·jobs·assets·fonts·boot)·render 크레이트
@@ -12,7 +12,7 @@
 |---|---|
 | limits.rs | `app/shared/limits.json` 을 `include_str!` 한 번·`OnceLock`. `check_all()` 빠진 키·틀린 타입 Err, `get()` 패닉 없음 |
 | design.rs · migrate.rs · asset_key.rs | Design·Element(kind 태그)·Shape(`Clone`) / `v` 확인·변환 체인·새 형식 거부 / 자산 키 형식 |
-| preset.rs · template.rs · project.rs | 저장 파일 타입 + `impl Format`, 정규화. template `from_design(id, name, design, &Placeholders)`(자리표시 6종 title·subtitle·body·price·required·text 는 인자, 시험용 ko 표는 `#[cfg(test)] TEST_PLACEHOLDERS`)·`fit_to` |
+| preset.rs · template.rs · project.rs | 저장 파일 타입 + `impl Format`, 정규화. preset `copy_name`(접미사 글은 호출자가, `suffix_nth` 의 `{n}` 만 2·3… 으로 채움). template `from_design(id, name, design, &Placeholders)`(자리표시 6종 title·subtitle·body·price·required·text 는 인자, 시험용 ko 표는 `#[cfg(test)] TEST_PLACEHOLDERS`)·`fit_to` |
 | validate.rs · filename.rs | 프리셋 범위·안전 여백 / 파일명 토큰·금지 이름. 오류 enum ↔ E_ 코드 1:1 |
 | validate_design.rs · warnings.rs | 시안 범위(공통·텍스트·이미지·스타일 검사 함수로 나눔)·canvas==preset / 경고 requiredMissing·safeMargin |
 | ai_wire.rs · from_ai.rs · from_ai_tests.rs | 생성 응답(1MiB)에서 JSON 추출·와이어 타입 / 정책 표대로 Design 으로. 와이어 타입에 `Debug` 없음 |

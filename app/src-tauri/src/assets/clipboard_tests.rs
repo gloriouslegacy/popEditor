@@ -57,8 +57,14 @@ fn gate() -> &'static AtomicBool {
     Box::leak(Box::new(AtomicBool::new(false)))
 }
 
+fn run_in(tmp: &TmpAssets, read: Reader, language: &str, next: i64) -> Result<Pasted, AppError> {
+    let wait = Duration::from_secs(5);
+    paste_with(tmp, read, 10, next, language, gate(), wait)
+}
+
 fn run(tmp: &TmpAssets, read: Reader, remaining: i64, next: i64) -> Result<Pasted, AppError> {
-    paste_with(tmp, read, remaining, next, gate(), Duration::from_secs(5))
+    let wait = Duration::from_secs(5);
+    paste_with(tmp, read, remaining, next, "ko", gate(), wait)
 }
 
 /// 신호가 올 때까지 멈추는 가짜 클립보드. 신호를 보내면 Nothing 을 돌려준다.
@@ -225,6 +231,43 @@ fn t5_14_over_pixel_limit_is_e_image_pixels_and_keeps_number() {
     assert_eq!(got.next_index, 7);
 }
 
+/// F14: 그림 기본 이름은 `language` 의 L_DEFAULT_PASTED 문구에 번호를 채운 것(오류 이름도 같은 이름).
+#[test]
+fn t14_10_pasted_image_name_follows_language() {
+    let d = TempDir::new("lang");
+    let red = || image(1, 1, vec![255, 0, 0, 255]);
+    let names_in = |lang| names(&run_in(&d.tmp(), red(), lang, 2).expect("paste")).join("");
+    assert_eq!(names_in("ko"), "붙여넣은 이미지 2.png");
+    assert_eq!(names_in("en"), "Pasted image 2.png");
+    let pixels = run_in(&d.tmp(), image(40_001, 1_000, Vec::new()), "en", 5).expect("paste");
+    let want = AppError::new(
+        ErrorCode::ImagePixels,
+        &[("file", "Pasted image 5.png"), ("limit", "40000000")],
+    );
+    assert_eq!(pixels.errors, [want]);
+}
+
+/// T14.8: language 가 ko·en 밖이면 클립보드를 읽기 전에 E_FORMAT(field `language`).
+#[test]
+fn t14_8_wrong_language_is_e_format_without_reading() {
+    let d = TempDir::new("badlang");
+    let read = Arc::new(AtomicUsize::new(0));
+    let want = AppError::new(
+        ErrorCode::Format,
+        &[("field", "language"), ("example", "ko")],
+    );
+    for lang in ["", "fr", "KO", "ko-KR", " en"] {
+        let read = Arc::clone(&read);
+        let reader: Reader = Box::new(move || {
+            read.fetch_add(1, Ordering::Relaxed);
+            Ok(Clip::Nothing)
+        });
+        let err = run_in(&d.tmp(), reader, lang, 1).unwrap_err();
+        assert_eq!(err, want, "{lang:?}");
+    }
+    assert_eq!(read.load(Ordering::Relaxed), 0);
+}
+
 /// T14.5: 오류 params 는 문구 키·숫자만 — `file`(파일 이름, 화면 문구 아님) 밖 값에 한글 0.
 #[test]
 fn error_params_are_keys_and_numbers_without_hangul() {
@@ -367,7 +410,7 @@ fn t5_14_read_timeout_is_e_clipboard_read_and_late_result_is_dropped() {
     let busy = gate();
     let (read, release) = stuck();
     let timeout = Duration::from_millis(100);
-    let err = paste_with(&d.tmp(), read, 10, 1, busy, timeout).unwrap_err();
+    let err = paste_with(&d.tmp(), read, 10, 1, "ko", busy, timeout).unwrap_err();
     assert_eq!(err, AppError::new(ErrorCode::ClipboardRead, &[]));
     assert_eq!(err.cause(), Some("timeout 100ms"));
 
@@ -391,7 +434,8 @@ fn t5_14_second_concurrent_paste_is_rejected() {
     let (read, release) = stuck();
     let first = thread::scope(|s| {
         let tmp = d.tmp();
-        let first = s.spawn(move || paste_with(&tmp, read, 10, 1, busy, Duration::from_secs(5)));
+        let wait = Duration::from_secs(5);
+        let first = s.spawn(move || paste_with(&tmp, read, 10, 1, "ko", busy, wait));
         while !busy.load(Ordering::Acquire) {
             thread::sleep(Duration::from_millis(1));
         }
@@ -410,6 +454,7 @@ fn run_on(tmp: &TmpAssets, busy: &'static AtomicBool) -> Result<Pasted, AppError
         Box::new(|| Ok(Clip::Nothing)),
         10,
         1,
+        "ko",
         busy,
         Duration::from_secs(5),
     )

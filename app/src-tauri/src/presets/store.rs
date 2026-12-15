@@ -14,7 +14,7 @@ use popeditor_core::{
 };
 
 use super::{id6, load, to_app_error, warnings, PresetSummary, Saved};
-use crate::error::{AppError, ErrorCode};
+use crate::error::{text_in, AppError, ErrorCode, Lang};
 use crate::storage::{self, id};
 
 pub(super) const DIR: &str = "presets";
@@ -215,15 +215,24 @@ fn save_locked(
     })
 }
 
-/// 복제(copy_name, 새 id, 저장과 같은 검사). 원본이 없거나 형식 밖 id 면 None.
-pub(super) fn duplicate(store: &PresetStore, id: &str) -> Result<Option<Saved>, AppError> {
+/// 복제(copy_name, 접미사 = language 카탈로그 문구 F14, 새 id, 저장과 같은 검사). 원본이 없으면 None.
+pub(super) fn duplicate(
+    store: &PresetStore,
+    id: &str,
+    language: &str,
+) -> Result<Option<Saved>, AppError> {
+    let lang = Lang::from_arg(language)?;
     let _guard = store.lock();
     let Some(mut p) = load(store, id)? else {
         return Ok(None);
     };
     let all = store.all()?;
     let names: Vec<&str> = all.iter().map(|o| o.name.as_str()).collect();
-    p.name = copy_name(&p.name, &names);
+    let (one, nth) = (
+        text_in(lang, "L_DEFAULT_COPY"),
+        text_in(lang, "L_DEFAULT_COPY_N"),
+    );
+    p.name = copy_name(&p.name, &names, one, nth);
     save_locked(store, None, p, &all).map(Some)
 }
 
@@ -357,17 +366,13 @@ pub(super) mod tests {
         let tmp = TempDir::new("t3_5_dup");
         let store = PresetStore::new(&tmp.0);
         let src = save_input(&store, input("본관 1F 세로")).unwrap().preset;
-        let copy = || {
-            duplicate(&store, &src.id)
-                .unwrap()
-                .expect("source exists")
-                .preset
-        };
+        let dup = |id: &str, lang: &str| duplicate(&store, id, lang);
+        let copy = || dup(&src.id, "ko").unwrap().expect("source exists").preset;
         let (a, b) = (copy(), copy());
         assert_eq!(a.name, "본관 1F 세로 복사본");
         assert_eq!(b.name, "본관 1F 세로 복사본 2");
         assert!(a.id != src.id && b.id != src.id && a.id != b.id);
-        assert!(duplicate(&store, "ffffffffffffffff").unwrap().is_none());
+        assert!(dup("ffffffffffffffff", "ko").unwrap().is_none());
         fs::write(tmp.0.join(DIR).join("dddddddddddddddd.json"), b"{broken").unwrap();
         let names: Vec<String> = list(&store).unwrap().into_iter().map(|s| s.name).collect();
         assert_eq!(
@@ -380,8 +385,15 @@ pub(super) mod tests {
         );
         let hall = save_input(&store, input("Hall")).unwrap().preset;
         save_input(&store, input("hall 복사본")).unwrap();
-        let hall_copy = duplicate(&store, &hall.id).unwrap().expect("source exists");
-        assert_eq!(hall_copy.preset.name, "Hall 복사본 2");
+        let hall_copy = |lang| dup(&hall.id, lang).unwrap().expect("source exists").preset;
+        assert_eq!(hall_copy("ko").name, "Hall 복사본 2");
+        assert_eq!(hall_copy("en").name, "Hall copy");
+        assert_eq!(hall_copy("en").name, "Hall copy 2");
+        let bad = AppError::new(
+            ErrorCode::Format,
+            &[("field", "language"), ("example", "ko")],
+        );
+        assert_eq!(dup(&hall.id, "fr").unwrap_err(), bad);
     }
 
     #[test]

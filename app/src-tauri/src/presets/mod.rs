@@ -96,14 +96,15 @@ pub(crate) fn presets_save(
     })
 }
 
-/// 복제(이름 뒤 " 복사본", 겹치면 " 복사본 2"…, 새 id). 원본이 없으면 null.
+/// 복제(이름 뒤 `language`(`ko`/`en`) 의 " 복사본", 겹치면 " 복사본 2"…, 새 id). 원본이 없으면 null.
 #[tauri::command]
 pub(crate) fn presets_duplicate(
     store: State<'_, PresetStore>,
     id: String,
+    language: String,
 ) -> Result<Option<Saved>, AppError> {
     let call = Call::start("duplicate", format!("source={:?}", id6(&id)));
-    let result = store::duplicate(&store, &id);
+    let result = store::duplicate(&store, &id, &language);
     call.finish(Level::Info, result, |s| match s {
         Some(s) => format!("id={:?} name={:?}", id6(&s.preset.id), s.preset.name),
         None => "found=false".to_owned(),

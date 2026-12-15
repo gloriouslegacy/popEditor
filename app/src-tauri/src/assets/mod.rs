@@ -177,15 +177,19 @@ pub(crate) async fn assets_import(
     blocking(app, "import", ctx, move |t| import(t, &name, &bytes), ok).await
 }
 
-/// 클립보드 첨부(명세 F5): 인자는 남은 자리 수·다음 그림 번호, 내용은 백엔드가 OS 클립보드에서 읽는다.
+/// 클립보드 첨부(명세 F5): 인자는 남은 자리 수·다음 그림 번호·그림 기본 이름의 언어(F14), 내용은 백엔드가 OS
+/// 클립보드에서 읽는다.
 #[tauri::command]
 pub(crate) async fn assets_paste(
     app: AppHandle,
     remaining: i64,
     next_index: i64,
+    language: String,
 ) -> Result<clipboard::Pasted, AppError> {
-    let ctx = format!("remaining={remaining} next_index={next_index}");
-    let paste = move |t: &TmpAssets| clipboard::paste(t, clipboard::read_os, remaining, next_index);
+    let ctx = format!("remaining={remaining} next_index={next_index} language={language:?}");
+    let paste = move |t: &TmpAssets| {
+        clipboard::paste(t, clipboard::read_os, remaining, next_index, &language)
+    };
     blocking(app, "paste", ctx, paste, clipboard::Pasted::summary).await
 }
 
@@ -325,6 +329,16 @@ fn type_error(name: &str) -> AppError {
 
 fn broken(name: &str) -> AppError {
     AppError::new(ErrorCode::FileBroken, &[("file", name)])
+}
+
+fn too_many(max: usize, cause: &str) -> AppError {
+    let n = max.to_string();
+    let params = [("field", "L_FIELD_ATTACH"), ("n", n.as_str())];
+    AppError::new(ErrorCode::TooMany, &params).with_cause(cause)
+}
+
+fn format_error(field: &str, example: &str) -> AppError {
+    AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
 }
 
 #[cfg(test)]

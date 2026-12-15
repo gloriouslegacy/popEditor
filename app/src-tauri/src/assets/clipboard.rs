@@ -15,13 +15,13 @@ use std::time::Duration;
 use serde::Serialize;
 
 use super::{
-    broken, clean_name, import, size_error, type_error, Asset, Imported, TmpAssets, IMPORTERS,
+    broken, clean_name, format_error, import, size_error, too_many, type_error, Asset, Imported,
+    TmpAssets, IMPORTERS,
 };
-use crate::error::{AppError, ErrorCode};
+use crate::error::{text_in, AppError, ErrorCode, Lang};
 
 /// JPG 로 바꿀 때 품질(명세 F5, 사용자 확정).
 const JPEG_QUALITY: u8 = 90;
-const PASTED_NAME: &str = "붙여넣은 이미지";
 /// 파일 목록에서 결과로 남길 줄(추가 + 오류, 마지막 한 줄은 E_TOO_MANY 몫) = 첨부 상한 × 이 값. 형식 밖·깨진 파일이
 /// 섞여도 남은 자리를 채울 여유는 두고, 수천 줄 목록을 끝까지 돌지는 않는다.
 const ROWS_PER_SLOT: usize = 3;
@@ -73,15 +73,16 @@ pub(super) fn paste<F>(
     read: F,
     remaining: i64,
     next_index: i64,
+    language: &str,
 ) -> Result<Pasted, AppError>
 where
     F: FnOnce() -> Result<Clip, String> + Send + 'static,
 {
     let timeout = Duration::from_secs(popeditor_core::limits::get().clipboard_read_timeout_secs);
-    paste_with(tmp, read, remaining, next_index, &BUSY, timeout)
+    paste_with(tmp, read, remaining, next_index, language, &BUSY, timeout)
 }
 
-/// 인자 검사(남은 자리 0~첨부 상한, 번호 1 이상) → 자리 잡기(다른 붙여넣기 진행 중이면 E_CLIPBOARD_READ)
+/// 인자 검사(언어 ko/en, 남은 자리 0~첨부 상한, 번호 1 이상) → 자리 잡기(다른 붙여넣기 진행 중이면 E_CLIPBOARD_READ)
 /// → 클립보드 읽기(실제 `read_os`, 테스트는 가짜. Err = 로그용 원인, `timeout` 넘김 = E_CLIPBOARD_READ)
 /// → 파일 목록 또는 그림 가져오기. 읽기 실패 = E_CLIPBOARD_READ.
 fn paste_with<F>(
@@ -89,12 +90,14 @@ fn paste_with<F>(
     read: F,
     remaining: i64,
     next_index: i64,
+    language: &str,
     busy: &'static AtomicBool,
     timeout: Duration,
 ) -> Result<Pasted, AppError>
 where
     F: FnOnce() -> Result<Clip, String> + Send + 'static,
 {
+    let lang = Lang::from_arg(language)?;
     let max = popeditor_core::limits::get().attachments_max;
     let Some(slots) = usize::try_from(remaining).ok().filter(|r| *r <= max) else {
         return Err(format_error("remaining", &format!("0~{max}")));
@@ -115,7 +118,8 @@ where
         Clip::Files(paths) => add_files(tmp, &mut out, &paths, slots, max),
         Clip::Image { .. } if slots == 0 => out.errors.push(too_many(max, "remaining=0")),
         Clip::Image { w, h, rgba } => {
-            let r = from_image(tmp, w, h, &rgba, next_index);
+            let stem = text_in(lang, "L_DEFAULT_PASTED").replace("{n}", &next_index.to_string());
+            let r = from_image(tmp, w, h, &rgba, &stem);
             out.next_index += i64::from(r.is_ok());
             out.push(r);
         }
@@ -261,9 +265,15 @@ fn read_regular(path: &Path, name: &str) -> Result<Vec<u8>, AppError> {
 }
 
 /// 그림 하나: 픽셀 상한 → PNG(20MB 이하) → 아니면 흰 배경 JPG → 그래도 넘으면 E_FILE_SIZE. 오류 이름은 늘 `.png`.
-fn from_image(tmp: &TmpAssets, w: u32, h: u32, rgba: &[u8], n: i64) -> Result<Imported, AppError> {
+fn from_image(
+    tmp: &TmpAssets,
+    w: u32,
+    h: u32,
+    rgba: &[u8],
+    stem: &str,
+) -> Result<Imported, AppError> {
     let limits = popeditor_core::limits::get();
-    let name = format!("{PASTED_NAME} {n}.png");
+    let name = format!("{stem}.png");
     let max_px = limits.attachment_image_max_pixels;
     if u64::from(w) * u64::from(h) > max_px {
         let limit = max_px.to_string();
@@ -294,7 +304,7 @@ fn from_image(tmp: &TmpAssets, w: u32, h: u32, rgba: &[u8], n: i64) -> Result<Im
         w,
         h,
     };
-    tmp.store(&format!("{PASTED_NAME} {n}.{ext}"), &asset)
+    tmp.store(&format!("{stem}.{ext}"), &asset)
 }
 
 fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Result<Vec<u8>, png::EncodingError> {
@@ -328,16 +338,6 @@ fn encode_jpg(w: u32, h: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
         .encode(&rgb, w, h, jpeg_encoder::ColorType::Rgb)
         .map_err(|e| format!("jpeg {e}"))?;
     Ok(out)
-}
-
-fn too_many(max: usize, cause: &str) -> AppError {
-    let n = max.to_string();
-    let params = [("field", "L_FIELD_ATTACH"), ("n", n.as_str())];
-    AppError::new(ErrorCode::TooMany, &params).with_cause(cause)
-}
-
-fn format_error(field: &str, example: &str) -> AppError {
-    AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
 }
 
 #[cfg(test)]
