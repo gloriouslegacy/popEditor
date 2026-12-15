@@ -210,6 +210,8 @@
   "L_AI_IMAGE_TEXT": "텍스트로 대체",
   "L_AI_RECHECK": "다시 확인",
   "L_AI_LOGOUT_FAILED": "로그아웃하지 못했습니다. 다시 시도하세요",
+  "L_AI_LOGIN_OPEN_FAILED": "로그인 창을 열지 못했습니다. 다시 시도하세요",
+  "L_AI_LOGIN_VERIFY_FAILED": "로그인을 확인하지 못했습니다. 다시 로그인하세요",
   "L_CLOSE": "닫기",
   "L_MOVE_UP": "위로",
   "L_MOVE_DOWN": "아래로",

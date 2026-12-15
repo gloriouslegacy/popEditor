@@ -11,13 +11,15 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
 use super::dto::AiOverview;
-use super::login_commands::{cli_conn, run_unit};
+use super::login_commands::{cli_conn, open_login, run_unit, start_openrouter, OPENROUTER};
 use super::{build, join_error, os_ctx, short, Ctx};
 use crate::ai::auth::cli_login::{Action, Event, Sessions};
+use crate::ai::auth::openrouter;
 use crate::ai::conn::short_name;
 use crate::ai::usage::UsageCache;
-use crate::ai::StatusCache;
+use crate::ai::{StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
+use crate::platform;
 use crate::settings::SettingsStore;
 
 /// 앱 종료가 도는 로그아웃의 정리를 기다리는 상한(보통 수십 ms, 재확인 중이면 이만큼 늦을 수 있다).
@@ -67,6 +69,8 @@ struct Inner {
     freed: Condvar,
     /// 앱이 끝나는 중: 새로 띄우지 않고 재확인(CLI 실행)도 하지 않는다. 도는 로그아웃은 이것을 보고 끝난다.
     closing: Arc<AtomicBool>,
+    /// OpenRouter 로그인 취소(`Sessions` 밖이라 따로). 취소·앱 종료가 세운다.
+    http_cancel: AtomicBool,
 }
 
 /// 자리를 잡은 일.
@@ -122,6 +126,10 @@ impl Logins {
         Arc::clone(&self.0.closing)
     }
 
+    pub(super) fn http_cancel(&self) -> &AtomicBool {
+        &self.0.http_cancel
+    }
+
     /// `login:<연결>` 이 가리키는 도는 세션의 주소.
     pub(super) fn url(&self, target: &str) -> Option<String> {
         self.0.sessions.url(target.strip_prefix("login:")?)
@@ -132,6 +140,7 @@ impl Logins {
     pub(crate) fn close(&self) {
         let turn = self.turn();
         self.0.closing.store(true, Ordering::Relaxed);
+        self.0.http_cancel.store(true, Ordering::Relaxed);
         let logging_out = |t: &mut Turn| *t == Turn::Logout;
         let (turn, wait) = (self.0.freed)
             .wait_timeout_while(turn, CLOSE_WAIT, logging_out)
@@ -154,7 +163,8 @@ impl Drop for Held {
     }
 }
 
-/// CLI 로그인을 띄우고 바로 돌아온다(진행은 `on_event`). `switch_account` 면 로그아웃 뒤 로그인.
+/// 로그인을 띄우고 바로 돌아온다(진행은 `on_event`). CLI 는 `switch_account` 면 로그아웃 뒤 로그인,
+/// OpenRouter 는 `switch_account` 와 상관없이 새 키를 받아 바꿔 저장한다.
 #[tauri::command]
 pub(crate) async fn settings_login(
     app: AppHandle,
@@ -169,7 +179,12 @@ pub(crate) async fn settings_login(
     };
     run_unit("login", ctx, move || {
         let logins = app.state::<Logins>();
-        let session = start(&logins, &provider, |s, conn, on| s.start(conn, action, on))?;
+        let session = match provider.as_str() {
+            OPENROUTER => start_openrouter(&logins, |cancel| {
+                openrouter::login(cancel, |url| open_login(url, platform::open_url))
+            })?,
+            _ => start(&logins, &provider, |s, conn, on| s.start(conn, action, on))?,
+        };
         relay(app.clone(), session, on_event);
         Ok(())
     })
@@ -204,7 +219,10 @@ pub(crate) async fn settings_login_code(
 }
 
 pub(super) fn cancel(logins: &Logins, provider: &str) -> Result<(), AppError> {
-    logins.0.sessions.cancel(cli_conn(provider)?);
+    match provider {
+        OPENROUTER => logins.http_cancel().store(true, Ordering::Relaxed),
+        _ => logins.0.sessions.cancel(cli_conn(provider)?),
+    }
     Ok(())
 }
 
@@ -212,11 +230,11 @@ pub(super) fn send_code(logins: &Logins, provider: &str, code: &str) -> Result<(
     logins.0.sessions.code(cli_conn(provider)?, code)
 }
 
-/// 띄운 로그인 하나: 연결·자리·세션 이벤트.
+/// 띄운 로그인 하나: 연결·자리·세션 이벤트(OpenRouter 는 끝 결과 하나, 오류도 실린다).
 pub(super) struct Started {
-    conn: &'static str,
-    held: Held,
-    events: Receiver<Event>,
+    pub(super) conn: &'static str,
+    pub(super) held: Held,
+    pub(super) events: Receiver<Result<Event, AppError>>,
 }
 
 /// 세션 스레드는 이벤트를 넘기기만 한다: 오래 걸리는 재확인이 그 스레드를 잡으면 취소·앱 종료가 기다리게 된다.
@@ -228,7 +246,7 @@ pub(super) fn start(
     let conn = cli_conn(provider)?;
     let (tx, events) = mpsc::channel();
     // 받는 쪽이 먼저 사라지는 경우는 패닉뿐이고 그 실패는 `relay` 가 알린다.
-    let on_event = Box::new(move |e| drop(tx.send(e)));
+    let on_event = Box::new(move |e| drop(tx.send(Ok(e))));
     let held = logins.begin(Turn::Login(conn), |s| run(s, conn, on_event))?;
     Ok(Started { conn, held, events })
 }
@@ -255,13 +273,14 @@ fn relay(app: AppHandle, session: Started, channel: Channel<LoginEvent>) {
 /// 세션 이벤트를 화면 이벤트로 옮긴다. 끝나면 어떤 끝이든 재확인하고(`다른 계정으로 로그인` 은 앞 로그아웃만 되고
 /// 끊길 수 있다), 자리를 비운 뒤 끝 이벤트를 만들어 보낸다(받자마자 다시 시작해도 거부되지 않고, 실린 상태가
 /// `loggingIn` 으로 남지 않게). 사용량 값은 `logout` 처럼 앞뒤로 두 번 버린다.
+/// OpenRouter 는 CLI 상태가 바뀌지 않아 재확인 없이 지금 캐시로 만들고, 키가 바뀌었으니 사용량은 `discard` 한다.
 pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
     let started = Instant::now();
     let Started { conn, held, events } = session;
     c.usage.discard(conn);
     emit(LoginEvent::Started);
     let end = events.iter().find_map(|e| match e {
-        Event::Url(url) => {
+        Ok(Event::Url(url)) => {
             emit(LoginEvent::Url { url });
             None
         }
@@ -272,28 +291,50 @@ pub(super) fn forward(c: &Ctx, session: Started, emit: &dyn Fn(LoginEvent)) {
     }
     // 끝난 세션 스레드를 거둔다(남아 있으면 같은 연결의 다음 시작이 '도는 중' 으로 버려진다).
     held.0 .0.sessions.cancel(conn);
-    let rows = c.cache.refresh_now();
     // 자리를 비우기 전에 버린다: 비운 뒤 시작한 새 계정의 조회를 취소하지 않게.
-    c.usage.invalidate(conn);
+    let rows = match conn {
+        OPENROUTER => {
+            c.usage.invalidate(conn);
+            c.cache.snapshot()
+        }
+        _ => {
+            let rows = c.cache.refresh_now();
+            c.usage.invalidate(conn);
+            Some(rows)
+        }
+    };
     drop(held);
-    let last = match end {
-        Some(Event::Finished) => match build(c, Some(&rows)) {
-            Ok(overview) => LoginEvent::Finished {
-                overview: Box::new(overview),
-            },
-            Err(e) => LoginEvent::Failed(e),
-        },
-        Some(Event::Cancelled) => LoginEvent::Cancelled,
-        Some(Event::Expired) => LoginEvent::TimedOut,
-        // 끝 이벤트 없이 끊김(None)은 세션 스레드 패닉이다.
+    let last = last_event(c, conn, end, rows.as_deref());
+    let ms = started.elapsed().as_millis();
+    let (level, why) = match &last {
+        LoginEvent::Failed(e) => (e.level(), format!(" {}", e.for_log())),
+        _ => (log::Level::Info, String::new()),
+    };
+    log::log!(target: "settings", level, "login finished event={} provider={conn}{why} ms={ms}", last.kind());
+    emit(last);
+}
+
+fn last_event(
+    c: &Ctx,
+    conn: &'static str,
+    end: Option<Result<Event, AppError>>,
+    rows: Option<&[StatusRow]>,
+) -> LoginEvent {
+    match end {
+        Some(Ok(Event::Finished)) => {
+            build(c, rows).map_or_else(LoginEvent::Failed, |o| LoginEvent::Finished {
+                overview: Box::new(o),
+            })
+        }
+        Some(Ok(Event::Cancelled)) => LoginEvent::Cancelled,
+        Some(Ok(Event::Expired)) => LoginEvent::TimedOut,
+        Some(Err(e)) => LoginEvent::Failed(e),
+        // CLI 실패, 또는 끝 이벤트 없이 끊김(None, 세션 스레드 패닉).
         _ => {
             let params = [("provider", short_name(conn))];
             LoginEvent::Failed(AppError::new(ErrorCode::Login, &params))
         }
-    };
-    let ms = started.elapsed().as_millis();
-    log::info!(target: "settings", "login finished event={} provider={conn} ms={ms}", last.kind());
-    emit(last);
+    }
 }
 
 /// 화면이 닫혀 채널이 끊기면 보낼 곳이 없다. 로그인은 끝까지 간다.

@@ -13,10 +13,11 @@ use std::time::{Duration, Instant};
 
 const ID: &str = "openrouter";
 const AUTH_URL: &str = "https://openrouter.ai/auth";
+const OPEN_FAILED: &str = "L_AI_LOGIN_OPEN_FAILED";
+const VERIFY_FAILED: &str = "L_AI_LOGIN_VERIFY_FAILED";
 
 /// 로그인 한 번. 끝은 Finished(키 저장됨)·Expired(마감)·Cancelled(취소·state 가 맞는 거절)이고, 그 밖은 저장 없는 오류다.
 /// `open_url` 이 돌려준 오류는 그대로 올린다. 마감은 CLI 로그인과 같은 10분(spec F12).
-#[expect(dead_code, reason = "P19d 에서 씀")]
 pub(crate) fn login(
     cancel: &AtomicBool,
     open_url: impl FnOnce(&str) -> Result<(), AppError>,
@@ -100,17 +101,25 @@ fn ended(event: Event, started: Instant) -> Result<Event, AppError> {
     Ok(event)
 }
 
-fn login_error() -> AppError {
-    AppError::new(ErrorCode::Login, &[("provider", short_name(ID))])
+/// 설정 카드 문구는 params `card` 의 문구 키로 보인다(spec F12 예외 칸, 메인 결정 2026-12-10).
+fn login_error(card: &str) -> AppError {
+    AppError::new(
+        ErrorCode::Login,
+        &[("provider", short_name(ID)), ("card", card)],
+    )
 }
 
 fn random_error(e: getrandom::Error) -> AppError {
-    login_error().with_cause(format!("openrouter login random failed error={e}"))
+    login_error(OPEN_FAILED).with_cause(format!("openrouter login random failed error={e}"))
 }
 
-/// Bind(spec F12 `로그인 창을 열지 못했습니다`)·Refused·NoCode·Io → E_LOGIN, 저장 없음.
+/// Bind → `로그인 창을 열지 못했습니다`, Refused·NoCode·Io → `로그인을 확인하지 못했습니다`. 모두 E_LOGIN, 저장 없음.
 fn callback_error(fail: Fail) -> AppError {
-    login_error().with_cause(format!("openrouter login callback failed reason={fail:?}"))
+    let card = match fail {
+        Fail::Bind => OPEN_FAILED,
+        _ => VERIFY_FAILED,
+    };
+    login_error(card).with_cause(format!("openrouter login callback failed reason={fail:?}"))
 }
 
 /// 400·403·형식 위반·그 밖 상태 → E_LOGIN, 연결 실패 → E_NETWORK, 5xx → E_AI_BUSY. 원인에 코드·verifier·키 없음.
@@ -118,7 +127,7 @@ fn exchange_error(fail: &ExchangeFail) -> AppError {
     let error = match fail {
         ExchangeFail::Network { .. } => AppError::new(ErrorCode::Network, &[]),
         ExchangeFail::Busy => AppError::new(ErrorCode::AiBusy, &[("provider", short_name(ID))]),
-        _ => login_error(),
+        _ => login_error(VERIFY_FAILED),
     };
     error.with_cause(format!("openrouter key exchange failed reason={fail:?}"))
 }

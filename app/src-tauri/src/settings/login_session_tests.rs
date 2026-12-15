@@ -66,7 +66,7 @@ fn start_with(logins: &Logins, events: Vec<Event>) -> Started {
 }
 
 /// `forward` 를 끝까지 돌려 화면 JSON 을 모은다. 이벤트마다 `on` 을 먼저 부른다.
-fn events(ctx: &Ctx, session: Started, on: impl Fn(&Value)) -> Vec<Value> {
+pub(super) fn events(ctx: &Ctx, session: Started, on: impl Fn(&Value)) -> Vec<Value> {
     let seen = RefCell::new(Vec::new());
     forward(ctx, session, &|e: LoginEvent| {
         let e = serde_json::to_value(e).expect("json");
@@ -76,15 +76,15 @@ fn events(ctx: &Ctx, session: Started, on: impl Fn(&Value)) -> Vec<Value> {
     seen.into_inner()
 }
 
-fn kinds(events: &[Value]) -> Vec<&str> {
+pub(super) fn kinds(events: &[Value]) -> Vec<&str> {
     events.iter().map(|e| e["type"].as_str().unwrap()).collect()
 }
 
-fn busy() -> AppError {
+pub(super) fn busy() -> AppError {
     AppError::new(ErrorCode::TooMany, &[("field", "login"), ("n", "1")])
 }
 
-fn free(logins: &Logins) -> bool {
+pub(super) fn free(logins: &Logins) -> bool {
     logins.begin(Turn::Logout, |_| Ok(())).is_ok()
 }
 
@@ -324,22 +324,28 @@ fn login_code_reaches_running_cli_only() {
 #[test]
 fn login_commands_reject_connections_without_cli_login() {
     let logins = Logins::default();
+    let want = format_error("provider", "claude");
     for id in [
         "chatgpt",
-        "openrouter",
         "agy",
         "anthropic",
         "",
         "Claude",
         "codex ",
+        "OpenRouter",
     ] {
-        let want = format_error("provider", "claude");
         let started = start(&logins, id, |_, _, _| panic!("login ran"));
         assert_eq!(started.err(), Some(want.clone()), "{id:?}");
         assert_eq!(cancel(&logins, id), Err(want.clone()), "{id:?}");
-        assert_eq!(send_code(&logins, id, "abc"), Err(want), "{id:?}");
+        assert_eq!(send_code(&logins, id, "abc"), Err(want.clone()), "{id:?}");
     }
+    assert_eq!(
+        send_code(&logins, "openrouter", "abc"),
+        Err(want),
+        "코드 붙여넣기는 CLI 만"
+    );
     assert_eq!(cancel(&logins, "codex"), Ok(()), "도는 로그인 없음");
+    assert_eq!(cancel(&logins, "openrouter"), Ok(()), "도는 로그인 없음");
     assert!(free(&logins));
 }
 

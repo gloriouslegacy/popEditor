@@ -1,21 +1,27 @@
 // settings 로그인·링크 명령(spec F12, design/connect.md V-7·공개 명령 표): `settings_logout`·`settings_open_link`.
 // commands.rs 의 하위 모듈(`#[path]`), 같은 Ctx·블로킹 실행·종단 `finish`.
-// 로그인 시작·취소·코드는 login_session.rs.
+// 로그인 시작·취소·코드는 login_session.rs, OpenRouter 로그인 시작·인가 주소 열기는 여기.
 use std::io;
-use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::Instant;
 
 use log::Level;
 use tauri::{AppHandle, Manager};
 
-use super::login_session::{Logins, Turn};
-use super::{blocking, build, ipc_error, join_error, short, Ctx, Overview};
+use super::login_session::{Logins, Started, Turn};
+use super::{blocking, build, current, ipc_error, join_error, reject_locked, serial, short};
+use super::{Ctx, Overview};
+use crate::ai::auth::cli_login::Event;
 use crate::ai::auth::cli_logout;
+use crate::ai::conn::short_name;
 use crate::ai::links;
-use crate::error::AppError;
+use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use crate::settings::format_error;
+
+/// 앱이 직접 로그인하는 연결(PKCE 키 교환, spec F12).
+pub(super) const OPENROUTER: &str = "openrouter";
 
 /// 로그인·로그아웃 버튼이 있는 CLI 연결(claude·codex)만, 아니면 E_FORMAT.
 pub(super) fn cli_conn(provider: &str) -> Result<&'static str, AppError> {
@@ -23,8 +29,8 @@ pub(super) fn cli_conn(provider: &str) -> Result<&'static str, AppError> {
         .ok_or_else(|| format_error("provider", "claude"))
 }
 
-/// CLI 연결 로그아웃. 로그아웃 버튼이 없는 연결·모르는 id 는 E_FORMAT, 로그인·로그아웃이 도는 중이면 E_TOO_MANY,
-/// 실패는 E_LOGIN(params `card`).
+/// CLI 연결 로그아웃·OpenRouter 연결 해제. 버튼이 없는 연결·모르는 id 는 E_FORMAT, 로그인·로그아웃이 도는 중이면
+/// E_TOO_MANY, CLI 실패는 E_LOGIN(params `card`).
 #[tauri::command]
 pub(crate) async fn settings_logout(app: AppHandle, provider: String) -> Overview {
     let ctx = format!("provider={:?}", short(&provider));
@@ -42,6 +48,9 @@ pub(super) fn logout(
     provider: &str,
     run: impl FnOnce(&str, Arc<AtomicBool>) -> Result<(), AppError>,
 ) -> Overview {
+    if provider == OPENROUTER {
+        return disconnect(c);
+    }
     let conn = cli_conn(provider)?;
     let _held = c.logins.begin(Turn::Logout, |_| Ok(()))?;
     c.usage.discard(conn);
@@ -53,6 +62,56 @@ pub(super) fn logout(
     c.usage.invalidate(conn);
     result?;
     build(c, rows.as_deref())
+}
+
+/// OpenRouter `연결 해제`: 키링 항목을 지우고 사용량 값을 버린다. 자리는 로그아웃처럼 잡고(도는 로그인이 지운 뒤
+/// 저장하지 않게), 키 변경 락·잠김 거부는 `settings_delete_key` 와 같다.
+fn disconnect(c: &Ctx) -> Overview {
+    let _held = c.logins.begin(Turn::Logout, |_| Ok(()))?;
+    let _serial = serial();
+    reject_locked(c)?;
+    c.keys.delete(OPENROUTER)?;
+    c.usage.discard(OPENROUTER);
+    current(c)
+}
+
+/// OpenRouter 로그인을 자리를 잡고 스레드 하나에서 돌린다. 끝은 `forward` 가 받는 결과 하나다.
+/// 취소 플래그는 자리를 잡을 때 내린다(앞 로그인에 보낸 취소가 남지 않게).
+pub(super) fn start_openrouter(
+    logins: &Logins,
+    login: impl FnOnce(&AtomicBool) -> Result<Event, AppError> + Send + 'static,
+) -> Result<Started, AppError> {
+    let (tx, events) = mpsc::channel();
+    let flag = logins.clone();
+    let held = logins.begin(Turn::Login(OPENROUTER), |_| {
+        flag.http_cancel().store(false, Ordering::Relaxed);
+        // 받는 쪽이 먼저 사라지는 경우는 패닉뿐이다. 이 스레드가 패닉하면 결과 없이 끊겨 `forward` 가 E_LOGIN 으로 끝낸다.
+        std::thread::spawn(move || drop(tx.send(login(flag.http_cancel()))));
+        Ok(())
+    })?;
+    Ok(Started {
+        conn: OPENROUTER,
+        held,
+        events,
+    })
+}
+
+/// 인가 주소는 `links::resolve`(허용 호스트·길이)를 지난 것만 연다. 거부·열기 실패는 카드 `로그인 창을 열지 못했습니다`
+/// 의 E_LOGIN(메인 결정 2026-12-15). 원인에 주소를 넣지 않는다.
+pub(super) fn open_login(
+    url: &str,
+    open: impl FnOnce(&str) -> io::Result<()>,
+) -> Result<(), AppError> {
+    let failed = |cause: String| {
+        let params = [
+            ("provider", short_name(OPENROUTER)),
+            ("card", "L_AI_LOGIN_OPEN_FAILED"),
+        ];
+        AppError::new(ErrorCode::Login, &params).with_cause(cause)
+    };
+    let url = links::resolve("login:openrouter", Some(url))
+        .ok_or_else(|| failed("login url rejected by allow list".to_owned()))?;
+    open(url).map_err(|e| failed(format!("login browser open failed kind={:?}", e.kind())))
 }
 
 /// 고정 대상 이름의 주소를 기본 브라우저로 연다(화면은 주소를 넘기지 않는다). `login:<연결>` 은 도는 로그인의 주소.

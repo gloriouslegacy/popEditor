@@ -90,6 +90,13 @@ fn login_err() -> AppError {
     AppError::new(ErrorCode::Login, &[("provider", short_name(ID))])
 }
 
+fn card_err(card: &str) -> AppError {
+    AppError::new(
+        ErrorCode::Login,
+        &[("provider", short_name(ID)), ("card", card)],
+    )
+}
+
 fn stored() -> Option<String> {
     keys::load(ID).expect("readable")
 }
@@ -162,10 +169,11 @@ fn denial_without_state_is_ignored_then_real_callback_succeeds() {
 fn exchange_failures_translate_and_save_nothing() {
     let _guard = store_lock();
     let busy = AppError::new(ErrorCode::AiBusy, &[("provider", short_name(ID))]);
+    let verify = card_err(VERIFY_FAILED);
     let cases = [
-        (ExchangeFail::Refused, login_err()),
-        (ExchangeFail::BadResponse, login_err()),
-        (ExchangeFail::Status(401), login_err()),
+        (ExchangeFail::Refused, verify.clone()),
+        (ExchangeFail::BadResponse, verify.clone()),
+        (ExchangeFail::Status(401), verify),
         (ExchangeFail::Busy, busy),
         (
             ExchangeFail::Network {
@@ -179,6 +187,15 @@ fn exchange_failures_translate_and_save_nothing() {
         let run = run(ok_callback, |_, _, _| Err(fail), &IDLE, LONG);
         assert_eq!(run.result, Err(want), "{name}");
         assert_eq!(stored(), None, "{name}");
+    }
+}
+
+/// spec F12 예외: 루프백 포트를 못 열면 `로그인 창을 열지 못했습니다`, 콜백 거절·code 없음·수신 오류는 `로그인을 확인하지 못했습니다`.
+#[test]
+fn callback_failures_carry_the_settings_card() {
+    assert_eq!(callback_error(Fail::Bind), card_err(OPEN_FAILED));
+    for fail in [Fail::Refused, Fail::NoCode, Fail::Io] {
+        assert_eq!(callback_error(fail), card_err(VERIFY_FAILED), "{fail:?}");
     }
 }
 
