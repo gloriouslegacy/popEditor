@@ -8,6 +8,7 @@ import { SCREENS, type ScreenId } from "./screens";
 import { StatusBar } from "./StatusBar";
 import { TopNav } from "./TopNav";
 import { UpdateBar } from "./UpdateBar";
+import { useGeneralAttrs } from "./useGeneralAttrs";
 import styles from "./AppFrame.module.css";
 
 type UpdateCheck = update.UpdateCheck;
@@ -39,6 +40,7 @@ function useCancelWindowDrop() {
 /** 앱 창 껍데기(명세 공통 "앱 창"): 탭 줄·알림줄·현재 화면·상태줄. */
 export function AppFrame() {
   useCancelWindowDrop();
+  useGeneralAttrs();
   const [screen, setScreen] = useState<ScreenId>("home");
   const [projectId, setProjectId] = useState<string>();
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);

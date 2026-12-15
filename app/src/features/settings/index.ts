@@ -1,6 +1,7 @@
 export { ConnBadge } from "./ConnBadge";
 export { SettingsDialog } from "./SettingsDialog";
 export { load as loadAiOverview, useAiOverview } from "./aiStore";
+export { setGeneral, useGeneral } from "./generalStore";
 export { statusKey } from "./ConnBadge";
 export { ProviderField } from "./ProviderField";
 export { ModelEffortField } from "./ModelEffortField";

@@ -1,6 +1,6 @@
 # app/src/shell — 앱 창 껍데기
 
-역할: 명세 공통 "앱 창" — OS 제목줄 아래 가로 탭 줄 `TopNav`(왼쪽 홈·프로젝트·프리셋·시안 생성·편집·출력 아이콘+이름, 오른쪽 끝 설정, 접기 없음), 그 아래 업데이트 알림줄(F1), 화면, 맨 아래 상태줄(왼쪽 저장·업데이트 상태, 오른쪽 #connBadge·버전). 화면 전환 등록표. 제목줄은 OS 기본(직접 그리지 않음).
+역할: 명세 공통 "앱 창" — OS 제목줄 아래 가로 탭 줄 `TopNav`(왼쪽 홈·프로젝트·프리셋·시안 생성·편집·출력 아이콘+이름, 오른쪽 끝 설정, 접기 없음), 그 아래 업데이트 알림줄(F1), 화면, 맨 아래 상태줄(왼쪽 저장·업데이트 상태, 오른쪽 #connBadge·버전). 화면 전환 등록표. 저장된 테마·대화 글자 크기 적용. 제목줄은 OS 기본(직접 그리지 않음).
 설계: docs/design/ui.md(메뉴 위치·색) · docs/design/baseline.md D2 · docs/design/release.md R4·R8 · docs/design/connect.md V-10 · 명세 F1·F2·F12
 
 공개 진입점
@@ -13,13 +13,14 @@
 - "지금 재시작" → `ipc.update.install()`. E_UPDATE_VERIFY·E_UPDATE_DOWNLOAD(그 밖 오류는 E_IPC)는 알림줄 문구를 그 메시지로 바꿔 표시. "나중에" → 이번 실행 동안 숨김
 - 업데이트 확인이 끝나면 `ipc.smoke.ready({screen, update})` 1회(실패는 삼킴). 자동 설치·E_UPDATE_VERIFY·installing 표식은 백엔드 smoke 몫
 - 상태줄 오른쪽은 settings 의 `ConnBadge`. 배지 클릭·탭 줄 설정·`navigate("settings")` → `SettingsDialog` 모달(설정은 화면 전환이 아니라 모달, 강조는 그대로, 등록표 항목은 탭 줄 버튼용)
+- T12.11·T12.24 `useGeneralAttrs`(AppFrame 이 부름): settings 의 `useGeneral` 값으로 `<html>` 에 `data-theme`(dark·light)·`data-chat-font`(small·medium·large). 값 받기 전 system·medium. system 이면 `matchMedia('(prefers-color-scheme: dark)')` 구독, 언마운트·명시 테마면 해제. useEffect 라 첫 화면이 잠깐 기본(다크)일 수 있음(받아들임)
 - 화면 상태는 shell 의 state(화면 id·열린 프로젝트 id, 라우터 없음). 모든 화면에 `ui/nav.ts` 의 ScreenProps 를 넘긴다. `navigate` 에 projectId 가 없으면 열린 프로젝트 유지. `needsProject` 화면(편집·출력)은 열린 프로젝트가 없으면 `NoProject`
 - 창 끌어 놓기는 웹뷰가 받는다(tauri.conf `dragDropEnabled:false`). `useCancelWindowDrop` 이 window 의 dragover·drop 에서 파일 끌기(`dataTransfer.types` 에 Files)일 때만 기본 동작 취소, 받는 칸은 각 화면이 처리
 - 새 화면 = feature 폴더 + 등록표 1줄. 아직 없는 화면은 `ui` 의 Placeholder. 문구는 모두 카탈로그 키, 색은 `ui/tokens.css` 변수만
 
 의존
-- 허용: `features/<x>`(index.ts 만), `ipc`(index 만), `ui`
+- 허용: `features/<x>`(index.ts 만), `ipc`(index 만, 테스트의 `ipc/overview.testkit` 직접 import 는 예외), `ui`
 - 금지: `@tauri-apps/*` 직접, feature 내부 파일, `prototype/`
 
-파일: AppFrame.tsx(+module.css·test) · TopNav.tsx(+module.css·test) · screens.ts · 그 밖 훅
-테스트: `npm test -- shell` (Vitest, ipc 모의) — 업데이트 3상태·나중에·설치 실패·화면 전환·T1.9 탭 줄(키보드 포함)·T1.10·StrictMode 1회·AI 배지·배지/탭 줄 → 모달·창 끌어 놓기 취소(파일만)
+파일: AppFrame.tsx(+module.css·test) · TopNav.tsx(+module.css·test) · StatusBar·UpdateBar(+css·test) · useGeneralAttrs.ts(+test) · screens.ts
+테스트: `npm test -- shell` (Vitest, ipc 모의, matchMedia 기본 대역은 test/setup.ts) — 업데이트 3상태·나중에·설치 실패·화면 전환·T1.9 탭 줄(키보드 포함)·T1.10·StrictMode 1회·AI 배지·배지/탭 줄 → 모달·창 끌어 놓기 취소(파일만)·T12.11 테마(OS 따라감·명시 무시·해제)·T12.24 글자 크기 속성
