@@ -82,6 +82,26 @@ pub(crate) fn save(id: &str, key: &str) -> Result<String, AppError> {
     Ok(last4(key))
 }
 
+/// 로그인으로 받은 키(OpenRouter, connect.md V-4)를 저장한다. 로그인 연결(Group::Free)이 아닌 id·모르는 id 는
+/// E_FORMAT(field=`provider`), 키가 1~512자 인쇄 가능 ASCII(공백 제외)가 아니면 E_LOGIN 이고 저장하지 않는다.
+#[cfg_attr(not(test), expect(dead_code, reason = "P19c 에서 씀"))]
+pub(crate) fn save_login(id: &str, key: &str) -> Result<(), AppError> {
+    let c = conn(id)?;
+    let (Group::Free, Some(name)) = (c.group, name(c)) else {
+        return Err(provider_error());
+    };
+    if !(1..=MAX_CHARS).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        let provider = crate::error::text(c.label_key);
+        let n = key.len();
+        let cause = format!("login key format rejected provider={id:?} len={n}");
+        return Err(AppError::new(ErrorCode::Login, &[("provider", provider)]).with_cause(cause));
+    }
+    redact::register_secret(key);
+    platform::cred_write(&target(name), key).map_err(|e| keystore_error("write", id, &e))?;
+    log::info!(target: "ai", "login key saved provider={id:?}");
+    Ok(())
+}
+
 /// 저장된 키(내부용: 실행 env 주입·끝 4자리 계산). 없거나 키링 항목이 없는 연결이면 `Ok(None)`,
 /// 모르는 id 는 E_FORMAT. 돌려주는 키는 redact 에 등록한다(잠긴 채 시작했다가 나중에 풀린 키도 가려지게).
 pub(crate) fn load(id: &str) -> Result<Option<String>, AppError> {

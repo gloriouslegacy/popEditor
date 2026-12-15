@@ -90,6 +90,8 @@ const RUST_LIMIT_KEYS = [
   "openRouterModelListMaxBytes",
   "openRouterModelListMaxItems",
   "modelsCacheMaxBytes",
+  "authExchangeDeadlineSecs",
+  "authExchangeMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

@@ -139,6 +139,10 @@ pub struct Limits {
     pub open_router_model_list_max_items: usize,
     /// `models-cache.json` 바이트 상한.
     pub models_cache_max_bytes: usize,
+    /// 로그인 토큰/키 교환 한 번의 마감(connect.md V-5).
+    pub auth_exchange_deadline_secs: u64,
+    /// 로그인 토큰/키 교환 응답 바이트 상한. 넘으면 실패.
+    pub auth_exchange_max_bytes: usize,
 }
 
 /// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
@@ -224,6 +228,8 @@ mod tests {
         assert_eq!(get().open_router_model_list_max_bytes, 4 << 20);
         assert_eq!(get().open_router_model_list_max_items, 2000);
         assert_eq!(get().models_cache_max_bytes, 1 << 20);
+        assert_eq!(get().auth_exchange_deadline_secs, 15);
+        assert_eq!(get().auth_exchange_max_bytes, 64 << 10);
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

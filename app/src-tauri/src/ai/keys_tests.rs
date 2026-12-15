@@ -95,6 +95,80 @@ fn conn_ids_use_table_targets_and_save_only_api_keys() {
     assert_eq!(status("openrouter"), Ok(KeyState::Missing));
 }
 
+fn login_err() -> AppError {
+    let provider = super::super::conn::short_name("openrouter");
+    AppError::new(ErrorCode::Login, &[("provider", provider)])
+}
+
+#[test]
+fn save_login_stores_registers_and_deletes() {
+    let _guard = store_lock();
+    let key = "popeditor-keys-test-LOGIN-4e4e";
+    assert_eq!(save_login("openrouter", key), Ok(()));
+    assert_eq!(redact::redact_registered(key), redact::mask(key));
+    let entry = platform::cred_read(&target("openrouter")).expect("read");
+    assert_eq!(entry, Some(key.to_owned()));
+    assert_eq!(status("openrouter"), Ok(KeyState::Readable));
+    assert_eq!(load("openrouter"), Ok(Some(key.to_owned())));
+    assert_eq!(delete("openrouter"), Ok(()));
+    assert_eq!(load("openrouter"), Ok(None));
+    assert_eq!(status("openrouter"), Ok(KeyState::Missing));
+    assert_eq!(save_login("openrouter", &"a".repeat(MAX_CHARS)), Ok(()));
+    delete("openrouter").expect("cleanup");
+}
+
+#[test]
+fn save_login_rejects_bad_format_as_login_without_storing() {
+    let _guard = store_lock();
+    let long = "a".repeat(MAX_CHARS + 1);
+    for key in ["", &long, "sk-or-가", "sk-\u{7}", "sk-\0", "sk a", "sk\n"] {
+        let err = save_login("openrouter", key).expect_err("rejected");
+        assert_eq!(err, login_err(), "{key:?}");
+        let wire = serde_json::to_string(&err).expect("serializes");
+        if !key.is_empty() {
+            let shown = format!("{err:?}{wire}{}", err.cause().unwrap_or(""));
+            assert!(!shown.contains(key), "{key:?}");
+        }
+        assert_eq!(load("openrouter"), Ok(None), "{key:?}");
+    }
+}
+
+#[test]
+fn save_login_only_for_login_conns() {
+    let _guard = store_lock();
+    let key = "popeditor-keys-test-NOTLOGIN-5f5f";
+    let err = Err(format_err("provider", "claude"));
+    let others = CONNS.iter().map(|c| c.id).filter(|id| *id != "openrouter");
+    for id in others.chain(["x", ""]) {
+        assert_eq!(save_login(id, key), err.clone(), "{id:?}");
+    }
+    for name in ["claude", "codex", "google", "chatgpt"] {
+        let entry = platform::cred_read(&target(name)).expect("read");
+        assert_eq!(entry, None, "{name}");
+    }
+}
+
+/// 키링 사용 가능 확인은 `load("openrouter")` 로 한다: 저장한 키가 잠겼으면 E_KEYSTORE(원인 PermissionDenied).
+/// 키링 없음(NotFound)도 읽기 실패라 같은 번역을 탄다. 잠겼어도 항목이 없으면 잠김을 알 수 없어 `Ok(None)` 이다.
+#[test]
+fn load_tells_keystore_failure_for_openrouter() {
+    let _guard = store_lock();
+    platform::cred_test_lock(true);
+    assert_eq!(load("openrouter"), Ok(None), "locked but no entry");
+    assert!(platform::cred_unlock().expect("unlock"));
+    save_login("openrouter", "popeditor-keys-test-LOCKED-6a6a").expect("saved");
+    platform::cred_test_lock(true);
+    let err = load("openrouter").expect_err("locked");
+    assert!(platform::cred_unlock().expect("unlock"));
+    delete("openrouter").expect("cleanup");
+    assert_eq!(err, AppError::new(ErrorCode::Keystore, &[]));
+    let cause = err.cause().expect("cause");
+    assert!(cause.contains("credential read failed"), "{cause}");
+    assert!(cause.contains("PermissionDenied"), "{cause}");
+    let absent = keystore_error("read", "openrouter", &std::io::ErrorKind::NotFound.into());
+    assert_eq!(absent, AppError::new(ErrorCode::Keystore, &[]));
+}
+
 #[test]
 fn rejects_control_chars_without_echoing_key() {
     for key in ["sk-a\0b", "sk-a\u{1b}b", "sk-a\u{7}b"] {
