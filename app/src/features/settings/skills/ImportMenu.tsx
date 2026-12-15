@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
+import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
 import { format } from "../../../ui/messages";
 import type { ImportFlow, ImportWindow } from "./importFlow";
@@ -63,6 +64,8 @@ function AddMenu({ items, busy }: { items: Item[]; busy: boolean }) {
         ref={trigger}
         type="button"
         className={`${styles.btn} ${styles.pri}`}
+        // shortcut: .btn 에 gap 이 없어 여기서 줌, Skills.module.css .btn 에 gap 이 생기면 지움.
+        style={{ gap: "var(--space-2)" }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -70,6 +73,7 @@ function AddMenu({ items, busy }: { items: Item[]; busy: boolean }) {
         onClick={() => !busy && setOpen(!open)}
       >
         {format(busy ? "L_SKILL_IMPORTING" : "L_SKILL_ADD")}
+        <Icon name="chevron-down" />
       </button>
       {open && (
         <ul id={menuId} role="menu" aria-label={format("L_SKILL_ADD")} className={styles.menu}>

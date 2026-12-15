@@ -22,6 +22,7 @@ export function SkillChips({ names, onRemove }: Props) {
         const title = row ? shownTitle(row) : name;
         return (
           <li key={name} className={styles.chip}>
+            <Icon name="book" />
             <span>{title}</span>
             <button
               type="button"

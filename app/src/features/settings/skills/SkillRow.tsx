@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { skills } from "../../../ipc";
+import { Icon } from "../../../ui/Icon";
 import { format } from "../../../ui/messages";
 import sections from "../Sections.module.css";
 import { shownDescription, shownTitle } from "./skillRules";
@@ -45,13 +46,6 @@ export function SkillRow({ row, busy, items, onToggle }: Props) {
     </li>
   );
 }
-
-/** shortcut: ui/Icon 에 점 세 개 모양이 없어 여기서 같은 규격(16px·currentColor)으로 그림, Icon 에 더하면 그것으로 바꿈. */
-const Dots = () => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-    <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" />
-  </svg>
-);
 
 /** 더 보기 메뉴: 열면 첫 항목으로, ↑↓ 로 돌고, Esc·고르기는 닫고 단추로, Tab·바깥 누르기는 닫기만. */
 function RowMenu({ label, items, busy }: { label: string; items: MenuItem[]; busy: boolean }) {
@@ -100,7 +94,7 @@ function RowMenu({ label, items, busy }: { label: string; items: MenuItem[]; bus
         aria-disabled={busy}
         onClick={() => !busy && setOpen(!open)}
       >
-        <Dots />
+        <Icon name="dots" />
       </button>
       {open && (
         <ul id={menuId} role="menu" aria-label={label} className={styles.menu}>

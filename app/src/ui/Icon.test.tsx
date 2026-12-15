@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { Icon, type IconName } from "./Icon";
 
 const MENU: IconName[] = ["home", "projects", "presets", "generate", "editor", "export", "settings"];
-const ACTIONS: IconName[] = ["up", "down", "plus", "close", "warning", "right"];
+const ACTIONS: IconName[] = ["up", "down", "plus", "close", "warning", "right", "dots", "info", "book", "chevron-down"];
 const NAMES = [...MENU, ...ACTIONS];
 
 const draw = (name: IconName) => render(<Icon name={name} />).container.querySelector("svg")!;
@@ -21,6 +21,6 @@ describe("Icon", () => {
 
   it("아이콘마다 모양이 다르다", () => {
     const shapes = NAMES.map((name) => draw(name).innerHTML);
-    expect(new Set(shapes).size).toBe(13);
+    expect(new Set(shapes).size).toBe(17);
   });
 });
