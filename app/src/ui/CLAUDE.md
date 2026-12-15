@@ -1,14 +1,14 @@
 # app/src/ui — 공통 화면 부품
 
-역할: 여러 화면이 쓰는 표시 부품·스타일 토큰·메시지 포맷. 업무 규칙과 백엔드 호출이 없다.
+역할: 여러 화면이 쓰는 표시 부품·스타일 토큰·메시지 포맷·화면 언어 상태. 업무 규칙과 백엔드 호출이 없다.
 설계: docs/design/baseline.md D2·D6 · docs/design/ui.md(색·글꼴·크기·`### English` 용어표) · docs/design/connect.md V-10(테마) · 화면 언어 F14 · 분할안 docs/nav-drafts/s55b-structure.md
 
 공개 진입점
 - `tokens.css`(색·글꼴·간격 CSS 변수 — 값의 원천은 docs/design/ui.md. `:root` = 다크, `[data-theme="light"]` = 라이트 한 벌 + `color-scheme: light`, `--chat-font` = `data-chat-font` small 13·medium 14·large 16px. ui.md 의 `--raise` 는 코드 이름 `--hover`) · `global.css`(tokens.css 를 import, 제목·링크·포커스 선·컨트롤 글꼴 바탕, 전역 `.vh` = 화면에선 감추고 읽기 프로그램엔 읽히는 클래스 — live 영역용, `display:none` 대신)
 - `nav.ts` — `ScreenId` · `ScreenProps {title, projectId?, navigate(to, projectId?)}`(shell 이 모든 화면에 넘기는 전환 계약, features 는 shell 대신 이것만 안다)
 - `Icon` — `<Icon name="home" />`. 탭 줄 7개 이름은 `ScreenId` 와 같고 나머지는 up·down·plus·close·warning·right(13개). 늘 `aria-hidden` 이라 아이콘만 있는 버튼에는 `aria-label`
-- `messages.ts` — `format(code, params)`: `app/shared/messages.ko.json` 의 문구에 `{name}` 치환(재치환 없음, 키는 `Object.hasOwn` 으로 조회). 키 param 6개(provider·status·field·example·card·detail)의 값이 카탈로그 `L_` 키면 그 문구로 바꾸고 그 안 `{x}` 는 원래 params 값으로 한 번만 채움(F14) · `E_IMAGE_PIXELS.limit` 가 숫자(`/^\d+$/`)면 `pixelsText`, 글자면 그대로 · `formatError({code, params})` → `코드: 문구`
-- `format.ts` — `formatDateTime(rfc3339)` → `YYYY-MM-DD HH:MM`(앞 16자, 오프셋 무시·시간대 변환 없음) · `pixelsText(n)` ko 만 단위(`4천만`, Rust `error::pixels_text` 와 같은 표)
+- `messages.ts` — 화면 언어 `Language = "ko" | "en"`(기본 ko)·`getLanguage`·`setLanguage`(값이 바뀔 때만 구독자에 알림)·`useLanguage`(useSyncExternalStore). `format(code, params)`: 현재 언어 카탈로그 → 없으면 ko → 둘 다 없으면 코드 그대로(Rust `error::text_in` 과 같은 규칙, 키는 `Object.hasOwn`), `{name}` 치환(재치환 없음). 키 param 6개(provider·status·field·example·card·detail)의 값이 카탈로그 `L_` 키면 현재 언어 문구로 바꾸고 그 안 `{x}` 는 원래 params 값으로 한 번만 채움 · `E_IMAGE_PIXELS.limit` 숫자의 만 단위는 ko 만(en 쉼표는 #21) · `formatError({code, params})` → `코드: 문구` · DEV 경고 글은 영문
+- `format.ts` — `formatDateTime(rfc3339)` → `YYYY-MM-DD HH:MM`(앞 16자, 오프셋 무시·시간대 변환 없음) · `pixelsText(n)` ko 만 단위(`4천만`)
 - `Modal` — `{title, onClose, children, testId}`. 열면 첫 input·button 으로 포커스(입력칸이면 select), Tab 가두기, Esc → onClose, 닫히면 연 요소로 포커스. 제목 id 는 useId. projects·editor(ReapplyDialog·EditConfirm·SaveTemplateDialog) 확인창이 씀(settings 모달은 자체 틀). 배경에 z-index 없음 — 캔버스 선택 테두리가 비치는 문제는 열린 항목
 - `NoProject` — 열린 프로젝트 없이 편집·출력에 들어갔을 때 안내(T1.10) · `Placeholder` — 아직 구현 안 된 화면 자리(제목 + `I_PLACEHOLDER` 문구)
 - index 파일 없음 — 파일마다 직접 import(`../../ui/Modal`). Button·Field 등은 두 화면 이상에서 쓰일 때만 여기로 올린다
@@ -17,10 +17,10 @@
 - 컴포넌트 스타일은 CSS Modules(`*.module.css`), 값은 tokens.css 변수(두 테마 모두 같은 변수 이름). 입력칸 테두리 `--field`, 포커스 선 `--acc-text`, 대화상자 모서리 `--radius-lg`
 - 라이트 테마 대비: 면(`--bg`·`--panel`) 위는 최소 기준 통과. `--hover` 면 위 `--ok` 글자(3.96)·입력칸 경계(2.89)는 미달이라 그 조합을 새로 쓰지 않는다
 - 대화 글자는 `var(--chat-font)` 로(대화창 적용은 F9)
-- 문구를 컴포넌트에 하드코딩하지 않는다(오류·안내는 카탈로그 키로)
+- 문구를 컴포넌트에 하드코딩하지 않는다(오류·안내는 카탈로그 키로). 새 키는 ko·en 두 파일에 같은 자리로(T14.1 이 막음)
 
 의존
-- 허용: `react`, `../../shared/messages.ko.json`
+- 허용: `react`, `../../shared/messages.ko.json`, `../../shared/messages.en.json`
 - 금지: `@tauri-apps/*`, `ipc`, `features`, `shell`, `domain`, `prototype/`
 
-테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·키 param 해석·pixelsText 표·아이콘 13개·Modal(포커스·select·Tab·Esc·복귀)·format
+테스트: `npm test -- ui` — 카탈로그 키 누락·자리표시 치환·키 param 해석·pixelsText 표·아이콘 13개·Modal(포커스·select·Tab·Esc·복귀)·format · 화면 언어 전환·en 에 없는 키 ko 대체(`vi.mock` 카탈로그 사본)·구독 재렌더 · `catalogs.test.ts` 두 문구 파일 키·자리표시·순서·en 한글 0(T14.1). 시험 기본 언어는 `test/setup.ts` 가 시험마다 ko 로 되돌림

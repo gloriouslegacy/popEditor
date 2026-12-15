@@ -1,6 +1,15 @@
+import { act, render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import catalog from "../../shared/messages.ko.json";
-import { format, formatError } from "./messages";
+import { format, formatError, getLanguage, setLanguage, useLanguage } from "./messages";
+
+// en 에 없는 키를 재현하려고 en 카탈로그의 메모리 사본에서 E_UPDATE_DOWNLOAD 를 뺀다(json 파일은 그대로).
+vi.mock("../../shared/messages.en.json", async (importOriginal) => {
+  const copy: Record<string, string> = { ...(await importOriginal<{ default: Record<string, string> }>()).default };
+  delete copy.E_UPDATE_DOWNLOAD;
+  return { default: copy };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -62,6 +71,45 @@ describe("format — 키 param 해석(F14)", () => {
     expect(format("E_IMAGE_PIXELS", { file: "a.png", limit: 40_000_000 })).toBe(want);
     expect(format("E_IMAGE_PIXELS", { file: "a.png", limit: "40000000" })).toBe(want);
     expect(format("E_FILE_SIZE", { file: "a.png", limit: 10_000 })).toBe("a.png: 10000MB 를 넘습니다");
+  });
+});
+
+describe("화면 언어(F14)", () => {
+  it("시험은 ko 로 시작하고, en 이면 en 문구, 다시 ko 면 ko 문구", () => {
+    expect(getLanguage()).toBe("ko");
+    setLanguage("en");
+    expect(getLanguage()).toBe("en");
+    expect(format("E_RANGE", { field: "Width", min: 1, max: 4096 })).toBe("Width must be between 1 and 4096.");
+    setLanguage("ko");
+    expect(format("E_UPDATE_VERIFY")).toBe("업데이트 파일을 확인할 수 없어 설치하지 않았습니다");
+  });
+
+  it("en 에 없는 키는 ko 문구로, 둘 다 없으면 코드 그대로", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    setLanguage("en");
+    expect(formatError({ code: "E_UPDATE_DOWNLOAD" })).toBe("E_UPDATE_DOWNLOAD: 업데이트를 내려받지 못했습니다");
+    expect(format("E_NOPE")).toBe("E_NOPE");
+  });
+
+  it("키 param 은 en 문구로 해석한다", () => {
+    setLanguage("en");
+    expect(format("E_FORMAT", { field: "L_FIELD_ATTACH", example: "L_PROJECT_NAME_HINT", max: 40 })).toBe(
+      "Attachments: Check the format (1–40 characters).",
+    );
+    expect(format("E_IMAGE_PIXELS", { file: "a.png", limit: 40_000_000 })).toBe(
+      "a.png: Image is too large (max 40000000 pixels).",
+    );
+  });
+
+  it("언어를 바꾸면 useLanguage 를 부른 컴포넌트가 다시 그려진다", () => {
+    function Label() {
+      useLanguage();
+      return createElement("p", null, format("E_UPDATE_VERIFY"));
+    }
+    render(createElement(Label));
+    expect(screen.getByText("업데이트 파일을 확인할 수 없어 설치하지 않았습니다")).toBeInTheDocument();
+    act(() => setLanguage("en"));
+    expect(screen.getByText("Couldn't verify the update, so it wasn't installed.")).toBeInTheDocument();
   });
 });
 
