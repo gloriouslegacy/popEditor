@@ -53,11 +53,11 @@ enum Severity {
 
 /// 코드·카탈로그 키·필요한 자리표시·기본 레벨을 한곳에 적는다(목록과 enum 이 어긋나지 않게).
 macro_rules! error_codes {
-    ($($variant:ident => $code:literal [$($param:literal),*] $sev:ident,)+) => {
+    ($($(#[$attr:meta])* $variant:ident => $code:literal [$($param:literal),*] $sev:ident,)+) => {
         /// Rust 백엔드가 만드는 오류 코드. 새 코드는 카탈로그에 문구를 먼저 넣고 여기에 더한다.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub(crate) enum ErrorCode {
-            $($variant,)+
+            $($(#[$attr])* $variant,)+
         }
 
         impl ErrorCode {
@@ -120,6 +120,14 @@ error_codes! {
     Network => "E_NETWORK" [] Fault,
     AiBusy => "E_AI_BUSY" ["provider"] Fault,
     Cancelled => "E_CANCELLED" [] Rejected,
+    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
+    SkillLink => "E_SKILL_LINK" [] Rejected,
+    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
+    SkillDownload => "E_SKILL_DOWNLOAD" [] Fault,
+    #[cfg_attr(not(test), expect(dead_code, reason = "skills 링크 가져오기(F15)가 만든다"))]
+    SkillNotFound => "E_SKILL_NOT_FOUND" [] Rejected,
+    #[cfg_attr(not(test), expect(dead_code, reason = "jobs 스킬 합계 검사(F15)가 만든다"))]
+    SkillTotal => "E_SKILL_TOTAL" ["limit"] Rejected,
 }
 
 /// 명령이 화면으로 돌려주는 오류. 직렬화 = `{ code, message, params }`(baseline D6).

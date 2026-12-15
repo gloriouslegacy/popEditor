@@ -85,5 +85,18 @@
   "openRouterModelListMaxItems": 2000,
   "modelsCacheMaxBytes": 1048576,
   "authExchangeDeadlineSecs": 15,
-  "authExchangeMaxBytes": 65536
+  "authExchangeMaxBytes": 65536,
+  "skillBodyMaxBytes": 65536,
+  "skillsRequestMaxBytes": 131072,
+  "skillFrontmatterMaxBytes": 65536,
+  "skillsMineMax": 200,
+  "skillNameMaxChars": 64,
+  "skillTitleMaxChars": 60,
+  "skillDescriptionMaxChars": 200,
+  "skillFolderScanMaxEntries": 5000,
+  "skillZipMaxBytes": 52428800,
+  "skillZipMaxEntries": 20000,
+  "skillPasteMaxBytes": 2097152,
+  "skillDownloadMaxBytes": 1048576,
+  "skillDownloadDeadlineSecs": 30
 }

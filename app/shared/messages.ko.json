@@ -33,6 +33,10 @@
   "E_CANCELLED": "취소했습니다",
   "E_PATH_TOO_LONG": "저장 경로가 너무 깁니다. 더 짧은 폴더를 고르세요",
   "E_IPC": "내부 오류가 발생했습니다 ({cmd})",
+  "E_SKILL_LINK": "GitHub 스킬 폴더 링크 형식이 올바르지 않습니다 (https://github.com/주인/저장소/tree/브랜치/폴더)",
+  "E_SKILL_DOWNLOAD": "스킬을 내려받지 못했습니다. 인터넷 연결을 확인하세요",
+  "E_SKILL_NOT_FOUND": "스킬을 찾을 수 없습니다. 공개 저장소의 SKILL.md 가 있는 폴더인지 확인하세요",
+  "E_SKILL_TOTAL": "스킬 본문 합계가 {limit}KB 를 넘습니다. 스킬을 끄거나 고른 스킬을 빼세요",
   "W_TILE_UNEVEN": "타일 크기가 고르지 않습니다(나머지 px 는 마지막 열·행에 더함)",
   "W_PDF_PAGE_TOO_LARGE": "PDF 페이지가 너무 큽니다. DPI 를 {dpi} 이상으로 올리세요",
   "I_UPDATE_AVAILABLE": "새 버전 {version} —",
@@ -487,5 +491,16 @@
   "L_CONN_MANAGE": "모델 관리…",
   "L_CONN_NOTE_ONCE": "이번 요청에만 적용됩니다.",
   "L_CONN_NOTE_KEY": "사용한 만큼 요금이 나갑니다.",
-  "L_CONN_NOTE_FREE": "무료 모델은 느리거나 하루 한도가 있습니다."
+  "L_CONN_NOTE_FREE": "무료 모델은 느리거나 하루 한도가 있습니다.",
+  "I_SKILL_SAME_NAME": "같은 이름의 스킬 {name}이(가) 있습니다. 덮어쓸까요?",
+  "I_SKILL_SKIPPED_FILES": "{n}개 파일은 가져오지 않았습니다.",
+  "I_SKILL_FIXED": "일부 칸을 고쳐서 가져왔습니다.",
+  "L_SKILL_BUILTIN_COPY_POLISH_TITLE": "카피 다듬기",
+  "L_SKILL_BUILTIN_COPY_POLISH_DESC": "포스터·배너 문구를 짧고 또렷하게 다듬습니다.",
+  "L_SKILL_BUILTIN_SALE_COPY_TITLE": "세일/할인 문구",
+  "L_SKILL_BUILTIN_SALE_COPY_DESC": "할인율·기간·조건이 한눈에 보이는 세일 문구를 씁니다.",
+  "L_SKILL_BUILTIN_EVENT_NOTICE_TITLE": "행사 안내문",
+  "L_SKILL_BUILTIN_EVENT_NOTICE_DESC": "행사 이름·일시·장소·참여 방법을 빠짐없이 정리합니다.",
+  "L_SKILL_BUILTIN_ENGLISH_POLISH_TITLE": "영어 문구 다듬기",
+  "L_SKILL_BUILTIN_ENGLISH_POLISH_DESC": "시안의 영어 문구를 자연스럽고 정확하게 고칩니다."
 }

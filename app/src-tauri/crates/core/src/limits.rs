@@ -143,9 +143,34 @@ pub struct Limits {
     pub auth_exchange_deadline_secs: u64,
     /// 로그인 토큰/키 교환 응답 바이트 상한. 넘으면 실패.
     pub auth_exchange_max_bytes: usize,
+    /// 스킬 하나의 본문(SKILL.md 앞머리 뒤) 바이트 상한(F15).
+    pub skill_body_max_bytes: usize,
+    /// 요청 하나에 넣는 스킬 본문 합계 바이트 상한. 지시문 문서 상한보다 작아야 한다(F15 불변).
+    pub skills_request_max_bytes: usize,
+    /// SKILL.md 앞머리(`---` 블록) 바이트 상한.
+    pub skill_frontmatter_max_bytes: usize,
+    /// 내 스킬 개수 상한.
+    pub skills_mine_max: usize,
+    pub skill_name_max_chars: usize,
+    pub skill_title_max_chars: usize,
+    pub skill_description_max_chars: usize,
+    /// 폴더 고르기로 가져올 때 훑는 폴더 안 항목 수 상한.
+    pub skill_folder_scan_max_entries: usize,
+    /// 가져오는 zip 파일 바이트 상한(풀린 크기도 이 값까지만 셈).
+    pub skill_zip_max_bytes: usize,
+    pub skill_zip_max_entries: usize,
+    /// 붙여넣은 SKILL.md 글 바이트 상한.
+    pub skill_paste_max_bytes: usize,
+    /// GitHub 스킬 내려받기 응답 바이트 상한.
+    pub skill_download_max_bytes: usize,
+    /// GitHub 스킬 내려받기 한 번의 마감.
+    pub skill_download_deadline_secs: u64,
 }
 
-/// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입). 원인은 serde_json 오류.
+/// 지시문 문서 상한(jobs 지시문의 256KiB 와 같은 값). 스킬 합계 상한은 이보다 작아야 한다.
+const PROMPT_DOC_MAX_BYTES: usize = 256 << 10;
+
+/// `limits.json` 이 [`Limits`] 와 맞지 않음(빠진 키·틀린 타입·키 사이 관계). 원인은 serde_json 오류.
 #[derive(Debug)]
 pub struct LimitsError(serde_json::Error);
 
@@ -162,10 +187,18 @@ impl std::error::Error for LimitsError {
 }
 
 fn parse(json: &str) -> Result<Limits, LimitsError> {
-    serde_json::from_str(json).map_err(LimitsError)
+    let limits: Limits = serde_json::from_str(json).map_err(LimitsError)?;
+    let relation = |msg: &str| Err(LimitsError(serde::de::Error::custom(msg)));
+    if limits.skills_request_max_bytes >= PROMPT_DOC_MAX_BYTES {
+        return relation("skillsRequestMaxBytes must be below 256KiB");
+    }
+    if limits.skill_body_max_bytes > limits.skills_request_max_bytes {
+        return relation("skillBodyMaxBytes must not exceed skillsRequestMaxBytes");
+    }
+    Ok(limits)
 }
 
-/// 모든 키의 존재·타입 검사. 앱 시작 때 한 번 불러 [`get`] 이 패닉하지 않음을 보장한다.
+/// 모든 키의 존재·타입·키 사이 관계 검사. 앱 시작 때 한 번 불러 [`get`] 이 패닉하지 않음을 보장한다.
 pub fn check_all() -> Result<(), LimitsError> {
     parse(LIMITS_JSON).map(|_| ())
 }
@@ -230,6 +263,32 @@ mod tests {
         assert_eq!(get().models_cache_max_bytes, 1 << 20);
         assert_eq!(get().auth_exchange_deadline_secs, 15);
         assert_eq!(get().auth_exchange_max_bytes, 64 << 10);
+        assert_eq!(get().skill_body_max_bytes, 64 << 10);
+        assert_eq!(get().skills_request_max_bytes, 128 << 10);
+        assert_eq!(get().skill_frontmatter_max_bytes, 64 << 10);
+        assert_eq!(get().skills_mine_max, 200);
+        assert_eq!(get().skill_name_max_chars, 64);
+        assert_eq!(get().skill_title_max_chars, 60);
+        assert_eq!(get().skill_description_max_chars, 200);
+        assert_eq!(get().skill_folder_scan_max_entries, 5000);
+        assert_eq!(get().skill_zip_max_bytes, 52_428_800);
+        assert_eq!(get().skill_zip_max_entries, 20_000);
+        assert_eq!(get().skill_paste_max_bytes, 2 << 20);
+        assert_eq!(get().skill_download_max_bytes, 1 << 20);
+        assert_eq!(get().skill_download_deadline_secs, 30);
+    }
+
+    #[test]
+    fn skill_byte_relations_are_errors() {
+        for (key, value) in [
+            ("skillsRequestMaxBytes", 256 << 10),
+            ("skillBodyMaxBytes", (128 << 10) + 1),
+        ] {
+            let mut m = keys();
+            m.insert(key.into(), Value::from(value));
+            let err = parse(&Value::Object(m).to_string()).expect_err(key);
+            assert!(err.to_string().contains(key), "{key}: {err}");
+        }
     }
 
     /// JSON 의 키마다 하나씩 빼면 오류 — 파일의 키 ⊆ 필수 필드. 위 테스트(필드 ⊆ 파일)와 합쳐 둘이 같다.

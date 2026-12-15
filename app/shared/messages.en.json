@@ -33,6 +33,10 @@
   "E_CANCELLED": "Canceled.",
   "E_PATH_TOO_LONG": "Save path is too long. Choose a shorter folder.",
   "E_IPC": "Internal error ({cmd}).",
+  "E_SKILL_LINK": "Check the GitHub skill folder link format (https://github.com/owner/repo/tree/branch/folder).",
+  "E_SKILL_DOWNLOAD": "Couldn't download the skill. Check the internet connection.",
+  "E_SKILL_NOT_FOUND": "Couldn't find the skill. Check that the folder is in a public repository and has SKILL.md.",
+  "E_SKILL_TOTAL": "Skills exceed {limit}KB in total. Turn off skills or remove selected ones.",
   "W_TILE_UNEVEN": "Tile sizes are uneven (extra px go to the last column and row).",
   "W_PDF_PAGE_TOO_LARGE": "PDF page is too large. Raise DPI to {dpi} or higher.",
   "I_UPDATE_AVAILABLE": "New version {version} —",
@@ -487,5 +491,16 @@
   "L_CONN_MANAGE": "Manage models…",
   "L_CONN_NOTE_ONCE": "Applies to this request only.",
   "L_CONN_NOTE_KEY": "Billed by usage.",
-  "L_CONN_NOTE_FREE": "Free models may be slow or have daily limits."
+  "L_CONN_NOTE_FREE": "Free models may be slow or have daily limits.",
+  "I_SKILL_SAME_NAME": "A skill named {name} already exists. Overwrite it?",
+  "I_SKILL_SKIPPED_FILES": "Files not imported: {n}.",
+  "I_SKILL_FIXED": "Some fields were adjusted on import.",
+  "L_SKILL_BUILTIN_COPY_POLISH_TITLE": "Polish copy",
+  "L_SKILL_BUILTIN_COPY_POLISH_DESC": "Makes poster and banner copy short and clear.",
+  "L_SKILL_BUILTIN_SALE_COPY_TITLE": "Sale copy",
+  "L_SKILL_BUILTIN_SALE_COPY_DESC": "Writes sale copy that shows the discount, dates, and terms at a glance.",
+  "L_SKILL_BUILTIN_EVENT_NOTICE_TITLE": "Event notice",
+  "L_SKILL_BUILTIN_EVENT_NOTICE_DESC": "Covers the event name, date and time, place, and how to join.",
+  "L_SKILL_BUILTIN_ENGLISH_POLISH_TITLE": "Polish English copy",
+  "L_SKILL_BUILTIN_ENGLISH_POLISH_DESC": "Makes English copy in a design natural and correct."
 }

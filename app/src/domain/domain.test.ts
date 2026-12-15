@@ -92,6 +92,19 @@ const RUST_LIMIT_KEYS = [
   "modelsCacheMaxBytes",
   "authExchangeDeadlineSecs",
   "authExchangeMaxBytes",
+  "skillBodyMaxBytes",
+  "skillsRequestMaxBytes",
+  "skillFrontmatterMaxBytes",
+  "skillsMineMax",
+  "skillNameMaxChars",
+  "skillTitleMaxChars",
+  "skillDescriptionMaxChars",
+  "skillFolderScanMaxEntries",
+  "skillZipMaxBytes",
+  "skillZipMaxEntries",
+  "skillPasteMaxBytes",
+  "skillDownloadMaxBytes",
+  "skillDownloadDeadlineSecs",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

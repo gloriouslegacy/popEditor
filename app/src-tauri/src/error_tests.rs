@@ -41,6 +41,26 @@ fn every_rust_code_has_catalog_text() {
 }
 
 #[test]
+fn skill_notice_and_builtin_keys_exist_in_both_catalogs() {
+    let builtin = ["COPY_POLISH", "SALE_COPY", "EVENT_NOTICE", "ENGLISH_POLISH"];
+    let mut keys: Vec<String> = builtin
+        .iter()
+        .flat_map(|b| ["TITLE", "DESC"].map(|part| format!("L_SKILL_BUILTIN_{b}_{part}")))
+        .collect();
+    let notices = [
+        "I_SKILL_SAME_NAME",
+        "I_SKILL_SKIPPED_FILES",
+        "I_SKILL_FIXED",
+    ];
+    keys.extend(notices.map(String::from));
+    for lang in [Lang::Ko, Lang::En] {
+        for key in &keys {
+            assert!(catalog(lang).contains_key(key), "{lang:?} {key}");
+        }
+    }
+}
+
+#[test]
 fn declared_params_match_catalog_placeholders() {
     for code in ErrorCode::ALL {
         let declared: BTreeSet<&str> = code.params().iter().copied().collect();
@@ -128,6 +148,9 @@ fn default_level_follows_code_table() {
         Token,
         Filename,
         Cancelled,
+        SkillLink,
+        SkillNotFound,
+        SkillTotal,
     ];
     for code in ErrorCode::ALL {
         let want = if rejected.contains(code) {
