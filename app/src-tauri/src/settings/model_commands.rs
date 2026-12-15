@@ -1,8 +1,9 @@
-// settings 모델 명령 `settings_set_model`(spec F2 제공자별 모델·추론 강도)·`settings_refresh_models`(F12 모델 목록 줄). commands.rs 가 꽉 차 하위 모듈(`#[path]`)로
-// 따로 두고, 같은 Ctx·블로킹 실행·종단 `finish` 를 쓴다. 조회 실패 연결 집합(`modelsFailed`)도 여기 둔다.
+// settings 모델 명령 `settings_set_model`(spec F2 제공자별 모델·추론 강도)·`settings_refresh_models`(F12 모델 목록 줄).
+// commands.rs 가 꽉 차 하위 모듈(`#[path]`)로 따로 두고, 같은 Ctx·블로킹 실행·종단 `finish` 를 쓴다.
+// 조회 실패 연결 집합(`modelsFailed`)도 여기 둔다.
 use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, TryLockError};
 use std::time::Instant;
 
 use log::Level;
@@ -16,7 +17,8 @@ use crate::settings::model_cache;
 
 const REFRESH_OP: &str = "refresh_models";
 
-/// 같은 연결의 목록 조회를 직렬화한다(연결 표 위치마다 락 하나, 다른 연결끼리는 막지 않음).
+/// 같은 연결의 목록 조회는 한 번에 하나(연결 표 위치마다 락 하나, 다른 연결끼리는 막지 않음).
+/// 겹친 호출은 기다리지 않고 요청 0회로 현재 개요를 돌려준다(연타가 외부 요청으로 쌓이지 않게).
 static REFRESH: [Mutex<()>; CONNS.len()] = [const { Mutex::new(()) }; CONNS.len()];
 
 /// model null = CLI 기본값, effort null = 지정 안 함(강도를 지원하지 않는 CLI 만).
@@ -80,20 +82,26 @@ pub(super) fn refresh_models(
         return (String::new(), Err(format_error("provider", "anthropic")));
     };
     let id = CONNS[i].id;
-    let result = {
-        let _serial = REFRESH[i].lock().unwrap_or_else(PoisonError::into_inner);
-        let result = refresh(id);
-        match result {
-            Ok(_) => {
-                mark(id, false);
-                model_cache::save(&c.store.dir, id);
-            }
-            Err(RefreshFail::Unsupported | RefreshFail::NoKey | RefreshFail::Locked) => {}
-            Err(_) => mark(id, true),
-        }
-        result
+    let serial = match REFRESH[i].try_lock() {
+        Ok(g) => Some(g),
+        Err(TryLockError::Poisoned(p)) => Some(p.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
     };
-    let kind = result.map_or_else(|k| format!("{k:?}"), |_| "ok".to_owned());
+    let kind = match serial {
+        None => "busy".to_owned(),
+        Some(_serial) => {
+            let result = refresh(id);
+            match result {
+                Ok(_) => {
+                    mark(id, false);
+                    model_cache::save(&c.store.dir, id);
+                }
+                Err(RefreshFail::Unsupported | RefreshFail::NoKey | RefreshFail::Locked) => {}
+                Err(_) => mark(id, true),
+            }
+            result.map_or_else(|k| format!("{k:?}"), |_| "ok".to_owned())
+        }
+    };
     let outcome = format!("refresh={kind} ids={}", fetched::ids(id).len());
     (outcome, current(c))
 }
