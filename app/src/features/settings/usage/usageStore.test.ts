@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import type { AiOverview, settings } from "../../../ipc";
+import { makeOverview } from "../../../ipc/overview.testkit";
 
 type Provider = settings.UsageProvider;
 type Row = settings.UsageRow;
@@ -36,15 +37,8 @@ const CODEX_OUT = conn("codex", { state: "loginNeeded", direct: false });
 const key = (id: Conn["id"], over: Partial<Conn>) => conn(id, { group: "key", transport: "http", state: null, lamp: null, direct: false, ...over });
 const OPENROUTER = key("openrouter", { group: "free", direct: true });
 
-const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => ({
-  rows: [],
-  order: ["claude", "codex", "agy"],
-  usage: { ...PREFS, ...usage },
-  badge: "none",
-  defaultProvider: null,
-  conns,
-  modelsFailed: [],
-});
+const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview =>
+  makeOverview({ rows: [], usage: { ...PREFS, ...usage }, badge: "none", defaultProvider: null, conns });
 const row = (provider: Provider, over: Partial<Row> = {}): Row => ({
   provider,
   windows: [{ kind: "weekly", usedPercent: 40, resetsAt: null, model: null, used: null, limit: null }],

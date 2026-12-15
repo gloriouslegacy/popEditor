@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, JobEvent, presets, ProviderRef, ProviderRowDto, settings } from "../../ipc";
+import { makeOverview } from "../../ipc/overview.testkit";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted. settings 의 저장 명령은 불리면 안 된다(이번 요청만).
 const m = vi.hoisted(() => ({
@@ -37,19 +38,13 @@ const row = (id: string, displayName: string, choice: settings.ModelChoice): Pro
 });
 
 // Claude 설정 = Sonnet·높음, Codex = 강도 미지원, Gemini = CLI 기본값·보통. 기본 = Claude.
-const OV: AiOverview = {
+const OV = makeOverview({
   rows: [
     row("claude", "Claude", { model: "claude-sonnet-5-5", effort: "high", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], efforts: ALL }),
     row("codex", "ChatGPT/Codex", { model: null, effort: null, models: [], efforts: [] }),
     row("agy", "Gemini/Antigravity", { model: null, effort: "medium", models: ["gemini-pro"], efforts: ["low", "medium"] }),
   ],
-  order: ["claude", "codex", "agy"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
-  defaultProvider: "claude",
-  conns: [],
-  modelsFailed: [],
-};
+});
 const AGY_FIRST: AiOverview = { ...OV, order: ["agy", "claude", "codex"], defaultProvider: "agy" };
 const CODEX: ProviderRef = { id: "codex", name: "ChatGPT/Codex" };
 const CLAUDE: ProviderRef = { id: "claude", name: "Claude" };

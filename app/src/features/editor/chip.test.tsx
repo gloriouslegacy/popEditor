@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Design, Preset, ProjectMeta } from "../../domain";
 import { jobs, projects, type AiOverview, type ProviderRowDto } from "../../ipc";
+import { makeOverview } from "../../ipc/overview.testkit";
 import { ChatPane } from "./ChatPane";
 import { useEditJob } from "./useEditJob";
 
@@ -30,19 +31,13 @@ const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}
 });
 
 // Claude: 설정 모델·강도 있음. Codex: 모델·강도 목록 없음(강도 미지원). Gemini: 로그인 안 됨.
-const OV: AiOverview = {
+const OV = makeOverview({
   rows: [
     row("claude", "Claude", { choice: { model: "sonnet", effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } }),
     row("codex", "ChatGPT/Codex"),
     row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
   ],
-  order: ["claude", "codex", "agy"],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
-  badge: "provider",
-  defaultProvider: "claude",
-  conns: [],
-  modelsFailed: [],
-};
+});
 const NONE: AiOverview = { ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };
 const editMock = vi.mocked(jobs.edit);

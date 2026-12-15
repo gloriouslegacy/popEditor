@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, type AiOverview, type settings } from "../../../ipc";
+import { makeOverview } from "../../../ipc/overview.testkit";
 
 type Provider = settings.UsageProvider;
 type Conn = settings.ConnRow;
@@ -29,15 +30,10 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
 const ANTHROPIC_KEY = conn("anthropic", { group: "key", transport: "http", state: null, lamp: null, direct: false, keyLast4: "1234" });
 const CONNS = [conn("codex"), conn("claude"), conn("agy", { state: "loginNeeded" }), conn("openrouter", { group: "free", transport: "http", state: null })];
 
-const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => ({
-  rows: [],
-  order: [],
-  usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [], ...usage },
-  badge: "none",
-  defaultProvider: null,
-  conns,
-  modelsFailed: [],
-});
+const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOverview => {
+  const base = makeOverview({ rows: [], order: [], badge: "none", defaultProvider: null, conns });
+  return { ...base, usage: { ...base.usage, ...usage } };
+};
 
 const NO_COUNT = { resetsAt: null, model: null, used: null, limit: null } as const;
 const WINDOWS: Record<Provider, settings.UsageWindow[]> = {
