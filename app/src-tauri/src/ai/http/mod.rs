@@ -14,7 +14,6 @@ mod client;
 pub(crate) mod fake_server;
 mod gemini;
 mod image;
-#[cfg_attr(not(test), expect(dead_code, reason = "P14b 에서 씀"))]
 pub(super) mod models;
 mod openai;
 mod openrouter;

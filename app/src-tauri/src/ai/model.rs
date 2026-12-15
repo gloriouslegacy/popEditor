@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::catalog as fixed;
 use super::conn::CONNS;
+use super::fetched;
 use crate::error::{AppError, ErrorCode};
 
 /// 추론 강도. 화면 `낮음`·`보통`·`높음`·`매우 높음`·`최대` = CLI 값 low·medium·high·xhigh·max.
@@ -54,7 +55,7 @@ struct ConnList {
 }
 
 // 연결 8종 모두 catalog.json 고정 목록만(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
-// 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09). HTTP 연결의 조회 모델은 V-9(P14).
+// 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09). HTTP 연결은 조회 등록부(`fetched`)도 허용(V-9).
 // 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
 // shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.
 static LISTS: LazyLock<Vec<ConnList>> = LazyLock::new(|| {
@@ -97,7 +98,7 @@ pub(crate) fn validate(
     };
     let model = match model {
         None => None,
-        Some(m) => Some(find_model(cat, m).ok_or_else(|| format("model", "CLI 기본값"))?),
+        Some(m) => Some(find_model(id, cat, m).ok_or_else(|| format("model", "CLI 기본값"))?),
     };
     let effort = match effort {
         None if cat.efforts.is_empty() => None,
@@ -121,13 +122,19 @@ pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> 
     let cat = catalog(id);
     let default = cat.efforts.contains(&Effort::Low).then_some(Effort::Low);
     ModelChoice {
-        model: model.and_then(|m| find_model(cat, m)),
+        model: model.and_then(|m| find_model(id, cat, m)),
         effort: effort.and_then(|e| find_effort(cat, e)).or(default),
     }
 }
 
-fn find_model(cat: Catalog, m: &str) -> Option<&'static str> {
-    cat.models.iter().copied().find(|&x| x == m)
+/// 고정 목록 ∪ 등록부. 등록부는 HTTP 연결만 받으므로 CLI 연결은 고정 목록만 통과한다(argv 보장).
+fn find_model(id: &str, cat: Catalog, m: &str) -> Option<&'static str> {
+    let fetched = || fetched::ids(id).into_iter().find(|&x| x == m);
+    cat.models
+        .iter()
+        .copied()
+        .find(|&x| x == m)
+        .or_else(fetched)
 }
 
 fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
