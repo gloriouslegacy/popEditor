@@ -1,15 +1,17 @@
-# 세션 메모 (갱신 2026-12-15 · 커밋 4892254 기준)
+# 세션 메모 (갱신 2026-12-15 · 커밋 3d8226d 기준 — 2026-12-15 이력 재작성 뒤 해시)
 ## 끝낸 것
-- 단계 5.5 방언·첨부·링크·클립보드·P15~P17 로그인·로그아웃 · F13 사용량 4연결 전부 + 명세 F13 `완료`(7ce55b6, 이전 세션 포함)
-- 2026-12-15 P14 모델 목록 조회 완료: 한계값(a02ab8a) → 회사별 GET(05af288·a356a20) → 등록부·거르기(79dccb5) → `models-cache.json`(820077a·34a5b4c) → 개요 `modelsFailed`·`choice.models` 조회분(e002f99) → `settings_refresh_models`(98d64f2·3e2cee4 겹친 호출 요청 0회) → ipc `refreshModels`(bd03c35) · 안내 파일 5곳(4681e1d)
-- 사용자 확정 2026-12-15: 조회 실패 땐 고정 목록 + 마지막 조회값·회색 안내 · OpenAI 조회 목록 `gpt-`·`o`+숫자, 제외 단어 8개
-- 메인 결정 2026-12-15: ModelChoice 는 `&'static str` 유지 + ai 등록부(intern) · 캐시는 settings.json 읽기 전 · KeyRead·TooMany 도 실패 표시 · 기본 모델 = 고정 목록 첫 모델 · v≠1 캐시는 덮어쓰지 않음, v 없음은 손상
+- 단계 5.5 방언·첨부·링크·클립보드·P15~P17 로그인 · F13 사용량 `완료`(ef9c5a7) · P14 모델 목록 조회 완료(909a397 → … → e85fe8d, 안내 파일 89d5842) · P18a PKCE(66ec0fa)
+- 2026-12-15 레포 공개(사용자 전환) + 보안 검사(실제 비밀값 없음) + 외부 앱 이름 제거로 이력 재작성(사용자 force push, 옛 4be2ca7 → 66ec0fa), 문서 해시 교체(7c1e8b3). 로컬 도구 폴더 무시는 `.git/info/exclude`
+- 사용자 확정 2026-12-15: 위조 콜백은 404 후 계속 대기(state 맞는 것만 인정, F12·V-6 수정 — 미커밋) · 화면 언어 한국어·English(C15, 3d8226d): OS 언어 기본·바로 적용·시안 문구는 입력 언어·로드맵 5.5b · 피드백 페이지(GitHub Pages `docs/feedback/`, 목업 강조, 두 언어)
+## 진행 중
+- P18b 루프백(미커밋 loopback.rs·tests·mod.rs·ai/auth CLAUDE.md·spec·connect): r2 검토 통과, r3 동시 처리 상한(보안 중간: 말없는 연결 폭주 굶김) 구현 중 → 검토 2건 → 커밋
+- 피드백 페이지 옮기기·한영 전환 implementer 중 → 메인 검수 → `docs/.nojekyll` 과 커밋 → Pages 켜기는 사용자에게 물음(배포)
 ## 다음에
-1. P18 루프백·PKCE → P19 OpenRouter(127.0.0.1 콜백 허용 [모름] 사전 확인, 토큰 저장·삭제 때 `usage.discard("openrouter")`) → P20~P22 ChatGPT
-2. 화면 F1~F10(F6·F7b Note: 설정 AI 절 처음 열 때 연결마다 1회·다시 확인·키 저장 직후 `refreshModels`, `modelsFailed` 회색 안내, 조회 중 버튼 끄기) → P25 → P30 → P31
-3. 남은 안내 파일: shell(상태줄 사용량 묶음)·prototype·ai(links·cli_busy)
+1. P19 OpenRouter(127.0.0.1 콜백 허용 [모름] 사전 확인, 토큰 저장·삭제 때 `usage.discard("openrouter")`, 정적 페이지 문구 카탈로그) → P20~P22 ChatGPT
+2. 5.5b 명세 F 인터뷰(문구 키 누락 검사·날짜/숫자·폰트·AI 지시문 언어) → 화면 F1~F10(설정 AI 절 `refreshModels`·`modelsFailed` 회색 안내) → P25 → P30 → P31
+3. 남은 안내 파일: shell(상태줄 사용량)·prototype·ai(links·cli_busy) · app/CLAUDE.md "화면 문구는 한국어" 줄은 5.5b 때
 ## 열린 것
-- 사용자 확인: 실제 Claude 사용량 ±1%p · 클립보드 실기 · 설정 `사용량` 묶음 실제 앱 화면
-- 단계 7·P30 실측: 회사별 모델 목록 응답 모양·`limit`/`pageSize` 500 허용 · codex app-server·auth.json · agy 출력 칸(턴 수 경로 좁히기)
-- 작은 것: 조회 모델 강도는 공통 강도로 검사(V-9 는 `지원 안 함`) · 앱 종료 때 모델 조회 최대 10초 남음 · 등록부 intern 4000 상한 차면 재시작까지 갱신 안 됨 · `classify::app_error`·`Reply.status` 미사용(P21) · 캐시 확인~열기 사이 심링크 TOCTOU · 테스트 대역 NoKeys 2벌·jobs 프리셋 JSON 4벌 · F13 낮음들(늦은 edited 미조회 등) · 게이트 DENY 37 감사 제안됨
-- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · limits 키를 더하면 `domain.test.ts` 도 · AiOverview 필수 칸 추가 땐 화면 테스트 고정값 11곳
+- 사용자 확인: 실제 Claude 사용량 ±1%p · 클립보드 실기 · 설정 `사용량` 실제 화면 · 게이트 DENY 감사 제안
+- 단계 7·P30 실측: 모델 목록 응답 모양 · codex app-server·auth.json · agy 출력 칸 · 루프백 Windows 바인딩·브라우저 localhost 해석
+- 작은 것: 조회 모델 강도 공통 검사 · 앱 종료 때 모델 조회 최대 10초 · intern 4000 상한 · `classify::app_error`·`Reply.status` 미사용(P21) · 캐시 TOCTOU · 테스트 대역 중복
+- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · limits 키 추가 땐 `domain.test.ts` · AiOverview 필수 칸 추가 땐 화면 테스트 11곳
