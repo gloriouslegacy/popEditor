@@ -1,16 +1,16 @@
 # app/src/ipc — 백엔드 명령 경계
 
 역할: 화면이 백엔드를 부르는 유일한 통로. Tauri `invoke`·Channel·JS 로그 플러그인을 감싸 타입 붙인 함수로 내보낸다.
-설계: docs/design/baseline.md D1·D6·D6-1(실패 로그) · docs/design/design-format.md F4(자산 URL)·F7(대화 기록) · docs/nav-drafts/s4-structure.md(H21·H22) · docs/nav-drafts/s5-structure.md
+설계: docs/design/baseline.md D1·D6·D6-1(실패 로그) · docs/design/design-format.md F4(자산 URL)·F7(대화 기록) · docs/design/connect.md 공개 명령 표 · docs/nav-drafts/s4-structure.md(H21·H22) · docs/nav-drafts/s5-structure.md
 
 공개 진입점
-- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·saveKey·removeKey(키 연결 id)·setModel(provider, model|null, effort|null), 반환 `AiOverview`, 행 `choice{model, effort, models, efforts}`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove·open·history·recordEdit·undo, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}`, `EditRecord` 평평한 태그) · `jobs`(generate·edit → `{jobId, unsubscribe}`·cancel, 요청 `choice?: {provider, model, effort}|null`, `failed{code, params, retryOther}`, `EditEvent` 에 `edited{provider, design, changes, skipped}`) · `assets`(import·paste·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `asAppError` · `log`
+- `index.ts` 에서 모듈별 묶음 export: `update`(check·install) · `smoke`(ready) · `app`(version) · `fonts`(list·upload·remove·layout) · `presets`(list·get·save·duplicate·remove·validate·addLogo) · `settings`(get·recheck·setOrder·saveKey·removeKey(키 연결 id)·unlockKeys·setModel(provider, model|null, effort|null)·openLink(target), 반환 `AiOverview`(`usage` 표시 설정 포함), 행 `choice{model, effort, models, efforts}` / F13: `usage(provider, force)` → `UsageRow{provider, windows, plan, fetchedAt, error, deferred, hidden}`·`setUsage(prefs)` → `UsagePrefs`) · `templates`(list·save·remove) · `projects`(create·saveDesign·rename·reapply·list·remove·open·history·recordEdit·undo, 없는 id 는 null, 목록 항목 `ListItem {id, meta|null}`, `EditRecord` 평평한 태그) · `jobs`(generate·edit → `{jobId, unsubscribe}`·cancel, 요청 `choice?: {provider, model, effort}|null`, `failed{code, params, retryOther}`, `EditEvent` 에 `edited{provider, design, changes, skipped}`) · `assets`(import·paste·clearTmp·assetUrl) · `assetUrl`·`AssetArea` · `AppError` · `call` · `toAppError` · `asAppError` · `log`
 - `invoke.ts`: `call(cmd, args?, options?)`·`AppError`·`toAppError(e, cmd)`·`asAppError(e, cmd, scope?)`(toAppError + 바뀐 값(=E_IPC)만 `log.error("[scope ]<cmd> E_IPC")` — 화면의 오류 받기는 이것 하나)·`log.{error,warn,info}` 본체(로컬 파일을 import 하지 않음 — 순환 방지). 묶음 파일은 `./invoke` 를 import, `./index` 는 import 금지
 - `assets.ts`: `assetUrl(area, key)` — Windows `http://popasset.localhost/<영역>/<키>`, 그 밖 `popasset://localhost/<영역>/<키>`. 인코딩 금지(convertFileSrc 금지). 키는 해시 키 형식, `builtin-fonts` 만 안전한 파일 이름. 밖이면 E_FORMAT throw. `import`(내부 이름 importFile)·`paste(remaining, nextIndex)` → `assets_paste` 반환 `Pasted{added, errors, empty, nextIndex}`(백엔드가 클립보드를 직접 읽음, 인자에 바이트·경로 없음)·`clearTmp`
 - `jobs.ts`: Channel 핸들러를 invoke 전에 단다. `unsubscribe` 는 핸들러를 비울 뿐 작업은 계속(멈춤은 `cancel`). 이벤트 타입은 백엔드 serde 모양을 손으로 옮김
 - 실패는 `AppError { code, message, params }` 로 throw. AppError 형태가 아닌 값은 `toAppError` 가 `E_IPC`(params `{cmd}`)로 — 이 변환은 여기 한 곳만
 - `AppError.message` 는 진단용(`<명령> <코드>`). 화면 문구는 `ui/messages.formatError` 가 만든다
-- ipc 전용 DTO 타입은 각 묶음 파일에 백엔드 serde 모양 그대로 손으로. 저장 형식·레이아웃 타입은 `domain` 에서(gen 직접 import 금지)
+- ipc 전용 DTO 타입(`UsageRow`·`UsagePrefs` 포함)은 각 묶음 파일에 백엔드 serde 모양 그대로 손으로. 저장 형식·레이아웃 타입은 `domain` 에서(gen 직접 import 금지)
 
 규칙
 - 명령 이름 = 백엔드 `<모듈>_<동사>` 그대로. 파일 1개 = 백엔드 모듈 1개. 함수는 묶음 안 동사(삭제는 `remove`)
