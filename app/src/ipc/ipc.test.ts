@@ -158,6 +158,16 @@ describe("settings", () => {
       { subUsage: false, usageDisplay: "remaining", usageFormat: "verbose", usageHidden: ["agy"] },
     ],
     ["openLink", () => settings.openLink("usage:anthropic"), "settings_open_link", { target: "usage:anthropic" }],
+    ["setEnabled", () => settings.setEnabled("agy", false), "settings_set_enabled", { provider: "agy", enabled: false }],
+    [
+      "setGeneral",
+      () => settings.setGeneral({ theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true }),
+      "settings_set_general",
+      { theme: "dark", chatFont: "large", spellcheck: false, autoUpdate: true },
+    ],
+    ["loginCancel", () => settings.loginCancel("openrouter"), "settings_login_cancel", { provider: "openrouter" }],
+    ["loginCode", () => settings.loginCode("claude", "abc#123"), "settings_login_code", { provider: "claude", code: "abc#123" }],
+    ["logout", () => settings.logout("codex"), "settings_logout", { provider: "codex" }],
   ])("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args) => {
     const result = { marker: cmd };
     invokeMock.mockResolvedValueOnce(result);
@@ -178,6 +188,24 @@ describe("settings", () => {
     expect(JSON.stringify(logMock.mock.calls)).not.toContain(KEY);
     const { message, params } = err as AppError;
     expect(JSON.stringify({ message, params })).not.toContain(KEY);
+  });
+
+  it("login 은 settings_login 에 provider·switchAccount·Channel 을 넘기고, unsubscribe 뒤로는 이벤트가 오지 않는다", async () => {
+    invokeMock.mockResolvedValueOnce(null);
+    const onEvent = vi.fn();
+    const unsubscribe = await settings.login("claude", true, onEvent);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith(
+      "settings_login",
+      { provider: "claude", switchAccount: true, onEvent: expect.anything() },
+      undefined,
+    );
+    const channel = (invokeMock.mock.calls[0][1] as { onEvent: { onmessage: (e: settings.LoginEvent) => void } }).onEvent;
+    const url: settings.LoginEvent = { type: "url", url: "https://claude.ai/oauth" };
+    channel.onmessage(url);
+    expect(onEvent).toHaveBeenCalledExactlyOnceWith(url);
+    unsubscribe();
+    channel.onmessage({ type: "timedOut" });
+    expect(onEvent).toHaveBeenCalledOnce();
   });
 });
 

@@ -1,3 +1,4 @@
+import { Channel } from "@tauri-apps/api/core";
 import { call } from "./invoke";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -25,8 +26,11 @@ export type ProviderRowDto = {
   choice: ModelChoice;
 };
 
+/** 구독 연결(기본 우선순위 순). */
+export type SubId = "claude" | "codex" | "agy";
+
 /** 사용량을 조회할 수 있는 연결(F13). */
-export type UsageProvider = "claude" | "codex" | "agy" | "openrouter";
+export type UsageProvider = SubId | "openrouter";
 
 /** API 키 연결. */
 export type KeyConnId = "anthropic" | "openai" | "google";
@@ -66,7 +70,15 @@ export type UsagePrefs = {
   usageHidden: UsageProvider[];
 };
 
-/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 8종(표 순서).
+/** 백엔드 `General`(일반 항목, F12). */
+export type General = {
+  theme: "system" | "dark" | "light";
+  chatFont: "small" | "medium" | "large";
+  spellcheck: boolean;
+  autoUpdate: boolean;
+};
+
+/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 7종(표 순서).
  * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). */
 export type AiOverview = {
   rows: ProviderRowDto[];
@@ -105,6 +117,10 @@ export const recheck = (): Promise<AiOverview> => call<AiOverview>("settings_rec
 
 export const setOrder = (order: string[]): Promise<AiOverview> => call<AiOverview>("settings_set_order", { order });
 
+/** enabled false = '이 앱에서 쓰지 않음'. */
+export const setEnabled = (provider: SubId, enabled: boolean): Promise<AiOverview> =>
+  call<AiOverview>("settings_set_enabled", { provider, enabled });
+
 /** 키 원문은 백엔드로만 보낸다. 실패 로그는 `call` 이 명령·코드만 남겨 키가 들어가지 않는다. */
 export const saveKey = (id: string, key: string): Promise<AiOverview> => call<AiOverview>("settings_save_key", { id, key });
 
@@ -115,6 +131,39 @@ export const setModel = (provider: string, model: string | null, effort: Effort 
 export const refreshModels = (provider: string): Promise<AiOverview> => call<AiOverview>("settings_refresh_models", { provider });
 
 export const removeKey =(id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
+
+/** 목록 밖 값은 E_FORMAT, 쓰기 실패 E_SAVE. 저장된 값을 돌려주고 메인 창 테마는 백엔드가 맞춘다. */
+export const setGeneral = (general: General): Promise<General> => call<General>("settings_set_general", general);
+
+/** 로그인할 수 있는 연결. 코드 붙여넣기는 CLI 연결(claude·codex)만. */
+export type LoginConn = "claude" | "codex" | "openrouter";
+
+/** 로그인 진행(백엔드 `LoginEvent`): started → [url] → finished | failed | cancelled | timedOut, 끝 이벤트는 한 번.
+ * url 은 CLI 가 출력한 인가 주소(허용 호스트만). failed 는 AppError 모양이 펼쳐 실린다. */
+export type LoginEvent =
+  | { type: "started" }
+  | { type: "url"; url: string }
+  | { type: "finished"; overview: AiOverview }
+  | { type: "failed"; code: string; message: string; params: Record<string, string> }
+  | { type: "cancelled" }
+  | { type: "timedOut" };
+
+/** 로그인 시작(F12). 핸들러를 보내기 전에 단다. 돌려준 함수는 구독만 끊는다(멈춤은 `loginCancel`). */
+export const login = async (provider: LoginConn, switchAccount: boolean, onEvent: (event: LoginEvent) => void): Promise<() => void> => {
+  const channel = new Channel<LoginEvent>(onEvent);
+  await call<void>("settings_login", { provider, switchAccount, onEvent: channel });
+  return () => {
+    channel.onmessage = () => {};
+  };
+};
+
+export const loginCancel = (provider: LoginConn): Promise<void> => call<void>("settings_login_cancel", { provider });
+
+/** 브라우저에서 받은 코드(1~2048자·공백 없음, 밖이면 E_FORMAT). */
+export const loginCode = (provider: "claude" | "codex", code: string): Promise<void> => call<void>("settings_login_code", { provider, code });
+
+/** CLI 연결은 CLI 로그아웃, openrouter 는 연결 해제(키링 삭제). */
+export const logout = (provider: LoginConn): Promise<AiOverview> => call<AiOverview>("settings_logout", { provider });
 
 /** OS 잠금 해제 창을 띄운다(사용자가 `잠금 풀기` 를 누를 때만). */
 export const unlockKeys = (): Promise<AiOverview> => call<AiOverview>("settings_unlock_keys");
