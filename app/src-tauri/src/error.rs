@@ -4,11 +4,56 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
-/// 오류·안내 문구 단일 원천(키 = 코드, 자리표시 `{name}`).
-const CATALOG_JSON: &str = include_str!("../../shared/messages.ko.json");
+/// 오류·안내 문구 단일 원천(키 = 코드, 자리표시 `{name}`). 두 파일의 키 집합은 같다(F14, npm test 가 검사).
+const CATALOG_KO: &str = include_str!("../../shared/messages.ko.json");
+const CATALOG_EN: &str = include_str!("../../shared/messages.en.json");
+
+/// 값이 문구 키(`L_…`)일 수 있는 param 이름(F14, 화면 `ui/messages.ts` KEY_PARAMS 와 같음).
+const KEY_PARAMS: [&str; 6] = ["provider", "status", "field", "example", "card", "detail"];
 
 /// 원인 칸 상한(문자 수, baseline D6-1).
 const CAUSE_MAX_CHARS: usize = 512;
+
+/// 문구 언어(F14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Lang {
+    Ko,
+    En,
+}
+
+impl Lang {
+    /// OS·웹뷰 언어 태그: `ko` 로 시작하면 한국어, 그 밖(빈 값 포함)은 English(F14, 화면과 같은 규칙).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "치명 대화상자 언어 선택(F14)이 부름")
+    )]
+    pub(crate) fn from_tag(tag: &str) -> Self {
+        if tag.starts_with("ko") {
+            Lang::Ko
+        } else {
+            Lang::En
+        }
+    }
+
+    /// 명령 인자 `ko`/`en`. 그 밖 → E_FORMAT(field `language`, F14 무결성).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "기본 글을 만드는 명령의 language 인자(F14)가 부름"
+        )
+    )]
+    pub(crate) fn from_arg(arg: &str) -> Result<Self, AppError> {
+        match arg {
+            "ko" => Ok(Lang::Ko),
+            "en" => Ok(Lang::En),
+            _ => Err(AppError::new(
+                ErrorCode::Format,
+                &[("field", "language"), ("example", "ko")],
+            )),
+        }
+    }
+}
 
 /// 종단 로그 레벨의 뜻(baseline D6-1): 입력 거부 → INFO, 사람 조치 → ERROR. WARN 은 없다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,9 +199,15 @@ impl AppError {
         }
     }
 
-    /// 카탈로그 문구에 params 를 채운 화면 메시지. 문구가 없으면 코드 문자열(테스트가 누락을 막는다).
+    /// 한국어 메시지(직렬화 `message` 칸·Display·로그).
     pub(crate) fn message(&self) -> String {
-        render(text(self.code.as_str()), &self.params)
+        self.message_in(Lang::Ko)
+    }
+
+    /// 그 언어 문구에 키 param 을 해석한 params 를 채운 메시지. 문구가 없으면 코드 문자열(테스트가 누락을 막는다).
+    pub(crate) fn message_in(&self, lang: Lang) -> String {
+        let template = text_in(lang, self.code.as_str());
+        render(template, &resolve_params(lang, &self.params))
     }
 }
 
@@ -179,17 +230,51 @@ impl serde::Serialize for AppError {
     }
 }
 
-fn catalog() -> &'static HashMap<String, String> {
-    static CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        serde_json::from_str(CATALOG_JSON)
-            .expect("shared/messages.ko.json must be a flat string map (checked by tests)")
+fn catalog(lang: Lang) -> &'static HashMap<String, String> {
+    static KO: OnceLock<HashMap<String, String>> = OnceLock::new();
+    static EN: OnceLock<HashMap<String, String>> = OnceLock::new();
+    let (cell, json) = match lang {
+        Lang::Ko => (&KO, CATALOG_KO),
+        Lang::En => (&EN, CATALOG_EN),
+    };
+    cell.get_or_init(|| {
+        serde_json::from_str(json)
+            .expect("shared/messages.*.json must be flat string maps (checked by tests)")
     })
 }
 
-/// 카탈로그 문구 그대로(params 에 문구를 넣을 때도 쓴다). 없는 키면 키 문자열.
+/// 앞 카탈로그부터 찾는다(en 에 없는 키는 ko 로, F14).
+fn find<'a>(maps: [&'a HashMap<String, String>; 2], key: &str) -> Option<&'a str> {
+    maps.into_iter()
+        .find_map(|m| m.get(key))
+        .map(String::as_str)
+}
+
+fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
+    find([catalog(lang), catalog(Lang::Ko)], key)
+}
+
+/// 그 언어 카탈로그 문구 그대로(en 에 없으면 ko). 둘 다 없는 키면 키 문자열.
+pub(crate) fn text_in(lang: Lang, key: &'static str) -> &'static str {
+    lookup(lang, key).unwrap_or(key)
+}
+
+/// 한국어 카탈로그 문구 그대로(params 에 문구를 넣을 때도 쓴다). 없는 키면 키 문자열.
 pub(crate) fn text(key: &'static str) -> &'static str {
-    catalog().get(key).map_or(key, String::as_str)
+    text_in(Lang::Ko, key)
+}
+
+/// KEY_PARAMS 값이 카탈로그의 `L_` 키면 그 언어 문구로 바꾸고, 그 문구 안의 `{x}` 는 원래 params 로
+/// 한 번만 채운다(재귀 없음, 화면 resolveParams 와 같은 규칙). 그 밖의 값은 그대로.
+fn resolve_params(lang: Lang, params: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut out = params.clone();
+    for name in KEY_PARAMS {
+        let hit = params.get(name).filter(|v| v.starts_with("L_"));
+        if let Some(text) = hit.and_then(|v| lookup(lang, v)) {
+            out.insert(name.to_owned(), render(text, params));
+        }
+    }
+    out
 }
 
 /// `{name}` 을 params 값으로 한 번에 바꾼다. 값 안의 `{…}` 는 다시 바꾸지 않고, 없는 이름은 그대로 둔다.

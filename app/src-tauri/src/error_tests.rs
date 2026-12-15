@@ -12,15 +12,20 @@ fn placeholders(template: &str) -> BTreeSet<&str> {
 
 #[test]
 fn catalog_is_flat_map_with_wellformed_texts() {
-    let catalog = catalog();
-    assert!(!catalog.is_empty());
-    for (key, text) in catalog {
-        assert!(!text.trim().is_empty(), "{key}: empty text");
-        assert!(!text.contains(['<', '>']), "{key}: <…> -> {{name}}");
-        assert_eq!(text.matches('{').count(), text.matches('}').count());
-        for name in placeholders(text) {
-            let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase());
-            assert!(ok, "{key}: bad placeholder {{{name}}}");
+    for lang in [Lang::Ko, Lang::En] {
+        let catalog = catalog(lang);
+        assert!(!catalog.is_empty());
+        for (key, text) in catalog {
+            assert!(!text.trim().is_empty(), "{lang:?} {key}: empty text");
+            assert!(
+                !text.contains(['<', '>']),
+                "{lang:?} {key}: <…> -> {{name}}"
+            );
+            assert_eq!(text.matches('{').count(), text.matches('}').count());
+            for name in placeholders(text) {
+                let ok = !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase());
+                assert!(ok, "{lang:?} {key}: bad placeholder {{{name}}}");
+            }
         }
     }
 }
@@ -30,7 +35,7 @@ fn every_rust_code_has_catalog_text() {
     let missing: Vec<&str> = ErrorCode::ALL
         .iter()
         .map(|c| c.as_str())
-        .filter(|c| !catalog().contains_key(*c))
+        .filter(|c| !catalog(Lang::Ko).contains_key(*c))
         .collect();
     assert!(missing.is_empty(), "not in messages.ko.json: {missing:?}");
 }
@@ -39,7 +44,7 @@ fn every_rust_code_has_catalog_text() {
 fn declared_params_match_catalog_placeholders() {
     for code in ErrorCode::ALL {
         let declared: BTreeSet<&str> = code.params().iter().copied().collect();
-        let text = &catalog()[code.as_str()];
+        let text = &catalog(Lang::Ko)[code.as_str()];
         assert_eq!(declared, placeholders(text), "{}", code.as_str());
     }
 }
@@ -160,4 +165,84 @@ fn eq_ignores_cause_and_for_log_shows_it() {
     let shown = format!("err={:?} cause=\"io\"", a.to_string());
     assert_eq!(b.for_log().to_string(), shown);
     assert!(a.for_log().to_string().ends_with(r#"cause="-""#));
+}
+
+#[test]
+fn lang_from_tag_uses_ko_prefix_rule() {
+    for tag in ["ko", "ko-KR", "ko_KR.UTF-8"] {
+        assert_eq!(Lang::from_tag(tag), Lang::Ko, "{tag}");
+    }
+    for tag in ["en-US", "", "C", "ja_JP", "@#$ ko"] {
+        assert_eq!(Lang::from_tag(tag), Lang::En, "{tag:?}");
+    }
+}
+
+#[test]
+fn lang_from_arg_accepts_only_ko_en() {
+    assert_eq!(Lang::from_arg("ko"), Ok(Lang::Ko));
+    assert_eq!(Lang::from_arg("en"), Ok(Lang::En));
+    let want = AppError::new(
+        ErrorCode::Format,
+        &[("field", "language"), ("example", "ko")],
+    );
+    for arg in ["", "KO", "ko-KR", "system", "ja"] {
+        assert_eq!(Lang::from_arg(arg), Err(want.clone()), "{arg:?}");
+    }
+}
+
+#[test]
+fn text_in_falls_back_to_ko_then_key() {
+    assert_eq!(
+        text_in(Lang::En, "E_NETWORK"),
+        catalog(Lang::En)["E_NETWORK"]
+    );
+    assert_eq!(text_in(Lang::Ko, "E_NETWORK"), text("E_NETWORK"));
+    assert_eq!(text_in(Lang::En, "L_NO_SUCH_KEY"), "L_NO_SUCH_KEY");
+    let en = HashMap::from([("A".to_owned(), "en-a".to_owned())]);
+    let ko = HashMap::from([
+        ("A".to_owned(), "ko-a".to_owned()),
+        ("B".to_owned(), "ko-b".to_owned()),
+    ]);
+    assert_eq!(find([&en, &ko], "A"), Some("en-a"));
+    assert_eq!(find([&en, &ko], "B"), Some("ko-b"));
+    assert_eq!(find([&en, &ko], "C"), None);
+}
+
+#[test]
+fn key_params_resolve_in_each_language() {
+    let err = AppError::new(ErrorCode::Key, &[("provider", "L_CONN_ANTHROPIC")]);
+    let anthropic = |lang| catalog(lang)["L_CONN_ANTHROPIC"].clone();
+    for lang in [Lang::Ko, Lang::En] {
+        let want = catalog(lang)["E_KEY"].replace("{provider}", &anthropic(lang));
+        assert_eq!(err.message_in(lang), want, "{lang:?}");
+    }
+    assert_eq!(err.message(), err.message_in(Lang::Ko));
+    assert!(!err.message().contains("L_CONN"));
+    let wire = serde_json::to_value(&err).expect("serializes");
+    assert_eq!(wire["params"]["provider"], "L_CONN_ANTHROPIC");
+    assert_eq!(wire["message"], err.message());
+}
+
+#[test]
+fn key_params_fill_once_and_leave_other_values() {
+    let params = [
+        ("field", "L_FIELD_NAME"),
+        ("example", "L_EXAMPLE_CHARS_NO_SPACE"),
+        ("max", "L_CONN_ANTHROPIC"),
+    ];
+    let err = AppError::new(ErrorCode::Format, &params);
+    let en = |k: &str| catalog(Lang::En)[k].clone();
+    let example = en("L_EXAMPLE_CHARS_NO_SPACE").replace("{max}", "L_CONN_ANTHROPIC");
+    let want = en("E_FORMAT")
+        .replace("{field}", &en("L_FIELD_NAME"))
+        .replace("{example}", &example);
+    assert_eq!(err.message_in(Lang::En), want);
+    let raw = [
+        ("provider", "L_NO_SUCH_KEY"),
+        ("detail", "L_CONN_ANTHROPIC x"),
+    ];
+    let err = AppError::new(ErrorCode::Cli, &raw);
+    assert_eq!(err.message(), "L_NO_SUCH_KEY 오류: L_CONN_ANTHROPIC x");
+    let not_key_param = AppError::new(ErrorCode::DataDir, &[("path", "L_CONN_ANTHROPIC")]);
+    assert!(not_key_param.message().starts_with("L_CONN_ANTHROPIC"));
 }
