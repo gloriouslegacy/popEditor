@@ -1,16 +1,16 @@
-# 세션 메모 (갱신 2026-12-15 · 커밋 3b0a5e3 기준)
+# 세션 메모 (갱신 2026-12-15 · 커밋 283e094 기준)
 ## 끝낸 것
-- 단계 5.5 백엔드 P1~P25 · 화면 F1~F10 · P30 자동 부분(1e67f69) · P31 문서(36a9160) · 실측 순서 문서 docs/guides/p30-real-check.md
-- 단계 5.5 끝 구조 점검 docs/nav-drafts/s55-review.md + 사용자 결정 4개(§9) — 정리 S-1·S-2·S-4a~c·S-6·S-7 완료(c72dc09~4ae503c), ai/run.rs 를 run.rs+run_error.rs 로 나눔(3b0a5e3, S-3 준비)
-- 5.5b 명세 F14(화면 언어 한국어·English) 작성 — 사용자 답 3회(키 누락·언어 설정·날짜·AI 지시문·영어 문구·대화 기록·글꼴·저장 기본 글·수정 언어) 반영, spec-reviewer 1차 높음 4 반영(미커밋)
-## 지금 도는 것
-- F14 spec-reviewer 재검토(progress_analyze_spec_f14b) → 통과면 사용자 확인 받고 커밋
+- 단계 5.5 전부(P30 실제 확인만 남음) · 끝 구조 점검 정리 S-1~S-7 · ai/run.rs 나눔
+- 5.5b: 명세 F14 확정(56060ea, 사용자 답 4회) · 분할안 docs/nav-drafts/s55b-structure.md(36건, §7 결정 Q1~Q10) · #0 ui.md English 용어표 · #1 ko 새 키 28 · #2 화면 format 키 param 해석 · #5 키 예시 params 키화 · #8 select params 키화 · #17 general.language · #23 지시문 언어 문장 · #11~#15a en 484키(ko 와 집합·순서 같음)
+## 멈춤 (사용자 실제 확인 중 — "끝" 하면 재개, 2026-12-15 사용자 확정)
+- 코드 발주는 tauri dev 를 다시 빌드·재시작시켜 확인을 끊음 → json·문서만 진행
 ## 다음에
-1. F14 발주 분할: architect 분할안(모듈별 params 키화 → ui.md en 용어표 → en 파일+T14.1 → 언어 상태·설정 칸 → 날짜·숫자 도우미 → 지시문 문장 → 저장 기본 글). S-3 params 키화가 첫 발주(ai/run_error.rs 부터)
-2. P30 실제 확인: 사용자 복귀 뒤 p30-real-check.md 대로(앱 재시작 먼저). 끝나면 데이터 폴더 키 형식 문자열 개수만 검사 → s55 P30 완료·로드맵 5.5 상태
+1. #3 재발주(나눔): #3a run_error·classify·run·run_tests → #3b ai/http 시험 4(anthropic·gemini·openai·openrouter_tests provider 기대값) + #3c jobs 시험(commands_tests:262·275·284·340·conn_e2e named():267·conn_leak·commands_edit) — 스크래치 s55b_ai_run_t14_5.rs.txt 에 초안. 셋 끝나고 한 커밋
+2. #24 error Lang·text_in·render 키 해석(지금 Rust message·로그에 `L_CONN_*` 키가 그대로 보임) → #4·#6·#7(+model.rs CLI 기본값 example, 기대값 6파일)·#9·#10
+3. #15b T14.1 시험(catalogs.test.ts) → #16 언어 상태 → #18 shell → #19 설정 줄 → #20 → #21·#22 날짜 → #25~#35
+4. P30: OpenRouter 로그인 실제 확인 진행 중(브라우저가 :99 가상 디스플레이로 가던 문제 해결 — 데스크톱 터미널에서 띄움). 끝나면 키 형식 문자열 개수 검사 → s55 P30 완료·로드맵 5.5
 ## 열린 것
-- 칩 계정 종류 칸(S-5, CLI 실측 뒤 묻기) · StatusRow/ProviderSpec image_input 겹침 · TS `shorts` 필수화 · effortKey 시험 얕음 · login_slot pub(super) · settings_login Err 카드 문구 · usage/ 의 `L_CONN_*` 자체 조립 · ConnPopover `L_CONN_TAG_*` 조립 · platform/mod.rs allow(dead_code)
-- 사용자 확인: 실제 Claude 사용량 ±1%p · 클립보드 실기 · 설정 실제 화면 · 게이트 DENY 감사 제안
-- 단계 7 실측: 모델 목록 응답 모양 · codex app-server·auth.json · agy 출력 칸 · 루프백 Windows·`[::1]` · WebKitGTK prefers-color-scheme·spellcheck 사전
-- 작은 것: E_SAVE 문구 경로 노출 · 설정 창 veil 클릭 닫기 없음 · client.rs 348/350 · 가짜 CLI /tmp 권한 · 키 노출 시험 Drop 가드
-- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · AiOverview 칸 추가 땐 makeOverview · 동시 발주 땐 바꾼 파일만 rustfmt
+- 칩 계정 종류(S-5) · image_input 겹침 · TS shorts 필수화 · login_slot pub(super) · settings_login Err 카드 · usage/ L_CONN 자체 조립 · ConnPopover L_CONN_TAG 조립 · platform allow(dead_code)
+- 사용자 확인: Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 잘림 · 영어 요청 생성·수정 1회씩
+- 단계 7 실측: 모델 목록 응답 · codex app-server · agy 출력 · 루프백 Windows · WebKitGTK 맞춤법 사전·날짜 글자
+- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · 동시 발주 땐 바꾼 파일만 rustfmt · provider 키화는 ai/http·jobs 시험 기대값이 같이 깨짐
