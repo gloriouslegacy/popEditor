@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime } from "./format";
+import { formatDateTime, pixelsText } from "./format";
+
+describe("pixelsText", () => {
+  it.each([
+    [40_000_000, "4천만"],
+    [10_000_000, "1천만"],
+    [25_000_000, "2천5백만"],
+    [40_500_000, "4천50만"],
+    [1_000_000, "1백만"],
+    [500_000, "50만"],
+    [10_000, "1만"],
+    [12_345_678, "12345678"],
+    [40_000_001, "40000001"],
+    [100_000_000, "100000000"],
+    [0, "0"],
+  ])("%d → %s (백엔드 pixels_text 와 같은 표)", (n, want) => {
+    expect(pixelsText(n)).toBe(want);
+  });
+});
 
 describe("formatDateTime", () => {
   it("날짜·분까지 남기고 T 를 공백으로", () => {
