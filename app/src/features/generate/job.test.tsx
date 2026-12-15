@@ -78,8 +78,10 @@ describe("T6.1(화면) 원인별 코드·메시지", () => {
   const RETRY_SETTINGS = ["다시 시도", "설정 열기"];
   it.each([
     ["E_CLI_MISSING", {}, "Claude CLI 가 설치돼 있지 않습니다. 설정에서 설치 안내를 확인하세요", RETRY_SETTINGS],
-    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 설정에서 로그인한 뒤 다시 시도하세요", RETRY],
+    ["E_LOGIN", {}, "Claude 로그인이 필요합니다. 설정에서 로그인한 뒤 다시 시도하세요", RETRY_SETTINGS],
     ["E_LIMIT", {}, "Claude 사용 한도에 도달했습니다(무료 계정 한도 포함)", RETRY],
+    ["E_NETWORK", {}, "AI 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요", RETRY],
+    ["E_AI_BUSY", {}, "Claude AI 서버가 바쁩니다. 잠시 뒤 다시 시도하세요", RETRY],
     ["E_BAD_RESPONSE", {}, "Claude 응답을 시안으로 바꾸지 못했습니다", RETRY],
     ["E_TIMEOUT", {}, "Claude 응답이 180초 안에 오지 않았습니다", RETRY],
     ["E_KEY", {}, "Claude API 키가 거부되었습니다. 설정에서 키를 확인하세요", RETRY_SETTINGS],
@@ -94,7 +96,7 @@ describe("T6.1(화면) 원인별 코드·메시지", () => {
     expect(screen.queryByTestId("progress")).toBeNull();
   });
 
-  it.each(["E_CLI_MISSING", "E_KEY", "E_KEY_READ"])("설정을 가리키는 %s → 설정 열기를 누르면 설정 화면", async (code) => {
+  it.each(["E_CLI_MISSING", "E_LOGIN", "E_KEY", "E_KEY_READ"])("설정을 가리키는 %s → 설정 열기를 누르면 설정 화면", async (code) => {
     const panel = await failWith(failed(code, { provider: "Claude" }));
     await user.click(within(panel).getByRole("button", { name: "설정 열기" }));
     expect(navigate).toHaveBeenCalledWith("settings");

@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, presets, ProviderRowDto } from "../../ipc";
 import { makeOverview, withConns } from "../../ipc/overview.testkit";
-import { ProviderField } from "../settings";
 import { providerError } from "./generateDraft";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted.
@@ -57,13 +56,13 @@ const PRESET: presets.PresetSummary = { id: "p1", name: "본관 1F 세로 DID", 
 const NO_PROVIDER = "E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다";
 // 판정 문구는 연결 짧은 이름·구독 카드 상태 글자(백엔드 select 와 같음).
 const CODEX_UNUSABLE = "E_PROVIDER_UNUSABLE: Codex를 사용할 수 없습니다: 로그인 필요";
-const AGY_UNUSABLE = "E_PROVIDER_UNUSABLE: Antigravity를 사용할 수 없습니다: 로그인 필요";
 
 const openSettings = vi.fn();
 const settingsButton = () => screen.queryByRole("button", { name: "설정 열기" });
-const provider = () => screen.getByLabelText("제공자");
+const chip = () => screen.getByTestId("connChip");
+const pop = () => within(screen.getByRole("dialog", { name: "연결과 모델" }));
+const headings = () => pop().getAllByRole("heading").map((h) => h.textContent);
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
-const option = (name: string) => screen.getByRole<HTMLOptionElement>("option", { name });
 /** 내용 있는 alert 의 글자(첨부 칸의 늘 있는 빈 alert 영역은 뺀다). */
 const alerts = () => screen.queryAllByRole("alert").flatMap((a) => (a.textContent ? [a.textContent] : []));
 
@@ -84,88 +83,43 @@ beforeEach(() => {
   openSettings.mockReset();
 });
 
-describe("제공자 선택(F5 입력)", () => {
-  it("기본은 자동(기본 제공자 이름)이고 그대로 만들면 provider null", async () => {
+describe("연결 칩(F5 입력)", () => {
+  it("기본은 자동(자동 대상 모델)이고 그대로 만들면 provider null·choice 없음", async () => {
     const onSubmit = await renderForm(OV);
-    expect(provider()).toHaveValue("");
-    expect(option("자동 (Claude)").selected).toBe(true);
+    expect(chip()).toHaveTextContent("자동 · CLI 기본값");
     await userEvent.click(go());
     expect(onSubmit.mock.calls).toEqual([[{ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], provider: null }, []]]);
   });
 
-  it("사용 가능한 제공자를 고르면 제출 값에 그 id", async () => {
+  it("쓸 수 있는 연결을 고르면 제출 값에 그 id 와 그 연결의 설정값 choice", async () => {
     const onSubmit = await renderForm(OV);
-    await userEvent.selectOptions(provider(), "codex");
+    await userEvent.click(chip());
+    await userEvent.click(within(pop().getByRole("group", { name: /^Codex/ })).getByRole("button", { name: "기본 모델 · CLI 기본값" }));
     await userEvent.click(go());
-    expect(onSubmit.mock.calls[0][0].provider).toBe("codex");
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ provider: "codex", choice: { provider: "codex", model: null, effort: null } });
   });
 
-  it("사용 불가 제공자는 상태 글자와 함께 고를 수 없다", async () => {
+  it("쓸 수 없는 연결은 팝업에 없다", async () => {
     await renderForm(OV);
-    expect(option("Gemini/Antigravity (로그인 안 됨)").disabled).toBe(true);
-    expect(option("Claude").disabled).toBe(false);
-    expect(option("ChatGPT/Codex").disabled).toBe(false);
+    await userEvent.click(chip());
+    expect(headings()).toEqual(["Claude구독", "Codex구독", "추론 강도"]);
     expect(alerts()).toEqual([]);
     expect(settingsButton()).toBeNull();
     expect(go()).toBeEnabled();
   });
 
-  it("T5.7 사용 가능한 제공자가 없으면 칸 아래 E_NO_PROVIDER + 설정 열기, 만들기 비활성", async () => {
+  it("T5.7 쓸 수 있는 연결이 없으면 칩에 E_NO_PROVIDER(화면에 한 번) + 설정 열기, 만들기 비활성", async () => {
     await renderForm(NONE);
-    expect(option("자동").selected).toBe(true);
-    expect(alerts()).toEqual([NO_PROVIDER]);
-    expect(provider()).toHaveAttribute("aria-invalid", "true");
+    const text = NO_PROVIDER.replace("E_NO_PROVIDER: ", "");
+    expect(chip()).toHaveTextContent(text);
+    expect(screen.getAllByText(new RegExp(text))).toHaveLength(1);
+    expect(alerts()).toEqual([]);
     expect(go()).toBeDisabled();
     await userEvent.click(settingsButton()!);
     expect(openSettings).toHaveBeenCalledTimes(1);
-  });
-
-  it("T5.11 고른 제공자가 사용 불가면 E_PROVIDER_UNUSABLE, 만들기 비활성(자동으로 바꾸지 않음)", async () => {
-    const onSubmit = await renderForm(OV);
-    // 고른 뒤 사용 불가가 된 상태: 비활성 option 이 고른 값으로 남는다.
-    fireEvent.change(provider(), { target: { value: "agy" } });
-    expect(provider()).toHaveValue("agy");
-    expect(alerts()).toEqual([AGY_UNUSABLE]);
-    expect(go()).toBeDisabled();
-    await userEvent.click(settingsButton()!);
-    expect(openSettings).toHaveBeenCalledTimes(1);
-    await userEvent.selectOptions(provider(), "");
-    expect(alerts()).toEqual([]);
-    expect(settingsButton()).toBeNull();
-    await userEvent.click(go());
-    expect(onSubmit.mock.calls[0][0].provider).toBeNull();
-  });
-});
-
-describe("ProviderField allowAuto", () => {
-  const options = () => screen.getAllByRole<HTMLOptionElement>("option").map((o) => o.textContent);
-
-  it("false 면 자동 항목이 없고 첫 사용 가능 제공자를 고를 수 있다", async () => {
-    const onChange = vi.fn();
-    render(<ProviderField overview={OV} value="codex" error={null} onChange={onChange} allowAuto={false} />);
-    expect(options()).toEqual(["Claude", "ChatGPT/Codex", "Gemini/Antigravity (로그인 안 됨)"]);
-    expect(option("Claude").disabled).toBe(false);
-    await userEvent.selectOptions(provider(), "claude");
-    expect(onChange).toHaveBeenCalledWith("claude");
-  });
-
-  it("기본값이면 자동(기본 제공자 이름)이 첫 항목", () => {
-    render(<ProviderField overview={OV} value={null} error={null} onChange={vi.fn()} />);
-    expect(options()).toEqual(["자동 (Claude)", "Claude", "ChatGPT/Codex", "Gemini/Antigravity (로그인 안 됨)"]);
-    expect(option("자동 (Claude)").selected).toBe(true);
-  });
-});
-
-describe("T5.11 화면: 개요가 바뀌어 고른 제공자가 사용 불가", () => {
-  it("값은 그대로 두고 칸 아래에 상태 글자와 함께 E_PROVIDER_UNUSABLE", () => {
-    const field = (ov: AiOverview) => (
-      <ProviderField overview={ov} value="codex" error={providerError(ov, "codex")} onChange={vi.fn()} />
-    );
-    const { rerender } = render(field(OV));
-    expect(alerts()).toEqual([]);
-    rerender(field(CODEX_EXPIRED));
-    expect(provider()).toHaveValue("codex");
-    expect(alerts()).toEqual([CODEX_UNUSABLE]);
+    await userEvent.click(chip());
+    await userEvent.click(pop().getByRole("button", { name: "모델 관리…" }));
+    expect(openSettings).toHaveBeenCalledTimes(2);
   });
 });
 

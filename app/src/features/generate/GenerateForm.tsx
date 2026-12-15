@@ -1,9 +1,9 @@
 import { useState, type Ref } from "react";
-import type { jobs, presets, ProjectAttachment } from "../../ipc";
-import { format } from "../../ui/messages";
-import { ModelEffortField, ProviderField, useAiOverview } from "../settings";
+import type { presets, ProjectAttachment } from "../../ipc";
+import { format, formatError } from "../../ui/messages";
+import { ConnChip, useAiOverview, type ConnValue } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
-import { canSubmit, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
+import { canSubmit, connRequest, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
 import styles from "./Generate.module.css";
 
 interface Props {
@@ -16,8 +16,10 @@ interface Props {
   onPresetChange?: (presetId: string) => void;
   /** `attached` = 보낸 첨부 키의 원래 파일 정보(같은 순서, 결과 카드 선택 때 projects.create 로 보냄). */
   onSubmit: (input: GenerateInput, attached: ProjectAttachment[]) => void;
-  /** 제공자 칸 오류 옆 설정 열기(F5). */
+  /** 연결 오류 옆 설정 열기(F5)·칩 팝업 `모델 관리…`. */
   onOpenSettings?: () => void;
+  /** 작업 중이면 칩을 끄고 열린 팝업을 닫는다. */
+  busy?: boolean;
   /** '시안 만들기' 버튼(진행이 끝나면 부르는 쪽이 포커스를 돌린다). */
   goRef?: Ref<HTMLButtonElement>;
 }
@@ -105,33 +107,34 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
   );
 }
 
-/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수·제공자·모델·강도와 늘 보이는 아래 만들기 버튼. */
-export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, goRef }: Props) {
+const AUTO: ConnValue = { pick: "auto", model: null, effort: null };
+
+/** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수와 늘 보이는 아래 연결 칩·만들기 버튼. */
+export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, busy, goRef }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [files, setFiles] = useState<Attachment[]>([]);
   // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
   const [attaching, setAttaching] = useState(false);
-  // null = 자동. 고른 제공자가 나중에 사용 불가가 돼도 자동으로 바꾸지 않는다(F5).
-  const [provider, setProvider] = useState<string | null>(null);
+  // 이번 요청의 연결·모델·강도(설정에 저장 안 함). 처음은 자동, 칩이 개요에 맞춰 다시 계산한다.
+  const [conn, setConn] = useState<ConnValue | null>(AUTO);
   const { overview } = useAiOverview();
-  // 이번 요청만의 모델·강도(설정에 저장 안 함). 제공자를 바꾸거나 자동 대상이 바뀌면 버린다(F5).
-  const [choice, setChoice] = useState<jobs.GenerateChoice | null>(null);
-  const pending = !overview || overview.badge === "checking";
-  const targetId = provider ?? overview?.defaultProvider ?? null;
-  if (choice && choice.provider !== targetId) setChoice(null);
+  const { provider, choice } = connRequest(overview, conn);
 
   // 고른 프리셋이 목록에 없으면(처음·삭제됨) 첫 항목.
   const presetId = presetList?.find((p) => p.id === picked)?.id ?? presetList?.[0]?.id ?? null;
   const draft = { presetId, prompt, count, attachments: attachmentKeys(files), provider };
   const providerErr = providerError(overview, provider);
+  // E_NO_PROVIDER 면 칩 글자가 이미 그 문구라 줄을 따로 두지 않는다(같은 문구 두 번 방지).
+  const connAlert = providerErr === formatError({ code: "E_NO_PROVIDER" }) ? null : providerErr;
   const ready = canSubmit(draft) && !attaching && !providerErr;
 
   const submit = () => {
     const attached = files.flatMap(({ key, name, mime, w, h }) => (key ? [{ key, name, mime, w, h }] : []));
     if (presetId !== null && ready) onSubmit({ ...toInput({ ...draft, presetId }), ...(choice && { choice }) }, attached);
   };
+  const openSettings = () => onOpenSettings?.();
 
   return (
     <form
@@ -155,27 +158,22 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
         <PromptField value={prompt} onChange={setPrompt} />
         <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />
         <CountField value={count} onChange={setCount} />
-        <ProviderField
-          overview={overview}
-          value={provider}
-          error={providerErr}
-          onChange={(p) => {
-            setProvider(p);
-            setChoice(null);
-          }}
-          onOpenSettings={onOpenSettings}
-        />
-        <ModelEffortField
-          row={overview?.rows.find((r) => r.id === targetId) ?? null}
-          pending={pending}
-          value={choice}
-          onChange={setChoice}
-        />
       </div>
       <div className={styles.goBar}>
+        <ConnChip value={conn} onChange={setConn} lastProvider={null} onManage={openSettings} disabled={busy} />
+        {providerErr && (
+          <button type="button" className={styles.btn} onClick={openSettings}>
+            {format("L_GEN_OPEN_SETTINGS")}
+          </button>
+        )}
         <button ref={goRef} type="submit" className={styles.primary} data-testid="go" disabled={!ready}>
           {format("L_GEN_SUBMIT")}
         </button>
+        {connAlert && (
+          <p className={styles.err} role="alert">
+            {connAlert}
+          </p>
+        )}
         <small className={styles.hint}>{format("I_GEN_DURATION")}</small>
       </div>
     </form>

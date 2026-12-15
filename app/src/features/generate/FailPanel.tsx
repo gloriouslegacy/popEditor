@@ -6,8 +6,8 @@ import styles from "./Generate.module.css";
 
 /** 실행 전 거부(F5): 다시 시도해도 같으니 설정 열기만. */
 const NO_RETRY_CODES = ["E_NO_PROVIDER", "E_PROVIDER_UNUSABLE"];
-/** 메시지가 설정을 가리키는 실패(F6, 2026-12-09 사용자 확정): 설정 열기를 붙인다. */
-const SETTINGS_CODES = [...NO_RETRY_CODES, "E_CLI_MISSING", "E_KEY", "E_KEY_READ"];
+/** 메시지가 설정을 가리키는 실패(F6, 2026-12-09 사용자 확정, E_LOGIN 은 F12 메인 결정 2026-12-10): 설정 열기를 붙인다. */
+const SETTINGS_CODES = [...NO_RETRY_CODES, "E_CLI_MISSING", "E_KEY", "E_KEY_READ", "E_LOGIN"];
 
 interface Props {
   state: FailedState;

@@ -48,14 +48,25 @@ const OV = withConns(
   }),
 );
 const AGY_FIRST: AiOverview = withConns({ ...OV, order: ["agy", "claude", "codex"], defaultProvider: "agy" });
-const CODEX: ProviderRef = { id: "codex", name: "ChatGPT/Codex" };
+const CODEX_EXPIRED: AiOverview = withConns({
+  ...OV,
+  rows: OV.rows.map((r) => (r.id === "codex" ? { ...r, login: "expired", unusableReason: "expired", dot: "red" } : r)),
+});
+const CODEX: ProviderRef = { id: "codex", name: "Codex" };
 const CLAUDE: ProviderRef = { id: "claude", name: "Claude" };
 const OPUS_MAX = { provider: "claude", model: "claude-opus-5-5", effort: "max" };
+const CLAUDE_SET = { provider: "claude", model: "claude-sonnet-5-5", effort: "high" };
 
 const user = userEvent.setup();
-const model = () => screen.getByTestId<HTMLSelectElement>("model");
-const effort = () => screen.getByTestId<HTMLSelectElement>("effort");
-const shown = () => [model().value, effort().value];
+const chip = () => screen.getByTestId("connChip");
+const pop = () => within(screen.getByRole("dialog", { name: "연결과 모델" }));
+/** 칩 팝업을 열어 묶음 `conn` 의 줄 `row` 를 누른다(팝업이 닫혀 있을 때만 연다). */
+async function pick(conn: string, row: string) {
+  if (chip().getAttribute("aria-expanded") !== "true") await user.click(chip());
+  await user.click(within(pop().getByRole("group", { name: new RegExp(`^${conn}`) })).getByRole("button", { name: row }));
+}
+const pickEffort = (name: string) => user.click(pop().getByRole("button", { name }));
+const efforts = () => within(pop().getByRole("group", { name: "추론 강도" })).getAllByRole("button").map((b) => b.textContent);
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 const sent = () => m.jobs.generate.mock.lastCall![0];
 const emit = (ev: JobEvent) => act(() => m.jobs.generate.mock.lastCall![1](ev));
@@ -84,8 +95,8 @@ async function submit() {
 }
 
 async function pickOpusMax() {
-  await user.selectOptions(model(), "claude-opus-5-5");
-  await user.selectOptions(effort(), "max");
+  await pick("Claude", "claude-opus-5-5");
+  await pickEffort("최대");
 }
 
 beforeEach(() => {
@@ -95,76 +106,75 @@ beforeEach(() => {
   m.jobs.cancel.mockResolvedValue(null);
 });
 
-describe("T5.12(화면) 이번 요청만 모델·추론 강도", () => {
-  it("실행할 제공자(자동 = 기본 제공자)의 설정값을 보이고, 바꾸지 않으면 choice 없이 보낸다", async () => {
+describe("T5.12(화면) 연결 칩으로 이번 요청만 모델·추론 강도", () => {
+  it("기본은 자동(자동 대상의 설정 모델)이고, 그대로 만들면 auto·choice 없이 보낸다", async () => {
     await renderScreen();
-    expect(shown()).toEqual(["claude-sonnet-5-5", "high"]);
-    expect(within(model()).getAllByRole("option").map((o) => o.textContent)).toEqual(["CLI 기본값", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+    expect(chip()).toHaveTextContent("자동 · claude-sonnet-5-5");
     await submit();
     expect(sent().provider).toBe("auto");
     expect(sent()).not.toHaveProperty("choice");
   });
 
-  it("바꾸면 요청에 choice(표시 제공자·모델·강도), 설정 저장 호출 없음", async () => {
+  it("고른 연결·모델·강도로 요청 choice, 설정 저장 호출 없음", async () => {
     await renderScreen();
     await pickOpusMax();
-    expect(shown()).toEqual(["claude-opus-5-5", "max"]);
+    expect(chip()).toHaveTextContent("Claude · claude-opus-5-5");
     await submit();
-    expect(sent()).toMatchObject({ provider: "auto", choice: OPUS_MAX });
+    expect(sent()).toMatchObject({ provider: "claude", choice: OPUS_MAX });
     expect(saves()).toEqual([]);
   });
 
-  it("CLI 기본값으로 바꾸면 model null", async () => {
-    await renderScreen();
-    await user.selectOptions(model(), "");
-    await submit();
-    expect(sent().choice).toEqual({ provider: "claude", model: null, effort: "high" });
-  });
-
-  it("제공자를 바꾸면 그 제공자의 설정값으로 돌아가고, 다시 돌아와도 설정값", async () => {
+  it("연결을 바꾸면 그 연결의 설정값으로 돌아가고, 다시 돌아와도 설정값", async () => {
     await renderScreen();
     await pickOpusMax();
-    await user.selectOptions(screen.getByTestId("prov"), "agy");
-    expect(shown()).toEqual(["", "medium"]);
-    await user.selectOptions(screen.getByTestId("prov"), "claude");
-    expect(shown()).toEqual(["claude-sonnet-5-5", "high"]);
-    // 자동(Claude)에서 Claude 를 직접 골라도 제공자 칸을 바꾼 것이라 설정값으로.
-    await user.selectOptions(screen.getByTestId("prov"), "");
-    await pickOpusMax();
-    await user.selectOptions(screen.getByTestId("prov"), "claude");
-    expect(shown()).toEqual(["claude-sonnet-5-5", "high"]);
+    await pick("Antigravity", "기본 모델 · CLI 기본값");
+    expect(chip()).toHaveTextContent("Antigravity · CLI 기본값");
+    await pick("Claude", "기본 모델 · claude-sonnet-5-5");
+    expect(pop().getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "true");
     await submit();
-    expect(sent()).toMatchObject({ provider: "claude" });
-    expect(sent()).not.toHaveProperty("choice");
+    expect(sent()).toMatchObject({ provider: "claude", choice: CLAUDE_SET });
   });
 
-  it("자동 대상(기본 제공자)이 바뀌면 바꾼 값을 버리고 새 대상의 설정값", async () => {
+  it("자동이면 칩이 지금 자동 대상을 따라가고 choice 없이 보낸다", async () => {
     await renderScreen({ withDialog: true });
-    await pickOpusMax();
-    m.settings.recheck.mockResolvedValueOnce(AGY_FIRST).mockResolvedValueOnce(OV);
+    m.settings.recheck.mockResolvedValueOnce(AGY_FIRST);
     fireEvent.click(screen.getByTestId("recheck"));
-    await waitFor(() => expect(shown()).toEqual(["", "medium"]));
-    fireEvent.click(screen.getByTestId("recheck"));
-    await waitFor(() => expect(shown()).toEqual(["claude-sonnet-5-5", "high"]));
+    await waitFor(() => expect(chip()).toHaveTextContent("자동 · CLI 기본값"));
     await submit();
+    expect(sent().provider).toBe("auto");
     expect(sent()).not.toHaveProperty("choice");
     expect(saves()).toEqual([]);
   });
 
-  it("첫 상태 확인 전에는 두 칸을 끈다", async () => {
+  it("T5.11 화면: 고른 연결이 사용 불가가 되면 칩은 그 연결을 유지하고 만들기를 막는다(자동 전환 없음)", async () => {
+    await renderScreen({ withDialog: true });
+    await pick("Codex", "기본 모델 · CLI 기본값");
+    m.settings.recheck.mockResolvedValueOnce(CODEX_EXPIRED);
+    fireEvent.click(screen.getByTestId("recheck"));
+    await waitFor(() => expect(go()).toBeDisabled());
+    expect(chip()).toHaveTextContent("Codex · CLI 기본값");
+    const errs = screen.getAllByText(/Codex를 사용할 수 없습니다/);
+    expect(errs).toHaveLength(1);
+    expect(errs[0]).toHaveTextContent("E_PROVIDER_UNUSABLE: Codex를 사용할 수 없습니다: 로그인 필요");
+    expect(errs[0]).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("button", { name: "설정 열기" })).toBeInTheDocument();
+    await user.click(go());
+    expect(m.jobs.generate).not.toHaveBeenCalled();
+  });
+
+  it("첫 상태 확인 전에는 칩을 끄고 확인 중", async () => {
     m.settings.get.mockReturnValue(new Promise(() => {}));
     await renderScreen({ load: false });
-    expect(model()).toBeDisabled();
-    expect(effort()).toBeDisabled();
-    expect(model()).toHaveTextContent("확인 중");
+    expect(chip()).toBeDisabled();
+    expect(chip()).toHaveTextContent("확인 중…");
   });
 
-  it("강도를 지원하지 않는 제공자는 강도 칸을 끄고 지원 안 함", async () => {
+  it("강도를 지원하지 않는 연결은 강도 버튼이 기본뿐", async () => {
     await renderScreen();
-    await user.selectOptions(screen.getByTestId("prov"), "codex");
-    expect(model()).toBeEnabled();
-    expect(effort()).toBeDisabled();
-    expect(within(effort()).getAllByRole("option").map((o) => o.textContent)).toEqual(["지원 안 함"]);
+    await pick("Codex", "기본 모델 · CLI 기본값");
+    expect(efforts()).toEqual(["기본"]);
+    await pick("Antigravity", "gemini-pro");
+    expect(efforts()).toEqual(["기본", "낮음", "보통"]);
   });
 });
 
@@ -185,13 +195,13 @@ describe("T5.12(화면) 재시도·취소 때 모델·강도", () => {
     expect(m.jobs.generate).toHaveBeenCalledTimes(before + 1);
   };
 
-  it("다시 시도는 이번 요청 값 유지, 다른 제공자로 재시도는 choice 없이", async () => {
+  it("다시 시도는 이번 요청 값 유지, 다른 제공자로 재시도(T12.21 버튼에 대상 짧은 이름)는 choice 없이", async () => {
     await renderScreen();
     await pickOpusMax();
     await submit();
     await retry("다시 시도");
     expect(sent().choice).toEqual(OPUS_MAX);
-    await retry("다른 제공자로 재시도 (ChatGPT/Codex)");
+    await retry("다른 제공자로 재시도 (Codex)");
     expect(sent()).toMatchObject({ provider: "codex" });
     expect(sent().choice).toBeUndefined();
     expect(saves()).toEqual([]);
@@ -202,11 +212,12 @@ describe("T5.12(화면) 재시도·취소 때 모델·강도", () => {
     await pickOpusMax();
     await submit();
     emit({ type: "started", jobId: "j1", provider: CLAUDE, stepped: false });
+    expect(chip()).toBeDisabled();
     const cancel = within(screen.getByTestId("progress")).getByRole("button", { name: "취소" });
     await waitFor(() => expect(cancel).toBeEnabled());
     await user.click(cancel);
     emit({ type: "cancelled" });
-    expect(shown()).toEqual(["claude-opus-5-5", "max"]);
+    expect(chip()).toHaveTextContent("Claude · claude-opus-5-5");
     await submit();
     expect(sent().choice).toEqual(OPUS_MAX);
   });

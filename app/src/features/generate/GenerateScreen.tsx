@@ -62,6 +62,7 @@ export function GenerateScreen({ title, navigate }: ScreenProps) {
           onPresetChange={setPickedPreset}
           onSubmit={run.submit}
           onOpenSettings={openSettings}
+          busy={busy}
           goRef={run.goRef}
         />
       </fieldset>

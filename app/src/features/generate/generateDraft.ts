@@ -1,7 +1,7 @@
 import { limits as L } from "../../domain";
 import type { jobs, settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { providerError as checkProvider } from "../settings";
+import { providerError as checkProvider, requestChoice, type ConnValue } from "../settings";
 
 /** 시안 수 기본값(명세 F5 "기본 3"). */
 export const DEFAULT_COUNT = 3;
@@ -31,6 +31,13 @@ export function countError(count: number): string | null {
 
 /** 제공자 칸 검사(F5 예외) — provider null = 자동. 규칙은 settings 의 providerError. */
 export const providerError = (ov: settings.AiOverview | null, provider: string | null): string | null => checkProvider(ov, provider, true);
+
+/** 칩 값 → 요청 provider(null = 자동·고를 연결 없음)와 choice(고른 연결의 설정값에 이번 요청 모델·강도를 덮음, 자동이면 없음). */
+export function connRequest(ov: settings.AiOverview | null, v: ConnValue | null): Pick<GenerateInput, "provider" | "choice"> {
+  const provider = !v || v.pick === "auto" ? null : v.pick;
+  const base = ov && provider ? requestChoice(ov, provider) : null;
+  return { provider, ...(base && { choice: { ...base, model: v?.model ?? base.model, effort: v?.effort ?? base.effort } }) };
+}
 
 /** 만들기 버튼 활성 규칙: 프리셋을 골랐고 프롬프트·시안 수가 범위 안. */
 export const canSubmit = (d: GenerateDraft): boolean => d.presetId !== null && !promptError(d.prompt) && !countError(d.count);

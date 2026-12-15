@@ -37,6 +37,7 @@ const CONNS: Row[] = [
   conn("openrouter", "free"),
 ];
 const OV = makeOverview({ conns: CONNS, order: ["codex", "claude", "agy"], disabled: ["agy"], auto: "codex" });
+const ANTHROPIC_OFF = makeOverview({ conns: CONNS.map((c) => (c.id === "anthropic" ? { ...c, ...off } : c)), auto: "codex" });
 const CHECKING = makeOverview({ conns: [], auto: null, connBadge: { state: "checking", dots: [] } });
 
 type Opts = { value?: ConnValue | null; last?: string | null };
@@ -154,14 +155,21 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     expect(chip).toHaveTextContent("Claude · CLI 기본값");
   });
 
-  it("마지막 사용 연결이 쓸 수 있으면 그것, 고른 연결을 못 쓰게 되면 다시 계산, 아무것도 없으면 E_NO_PROVIDER", () => {
-    const { chip, onChange } = setup(OV, { last: "anthropic" });
-    expect(onChange).toHaveBeenLastCalledWith({ pick: "anthropic", model: null, effort: null });
-    act(() => replaceOverview(makeOverview({ conns: CONNS.map((c) => (c.id === "anthropic" ? { ...c, ...off } : c)), auto: "codex" })));
-    expect(onChange).toHaveBeenLastCalledWith({ pick: "auto", model: null, effort: null });
-    act(() => replaceOverview(makeOverview({ conns: CONNS.map((c) => ({ ...c, ...off })), auto: null })));
-    expect(onChange).toHaveBeenLastCalledWith(null);
+  it("T7.9 값이 없을 때 기본값: 마지막 사용 연결이 쓸 수 있으면 그것 → 못 쓰면 자동 → 없으면 E_NO_PROVIDER", () => {
+    expect(setup(OV, { last: "anthropic" }).onChange).toHaveBeenLastCalledWith({ pick: "anthropic", model: null, effort: null });
+    cleanup();
+    expect(setup(ANTHROPIC_OFF, { last: "anthropic" }).onChange).toHaveBeenLastCalledWith({ pick: "auto", model: null, effort: null });
+    cleanup();
+    const { chip, onChange } = setup(makeOverview({ conns: CONNS.map((c) => ({ ...c, ...off })), auto: null }), { last: "anthropic" });
+    expect(onChange).not.toHaveBeenCalled();
     expect(chip).toHaveTextContent("사용할 수 있는 AI 제공자가 없습니다");
+  });
+
+  it("T5.11 고른 연결을 못 쓰게 돼도 칩은 그 연결을 유지한다(자동 전환 없음)", () => {
+    const { chip, onChange } = setup(OV, { value: { pick: "anthropic", model: null, effort: null } });
+    act(() => replaceOverview(ANTHROPIC_OFF));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(chip).toHaveTextContent("Anthropic 키 · claude-sonnet-5-5");
   });
 
   it("접근성: aria-expanded·dialog 이름, 화살표 이동, Esc 닫고 포커스 복귀, 바깥 클릭 닫기", async () => {

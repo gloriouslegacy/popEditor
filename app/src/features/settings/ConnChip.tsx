@@ -10,7 +10,7 @@ import styles from "./Chip.module.css";
 type Props = {
   /** 이번 요청에 고른 값(부른 쪽이 가짐). null = 고를 연결 없음(E_NO_PROVIDER). */
   value: ConnValue | null;
-  /** 고르거나, 개요가 바뀌어 지금 값을 못 쓰게 되면 기본값으로 다시 계산해 부른다. */
+  /** 고르거나, 값이 없어 기본값을 계산했거나, 고른 모델·강도가 그 연결 목록에서 사라지면 부른다. */
   onChange: (v: ConnValue | null) => void;
   /** 마지막 사용 연결 id(기본값 계산용, T7.9). */
   lastProvider: string | null;
@@ -27,9 +27,12 @@ function chipLabel(ov: settings.AiOverview, value: ConnValue | null): string {
   return conn && value ? format("L_CONN_CHIP", { name: shortName(conn), detail: value.model ?? setModel(conn) }) : format("E_NO_PROVIDER");
 }
 
-/** 개요에 맞춘 값: 고른 연결을 못 쓰면 기본값으로, 모델·강도가 그 연결 목록에 없으면 null(기본)로. 그대로면 같은 객체. */
+/**
+ * 개요에 맞춘 값: 값이 없을 때만 기본값으로. 고른 연결은 못 쓰게 돼도 바꾸지 않고(F5 자동 전환 없음, 막기는 부른 쪽 providerError),
+ * 모델·강도가 그 연결 목록에 없으면 null(기본)로. 그대로면 같은 객체.
+ */
 function fitValue(ov: settings.AiOverview, value: ConnValue | null, last: string | null): ConnValue | null {
-  if (!value || defaultPick(ov, value.pick) !== value.pick) {
+  if (!value) {
     const d = defaultPick(ov, last);
     return d === "E_NO_PROVIDER" ? null : { pick: d, model: null, effort: null };
   }
