@@ -13,7 +13,7 @@
 |---|---|
 | mod.rs | 명령·DTO·core Invalid → AppError 매핑(`to_app_error`, params 는 카탈로그 자리표시 + `field` JSON 경로)·경고 W_*·종단 `Call::finish`. `fileNameExample` 의 프로젝트 자리 = 고정 토큰 `EXAMPLE_PROJECT` `{p}`(화면 `FormFields` 가 `L_PRESET_EXAMPLE_PROJECT` 로 바꿈 — 두 곳 같은 값, Q3) |
 | input.rs | from_value 전 사전 검사(배열 개수·문자열 4096B), 범위·개수 params(`key_range`·`max_count` — core `Limits` 필드 match, min·max 는 정수 to_string)·원인 문자열 정리 |
-| store.rs | `presets/<id>.json` 읽기(1MiB 상한)·쓰기·목록·삭제, 이름 중복, 저장·복제 흐름. 새 id 는 `storage::id::fresh("presets", …)`. 복제는 첫 줄 language 검사(ko·en 밖 → E_FORMAT field `language`, 잠금·읽기 전) → 접미사 `L_DEFAULT_COPY`·`L_DEFAULT_COPY_N`(`{n}`) 의 그 언어 글로 `copy_name`. 인라인 테스트 포함 500줄(상한) — 늘릴 때 store_tests.rs 분리 |
+| store.rs · store_tests.rs | `presets/<id>.json` 읽기(1MiB 상한)·쓰기·목록·삭제, 이름 중복, 저장·복제 흐름. 새 id 는 `storage::id::fresh("presets", …)`. 복제는 첫 줄 language 검사(ko·en 밖 → E_FORMAT field `language`, 잠금·읽기 전) → 접미사 `L_DEFAULT_COPY`·`L_DEFAULT_COPY_N`(`{n}`) 의 그 언어 글로 `copy_name`. 시험은 `#[path]` 로 store_tests.rs(`pub(super) mod tests` — input.rs·logos.rs 가 그 도우미를 씀) |
 | logos.rs | 로고 PNG/JPG/SVG(정리본) → `presets/assets/`, 참조 없는 로고 시작 때 정리 (E8b) |
 
 규칙
