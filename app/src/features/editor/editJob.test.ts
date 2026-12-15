@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { limits, type Design, type DesignChange, type Element, type Preset, type ProjectMeta } from "../../domain";
 import { AppError, jobs, projects, type ProviderRef } from "../../ipc";
+import { refreshUsageOf } from "../settings";
 import { clip, summarize } from "./summary";
 import { useEditJob, type EditJobOptions } from "./useEditJob";
 
@@ -10,6 +11,10 @@ vi.mock("../../ipc", async (importOriginal) => ({
   jobs: { edit: vi.fn(), cancel: vi.fn() },
   projects: { recordEdit: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
+vi.mock("../settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../settings")>()),
+  refreshUsageOf: vi.fn(),
 }));
 
 const box = { x: 10, y: 20, w: 100, h: 50, rotation: 0 };
@@ -124,6 +129,18 @@ describe("useEditJob (F7)", () => {
     expect(onApply).not.toHaveBeenCalled();
     expect(result.current.state).toEqual({ phase: "idle", partial: false });
     expect(result.current.text).toBe("제목 더 크게, 가격은 빨간색");
+  });
+
+  it("F13 edited 면 그 연결 사용량을 1회 다시 묻고, 실패·취소면 묻지 않는다", async () => {
+    await sent();
+    await edited(AFTER, CHANGES);
+    expect(refreshUsageOf).toHaveBeenCalledExactlyOnceWith("claude");
+    vi.mocked(refreshUsageOf).mockClear();
+    await sent();
+    await emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: {} }, retryOther: null });
+    await sent();
+    await emit({ type: "cancelled" });
+    expect(refreshUsageOf).not.toHaveBeenCalled();
   });
 
   it("T7.12 이탈 → 기다리지 않고 jobs.cancel·recordEdit failed E_CANCELLED, 늦은 결과는 버림", async () => {

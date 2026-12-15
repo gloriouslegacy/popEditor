@@ -340,3 +340,32 @@ describe("setUsage", () => {
     expect(asked()).toEqual([]);
   });
 });
+
+describe("refreshUsageOf(생성·수정 성공 뒤 1회)", () => {
+  const refresh = async (s: { refreshUsageOf: (id: string) => void }, ...ids: string[]) => {
+    ids.forEach((id) => s.refreshUsageOf(id));
+    await advance(0);
+    return asked();
+  };
+
+  it("보일 연결이면 그 연결 하나만 force 없이 묻는다", async () => {
+    const s = await started([CLAUDE, CODEX, OPENROUTER]);
+    expect(await refresh(s, "codex")).toEqual(["codex"]);
+    expect(await refresh(s, "openrouter")).toEqual(["openrouter"]);
+  });
+
+  it("상태줄 표시 끔·연결됨 아님·4개 id 밖·숨김 응답이면 묻지 않는다", async () => {
+    m.usage.mockImplementation((p: Provider) => Promise.resolve(row(p, p === "codex" ? { hidden: true, windows: [] } : {})));
+    const s = await started([CLAUDE, CODEX, conn("agy", { state: "loginNeeded", direct: false })], { usageHidden: ["claude"] });
+    expect(await refresh(s, "claude", "agy", "anthropic", "chatgpt", "codex")).toEqual([]);
+  });
+
+  it("구독 사용량 조회를 끄면 구독 연결은 묻지 않고 OpenRouter 는 묻는다", async () => {
+    const s = await started([CLAUDE, OPENROUTER], { subUsage: false });
+    expect(await refresh(s, "claude", "openrouter")).toEqual(["openrouter"]);
+  });
+
+  it("자동 조회를 시작하기 전에는 묻지 않는다", async () => {
+    expect(await refresh(await fresh(), "claude")).toEqual([]);
+  });
+});

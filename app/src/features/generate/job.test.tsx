@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, asAppError, assets, fonts, jobs, presets, templates, type JobEvent, type ProviderRef } from "../../ipc";
+import { refreshUsageOf } from "../settings";
 import { GenerateScreen } from "./index";
 
 vi.mock("../../ipc", async (importOriginal) => {
@@ -17,6 +18,10 @@ vi.mock("../../ipc", async (importOriginal) => {
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
   };
 });
+vi.mock("../settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../settings")>()),
+  refreshUsageOf: vi.fn(),
+}));
 
 const PRESETS: presets.PresetSummary[] = [{ id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" }];
 const CLAUDE: ProviderRef = { id: "claude", name: "Claude" };
@@ -249,6 +254,16 @@ describe("T6.7(화면) 진행·취소·입력 보존", () => {
     expect(screen.queryByTestId("progress")).toBeNull();
     expect(screen.getByTestId("state")).toHaveTextContent("3개 중 2개를 만들었습니다");
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it.each<[string, JobEvent, string[][]]>([
+    ["done", { type: "done", requested: 1, provider: CLAUDE, preset: {}, designs: [] } as unknown as JobEvent, [["claude"]]],
+    ["failed", failed("E_TIMEOUT", {}), []],
+    ["cancelled", { type: "cancelled" }, []],
+  ])("F13 %s 이면 그 연결 사용량 다시 묻기 %j", async (_, ev, calls) => {
+    await renderAndSubmit();
+    emit(ev);
+    expect(vi.mocked(refreshUsageOf).mock.calls).toEqual(calls);
   });
 
   it("진행 중 화면을 떠나면 구독을 끊고 작업을 멈춘다, 늦게 온 이벤트는 무시", async () => {

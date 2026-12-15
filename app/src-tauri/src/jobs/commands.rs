@@ -11,6 +11,7 @@ use super::lifecycle::{gather, run_job, spawn_job, Accepted, Slot};
 use super::JobStore;
 use crate::ai;
 use crate::ai::run::ImageExt;
+use crate::ai::usage::UsageCache;
 use crate::assets::TmpAssets;
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
@@ -64,7 +65,12 @@ pub(crate) async fn jobs_generate(
     let store = app.state::<JobStore>().inner().clone();
     let work = move |store: &JobStore, emit: &mut dyn FnMut(JobEvent)| {
         let inputs = gather(&app, &request);
-        run_job(store, job, &request, inputs, &ai::run::run, emit);
+        let usage = app.state::<UsageCache>();
+        let mut emit = |e: JobEvent| {
+            e.resume_usage(&usage);
+            emit(e)
+        };
+        run_job(store, job, &request, inputs, &ai::run::run, &mut emit);
     };
     spawn_job(store, id.clone(), "generate", on_event, work);
     Ok(id)

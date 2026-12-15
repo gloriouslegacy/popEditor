@@ -342,3 +342,29 @@ fn login_commands_reject_connections_without_cli_login() {
     assert_eq!(cancel(&logins, "codex"), Ok(()), "도는 로그인 없음");
     assert!(free(&logins));
 }
+
+/// F13: 401 로 쉬던 사용량 자동 조회는 다시 로그인하면 풀린다(끝난 뒤 다음 조회가 바로 돈다).
+#[test]
+fn login_ends_the_unauthorized_usage_rest() {
+    use crate::ai::usage::Failure;
+    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let counted = std::sync::Arc::clone(&calls);
+    let fetch = move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Err(Failure::Unauthorized)
+    };
+    let usage = UsageCache::fake_source("claude", fetch, chrono::Utc::now);
+    usage.get("claude", false);
+    usage.get("claude", false);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "rests after 401");
+    let (f, logins) = (Fixture::new("login-resume"), Logins::default());
+    let ctx = Ctx {
+        logins: &logins,
+        usage: &usage,
+        ..f.ctx()
+    };
+    let got = events(&ctx, start_with(&logins, vec![Event::Finished]), |_| {});
+    assert_eq!(kinds(&got), ["started", "finished"]);
+    usage.get("claude", false);
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "fetched again after login");
+}

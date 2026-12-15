@@ -203,16 +203,13 @@ impl UsageCache {
     }
 
     /// 토큰 거절로 쉬던 자동 조회를 다시 허용한다(그 연결로 생성이 성공한 뒤).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "401 뒤 조회 재개(F13 T13.3)가 부름")
-    )]
     pub(crate) fn resume(&self, id: &str) {
         if let Some(i) = self.index(id) {
             let conn = &mut self.lock().conns[i];
             conn.resumed = conn.running.is_some();
             if conn.failure == Some(Failure::Unauthorized) {
                 conn.rest = 0;
+                log::info!(target: "ai", "usage rest lifted conn={id} reason=job_succeeded");
             }
         }
     }

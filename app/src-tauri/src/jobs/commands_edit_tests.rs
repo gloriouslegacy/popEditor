@@ -400,3 +400,52 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
     let default = crate::ai::model::normalize("codex", None, None);
     assert_eq!(job.choice, Some(default));
 }
+
+/// F13(T13.3·T13.6): 401 로 쉬던 사용량 자동 조회는 그 연결로 생성·수정이 성공하면 풀리고(다음 조회가 바로 돈다),
+/// 다른 연결로 성공하면 그대로 쉰다. 명령과 같게 이벤트마다 `resume_usage` 를 부른다. 생성·수정 모두 claude 로 돈다.
+#[test]
+fn t13_success_on_the_rested_connection_resumes_its_usage_fetch() {
+    use crate::ai::usage::{Failure, UsageCache};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let generate = |emit: &mut dyn FnMut(JobEvent)| {
+        let (store, req) = (JobStore::new(), request());
+        let job = accept(&store, &req, &no_tmp).expect("accepted");
+        let run = |input: &RunInput| {
+            let wire: Value = serde_json::from_str(&envelope(&input.stdin)).unwrap();
+            Ok(wire["structured_output"].to_string())
+        };
+        run_job(&store, job, &req, Ok(inputs()), &run, emit);
+    };
+    let edit = |emit: &mut dyn FnMut(JobEvent)| {
+        let (store, req) = (JobStore::new(), edit_request());
+        let job = accept_edit(&store, &req).expect("accepted");
+        let run = |_: &RunInput| Ok(ops().to_string());
+        run_edit(&store, job, &req, provider_inputs(), &run, emit);
+    };
+    type Flow<'a> = &'a dyn Fn(&mut dyn FnMut(JobEvent));
+    let flows: [(Flow, &str); 2] = [(&generate, "done"), (&edit, "edited")];
+    for (flow, end) in flows {
+        for (rested, fetches) in [("claude", 2), ("codex", 1)] {
+            let calls = Arc::new(AtomicUsize::new(0));
+            let counted = Arc::clone(&calls);
+            let fetch = move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+                Err(Failure::Unauthorized)
+            };
+            let usage = UsageCache::fake_source(rested, fetch, chrono::Utc::now);
+            usage.get(rested, false);
+            usage.get(rested, false);
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "rests after 401");
+            let mut kinds = Vec::new();
+            flow(&mut |e: JobEvent| {
+                e.resume_usage(&usage);
+                kinds.push(e.kind());
+            });
+            assert_eq!(kinds, ["started", end]);
+            usage.get(rested, false);
+            let got = calls.load(Ordering::SeqCst);
+            assert_eq!(got, fetches, "{end} rested={rested}");
+        }
+    }
+}

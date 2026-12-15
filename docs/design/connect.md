@@ -16,7 +16,7 @@
 ## V-1 baseline D7 갱신 — `ai` 안에서만 HTTPS
 - **결정**: AI 연결은 `ai` 모듈 안에서만 한다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(ChatGPT·API 키 3사·OpenRouter)을 함께 쓴다. 다른 모듈(jobs·settings·projects…)과 화면은 네트워크를 직접 쓰지 않는다(예외: `update`, 기존). D4 의 "API 방식 도입 조건"은 충족됐다(2026-12-10 사용자 확정).
   - 허용 호스트는 `ai/conn.rs` 상수 한 곳: `api.anthropic.com`·`api.openai.com`·`auth.openai.com`·`generativelanguage.googleapis.com`·`openrouter.ai`. 운영 빌드는 `https://` 만. 테스트 빌드만 주입한 `http://127.0.0.1:<포트>`(가짜 서버)
-  - 사용량 조회(F13, 2026-12-14 사용자 확정): Claude·Antigravity 는 공식 CLI 로만. Codex 는 `ai/usage/` 만 CLI 가 저장한 토큰을 읽고, 정확히 `https://chatgpt.com/backend-api/wham/usage` 한 주소에만 보낸다. `chatgpt.com` 은 생성 호출의 허용 호스트가 아니다. redirect 는 따라가지 않고, User-Agent 는 우리 앱 이름이다. 토큰 파일은 읽기만(갱신·쓰기 없음), 저장·로그 없음. 약관 위험은 F13 근거 칸
+  - 사용량 조회(F13, 2026-12-14 사용자 확정): Claude·Antigravity 는 공식 CLI 로만. Codex 는 `ai/usage/` 만 CLI 가 저장한 토큰을 읽고, 정확히 `https://chatgpt.com/backend-api/wham/usage` 한 주소에만 보낸다. `chatgpt.com` 은 생성 호출의 허용 호스트가 아니다. redirect 는 따라가지 않고, User-Agent 는 우리 앱 이름이다. 토큰 파일은 읽기만(갱신·쓰기 없음), 저장·로그 없음. 약관 위험은 F13 근거 칸. 401 쉼 해제는 jobs 가 생성·수정 성공 이벤트를 보내기 직전에 `UsageCache::resume(연결 id)` 를 직접 부른다(요청한 시안을 다 얻었거나 건너뛴 변경 0일 때만, 429 대기는 건드리지 않음 — 2026-12-15 사용자 확정). ai/usage 를 settings 밖에서 부르는 유일한 곳
   - 루프백 수신(OAuth 콜백)은 `ai/auth/loopback.rs` 한 곳에서만, 묶는 주소는 127.0.0.1(·::1) 만
   - CSP(connect-src)는 바꾸지 않는다. 화면은 HTTP 를 쓰지 않는다
 - **대안**: (B) 형제 모듈 `api` 신설 — jobs·settings 가 두 모듈을 알아야 하고 usable 판정이 둘로 갈라진다(사용자 기각 2026-12-10). (C) 화면 fetch — 키가 웹뷰에 닿아 보안 규칙 위반 → 기각.

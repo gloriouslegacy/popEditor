@@ -19,6 +19,7 @@ use super::JobStore;
 use crate::ai;
 use crate::ai::conn::CONNS;
 use crate::ai::model::{self, ModelChoice};
+use crate::ai::usage::UsageCache;
 use crate::error::{AppError, ErrorCode};
 use crate::logging;
 
@@ -79,7 +80,12 @@ pub(crate) async fn jobs_edit(
     let store = app.state::<JobStore>().inner().clone();
     let work = move |store: &JobStore, emit: &mut dyn FnMut(JobEvent)| {
         let inputs = providers(&app);
-        run_edit(store, job, &request, inputs, &ai::run::run, emit);
+        let usage = app.state::<UsageCache>();
+        let mut emit = |e: JobEvent| {
+            e.resume_usage(&usage);
+            emit(e)
+        };
+        run_edit(store, job, &request, inputs, &ai::run::run, &mut emit);
     };
     spawn_job(store, id.clone(), "edit", on_event, work);
     Ok(id)

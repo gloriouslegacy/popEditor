@@ -8,6 +8,7 @@ use super::generate::{Failure, Generated, Progress, Variant};
 use super::select::Providers;
 use super::Cause;
 use crate::ai::conn::short_name;
+use crate::ai::usage::UsageCache;
 use crate::error::AppError;
 
 /// 연결 id·짧은 이름.
@@ -122,6 +123,26 @@ impl JobEvent {
         Self::Failed { error, retry_other }
     }
 
+    /// 시안을 빠짐없이 얻었으면 그 연결이 토큰 거절로 쉬던 사용량 자동 조회를 푼다(spec F13). 화면이 이 이벤트를
+    /// 받고 하는 조회보다 먼저 풀리게 보내기 전에 부른다. 일부만 얻었거나 실패·취소면 그대로 둔다.
+    pub(crate) fn resume_usage(&self, usage: &UsageCache) {
+        let id = match self {
+            Self::Done {
+                requested,
+                provider,
+                designs,
+                ..
+            } if designs.len() == *requested => provider.id,
+            Self::Edited {
+                provider,
+                skipped: 0,
+                ..
+            } => provider.id,
+            _ => return,
+        };
+        usage.resume(id);
+    }
+
     /// 로그 칸용 이름(serde tag 와 같음).
     pub(crate) fn kind(&self) -> &'static str {
         match self {
@@ -134,3 +155,7 @@ impl JobEvent {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

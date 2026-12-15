@@ -3,6 +3,7 @@ import type { Design, DesignChange, Preset } from "../../domain";
 import { asAppError, jobs, projects, type AppError, type JobHandle, type ProviderRef } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import type { FailPanel } from "../generate";
+import { refreshUsageOf } from "../settings";
 import { clip, summarize } from "./summary";
 
 type FailProps = ComponentProps<typeof FailPanel>;
@@ -111,6 +112,7 @@ function arrive(c: Ctx, me: Live, res: EditResult) {
 function run(c: Ctx, me: Live, request: jobs.EditRequest) {
   const onEvent = (ev: jobs.EditEvent) => {
     if (me.ended) return;
+    if (ev.type === "edited") refreshUsageOf(ev.provider.id);
     if (ev.type === "started") Object.assign(me, { jobId: ev.jobId, provider: ev.provider });
     if (ev.type === "edited" || ev.type === "failed" || ev.type === "cancelled") {
       me.ended = true;

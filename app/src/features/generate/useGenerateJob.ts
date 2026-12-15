@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Preset } from "../../domain";
 import { asAppError, jobs, type GenerateRequest, type JobError, type JobEvent, type JobHandle, type ProviderRef, type Variant } from "../../ipc";
 import { formatError } from "../../ui/messages";
+import { refreshUsageOf } from "../settings";
 
 /** 생성 작업 상태(F6): idle(폼만, cancelled = 방금 취소함) → running → done | failed | idle(취소). */
 export type JobState =
@@ -52,6 +53,7 @@ type SetState = (update: JobState | ((s: JobState) => JobState)) => void;
 /** 작업 `me` 를 시작한다. `live` 가 `me` 가 아니게 되면(화면을 떠남) 늦게 온 이벤트는 버리고 응답을 받는 대로 정리한다. */
 function run(request: GenerateRequest, me: Live, live: { current: Live | null }, setState: SetState) {
   const onEvent = (ev: JobEvent) => {
+    if (ev.type === "done") refreshUsageOf(ev.provider.id);
     if (live.current !== me) return;
     if (ev.type === "started") me.jobId = ev.jobId;
     if (ev.type === "done" || ev.type === "failed" || ev.type === "cancelled") {

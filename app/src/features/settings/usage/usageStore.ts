@@ -166,6 +166,14 @@ export function refreshUsage(): void {
   [...tracks.keys()].forEach((p) => void ask(p, true));
 }
 
+/** 시안 생성·수정이 성공한 연결을 1회 다시 묻는다(F13). 토큰 거절 쉼은 백엔드가 성공 이벤트 전에 풀어 force 가 필요 없다.
+ * 조회 대상이 아니거나 숨김 응답인 연결은 묻지 않는다. */
+export function refreshUsageOf(id: string): void {
+  tracks.forEach((t, p) => {
+    if (p === id && !t.row?.hidden) void ask(p, false);
+  });
+}
+
 /** 표시 설정 저장. 먼저 보이고 실패하면 저장된 값으로 되돌린 뒤 오류를 돌려준다. 저장 중이면 무시(화면은 `saving` 동안 끈다). */
 export async function setUsage(prefs: Prefs): Promise<AppError | null> {
   if (draft) return null;
