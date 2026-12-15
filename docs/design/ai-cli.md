@@ -48,7 +48,7 @@
 - 로그인 판별
   - claude: `auth status --json` 의 `loggedIn`. `loginExpiresAt` 이 10일 안이면 안내한다
   - codex: `login status` 종료 0
-  - agy: `agy -p /model --output-format json` 종료 0. 한도를 쓰는지는 [모름]
+  - agy: `agy login --status` 종료 0(1 은 로그인 안 됨). `-p` 는 로그아웃 상태에서 브라우저 로그인을 시작해 쓰지 않음(2026-12-15 실측·사용자 확정)
 - 실행
   - 프롬프트는 stdin 으로 넘긴다(Windows 명령줄 길이 회피). 이미지는 base64 블록(claude·agy) 또는 경로(codex)
   - 타임아웃 600s, 취소하면 자식 프로세스까지 종료. 스키마 강제는 쓰지 않는다

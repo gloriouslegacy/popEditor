@@ -54,7 +54,7 @@
 - 로그인 판별
   - claude: `auth status --json` 의 `loggedIn`·`loginExpiresAt`·`subscriptionType`
   - codex: `login status` 의 종료 코드와 문구
-  - agy: `-p /model --output-format json` 의 종료 코드. 명령 이름 `agy` 유지, Antigravity 공식 설치. 실측과 한도 사용 여부 확인은 단계 7 Windows
+  - agy: `login --status` 의 종료 코드 — 0 로그인 됨, 1 로그인 안 됨, 그 밖(이 옵션이 없는 옛 버전 포함) 확인 실패. 로그아웃 상태의 `-p` 는 agy 가 스스로 브라우저 로그인을 시작하므로 상태 확인에 쓰지 않는다(2026-12-15 실측·사용자 확정). 명령 이름 `agy` 유지, Antigravity 공식 설치. 실측과 한도 사용 여부 확인은 단계 7 Windows
 - API 키 환경변수: claude `ANTHROPIC_API_KEY`, codex `OPENAI_API_KEY`(실측). agy 는 모름 → 키 방식 선택 불가로 둔다
 - 계정 종류를 알 수 없으면 "알 수 없음"
 - 잠금 해제 창 30초 무응답은 닫은 것과 같고, 그동안 배지는 `AI: 확인 중`. 한 실행에 자동으로 뜨는 창은 한 번. 기본 컬렉션이 없는 것도 키링 없음으로 본다
