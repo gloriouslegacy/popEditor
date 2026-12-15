@@ -50,6 +50,7 @@
 - **되돌리기 비용**: **높음**. id 는 사용자 데이터(프로젝트·설정)에 남는다. 새 연결 추가는 표 한 줄 + 문구 키 + 방언 파일 1개다.
 
 ## V-3 settings.json formatVersion 2 이전 [되돌리기 어려움]
+- **결정 — ChatGPT 연결 없앰(메인 결정 2026-12-15, F12 첫 줄)**: formatVersion 2 그대로, 읽을 때 `order`·`disabled`·`models` 의 `chatgpt` 와 `ai.chatgpt` 칸을 버린다(연결 표 기준 정규화, 다음 저장 때 사라짐). v1 → v2 이전은 ChatGPT 를 끼우지 않는다. 아래 모양의 `chatgpt` 는 그 전 결정
 - **결정 — 모양**(formatVersion 2, 메인 결정 2026-12-10):
 ```
 { "formatVersion": 2,
