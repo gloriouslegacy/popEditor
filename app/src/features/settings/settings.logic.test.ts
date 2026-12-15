@@ -92,7 +92,7 @@ describe("validateKey", () => {
 
   it("params 는 백엔드와 같은 문구 키·max(한글 없음), 보이는 글은 그대로", () => {
     const err = validateKey("")!;
-    expect(err.params).toEqual({ field: "apiKey", example: "L_EXAMPLE_CHARS_NO_SPACE", max: "512" });
+    expect(err.params).toEqual({ field: "L_FIELD_API_KEY", example: "L_EXAMPLE_CHARS_NO_SPACE", max: "512" });
     expect(format(err.code, err.params)).toContain("(1~512자, 공백 없이)");
   });
 });

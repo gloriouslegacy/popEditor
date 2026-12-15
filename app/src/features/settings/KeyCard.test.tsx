@@ -128,6 +128,23 @@ describe("T2.8 키 입력·저장(화면)", () => {
     expect(m.saveKey).not.toHaveBeenCalled();
   });
 
+  it("T14.5 키 형식 오류의 칸 이름은 문구 키 — apiKey 원문 없이 ko·en 칸 이름", async () => {
+    const user = userEvent.setup();
+    await open(ov());
+    const { setLanguage } = await import("../../ui/messages");
+    await user.click(card("anthropic").getByRole("button", { name: "Anthropic API 키 등록" }));
+    const input = card("anthropic").getByLabelText("Anthropic API 키");
+    await user.type(input, " ");
+    const alert = () => card("anthropic").getByRole("alert");
+    expect(alert()).toHaveTextContent("API 키 형식이");
+    expect(alert()).not.toHaveTextContent("apiKey");
+    act(() => setLanguage("en"));
+    await user.type(input, " ");
+    expect(alert()).toHaveTextContent("API key: Check the format");
+    expect(alert()).not.toHaveTextContent("apiKey");
+    act(() => setLanguage("ko"));
+  });
+
   it("저장 인자·성공하면 닫고 끝 4자리만, 원문은 DOM 어디에도 없음", async () => {
     const user = userEvent.setup();
     await open(ov());

@@ -45,7 +45,7 @@ fn provider_error() -> AppError {
     )
 }
 
-/// 1~512자(char 수), 공백·제어 문자 불가. 아니면 E_FORMAT(field=`apiKey`).
+/// 1~512자(char 수), 공백·제어 문자 불가. 아니면 E_FORMAT(field=`L_FIELD_API_KEY`).
 /// 제어 문자(NUL·ESC 등)는 실행 때 env 주입에서 실패하느니 저장 때 거부한다.
 pub(crate) fn validate(key: &str) -> Result<(), AppError> {
     let n = key.chars().count();
@@ -55,12 +55,12 @@ pub(crate) fn validate(key: &str) -> Result<(), AppError> {
     Err(format_error())
 }
 
-/// 키 형식 E_FORMAT(field=`apiKey`). settings 명령 경계의 바이트 사전 검사도 같은 오류를 낸다.
+/// 키 형식 E_FORMAT(field=`L_FIELD_API_KEY`). settings 명령 경계의 바이트 사전 검사도 같은 오류를 낸다.
 pub(crate) fn format_error() -> AppError {
     AppError::new(
         ErrorCode::Format,
         &[
-            ("field", "apiKey"),
+            ("field", "L_FIELD_API_KEY"),
             ("example", KEY_EXAMPLE),
             ("max", &MAX_CHARS.to_string()),
         ],

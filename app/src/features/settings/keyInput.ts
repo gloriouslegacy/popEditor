@@ -14,6 +14,6 @@ export type KeyError = { code: "E_FORMAT"; params: Record<string, string> };
 export function validateKey(s: string): KeyError | null {
   const n = [...s].length;
   if (n >= 1 && n <= MAX_CHARS && !FORBIDDEN.test(s)) return null;
-  const params = { field: "apiKey", example: "L_EXAMPLE_CHARS_NO_SPACE", max: String(MAX_CHARS) };
+  const params = { field: "L_FIELD_API_KEY", example: "L_EXAMPLE_CHARS_NO_SPACE", max: String(MAX_CHARS) };
   return { code: "E_FORMAT", params };
 }

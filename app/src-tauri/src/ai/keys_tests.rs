@@ -17,7 +17,7 @@ fn key_err() -> AppError {
     AppError::new(
         ErrorCode::Format,
         &[
-            ("field", "apiKey"),
+            ("field", "L_FIELD_API_KEY"),
             ("example", "L_EXAMPLE_CHARS_NO_SPACE"),
             ("max", "512"),
         ],
