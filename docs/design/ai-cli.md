@@ -86,7 +86,16 @@
   - 인증 토큰·헤더·프로필: `ANTHROPIC_AUTH_TOKEN`·`ANTHROPIC_CUSTOM_HEADERS`·`ANTHROPIC_PROFILE`·`CODEX_ACCESS_TOKEN`
   - 베이스 URL: `ANTHROPIC_BASE_URL`·`ANTHROPIC_BEDROCK_BASE_URL`·`ANTHROPIC_VERTEX_BASE_URL`·`OPENAI_BASE_URL`
   - 클라우드 전환: `CLAUDE_CODE_USE_BEDROCK`·`CLAUDE_CODE_USE_VERTEX`·`CLAUDE_CODE_USE_FOUNDRY`·`GOOGLE_GENAI_USE_VERTEXAI`
+- 지우기 목록의 단일 원천은 `ai/exec.rs` 의 `cleared_envs()`(`KNOWN_KEY_ENVS` 17개 + `PROVIDERS` 키 env). 가짜 CLI 기록·종단 시험도 이 함수를 쓴다. `assets/pdf.rs` 에 4개 복제가 있어 어긋남 [남은 일]
 - `CLAUDE_CODE_OAUTH_TOKEN` 은 지우지 않는다(계정 로그인 유지). 위 "단계 7 확인 추가"의 env 제거 질문 중 키·토큰 부분은 이 목록으로 답함
+
+## HTTPS 직접 연결 (단계 5.5, F12 · 구현 `app/src-tauri/src/ai/http/`)
+위 "CLI 실행만" 기록은 CLI 쪽 실측이고, 단계 5.5 에서 API 키 3사(Anthropic·OpenAI·Google)와 OpenRouter 는 HTTPS 로 직접 부른다(사용자 확정 2026-12-10, `connect.md` V-1). ~~ChatGPT 직접 연결~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄) — ChatGPT 요금제는 Codex CLI 로만.
+- 방언 4종(anthropic·openai Responses·gemini·openrouter chat completions), 스트림(SSE)으로 받음. 호스트는 `ai/conn.rs` 허용 목록만, https 443 만, 리다이렉트 안 따라감
+- 키는 헤더로만: Anthropic `x-api-key`, OpenAI·OpenRouter `Authorization: Bearer`, Google `x-goog-api-key`. URL·로그·오류 params·명령줄에 키 없음, 보내기 전 redact 등록. 키 원문은 CLI env 로도 가지 않는다(CLI 는 키 env 없이 실행, 위 지우기 목록 `cleared_envs`)
+- 오류 detail: 상태 401·403 → E_KEY(OpenRouter 는 E_LOGIN)·429 → E_LIMIT·연결 실패 → E_NETWORK·5xx·529 → E_AI_BUSY·끝 이벤트 없이 끝남 → E_BAD_RESPONSE. 그 밖은 `<연결> 오류: <첫 줄 500자, 가림>` 이고, 본문이 `{`·`[` 로 시작하면 JSON 의 `error.message` 만 쓴다(없거나 못 읽으면 알 수 없는 오류 문구, 원문 금지 — 메인 결정 2026-12-15)
+- 시간·상한: 연결 10초·생성 시도마다 180초·모델 목록 10초·사용량 10초·키 교환 15초 / 생성 글 1MiB·원시 16MiB·모델 목록 1MiB 500개(OpenRouter 4MiB 2000개) — 수치는 limits.json. 재시도는 429·503·529 만 2회
+- 응답 모양·일부 오류 코드는 실제 회사 서버 호출 전이라 `[추정 — P30]` 표시가 코드 안내 파일에 있다. 실제 서버 호출은 사용자 승인 때만 [모름]
 
 ## 단계 4 60초 측정·속도 진단 (2026-12-09)
 조건 [실측]: 개발 Linux 머신, claude 로그인 계정, 3안, 상품 사진 1장 첨부. 측정 도구 `real_cli_bench`(ignore, `POPEDITOR_REAL_CLI=claude`, 시안 저장 `POPEDITOR_BENCH_OUT`).

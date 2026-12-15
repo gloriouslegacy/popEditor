@@ -46,8 +46,8 @@
 | ★`update` | 업데이트 확인·설치 명령, 오류 → 코드 매핑 | error | 업데이트 정책 변경 |
 | ★`smoke` | 환경변수로만 켜지는 스모크 모드 설정 읽기·표식 파일 쓰기. 데이터 폴더·피드 덮어쓰기 값은 `boot` 가 `storage`·`update` 에 인자로 넘김(두 모듈은 smoke 를 모름) | error, storage(write_atomic — 2026-12-04 D9a 반영) | 스모크 계약 변경 |
 | `domain` | 시안·프리셋·템플릿 타입과 순수 검증·파일명 규칙 | (serde 만) | 도메인 규칙 변경 |
-| `settings` | `settings.json`(우선순위·인증 방식·마지막 출력 폴더) + `settings_*` 명령(F2 상태 조회·키 저장은 ai 경유) | storage, ai, domain (ai 는 2026-12-05 사용자 확정) | 설정 항목 추가 |
-| `ai` | 제공자 trait + claude·codex·agy 어댑터·기능 표·CLI 실행·오류 분류 | platform, redact, domain | 제공자 추가(V3)·CLI 출력 변화 |
+| `settings` | `settings.json`(formatVersion 2: 구독 우선순위·쓰지 않음·연결별 모델·강도·일반 항목·사용량 표시, 이후 마지막 출력 폴더)·`models-cache.json`(조회 모델 목록, 버려도 됨) + `settings_*` 명령(상태·키·로그인·모델 조회·사용량은 ai 경유) | storage, ai(`auth`·`usage`·`links` 포함), platform(`open_url` 만), domain (ai 는 2026-12-05 사용자 확정) | 설정 항목 추가 |
+| `ai` | 연결 7종 표·고정 모델 카탈로그·제공자 trait + claude·codex·agy 어댑터·CLI 실행·상태 판정·오류 분류·키 정책. 하위 `ai/http`(HTTPS 직접 호출, API 키 3사·OpenRouter)·`ai/auth`(CLI·OpenRouter 로그인)·`ai/usage`(사용량 F13) | platform, redact, error, domain(limits), render(`image_fit`, `ai/http` 만), reqwest·rustls·tokio(`ai/http` 만) | 연결 추가(V3)·CLI 출력·회사 API 변화 |
 | `fonts` | 내장·업로드 폰트 목록·검증·저장·폰트 메모리 캐시·`fonts_layout` | storage, domain, render | 폰트 규칙 |
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
@@ -61,6 +61,7 @@
 - 모듈 안 내부 파일은 `mod.rs` 에서 `pub(crate)` 로 공개한 항목만 쓴다(컴파일러가 내부 직접 참조를 막음).
 - `domain` 은 tauri·파일·프로세스를 import 하지 않는다. 강제 수단: 도입 조건 F3 착수 — `app/src-tauri/crates/core`(워크스페이스 멤버, tauri 의존 없음)로 분리. 지금은 `src-tauri/Cargo.toml` 에 `[workspace]` 만 선언해 target 경로(`app/src-tauri/target`)를 미리 고정한다.
 - 기능 모듈끼리는 `jobs → ai/presets/templates/assets` 외 가로 의존을 두지 않는다. 새 가로 의존은 이 문서에 절을 더한 뒤.
+- 단계 5.5: `ai` 의 하위 `http`·`auth`·`usage` 는 `ai` 안에서만 쓰고 tauri·storage·settings 를 모른다(`ai/http` 는 `#[cfg]` 도 금지). `settings → ai(auth·usage·links)` 와 `jobs → ai(run·usage::UsageCache::resume)` 는 이 표의 의존이다. jobs 는 `settings` 를 `SettingsStore::get()`·`Prefs::choice` 읽기로만 쓴다
 - (2026-12-05 메인 결정, nav-drafts/s4-structure.md §1) `jobs → settings` 읽기 의존 추가: 우선순위·인증 방식(`SettingsStore::get()`)만 읽어 자동 제공자·재시도 대상을 계산한다. jobs 는 settings 를 쓰지 않는다. projects 는 presets·jobs·assets 를 모른다(화면이 jobs 결과·최신 프리셋을 넘김).
 
 ### D4 인터페이스(trait) 위치 — 변경 축·I/O 경계에만
@@ -72,7 +73,7 @@
 - 시계·난수: trait 없음. 순수 함수는 `now`·ID 를 인자로 받고, 실제 값은 명령 경계에서 만든다.
 
 ### D5 데이터 소유권 — 지금 도입
-- 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`(settings) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움).
+- 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`·`models-cache.json`(settings, 단계 5.5: formatVersion 2, 없앤 연결의 칸은 읽을 때 버림, 키 원문·끝 4자리는 저장 안 함 — API 키·OpenRouter 키는 OS 키링 항목 4개에만) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움).
 - `meta.json { "formatVersion": 1 }` 을 F1 뼈대의 첫 실행부터 만든다. 저장 JSON 은 파일마다 `"v": 1`. **되돌리기 어려움(저장 데이터 형식)** — 바꿀 때는 읽기 쪽 확장 → 쓰기 전환 → 옛 형식 읽기 제거 순, 이전 버전 롤백 대비로 쓰기 전환 전 `<파일>.bak` 보관.
 - 쓰기는 모두 `<파일>.tmp` 쓰고 rename(원자적). API 키는 데이터 폴더·로그·화면 응답 어디에도 두지 않는다(F2).
 
@@ -99,7 +100,7 @@
 ### D7 해당 단계 착수 전 별도 결정(도입 조건)
 - 시안 데이터 형식(요소 스키마·버전 필드) — F3 착수 전(F4·F5·F8·F9·F10 공통).
 - 렌더 방식(편집기 표시와 PNG/PDF 줄바꿈 일치, T9.8) — F8 착수 전, F5 카드 미리보기도 이 결정을 따름.
-- AI 연결 경계: **네트워크는 `ai` 모듈 안에서만 HTTPS** 로 쓴다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(ChatGPT·API 키 3사·OpenRouter)을 함께 쓰고, 다른 모듈·화면은 네트워크를 직접 쓰지 않는다(예외: `update`). 상세 `docs/design/connect.md` V-1 (2026-12-10 사용자 확정).
+- AI 연결 경계: **네트워크는 `ai` 모듈 안에서만 HTTPS** 로 쓴다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(~~ChatGPT·~~ API 키 3사·OpenRouter — → 2026-12-15 ChatGPT 연결 없앰, ChatGPT 요금제는 Codex CLI 로만)을 함께 쓰고, 다른 모듈·화면은 네트워크를 직접 쓰지 않는다(예외: `update`). HTTPS 호출 코드는 `ai/http/` 한 곳, 호스트는 `ai/conn.rs` 허용 목록만(정확한 주소 예외: 사용량 조회 둘 `ai/http/usage.rs`, OpenRouter 키 교환 하나 `ai/http/auth_keys.rs`). 상세 `docs/design/connect.md` V-1 (2026-12-10 사용자 확정).
   - ~~AI 연결 경계: **CLI 실행만**으로 정했다(2026-12-05 사용자 확정, C10 실측 docs/design/ai-cli.md). 남은 일은 `Provider` 모양을 F2 구현 전에 확정하는 것이다.~~ → 단계 5.5 connect.md V-1 (2026-12-10 사용자 확정)
   - 실행 규칙: 프롬프트는 stdin 으로 넘긴다. 형식을 강제할 수 있는 CLI(claude·codex)는 스키마를 쓴다. 권한 우회 플래그는 쓰지 않는다. 작업 폴더는 임시 폴더다.
 

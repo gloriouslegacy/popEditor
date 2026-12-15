@@ -15,7 +15,7 @@
 - ★`ipc` — 백엔드 명령 래퍼·실패 로그(유일한 `@tauri-apps/*` 사용처) · 의존: domain
 - ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·자리 화면(Placeholder) · 의존: 없음(shared JSON)
 - ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만(순환 금지) · 의존: ipc, ui, canvas, domain
-  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2, 생성·편집기가 쓰는 제공자·모델 고르기 부품)
+  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2·F12·F13, 큰 설정 창 AI·일반·정보 절·AiSection·SubCard·KeyCard·FreeCard·GeneralSection·AboutSection·`usage/`, 상태줄 배지 ConnBadge, 생성·편집기가 쓰는 연결 칩 ConnChip·ConnPopover·connChoice 규칙·providerError)
 - `domain` — TS 도메인 타입(시안·프리셋…) — Rust core 에서 ts-rs 로 생성한 `gen/` + limits(F3, design-format.md F1) · 의존: 없음(shared JSON)
 - `canvas` — Design + 레이아웃을 SVG 로 그리는 DesignView·레이아웃 메모·`useFontDeps`(render.md R1·R5) · 의존: domain
 
@@ -30,13 +30,15 @@
 - ★`smoke` — 스모크 모드 설정·표식 파일 · 의존: error
 - `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·수정 적용(edit_wire·apply_ops)·변경 요약(diff)·대화 기록(history)·마이그레이션(design-format.md) · 의존: serde(+dev ts-rs)
 - `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
-- `settings` — settings.json(F2·F9)·`settings_*` 명령 · 의존: storage, ai, domain
-- `ai` — Provider trait·claude/codex/agy·기능 표·CLI 실행·오류 분류(F2·F5~F7) · 의존: platform, redact, domain
+- `settings` — settings.json(formatVersion 2)·models-cache.json·`settings_*` 명령(F2·F9·F12·F13; 파일: store·migrate·general·commands·conn_commands·general_commands·model_commands·model_cache·login_session·login_commands·usage_commands·usage_prefs) · 의존: storage, ai, platform(open_url), domain
+- `ai` — 연결 7종 표(conn)·고정 모델 카탈로그·조회 모델 등록부(fetched)·Provider trait·claude/codex/agy·CLI 실행(exec)·상태(status·overview)·키 정책(keys)·링크 허용 목록(links)(F2·F5~F7·F12) · 의존: platform, redact, error, domain(limits)
+  - `ai/http` — HTTPS 직접 호출: client·sse·방언 4종(anthropic·openai·gemini·openrouter)·모델 목록·이미지 조각·사용량 조회 전송·OpenRouter 키 교환 전송(F12) · 의존: ai(conn·run), render(image_fit), redact, error (reqwest·rustls·tokio)
+  - `ai/auth` — CLI 로그인·로그아웃·OpenRouter 로그인(F12) · `ai/usage` — 사용량 조회·캐시(F13) (안내 파일은 각 폴더의 CLAUDE.md)
 - `fonts` — 폰트 목록·업로드·폰트 바이트 메모리 캐시(F11) · 의존: storage, domain, render(font_info)
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
 - `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render
-- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai, settings(읽기), presets, templates, assets, domain
+- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, domain
 - `projects` — 프로젝트 저장·열기·재적용(F10)·대화 기록·되돌리기(F7, history·edit) · 의존: storage, domain
 - `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4
