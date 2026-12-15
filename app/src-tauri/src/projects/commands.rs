@@ -17,9 +17,10 @@ use crate::error::{AppError, ErrorCode};
 pub(crate) async fn projects_create(
     app: AppHandle,
     request: CreateRequest,
+    language: String,
 ) -> Result<ProjectMeta, AppError> {
     let ctx = format!("attachments={}", request.attachments.len());
-    let run = move |s: &ProjectStore| create(s, request, &now());
+    let run = move |s: &ProjectStore| create(s, request, &language, &now());
     blocking(app, "create", Level::Info, ctx, run, |m| {
         format!("id={:?}", id6(&m.id))
     })

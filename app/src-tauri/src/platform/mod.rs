@@ -35,6 +35,12 @@ pub(crate) fn fatal_dialog(message: &str) {
     imp::fatal_dialog(message)
 }
 
+/// 치명 대화상자용 OS 언어 태그(F14, 판정은 `error::Lang::from_tag`). Unix 는 env `LC_ALL`→`LC_MESSAGES`→`LANG`
+/// 중 처음 비지 않은 값(예 `ko_KR.UTF-8`), Windows 는 사용자 UI 언어의 로캘 이름(예 `ko-KR`). 없으면 빈 값(English).
+pub(crate) fn os_language_tag() -> String {
+    imp::os_language_tag()
+}
+
 /// 명령 이름 `cmd` 로 찾을 실행 파일 이름 후보(Windows `.exe/.cmd/.bat` 순, 그 밖은 이름 그대로).
 pub(crate) fn exe_names(cmd: &str) -> Vec<OsString> {
     imp::exe_names(cmd)

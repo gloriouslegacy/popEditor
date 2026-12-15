@@ -40,11 +40,45 @@ pub fn normalize_template(t: &mut Template) {
     }
 }
 
+/// role 별 자리표시 문구(F4). 글은 앱이 저장 때 화면 언어로 채운다(F14 — core 는 문구 카탈로그를 모름).
+pub struct Placeholders<'a> {
+    pub title: &'a str,
+    pub subtitle: &'a str,
+    pub body: &'a str,
+    pub price: &'a str,
+    pub required: &'a str,
+    /// role 없음·그 밖 role.
+    pub text: &'a str,
+}
+
+impl Placeholders<'_> {
+    fn for_role(&self, role: &Option<Role>) -> &str {
+        match role {
+            Some(Role::Title) => self.title,
+            Some(Role::Subtitle) => self.subtitle,
+            Some(Role::Body) => self.body,
+            Some(Role::Price) => self.price,
+            Some(Role::Required) => self.required,
+            _ => self.text,
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) const TEST_PLACEHOLDERS: Placeholders<'static> = Placeholders {
+    title: "제목",
+    subtitle: "부제목",
+    body: "본문",
+    price: "가격",
+    required: "필수 문구",
+    text: "텍스트",
+};
+
 /// 시안으로 내 템플릿을 만든다(F4): 텍스트는 role 별 자리표시 문구, 이미지는 `src: null`, 배치·스타일·도형은 그대로.
-pub fn from_design(id: String, name: String, mut design: Design) -> Template {
+pub fn from_design(id: String, name: String, mut design: Design, ph: &Placeholders) -> Template {
     for el in &mut design.elements {
         match &mut el.kind {
-            ElementKind::Text(t) => t.text = placeholder(&el.role).to_string(),
+            ElementKind::Text(t) => t.text = ph.for_role(&el.role).to_owned(),
             ElementKind::Image(i) => {
                 i.src = None;
                 i.ai_note = None;
@@ -57,17 +91,6 @@ pub fn from_design(id: String, name: String, mut design: Design) -> Template {
         id,
         name,
         design,
-    }
-}
-
-fn placeholder(role: &Option<Role>) -> &'static str {
-    match role {
-        Some(Role::Title) => "제목",
-        Some(Role::Subtitle) => "부제목",
-        Some(Role::Body) => "본문",
-        Some(Role::Price) => "가격",
-        Some(Role::Required) => "필수 문구",
-        _ => "텍스트",
     }
 }
 
@@ -158,7 +181,12 @@ mod tests {
         ))
         .unwrap();
         let design = serde_json::from_value(before.clone()).unwrap();
-        let t = from_design("a0b1c2d3e4f50617".into(), "봄세일".into(), design);
+        let t = from_design(
+            "a0b1c2d3e4f50617".into(),
+            "봄세일".into(),
+            design,
+            &TEST_PLACEHOLDERS,
+        );
         assert_eq!((t.v, &*t.id, &*t.name), (1, "a0b1c2d3e4f50617", "봄세일"));
         let mut want = before;
         want["elements"][0]["src"] = Value::Null;
@@ -178,6 +206,7 @@ mod tests {
             "a0b1c2d3e4f50617".into(),
             "봄".into(),
             serde_json::from_value(before).unwrap(),
+            &TEST_PLACEHOLDERS,
         );
         let got = serde_json::to_value(&t).unwrap();
         assert_eq!(got["design"]["elements"][0].get("aiNote"), None);

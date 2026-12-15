@@ -42,7 +42,7 @@ pub use preset::{
 };
 pub use project::{normalize_project, AssetInfo, ProjectMeta};
 pub use refit::refit;
-pub use template::{fit_to, from_design, normalize_template, Template};
+pub use template::{fit_to, from_design, normalize_template, Placeholders, Template};
 pub use validate::{
     preset_warnings, validate_file_safe_name, validate_preset, validate_preset_name_unique,
     Invalid, InvalidKind, Warning,

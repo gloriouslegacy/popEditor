@@ -206,7 +206,9 @@ fn abort_data_dir(err: &AppError, smoke: Option<&Smoke>) -> ! {
     }
     log::logger().flush();
     if smoke.is_none() {
-        platform::fatal_dialog(&err.to_string());
+        let lang = error::Lang::from_tag(&platform::os_language_tag());
+        let text = err.message_in(lang);
+        platform::fatal_dialog(&format!("{}: {text}", ErrorCode::DataDir.as_str()));
     }
     std::process::exit(code);
 }

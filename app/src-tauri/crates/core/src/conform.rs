@@ -342,7 +342,8 @@ mod tests {
             image("product", Some(key("a"))),
             shape(),
         ];
-        let mut t = from_design("a0b1c2d3e4f50617".into(), "봄".into(), design(&saved));
+        let ph = &crate::template::TEST_PLACEHOLDERS;
+        let mut t = from_design("a0b1c2d3e4f50617".into(), "봄".into(), design(&saved), ph);
         t.design.canvas.w = 2160;
         let t = fit_to(t.design, 1080, 1920);
         let els = [text("title", "가을"), text("price", "9원")];

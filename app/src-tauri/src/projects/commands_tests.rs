@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use super::super::create::default_name;
 use super::*;
+use crate::error::Lang;
 use crate::storage::tmp;
 
 const MINIMAL: &str = include_str!("../../../shared/fixtures/project/v1/minimal.json");
@@ -66,7 +67,7 @@ fn preset_assets(data: &Path) -> PathBuf {
 }
 
 fn created(store: &ProjectStore) -> ProjectMeta {
-    create(store, request(|_| {}), NOW).expect("created")
+    create(store, request(|_| {}), "ko", NOW).expect("created")
 }
 
 fn design_json(d: &Path, id: &str) -> Value {
@@ -152,12 +153,18 @@ fn create_rejects_bad_input_without_leaving_a_folder() {
         ),
     ];
     for (i, (req, want)) in rows.into_iter().enumerate() {
-        assert_eq!(create(&store, req, NOW).map(|m| m.id), Err(want), "row {i}");
+        let got = create(&store, req, "ko", NOW).map(|m| m.id);
+        assert_eq!(got, Err(want), "row {i}");
+    }
+    // T14.8: 화면 언어 인자는 `ko`·`en` 만.
+    for bad in ["", "KO", "ja", "ko-KR", "system"] {
+        let got = create(&store, request(|_| {}), bad, NOW).map(|m| m.id);
+        assert_eq!(got, Err(format("language", "ko")), "{bad:?}");
     }
     assert!(!dir.0.join("projects").exists(), "no project folder");
     // tmp 에 없는 첨부 = E_SAVE(상대 경로), 반쯤 만든 폴더 없음.
     fs::remove_file(tmp::tmp_assets_dir(&dir.0).join(PHOTO)).unwrap();
-    let err = create(&store, request(|_| {}), NOW).unwrap_err();
+    let err = create(&store, request(|_| {}), "ko", NOW).unwrap_err();
     let rel = format!("assets/{PHOTO}");
     assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
     assert_eq!(fs::read_dir(dir.0.join("projects")).unwrap().count(), 0);
@@ -171,7 +178,7 @@ fn create_copies_logo_only_from_preset_assets() {
     fs::rename(&logo, tmp::tmp_assets_dir(&dir.0).join(LOGO)).unwrap();
     let rel = format!("assets/{LOGO}");
     let want = Err(AppError::new(ErrorCode::Save, &[("path", &rel)]));
-    let attempt = || create(&store, request(|_| {}), NOW).map(|m| m.id);
+    let attempt = || create(&store, request(|_| {}), "ko", NOW).map(|m| m.id);
     assert_eq!(attempt(), want);
     #[cfg(unix)]
     {
@@ -200,8 +207,24 @@ fn default_name_takes_prompt_head_or_falls_back() {
         ),
     ];
     for (prompt, want) in rows {
-        assert_eq!(default_name(prompt), want, "{prompt:?}");
+        assert_eq!(default_name(prompt, Lang::Ko), want, "{prompt:?}");
+        let en = want.replace("새 프로젝트", "New project");
+        assert_eq!(default_name(prompt, Lang::En), en, "{prompt:?}");
     }
+}
+
+/// T14.10: 빈 프롬프트의 이름은 만든 때 화면 언어 문구로 저장되고, 프롬프트가 있으면 언어와 무관하다.
+#[test]
+fn create_names_empty_prompt_in_screen_language() {
+    let (_dir, store) = setup("create-lang");
+    let name = |prompt: &str, lang: &str| {
+        let req = request(|v| v["prompt"] = json!(prompt));
+        create(&store, req, lang, NOW).expect("created").name
+    };
+    assert_eq!(name("", "ko"), "새 프로젝트");
+    assert_eq!(name("", "en"), "New project");
+    assert_eq!(name("Spring sale", "ko"), "Spring sale");
+    assert_eq!(name("봄 세일", "en"), "봄 세일");
 }
 
 #[test]

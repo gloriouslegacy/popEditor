@@ -23,10 +23,6 @@ pub(crate) enum Lang {
 
 impl Lang {
     /// OS·웹뷰 언어 태그: `ko` 로 시작하면 한국어, 그 밖(빈 값 포함)은 English(F14, 화면과 같은 규칙).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "치명 대화상자 언어 선택(F14)이 부름")
-    )]
     pub(crate) fn from_tag(tag: &str) -> Self {
         if tag.starts_with("ko") {
             Lang::Ko
@@ -36,13 +32,6 @@ impl Lang {
     }
 
     /// 명령 인자 `ko`/`en`. 그 밖 → E_FORMAT(field `language`, F14 무결성).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "기본 글을 만드는 명령의 language 인자(F14)가 부름"
-        )
-    )]
     pub(crate) fn from_arg(arg: &str) -> Result<Self, AppError> {
         match arg {
             "ko" => Ok(Lang::Ko),

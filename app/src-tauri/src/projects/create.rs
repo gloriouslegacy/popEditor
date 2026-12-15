@@ -8,12 +8,11 @@ use serde::Deserialize;
 
 use super::commands::{check_design, check_preset, format_error};
 use super::store::ProjectStore;
-use crate::error::{AppError, ErrorCode};
+use crate::error::{text_in, AppError, ErrorCode, Lang};
 use crate::storage::AssetKey;
 
-/// 이름 기본값 = 프롬프트 앞 20자, 쓸 수 없으면 이 이름.
+/// 이름 기본값 = 프롬프트 앞 20자, 쓸 수 없으면 `L_DEFAULT_PROJECT` 의 화면 언어 문구.
 const DEFAULT_NAME_CHARS: usize = 20;
-const DEFAULT_NAME: &str = "새 프로젝트";
 /// 첨부 파일 이름·MIME·templateId·provider 의 사전 검사 상한(char).
 const FIELD_MAX_CHARS: usize = 255;
 
@@ -41,19 +40,21 @@ pub(crate) struct Attachment {
     info: AssetInfo,
 }
 
-/// 검사 순서: 프롬프트 길이·첨부 개수·키·글자 수 → 프리셋 → 시안(canvas == 프리셋 포함) → 이미지 src 가 첨부 또는
+/// 검사 순서: 화면 언어(`ko`·`en`, 밖이면 E_FORMAT language) → 프롬프트 길이·첨부 개수·키·글자 수 → 프리셋 → 시안(canvas == 프리셋 포함) → 이미지 src 가 첨부 또는
 /// 프리셋 로고 → 저장(첨부 tmp·로고 presets/assets 복사 → design.json → project.json → 폴더 rename). 어긋나면 폴더를 만들지 않는다.
 pub(super) fn create(
     store: &ProjectStore,
     req: CreateRequest,
+    language: &str,
     now: &str,
 ) -> Result<ProjectMeta, AppError> {
+    let lang = Lang::from_arg(language)?;
     let attachments = precheck(&req)?;
     let logos = logo_keys(&req, &attachments)?;
     let meta = ProjectMeta {
         v: ProjectMeta::STEPS.len() as u32 + 1,
         id: String::new(), // store 가 새 id 를 붙인다
-        name: default_name(&req.prompt),
+        name: default_name(&req.prompt, lang),
         created_at: now.to_owned(),
         updated_at: now.to_owned(),
         preset_source_id: req.preset.id.clone(),
@@ -135,8 +136,9 @@ fn logo_keys(req: &CreateRequest, attachments: &[AssetKey]) -> Result<Vec<AssetK
     Ok(keys)
 }
 
-/// 프롬프트 앞 20자(trim, 파일명에 못 쓰는 글자는 `_`). 비거나 그래도 쓸 수 없으면(예약 이름·끝 점) "새 프로젝트".
-pub(super) fn default_name(prompt: &str) -> String {
+/// 프롬프트 앞 20자(trim, 파일명에 못 쓰는 글자는 `_`). 비거나 그래도 쓸 수 없으면(예약 이름·끝 점) 만든 때 화면 언어의
+/// `L_DEFAULT_PROJECT`(F14 저장 기본 글, 나중에 언어를 바꿔도 그대로).
+pub(super) fn default_name(prompt: &str, lang: Lang) -> String {
     let unsafe_char = |c: char| {
         let one = c.encode_utf8(&mut [0; 4]).to_owned();
         !matches!(c, '.' | ' ') && !validate_file_safe_name("name", &one).is_empty()
@@ -145,7 +147,7 @@ pub(super) fn default_name(prompt: &str) -> String {
     let name: String = head.map(|c| if unsafe_char(c) { '_' } else { c }).collect();
     let name = name.trim();
     if name.is_empty() || !validate_file_safe_name("name", name).is_empty() {
-        return DEFAULT_NAME.to_owned();
+        return text_in(lang, "L_DEFAULT_PROJECT").to_owned();
     }
     name.to_owned()
 }

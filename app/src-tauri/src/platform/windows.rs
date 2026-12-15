@@ -27,6 +27,30 @@ pub(super) fn fatal_dialog(message: &str) {
     }
 }
 
+/// 로캘 이름 최대 글자 수(NUL 포함, LOCALE_NAME_MAX_LENGTH). windows-sys 기능 추가 대신 값만 둔다.
+const LOCALE_NAME_MAX_LENGTH: usize = 85;
+
+/// 사용자 UI 언어(LANGID)를 로캘 이름(예 `ko-KR`)으로 바꾼다. 실패하면 WARN 후 빈 값(English).
+pub(super) fn os_language_tag() -> String {
+    use windows_sys::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
+
+    let mut buf = [0u16; LOCALE_NAME_MAX_LENGTH];
+    // SAFETY: LCIDToLocaleName 은 넘긴 길이 안에서만 `buf` 에 쓰고, 쓴 글자 수(NUL 포함)를 돌려준다(실패 0).
+    let len = unsafe {
+        LCIDToLocaleName(
+            u32::from(GetUserDefaultUILanguage()),
+            buf.as_mut_ptr(),
+            buf.len() as i32,
+            0,
+        )
+    };
+    if len <= 0 {
+        log::warn!(target: "platform", "ui language not read, using English err={}", std::io::Error::last_os_error());
+        return String::new();
+    }
+    String::from_utf16_lossy(&buf[..len as usize - 1])
+}
+
 pub(super) fn exe_names(cmd: &str) -> Vec<OsString> {
     ["exe", "cmd", "bat"]
         .iter()

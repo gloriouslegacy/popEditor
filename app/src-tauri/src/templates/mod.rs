@@ -60,9 +60,10 @@ pub(crate) fn templates_save(
     store: State<'_, TemplateStore>,
     name: String,
     design: Value,
+    language: String,
 ) -> Result<TemplateItem, AppError> {
     let call = Call::start("save", format!("name={:?}", clip(&name, LOG_NAME_CHARS)));
-    let result = store::save(&store, name, design).map(TemplateItem::from);
+    let result = store::save(&store, name, design, &language).map(TemplateItem::from);
     call.finish(Level::Info, result, |t| format!("id={:?}", clip(&t.id, 6)))
 }
 

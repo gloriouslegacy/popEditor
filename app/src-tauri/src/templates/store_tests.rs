@@ -11,7 +11,7 @@ fn design() -> Value {
 }
 
 fn save_named(store: &TemplateStore, name: &str) -> Result<Template, AppError> {
-    save(store, name.to_owned(), design())
+    save(store, name.to_owned(), design(), "ko")
 }
 
 fn json_of(t: &Template) -> Value {
@@ -49,7 +49,7 @@ fn t4_2_saved_template_is_listed_by_new_store_without_content_or_assets() {
     let mut input = design();
     input["canvas"]["background"] = json!("#abcdef");
     let store = TemplateStore::new(&tmp.0);
-    let saved = save(&store, " 봄세일 세로 v2 ".into(), input).unwrap();
+    let saved = save(&store, " 봄세일 세로 v2 ".into(), input, "ko").unwrap();
     assert!(is_valid_id(&saved.id), "{}", saved.id);
 
     let mut want = design();
@@ -67,6 +67,57 @@ fn t4_2_saved_template_is_listed_by_new_store_without_content_or_assets() {
     assert_eq!(items.len(), 11);
     assert_eq!((&last.id, last.orientation), (&saved.id, "portrait"));
     assert!(!last.builtin);
+}
+
+#[test]
+fn t14_10_placeholders_follow_language_argument() {
+    let tmp = TempDir::new("t14_10");
+    let store = TemplateStore::new(&tmp.0);
+    let mut input = design();
+    let title = input["elements"][2].clone();
+    let roles = ["subtitle", "body", "required", ""];
+    for (i, role) in roles.into_iter().enumerate() {
+        let mut el = title.clone();
+        el["id"] = json!(format!("0000000{i}"));
+        match role {
+            "" => drop(el.as_object_mut().unwrap().remove("role")),
+            _ => el["role"] = json!(role),
+        }
+        input["elements"].as_array_mut().unwrap().push(el);
+    }
+    let ko = ["제목", "가격", "부제목", "본문", "필수 문구", "텍스트"];
+    let en = [
+        "Title",
+        "Price",
+        "Subtitle",
+        "Body",
+        "Required text",
+        "Text",
+    ];
+    for (language, want) in [("ko", ko), ("en", en)] {
+        let name = format!("자리표시 {language}");
+        let t = save(&store, name, input.clone(), language).unwrap();
+        let texts: Vec<&str> = (t.design.elements.iter())
+            .filter_map(|el| match &el.kind {
+                popeditor_core::ElementKind::Text(x) => Some(x.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, want, "{language}");
+    }
+}
+
+#[test]
+fn t14_8_language_outside_ko_en_is_e_format_and_writes_nothing() {
+    let tmp = TempDir::new("t14_8");
+    let store = TemplateStore::new(&tmp.0);
+    let params = [("field", "language"), ("example", "ko")];
+    let format = AppError::new(ErrorCode::Format, &params);
+    for bad in ["", "KO", "ja", "en-US", "system"] {
+        let err = save(&store, "이름".into(), design(), bad).unwrap_err();
+        assert_eq!(err, format, "{bad:?}");
+    }
+    assert!(mine(&store).is_empty());
 }
 
 #[test]
@@ -126,14 +177,14 @@ fn bad_design_is_rejected_before_write() {
     for (ptr, v) in cases {
         let mut input = design();
         *input.pointer_mut(ptr).expect("field exists") = v;
-        let err = save(&store, "이름".into(), input).unwrap_err();
+        let err = save(&store, "이름".into(), input, "ko").unwrap_err();
         assert_eq!(err, format, "{ptr}");
         assert!(err.cause().is_some_and(|c| !c.is_empty()), "{ptr}");
     }
     let mut big = design();
     big["elements"][2]["font"]["family"] = json!("x".repeat(MAX_FILE_BYTES as usize));
     let size = AppError::new(ErrorCode::FileSize, &[("file", "이름"), ("limit", "1")]);
-    assert_eq!(save(&store, "이름".into(), big).unwrap_err(), size);
+    assert_eq!(save(&store, "이름".into(), big, "ko").unwrap_err(), size);
     assert!(mine(&store).is_empty());
 }
 

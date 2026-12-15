@@ -8,12 +8,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use popeditor_core::migrate;
 use popeditor_core::{
-    from_design, normalize_template, validate_preset_name_unique, Design, Template,
+    from_design, normalize_template, validate_preset_name_unique, Design, Placeholders, Template,
 };
 use serde_json::Value;
 
 use super::{builtin, check, design_error, TemplateItem};
-use crate::error::{AppError, ErrorCode};
+use crate::error::{text_in, AppError, ErrorCode, Lang};
 use crate::storage::{self, id};
 
 const DIR: &str = "templates";
@@ -149,13 +149,17 @@ pub(super) fn list(store: &TemplateStore) -> Result<Vec<TemplateItem>, AppError>
     Ok(all.map(TemplateItem::from).collect())
 }
 
-/// 새 내 템플릿: 시안 읽기 → 자리표시로 바꿈 → 검사 → 이름 중복(기본 포함) → 새 id 로 원자적 쓰기.
+/// 새 내 템플릿: 화면 언어(`ko`·`en`, 밖이면 E_FORMAT language) → 시안 읽기 → 그 언어 자리표시로 바꿈(F14)
+/// → 검사 → 이름 중복(기본 포함) → 새 id 로 원자적 쓰기.
 pub(super) fn save(
     store: &TemplateStore,
     name: String,
     design: Value,
+    language: &str,
 ) -> Result<Template, AppError> {
-    let mut t = from_design(String::new(), name, parse_design(design)?);
+    let lang = Lang::from_arg(language)?;
+    let design = parse_design(design)?;
+    let mut t = from_design(String::new(), name, design, &placeholders(lang));
     normalize_template(&mut t);
     check(&t)?;
     let _guard = store.lock();
@@ -163,6 +167,18 @@ pub(super) fn save(
     t.id = id::fresh(DIR, |k| store.path(k).is_file(), || id::new_id(DIR))?;
     store.write(&t)?;
     Ok(t)
+}
+
+fn placeholders(lang: Lang) -> Placeholders<'static> {
+    let t = |key| text_in(lang, key);
+    Placeholders {
+        title: t("L_DEFAULT_TEXT_TITLE"),
+        subtitle: t("L_DEFAULT_TEXT_SUBTITLE"),
+        body: t("L_DEFAULT_TEXT_BODY"),
+        price: t("L_DEFAULT_TEXT_PRICE"),
+        required: t("L_DEFAULT_TEXT_REQUIRED"),
+        text: t("L_DEFAULT_TEXT_TEXT"),
+    }
 }
 
 /// 화면이 보낸 시안. 요소 개수 상한을 먼저 보고, 형식 버전·모양이 어긋나면 E_FORMAT.

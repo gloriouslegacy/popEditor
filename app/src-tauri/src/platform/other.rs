@@ -13,6 +13,19 @@ pub(super) fn fatal_dialog(message: &str) {
     log::warn!(target: "platform", "fatal dialog unsupported on this OS, logged only message={message:?}");
 }
 
+pub(super) fn os_language_tag() -> String {
+    tag_from_env(|var| std::env::var_os(var).map(|v| v.to_string_lossy().into_owned()))
+}
+
+/// POSIX 로캘 우선순위대로 처음 비지 않은 값. 빈 값은 설정 안 함과 같다.
+fn tag_from_env(env: impl Fn(&str) -> Option<String>) -> String {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(env)
+        .find(|v| !v.is_empty())
+        .unwrap_or_default()
+}
+
 pub(super) fn exe_names(cmd: &str) -> Vec<OsString> {
     vec![cmd.into()]
 }
@@ -199,7 +212,7 @@ pub(super) fn write_fake_cli(dir: &std::path::Path, name: &str, script_body: &st
 
 #[cfg(test)]
 mod tests {
-    use super::bin_dirs_from;
+    use super::{bin_dirs_from, tag_from_env};
     use crate::platform::{
         exe_names, kill_tree, known_bin_dirs, prepare_child, spawn_fake_cli, write_fake_cli,
     };
@@ -304,6 +317,21 @@ mod tests {
             cred_read(t).expect("read").as_deref(),
             Some("sk-new-secret")
         );
+    }
+
+    #[test]
+    fn os_language_follows_lc_all_lc_messages_lang_and_skips_empty() {
+        use crate::error::Lang::{self, En, Ko};
+        let lang = |pairs: &[(&str, &str)]| {
+            let get = |v: &str| Some(pairs.iter().find(|p| p.0 == v)?.1.to_owned());
+            Lang::from_tag(&tag_from_env(get))
+        };
+        let ko = "ko_KR.UTF-8";
+        assert_eq!(lang(&[("LC_ALL", ko), ("LANG", "en_US.UTF-8")]), Ko);
+        assert_eq!(lang(&[("LC_ALL", "C"), ("LC_MESSAGES", ko)]), En);
+        assert_eq!(lang(&[("LC_MESSAGES", ko), ("LANG", "C")]), Ko);
+        assert_eq!(lang(&[("LC_ALL", ""), ("LANG", ko)]), Ko);
+        assert_eq!(lang(&[("LC_MESSAGES", ""), ("LANG", "")]), En);
     }
 
     #[test]
