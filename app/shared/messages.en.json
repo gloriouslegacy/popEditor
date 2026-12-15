@@ -513,6 +513,8 @@
   "L_SKILL_SEARCH_HINT": "Title, name, description",
   "L_SKILL_LIST": "Skill list",
   "I_SKILL_SEARCH_EMPTY": "No matching skills.",
+  "I_SKILL_LIST_EMPTY": "No skills.",
+  "I_SKILL_LOADING": "Loading skills…",
   "L_SKILL_TAG_BUILTIN": "Built-in",
   "L_SKILL_TAG_MINE": "My skill",
   "L_SKILL_WHEN_AUTO": "Use automatically",

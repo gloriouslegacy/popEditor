@@ -6,13 +6,15 @@ import { AboutSection } from "./AboutSection";
 import { AiSection } from "./AiSection";
 import { GeneralSection } from "./GeneralSection";
 import styles from "./SettingsWindow.module.css";
+import { SkillsSection } from "./skills/SkillsSection";
 
-type Section = "ai" | "general" | "about";
+type Section = "ai" | "skills" | "general" | "about";
 type Found = Extract<update.UpdateCheck, { status: "available" }>;
 type Props = { onClose: () => void; section?: Section; onUpdateFound: (info: Found) => void };
 
 const SECTIONS: [Section, string][] = [
   ["ai", "L_SETTINGS_AI"],
+  ["skills", "L_SETTINGS_SKILLS"],
   ["general", "L_SETTINGS_GENERAL"],
   ["about", "L_SETTINGS_ABOUT"],
 ];
@@ -71,6 +73,7 @@ function Window({ onClose, section = "ai", onUpdateFound }: Props) {
           <h3 className={styles.title}>{format(label)}</h3>
           <div className={styles.scroll}>
             {current === "ai" && <AiSection />}
+            {current === "skills" && <SkillsSection />}
             {current === "general" && <GeneralSection />}
             {current === "about" && <AboutSection onUpdateFound={onUpdateFound} />}
           </div>

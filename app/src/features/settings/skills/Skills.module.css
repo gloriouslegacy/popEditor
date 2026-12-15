@@ -1,0 +1,199 @@
+/* 설정 창 스킬 절: 모양은 prototype/settings-skills.html(.find·.box·.nm·.tag·#menu)을 손으로 옮김 */
+.section {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  word-break: keep-all;
+}
+
+.find {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 360px;
+}
+
+.find label,
+.info small,
+.when {
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--dim);
+}
+
+.find input {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.box {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.info {
+  min-width: 0;
+}
+
+.info small {
+  display: block;
+}
+
+.nm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.nm b,
+.nm small,
+.desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nm b {
+  font-weight: var(--font-weight-bold);
+}
+
+/* 제목이 길면 이름부터 줄어든다 */
+.nm small {
+  flex: 0 1000 auto;
+  min-width: 48px;
+}
+
+.tag {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+  line-height: 18px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.mine {
+  border-color: transparent;
+  background: var(--hover);
+}
+
+.more {
+  position: relative;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not([aria-disabled="true"]) {
+  background: var(--line);
+}
+
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.icon {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 1;
+  min-width: 160px;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu button:hover {
+  background: var(--hover);
+}
+
+.danger {
+  color: var(--bad);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* 안내·오류 상자: 왼쪽 막대 색과 오류 아이콘으로 나눈다(색만으로 알리지 않음) */
+.note {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--acc-text);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.note svg {
+  margin-top: 2px;
+}
+
+.bad {
+  border-left-color: var(--bad);
+}
+
+.bad svg {
+  color: var(--bad);
+}
+
+.none {
+  color: var(--dim);
+}

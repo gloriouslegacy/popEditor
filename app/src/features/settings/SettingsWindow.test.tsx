@@ -9,19 +9,21 @@ const m = vi.hoisted(() => ({
   app: { version: vi.fn() },
   update: { check: vi.fn(), install: vi.fn() },
   settings: { get: vi.fn(), recheck: vi.fn(), setGeneral: vi.fn(), openLink: vi.fn() },
+  skills: { list: vi.fn() },
 }));
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   ...m,
 }));
 
-type Section = "ai" | "general" | "about";
+type Section = "ai" | "skills" | "general" | "about";
 
 beforeEach(() => {
   m.settings.get.mockReset().mockResolvedValue(makeOverview());
   m.settings.recheck.mockReset();
   m.app.version.mockReset().mockResolvedValue("0.0.1");
   m.update.check.mockReset().mockResolvedValue({ status: "none" });
+  m.skills.list.mockReset().mockResolvedValue([]);
 });
 
 /** 창을 연 버튼과 함께 그린다. loaded=false 면 상태를 받기 전(확인 중)에 머문다. */
@@ -68,11 +70,11 @@ function expectSection(name: string, testId: string) {
 }
 
 describe("SettingsWindow 틀", () => {
-  it("제목·닫기·절 목록 AI·일반·정보, 기본 절은 AI, 확인 중에도 닫기는 켜짐(T12.11)", async () => {
+  it("제목·닫기·절 목록 AI·스킬·일반·정보, 기본 절은 AI, 확인 중에도 닫기는 켜짐(T12.11·F15)", async () => {
     await show({ loaded: false });
     expect(screen.getByRole("dialog", { name: "설정" })).toBe(screen.getByTestId("settings"));
     expect(win().getByRole("navigation", { name: "설정 절" })).toBeInTheDocument();
-    expect(within(win().getByRole("navigation")).getAllByRole("button").map((b) => b.textContent)).toEqual(["AI", "일반", "정보"]);
+    expect(within(win().getByRole("navigation")).getAllByRole("button").map((b) => b.textContent)).toEqual(["AI", "스킬", "일반", "정보"]);
     expectSection("AI", "aiSection");
     expect(win().getByRole("status")).toHaveTextContent("확인 중");
     expect(win().getByRole("button", { name: "닫기" })).toBeEnabled();
@@ -144,9 +146,11 @@ describe("SettingsWindow 틀", () => {
 describe("SettingsWindow 절 이동(T12.11)", () => {
   it("목록을 누르면 그 절로 바뀌고 현재 표시가 옮겨 간다", async () => {
     await show();
+    await userEvent.click(tab("스킬"));
+    expectSection("스킬", "skillsSection");
+    expect(screen.queryByTestId("aiSection")).not.toBeInTheDocument();
     await userEvent.click(tab("일반"));
     expectSection("일반", "generalSection");
-    expect(screen.queryByTestId("aiSection")).not.toBeInTheDocument();
     await userEvent.click(tab("정보"));
     expectSection("정보", "aboutSection");
     expect(await win().findByText("버전 0.0.1")).toBeInTheDocument();
@@ -157,6 +161,7 @@ describe("SettingsWindow 절 이동(T12.11)", () => {
 
   it("키보드 Tab 으로 목록에 가서 Enter·Space 로 절을 바꾼다", async () => {
     await show();
+    await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
@@ -171,6 +176,7 @@ describe("SettingsWindow 절 이동(T12.11)", () => {
   });
 
   it.each([
+    ["skills", "스킬", "skillsSection"],
     ["general", "일반", "generalSection"],
     ["about", "정보", "aboutSection"],
   ] as const)("시작 절 %s → 그 절부터, 다른 절을 보다 닫고 다시 열어도 시작 절부터", async (section, name, testId) => {

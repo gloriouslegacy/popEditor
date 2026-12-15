@@ -513,6 +513,8 @@
   "L_SKILL_SEARCH_HINT": "제목, 이름, 설명",
   "L_SKILL_LIST": "스킬 목록",
   "I_SKILL_SEARCH_EMPTY": "찾는 스킬이 없습니다.",
+  "I_SKILL_LIST_EMPTY": "스킬이 없습니다.",
+  "I_SKILL_LOADING": "스킬 목록을 불러오고 있습니다.",
   "L_SKILL_TAG_BUILTIN": "기본",
   "L_SKILL_TAG_MINE": "내 스킬",
   "L_SKILL_WHEN_AUTO": "스스로 쓰기",
