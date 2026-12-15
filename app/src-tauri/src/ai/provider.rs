@@ -6,13 +6,10 @@ use chrono::{DateTime, Utc};
 
 use crate::redact;
 
-/// 기능 표 한 행. `key_env` 가 None 이면 API 키 방식을 고를 수 없다.
-#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
+/// 기능 표 한 행.
 pub(crate) struct ProviderSpec {
     pub id: &'static str,
-    pub display_name: &'static str,
     pub command: &'static str,
-    pub key_env: Option<&'static str>,
     /// false 면 이미지 입력을 텍스트로 대체한다.
     pub image_input: bool,
 }
@@ -60,7 +57,6 @@ pub(crate) enum Plan {
 }
 
 /// 순수 메서드만 둔다. 실행·마감·kill 은 exec/status 가 맡는다.
-#[cfg_attr(not(test), allow(dead_code))] // F2 status.rs 에서 사용
 pub(crate) trait Provider: Send + Sync {
     fn spec(&self) -> &'static ProviderSpec;
     fn status_args(&self) -> &'static [&'static str];
@@ -75,11 +71,9 @@ pub(crate) trait Provider: Send + Sync {
 }
 
 /// codex `--output-schema` 가 읽는 작업 폴더 안 스키마 파일 이름. 호출자가 `RunRequest::schema` 를 여기에 쓴다.
-#[cfg_attr(not(test), allow(dead_code))] // F6 run.rs 에서 사용
 pub(crate) const SCHEMA_FILE: &str = "schema.json";
 
 /// 실행 한 번의 argv 재료. 모두 앱이 만든 값이다(사용자 문자열 없음).
-#[cfg_attr(not(test), allow(dead_code))] // F6 run.rs 에서 사용
 pub(crate) struct RunRequest {
     /// 임시 작업 폴더(exec 의 cwd 와 같다).
     pub workdir: PathBuf,

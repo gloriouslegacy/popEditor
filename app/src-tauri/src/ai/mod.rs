@@ -6,7 +6,6 @@ mod claude;
 mod codex;
 pub(crate) mod conn;
 mod discover;
-#[cfg_attr(not(test), allow(dead_code))] // ExecOutput.elapsed·취소 플래그는 F6 jobs 에서 사용
 mod exec;
 #[cfg(test)]
 pub(crate) mod fake_cli;
@@ -17,7 +16,6 @@ pub(crate) mod links;
 pub(crate) mod model;
 mod overview;
 mod provider;
-#[cfg_attr(not(test), allow(dead_code))] // F6 jobs 에서 사용
 pub(crate) mod run;
 mod status;
 pub(crate) mod usage;
@@ -32,26 +30,20 @@ pub(crate) use status::{StatusCache, StatusRow};
 
 static CLAUDE: ProviderSpec = ProviderSpec {
     id: "claude",
-    display_name: "Claude",
     command: "claude",
-    key_env: Some("ANTHROPIC_API_KEY"),
     image_input: true,
 };
 
 static CODEX: ProviderSpec = ProviderSpec {
     id: "codex",
-    display_name: "ChatGPT/Codex",
     command: "codex",
-    key_env: Some("OPENAI_API_KEY"),
     image_input: true,
 };
 
-// 키 env·이미지 입력 [모름](C10) → 키 방식 선택 불가·텍스트로 대체.
+// 이미지 입력 [모름](C10) → 텍스트로 대체.
 static AGY: ProviderSpec = ProviderSpec {
     id: "agy",
-    display_name: "Gemini/Antigravity",
     command: "agy",
-    key_env: None,
     image_input: false,
 };
 
@@ -68,16 +60,15 @@ mod tests {
             .iter()
             .map(|p| {
                 let s = p.spec();
-                (s.id, s.display_name, s.command, s.key_env, s.image_input)
+                (s.id, s.command, s.image_input)
             })
             .collect();
-        let (ak, ok) = (Some("ANTHROPIC_API_KEY"), Some("OPENAI_API_KEY"));
         assert_eq!(
             rows,
             [
-                ("claude", "Claude", "claude", ak, true),
-                ("codex", "ChatGPT/Codex", "codex", ok, true),
-                ("agy", "Gemini/Antigravity", "agy", None, false),
+                ("claude", "claude", true),
+                ("codex", "codex", true),
+                ("agy", "agy", false),
             ]
         );
     }

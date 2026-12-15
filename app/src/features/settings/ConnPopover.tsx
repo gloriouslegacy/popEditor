@@ -3,21 +3,13 @@ import type { settings } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import { autoTarget, usableGroups, type ConnPick } from "./connChoice";
-import { connName } from "./KeyCard";
+import { connName, effortKey, modelLabel, shortName } from "./connText";
 import styles from "./Chip.module.css";
 
 /** 이번 요청에 쓸 연결·모델·강도. model·effort null = 그 연결의 설정값(`기본`), 자동이면 늘 null. */
 export type ConnValue = { pick: ConnPick; model: string | null; effort: settings.Effort | null };
 
 type Conn = settings.ConnRow;
-
-/** 칩 이름(F12): 키 연결은 `<회사> 키`, 나머지는 설정 카드 이름. */
-export const shortName = (c: Conn) => format(`L_CONN_${c.id.toUpperCase()}${c.group === "key" ? "_SHORT" : ""}`);
-
-// shortcut: 모델 짧은 이름표(Opus 등)가 백엔드 catalog 에만 있어 모델 ID 를 그대로 보인다, 개요 choice 에 이름표 칸이 생기면 바꾼다.
-/** 설정값 모델 표시: CLI 는 null = `CLI 기본값`, HTTP 는 null = 첫 모델(백엔드 규칙). */
-export const setModel = (c: Conn) =>
-  c.choice.model ?? (c.transport === "cli" ? format("L_AI_MODEL_DEFAULT") : (c.choice.models[0] ?? ""));
 
 const NOTE: Partial<Record<Conn["group"], string>> = { key: "L_CONN_NOTE_KEY", free: "L_CONN_NOTE_FREE" };
 
@@ -40,7 +32,7 @@ function ConnBlock({ conn, value, onChange }: { conn: Conn; value: ConnValue | n
         <span className={styles.tag}>{format(`L_CONN_TAG_${conn.group.toUpperCase()}`)}</span>
       </h3>
       <Row on={mine && value.model === null} onPick={() => pick(null)}>
-        {format("L_CONN_POP_DEFAULT", { model: setModel(conn) })}
+        {format("L_CONN_POP_DEFAULT", { model: modelLabel(conn) })}
       </Row>
       {conn.choice.models.map((m) => (
         <Row key={m} on={mine && value.model === m} onPick={() => pick(m)}>
@@ -62,7 +54,7 @@ function EffortRow({ conn, value, onChange }: { conn: Conn | null; value: ConnVa
       <div role="group" aria-labelledby={head} className={styles.efforts}>
         {levels.map((e) => (
           <button key={e ?? "default"} type="button" aria-pressed={value.effort === e} onClick={() => onChange({ ...value, effort: e })}>
-            {format(e ? `L_AI_EFFORT_${e.toUpperCase()}` : "L_CONN_EFFORT_DEFAULT")}
+            {format(e ? effortKey(e) : "L_CONN_EFFORT_DEFAULT")}
           </button>
         ))}
       </div>
@@ -112,7 +104,7 @@ export function ConnPopover({ ov, value, onChange, onManage, onClose, id }: Prop
     <div ref={ref} id={id} role="dialog" aria-label={format("L_CONN_POP")} className={styles.pop} onKeyDown={onKeyDown}>
       {auto && (
         <Row on={value?.pick === "auto"} onPick={() => onChange({ pick: "auto", model: null, effort: null })}>
-          {format("L_CONN_POP_AUTO", { name: shortName(auto), model: setModel(auto) })}
+          {format("L_CONN_POP_AUTO", { name: shortName(auto), model: modelLabel(auto) })}
         </Row>
       )}
       {usableGroups(ov).flatMap((g) => g.conns.map((c) => <ConnBlock key={c.id} conn={c} value={value} onChange={onChange} />))}

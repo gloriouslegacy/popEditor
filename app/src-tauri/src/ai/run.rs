@@ -144,6 +144,7 @@ pub(super) type Fail = (Cause, Option<String>);
 
 impl RunError {
     /// 실패의 의미 레벨(D6-1): 사용자 취소만 INFO, 그 밖은 사람 조치 ERROR.
+    #[cfg(test)]
     pub(crate) fn level(&self) -> log::Level {
         if self.cause == Cause::Cancelled {
             log::Level::Info

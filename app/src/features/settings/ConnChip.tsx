@@ -4,7 +4,8 @@ import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "./aiStore";
 import { autoTarget, defaultPick } from "./connChoice";
-import { ConnPopover, setModel, shortName, type ConnValue } from "./ConnPopover";
+import { ConnPopover, type ConnValue } from "./ConnPopover";
+import { modelLabel, shortName } from "./connText";
 import styles from "./Chip.module.css";
 
 type Props = {
@@ -24,9 +25,9 @@ type Props = {
 
 function chipLabel(ov: settings.AiOverview, value: ConnValue | null): string {
   const auto = autoTarget(ov);
-  if (value?.pick === "auto" && auto) return format("L_CONN_CHIP", { name: format("L_GEN_PROVIDER_AUTO"), detail: setModel(auto) });
+  if (value?.pick === "auto" && auto) return format("L_CONN_CHIP", { name: format("L_GEN_PROVIDER_AUTO"), detail: modelLabel(auto) });
   const conn = ov.conns.find((c) => c.id === value?.pick);
-  return conn && value ? format("L_CONN_CHIP", { name: shortName(conn), detail: value.model ?? setModel(conn) }) : format("E_NO_PROVIDER");
+  return conn && value ? format("L_CONN_CHIP", { name: shortName(conn), detail: value.model ?? modelLabel(conn) }) : format("E_NO_PROVIDER");
 }
 
 /**

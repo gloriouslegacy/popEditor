@@ -4,6 +4,7 @@ import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
 import { format, formatError } from "../../ui/messages";
 import { clearError, getAiState, logout, move, recheck, setEnabled, setModel } from "./aiStore";
+import { connName, effortKey, subStateKey } from "./connText";
 import { actName, takeError } from "./KeyCard";
 import { cancel, start, submitCode, useLogin } from "./loginStore";
 import styles from "./SubCard.module.css";
@@ -25,8 +26,6 @@ type Ctx = {
 };
 
 const upper = (id: string) => id.toUpperCase();
-/** camelCase 상태 → 카탈로그 키(loginNeeded → L_SUB_LOGIN_NEEDED). */
-const stateKey = (s: State) => `L_SUB_${s.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
 /** 백엔드가 카드 문구 키(params.card)를 실어 보낸 실패는 그 문구로, 나머지는 `코드: 문구`. */
 export const cardText = (e: AppError) => (e.params.card ? `${e.code}: ${format(e.params.card)}` : formatError(e));
 
@@ -58,7 +57,7 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [local, setLocal] = useState<AppError | null>(null);
   const errId = `${useId()}-err`;
-  const name = format(`L_CONN_${upper(id)}`);
+  const name = connName(id);
   const active = login.conn === id;
   const state: State = active ? "loggingIn" : (conn.state ?? "checking");
   const lamp = active ? "blue" : (conn.lamp ?? "gray");
@@ -96,7 +95,7 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
       </div>
       <span className={`${styles.st} ${styles[lamp]}`} data-testid={`state_${id}`} aria-live="polite">
         <i className={styles.dot} aria-hidden="true" />
-        {format(stateKey(state))}
+        {format(subStateKey(state))}
       </span>
       <div className={styles.acts} data-testid={`acts_${id}`}>
         {buttonsFor(id, state, ctx).map((b) => (
@@ -188,7 +187,7 @@ function CliPick({ conn, name, busy }: { conn: settings.ConnRow; name: string; b
             {efforts.length === 0 && <option value="">{format("L_AI_EFFORT_UNSUPPORTED")}</option>}
             {efforts.map((v) => (
               <option key={v} value={v}>
-                {format(`L_AI_EFFORT_${v.toUpperCase()}`)}
+                {format(effortKey(v))}
               </option>
             ))}
           </select>

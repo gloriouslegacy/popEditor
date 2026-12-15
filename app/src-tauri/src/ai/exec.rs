@@ -44,7 +44,6 @@ pub(crate) struct ExecOutput {
     pub out: CliOutput,
     pub timed_out: bool,
     pub truncated: bool,
-    pub elapsed: Duration,
 }
 
 /// Debug 를 derive 하지 않는다: `CliOutput` 에 개인정보가 들어 있을 수 있다.
@@ -112,10 +111,9 @@ fn base(cmd: &mut Command, cwd: &Path) {
     }
 }
 
-/// 실행마다 지우는 env 이름(`redact::SECRET_ENVS` + 제공자 표 키 env). 가짜 CLI 기록도 이 목록만 쓴다.
+/// 실행마다 지우는 env 이름(`redact::SECRET_ENVS`, PDF 그리기 자식과 같은 집합). 가짜 CLI 기록도 이 목록만 쓴다.
 pub(crate) fn cleared_envs() -> impl Iterator<Item = &'static str> {
-    let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
-    crate::redact::SECRET_ENVS.into_iter().chain(table)
+    crate::redact::SECRET_ENVS.into_iter()
 }
 
 fn collect(spawned: io::Result<Child>, spec: &ExecSpec) -> ExecResult {
@@ -158,7 +156,6 @@ fn supervise(mut child: Child, spec: &ExecSpec, start: Instant) -> ExecResult {
         out,
         timed_out,
         truncated: over_out || over_err,
-        elapsed: start.elapsed(),
     })
 }
 

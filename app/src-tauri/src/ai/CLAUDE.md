@@ -5,10 +5,10 @@
 의존
 - 들어오는 것: settings(F2·F12·F13)·jobs(F5~F7)·boot(`keys::start_once`)
 - 나가는 것: platform(프로세스·kill_tree·자격 증명·알려진 폴더·open_url), redact(등록부·`SECRET_ENVS`), error, chrono, popeditor_core::limits · 단계 5.5: render(`image_fit`)·reqwest·rustls·tokio(`ai/http/` 만)
-- 금지: storage·tauri 명령·`#[cfg]`(OS 분기는 platform 만, `cfg(test)` 는 허용) · 네트워크는 이 모듈 안에서만, 호스트는 `conn.rs` 허용 목록만(connect.md V-1, 예외: Codex 사용량 조회의 정확한 주소 하나 — `ai/usage/`)
+- 금지: storage·tauri 명령·`#[cfg]`(OS 분기는 platform 만, `cfg(test)` 는 허용) · 네트워크는 이 모듈 안에서만, 호스트는 `conn.rs` 허용 목록만(connect.md V-1, 예외: Codex 사용량 조회의 정확한 주소 하나 — `ai/usage/`) · `allow(dead_code)`(시험만 쓰면 `#[cfg(test)]`)
 | 파일 | 역할 |
 |---|---|
-| mod.rs | 재수출 + `PROVIDERS`(CLI 3종 id·표시 이름·명령·키 env(exec 가 지우는 목록에 씀)·이미지 입력 — conn 표의 image_input 과 겹침, 정리 대상) |
+| mod.rs | 재수출 + `PROVIDERS`(CLI 3종 id·명령·이미지 입력 — conn 표의 image_input 과 겹침, `StatusRow.image_input`(시험 고정값 12파일)과 함께 정리 대상) |
 | conn.rs | 연결 7종 표(id·묶음 Sub/Key/Free·전송 Cli/Http·문구 키 `L_CONN_<ID>`(_FULL)·이미지 입력·키링 target·허용 호스트)·`short_name(id)`(연결 짧은 이름 단일 원천). 표 순서 = 기본 순서, 구독 우선순위 claude→codex→agy. anthropic·openai target 은 옛 `popeditor:claude`·`popeditor:codex` 재사용(V-4). 구독은 모두 CLI, HTTP 는 키 3종·OpenRouter |
 | catalog.rs · catalog.json | 연결별 고정 모델(id·짧은 이름·지원 강도), `include_str!` 후 첫 사용 때 한 번 검사(연결 키 7종 일치·ID 1~128자 `[A-Za-z0-9._:/-]`·중복·모르는 칸 거부, 깨지면 panic — 테스트가 먼저 잡음) |
 | fetched.rs · fetched_tests.rs | 조회 모델 등록부(HTTP 연결만, 같은 문자열은 한 번만 'static 고정, 연결별·전체 개수 상한, 운영 Mutex·테스트 thread_local) · 거르기: `valid_id`·`-` 시작·중복 제거·이름순 + anthropic `claude-`·openai `gpt-`/`o`+숫자에 제외 단어 8개·google `gemini-` + 경로 문자·openrouter 고정 무료 목록 교집합 · `refresh(id, cancel)`: 키 없음·잠김·KeyRead·CLI·모르는 id 는 요청 0회, 실패면 등록부 그대로. 로그는 개수만 |
@@ -16,7 +16,7 @@
 | claude.rs · codex.rs · agy.rs | 상태·실행 인자(격리: claude `--no-session-persistence --safe-mode --tools Read --permission-mode dontAsk`, codex `--ephemeral -s read-only`)·봉투 해제·문구 분류 `PHRASES`(추정 문구는 `[추정 — 단계 7]`). claude `model_args`(`--model <전체 ID>`·`--effort`). '구독이 아닌 방식' 판별은 아직 없음(호출자가 `Inputs.non_sub` 로 넘김) |
 | model.rs | 연결 7종 모델·강도는 catalog.json 에서 읽음(강도 = 목록 모든 모델이 지원하는 값, 조회 모델 강도는 HTTP 강도 전송 발주로 미룸)·`validate`(저장·요청 경계, E_FORMAT{field})·`normalize`·`args`. 찾기는 고정 목록 다음 등록부(HTTP 만, CLI 는 카탈로그만). ModelChoice 는 `&'static str`·열거형만 |
 | discover.rs · workdir.rs | PATH 다음 알려진 폴더 탐색 / 임시 작업 폴더(난수 이름·Drop 삭제) |
-| exec.rs · exec_tests.rs · fake_cli.rs | 절대 경로 실행·`base_command(program, cwd)`(auth 와 공유)·args `Vec<OsString>`(앱이 만든 값만)·상속 env 에서 `cleared_envs()`(= `redact::SECRET_ENVS` 17개 + PROVIDERS 키 env — 17개 안에 포함, 시험 고정. PDF 자식도 같은 목록) 항상 제거, `CLAUDE_CODE_OAUTH_TOKEN` 은 유지·출력 64KiB(run 은 1MiB)·마감 초과·취소 → kill_tree / cfg(test) 가짜 CLI(env.log 는 지우기 목록 이름만 `이름=값`, 개발 머신 실제 비밀 기록 0)·`run_at`·`FakeServer` 재수출 |
+| exec.rs · exec_tests.rs · fake_cli.rs | 절대 경로 실행·`base_command(program, cwd)`(auth 와 공유)·args `Vec<OsString>`(앱이 만든 값만)·상속 env 에서 `cleared_envs()`(= `redact::SECRET_ENVS` 17개, 시험 고정 — PDF 자식도 같은 목록) 항상 제거, `CLAUDE_CODE_OAUTH_TOKEN` 은 유지·출력 64KiB(run 은 1MiB)·마감 초과·취소 → kill_tree / cfg(test) 가짜 CLI(env.log 는 지우기 목록 이름만 `이름=값`, 개발 머신 실제 비밀 기록 0)·`run_at`·`FakeServer` 재수출 |
 | run.rs · run_tests.rs | 실행 계약: 전송 Http 면 `http::run`(방언 확인 → 키 읽기 → 이미지 조각 → 요청), Cli 면 `RunInput.choice` → `model::args` 를 run_args 앞에(claude `--add-dir` 맨 끝, 키 env 없음)·원인 분류(`Cause` 에 KeyRead·Network·Busy·FileSize{file, limit_mb}·ImagePixels{file, max_pixels}·FileBroken{file}, 파일 원인 params 에 provider 없음)·`ImageExt::inline`(SVG 만 거짓, http·jobs 공용)·`RunError{provider = short_name}`·`run finished` 한 줄·`runnable(id)`(jobs 실행 대상 단일 원천, HTTP 연결은 모두 방언 있음 — ai/http 테스트가 고정) · 테스트 주입 `run_with(input, locate, &Http)` |
 | links.rs | `resolve(target, login_url)`: 고정 이름(`source`·`install:claude`·`install:agy`, `install:codex` 는 [모름] → 거부)·`usage:<키 연결>`·`login:<연결>` → https·허용 호스트 정확히 일치·보이는 ASCII·`linkUrlMaxBytes` 이하만. codex 로그인 호스트는 `auth.openai.com` 만([추정, P30]). `usage`(옛 ChatGPT 사용량)·`login:chatgpt` 는 거부 |
 | status.rs · status_tests.rs | CLI 3행 병렬 확인(행당 10초 + KILL_GRACE)·single-flight 캐시·`refresh`(재확인 최소 3초)·`refresh_now`(캐시·도는 확인을 쓰지 않음, 로그인·로그아웃 뒤) |

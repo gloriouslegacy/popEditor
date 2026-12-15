@@ -95,7 +95,9 @@ fn deadline_kills_child_and_grandchild() {
     };
     let mut s = spec(cli, &dir);
     s.deadline = Duration::from_secs(1);
+    let start = Instant::now();
     let r = exec(&s, |_| {});
+    let took = start.elapsed();
     let pid_text = std::fs::read_to_string(dir.join("gc.pid")).expect("grandchild pid");
     let grandchild: u32 = pid_text.trim().parse().expect("pid");
     let gone = (0..100).any(|_| {
@@ -104,7 +106,7 @@ fn deadline_kills_child_and_grandchild() {
     });
     std::fs::remove_dir_all(&dir).expect("cleanup");
 
-    assert!(r.elapsed < Duration::from_secs(2), "took {:?}", r.elapsed);
+    assert!(took < Duration::from_secs(2), "took {took:?}");
     assert!(r.timed_out && r.out.code.is_none());
     assert!(gone, "grandchild {grandchild} left");
 }
@@ -152,7 +154,9 @@ fn child_exit_with_grandchild_holding_pipe_returns_real_code() {
     let Some((dir, cli)) = fake("orphan", body) else {
         return;
     };
+    let start = Instant::now();
     let r = exec(&spec(cli, &dir), |_| {});
+    let took = start.elapsed();
     let pid_text = std::fs::read_to_string(dir.join("gc.pid")).expect("grandchild pid");
     // 남은 손자(같은 그룹이지만 자식은 이미 거둠)는 pid 로 직접 SIGKILL 해 정리한다.
     let killed = Command::new("kill")
@@ -160,7 +164,7 @@ fn child_exit_with_grandchild_holding_pipe_returns_real_code() {
         .status();
     std::fs::remove_dir_all(&dir).expect("cleanup");
 
-    assert!(r.elapsed < Duration::from_secs(2), "took {:?}", r.elapsed);
+    assert!(took < Duration::from_secs(2), "took {took:?}");
     assert_eq!((r.out.code, r.timed_out), (Some(3), false));
     assert!(killed.is_ok_and(|s| s.success()), "grandchild cleanup");
 }
@@ -335,13 +339,12 @@ fn reader_thread_panic_becomes_error() {
     assert_eq!(err.kind(), ErrorKind::Other);
 }
 
-/// 제공자 표 키 env 가 모두 `redact::SECRET_ENVS` 안에 있어야 PDF 그리기 자식도 CLI 와 같은 집합을 지운다.
+/// CLI 자식과 PDF 그리기 자식이 같은 집합을 지운다. CLI 키 env 두 개도 그 안에 있다.
 #[test]
 fn cleared_envs_equal_secret_envs() {
-    let mut got: Vec<_> = super::cleared_envs().collect();
-    got.sort_unstable();
-    got.dedup();
-    let mut want = crate::redact::SECRET_ENVS.to_vec();
-    want.sort_unstable();
-    assert_eq!(got, want);
+    let got: Vec<_> = super::cleared_envs().collect();
+    assert_eq!(got, crate::redact::SECRET_ENVS);
+    for name in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"] {
+        assert!(got.contains(&name), "{name} not cleared");
+    }
 }

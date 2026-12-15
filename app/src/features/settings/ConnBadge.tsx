@@ -1,19 +1,13 @@
 import type { settings } from "../../ipc";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "./aiStore";
-import { connName } from "./KeyCard";
+import { connName, statusKey } from "./connText";
 import styles from "./Settings.module.css";
 import badgeStyles from "./ConnBadge.module.css";
 
-type Lamp = settings.AiOverview["connBadge"]["dots"][number]["lamp"];
+export { statusKey };
 
-/** 연결 상태 글자의 카탈로그 키(배지·E_PROVIDER_UNUSABLE 공통, 백엔드 jobs select 와 같은 키).
- * 구독은 카드 상태 9종(loginNeeded → L_SUB_LOGIN_NEEDED), 키·무료 연결은 쓸 수 있음·키 잠김·키 없음. */
-export function statusKey({ state, direct, keyLocked }: settings.ConnRow): string {
-  if (state) return `L_SUB_${state.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`;
-  if (direct) return "L_AI_STATUS_USABLE";
-  return keyLocked ? "L_AI_STATUS_KEY_LOCKED" : "L_AI_STATUS_KEY_MISSING";
-}
+type Lamp = settings.AiOverview["connBadge"]["dots"][number]["lamp"];
 
 const Dot = ({ lamp }: { lamp: Lamp }) => (
   <i data-testid="connBadgeDot" className={`${styles.dot} ${styles[lamp]}`} aria-hidden="true" />
