@@ -1,6 +1,7 @@
 # 단계 5.5 구조안 + ADR 초안 — F12 AI 직접 연결·상단 탭 줄·큰 설정 창·테마
 
 > 상태: **초안**(architect 2026-12-10). 구현 전 메인 승인 필요. 코드는 읽기만 했다.
+> **2026-12-15 ChatGPT 앱 직접 로그인 연결 없앰(명세 F12 첫 줄, 사용자 확정)**: 이 문서 본문의 ChatGPT 연결 전용 설계(갱신 토큰 키링·`ai.chatgpt` 칸·OAuth 127.0.0.1·`settings_ack_notice`·ChatGPT 모델 조회·요금제 줄·첫 안내)는 긋지 않은 줄도 무효. 실제 모양은 코드(ebed06a)·connect.md·docs/nav-drafts/s55-chatgpt-removal.md 가 원천
 > 근거: 명세 F12(+F1·F2·F5·F6·F7·F9·F10 연동) · docs/nav-drafts/s55-terms.md · s5-review.md §5·§12 · baseline.md D3·D4·D5·D6·D6-1·D7 · ai-cli.md · ui.md · 모듈 안내 13개 · 코드(`wc -l`, ai/mod.rs·exec.rs·run.rs·overview.rs·keys.rs·settings/mod.rs·store.rs·platform/mod.rs·jobs/commands.rs, Cargo.toml·Cargo.lock)
 > 표시: `[실측]` 파일·명령 근거 · `[추정]` · `[제안]` · `[모름]`. 경로는 `app/` 기준.
 > 되돌리기 어려운 결정은 **[되돌리기 어려움]** 으로 표시한다(저장 형식·키링 이름·연결 id).
@@ -32,7 +33,7 @@
 | id | 묶음 | 전송 | 짧은 이름 / 전체 이름 | 이미지 | 자동 후보 | 키링 target(V-4) |
 |---|---|---|---|---|---|---|
 | `claude` | 구독 | CLI `claude` | Claude / Claude 구독 | 예(경로) | 예 | 없음 |
-| `chatgpt` | 구독 | HTTPS OpenAI Responses(Bearer 접근 토큰) | ChatGPT / ChatGPT 구독 | 예(본문) | 예 | `popeditor:chatgpt` |
+| ~~`chatgpt`~~ | ~~구독~~ | ~~HTTPS OpenAI Responses(Bearer 접근 토큰)~~ | ~~ChatGPT / ChatGPT 구독~~ | ~~예(본문)~~ | ~~예~~ | ~~`popeditor:chatgpt`~~ → 2026-12-15 ChatGPT 연결 없앰: 이 줄 삭제(연결 7종) |
 | `codex` | 구독 | CLI `codex` | Codex / Codex 구독 | 예(경로) | 예 | 없음 |
 | `agy` | 구독 | CLI `agy` | Antigravity / Antigravity 구독 | 아니오(텍스트) | 예 | 없음 |
 | `anthropic` | API 키 | HTTPS Anthropic Messages | Anthropic 키 / Anthropic API 키 | 예(본문) | 아니오 | `popeditor:claude`(옛 이름 유지) |
@@ -40,7 +41,7 @@
 | `google` | API 키 | HTTPS Gemini generateContent | Google 키 / Google API 키 | 예(본문) | 아니오 | `popeditor:google` |
 | `openrouter` | 무료 | HTTPS OpenRouter chat completions | OpenRouter / OpenRouter 무료 | 아니오(텍스트) | 아니오 | `popeditor:openrouter` |
 
-  - 표 순서가 기본 순서다. 구독 4개의 기본 우선순위는 claude → chatgpt → codex → agy 다(D5: ChatGPT 는 Claude 다음).
+  - 표 순서가 기본 순서다. ~~구독 4개의 기본 우선순위는 claude → chatgpt → codex → agy 다(D5: ChatGPT 는 Claude 다음).~~ → 2026-12-15 ChatGPT 연결 없앰: 구독 3개, claude → codex → agy.
   - 짧은 이름·전체 이름 문구는 `messages.ko.json` `L_CONN_<ID>`·`L_CONN_<ID>_FULL` 에 둔다. 표에는 키 이름만 둔다.
   - 이름 정리: 코드·IPC 의 "provider" 는 이제 "연결 id" 를 뜻한다. 칸 이름(`provider`·`lastProvider`·`choice.provider`)은 바꾸지 않는다. 바꾸면 테스트 수십 곳과 저장 칸 이름이 함께 움직이는데 얻는 것은 이름뿐이다 [제안].
   - **요청 `choice`**: `{provider: <연결 id>, model: string|null, effort: string|null}` — 모양은 그대로다. 생성 요청 `provider` 는 `"auto"` 또는 연결 id 다. 수정 요청 `provider` 는 연결 id 만 받는다(auto 는 화면이 해석, 기존 규칙). `authOverride` 칸은 **없앤다**(D1, 실패 화면 'API 키로 재시도' 삭제). 이벤트 `failed.retryKey` 도 없애고, `retryOther` 는 대상 연결 id 를 담는다.
@@ -180,7 +181,7 @@
   - OS 제목줄 색은 백엔드가 맞춘다. boot 가 창을 만들 때(`create:false` 뒤 생성 [실측 src-tauri 안내]) settings 의 테마로 `theme(Some(Dark|Light)|None)` 을 준다. `settings_set_general` 이 `window.set_theme` 를 부른다. **화면 capability 는 늘리지 않는다.**
   - WebKitGTK 가 시스템 밝기를 `prefers-color-scheme` 로 넘기는지, 바뀔 때 바로 따라가는지는 [모름] → P1. 안 되면 대안이 있다. Rust `WindowEvent::ThemeChanged` → 이벤트 → ipc `onThemeChanged` → `data-theme-os` 속성.
 - **맞춤법**: 편집기 대화 입력칸(`ChatPane` textarea)에 `spellCheck={general.spellcheck}` 를 단다. WebKitGTK 사전 [모름] → P1. 안 되면 켬이어도 아무 일이 없다(오류 없음).
-- **연결·모델 칩 공용 부품**: `features/settings` 에 `ConnChip.tsx`(칩 `<짧은 이름 또는 자동> · <모델 짧은 이름> ⌃`) · `ConnPopover.tsx`(묶음·모델 줄·추론 강도 버튼 줄·안내 문구·`모델 관리…`) · `connChoice.ts`(순수: 쓸 수 있는 연결 묶음, 자동 대상, 기본값, 이번 요청 choice) · `PlanUsageLine.tsx`(`ChatGPT 요금제 사용 중 · 사용량 관리`) · `ChatgptNotice.tsx`(첫 사용 안내 1회)를 index 로 공개한다. generate·editor 는 이것만 쓴다.
+- **연결·모델 칩 공용 부품**: `features/settings` 에 `ConnChip.tsx`(칩 `<짧은 이름 또는 자동> · <모델 짧은 이름> ⌃`) · `ConnPopover.tsx`(묶음·모델 줄·추론 강도 버튼 줄·안내 문구·`모델 관리…`) · `connChoice.ts`(순수: 쓸 수 있는 연결 묶음, 자동 대상, 기본값, 이번 요청 choice) · ~~`PlanUsageLine.tsx`(`ChatGPT 요금제 사용 중 · 사용량 관리`) · `ChatgptNotice.tsx`(첫 사용 안내 1회)~~(→ 2026-12-15 ChatGPT 연결 없앰: 둘 다 만들지 않음)를 index 로 공개한다. generate·editor 는 이것만 쓴다.
   - 지울 파일: `ProviderField.tsx`·`ModelEffortField.tsx`·`Fields.module.css`, editor `ModelChip.tsx`.
   - 위치 근거: F2/F12 표시 소유자가 settings 다(s5-review V-7 결정, 2026-12-10 이행 [실측 커밋 9ad7613]).
 - **대안**: (B) 설정을 shell 의 화면 하나로(등록표 항목) — 작업 화면을 떠나야 해 생성 진행 중 설정 확인이 어렵다. (C) 별도 Tauri 창 — 창 capability·상태 동기화가 필요하다 → 기각. (D) 칩을 새 feature `features/conn` 으로 — settings 와 같은 상태(`useAiOverview`)를 써서 순환 위험이 생긴다 → 비권장.
@@ -230,7 +231,7 @@
 | ai/auth/mod.rs | 새 | 60 | 재수출·세션 하나 규칙 |
 | ai/auth/loopback.rs | 새 | 220 | 콜백 수신 |
 | ai/auth/pkce.rs | 새 | 80 | PKCE·state·nonce |
-| ai/auth/chatgpt.rs | 새 | 300 | 등록·인가 주소·교환·폐기 |
+| ~~ai/auth/chatgpt.rs~~ | ~~새~~ | ~~300~~ | ~~등록·인가 주소·교환·폐기~~ → 2026-12-15 ChatGPT 연결 없앰: 만들지 않음(제거됨) |
 | ai/auth/jwt.rs | 새 | 150 | ID 토큰 해독·검증 |
 | ai/auth/tokens.rs | 새 | 250 | 접근 토큰 메모리·갱신 직렬화·회전 |
 | ai/auth/openrouter.rs | 새 | 150 | PKCE 키 교환 |
@@ -269,10 +270,10 @@
 | features/settings/aiStore.ts | 변경 120 [실측] | 250 | 설정 상태·동작 |
 | features/settings/loginStore.ts · generalStore.ts | 새 | 150 · 80 | 로그인 세션 / 일반 항목 상태 |
 | features/settings/ConnChip.tsx · ConnPopover.tsx · connChoice.ts · Chip.module.css | 새 | 80 · 250 · 150 · 200 | 칩·팝업 |
-| features/settings/PlanUsageLine.tsx · ChatgptNotice.tsx | 새 | 40 · 60 | ChatGPT 화면 지침 |
-| features/settings/ConnBadge.tsx | 변경 50 | 70 | 배지 4점 |
+| ~~features/settings/PlanUsageLine.tsx · ChatgptNotice.tsx~~ | ~~새~~ | ~~40 · 60~~ | ~~ChatGPT 화면 지침~~ → 2026-12-15 ChatGPT 연결 없앰: 만들지 않음 |
+| features/settings/ConnBadge.tsx | 변경 50 | 70 | ~~배지 4점~~ → 2026-12-15 ChatGPT 연결 없앰: 배지 3점 |
 | features/generate/GenerateForm.tsx · generateDraft.ts · FailPanel.tsx | 변경 183·45·63 [실측] | 170·50·90 | 생성 폼 칩·실패 버튼 |
-| features/editor/ChatPane.tsx · ChatColumn.tsx | 변경 192·110 [실측] | 200·120 | 칩·맞춤법·요금제 줄 |
+| features/editor/ChatPane.tsx · ChatColumn.tsx | 변경 192·110 [실측] | 200·120 | 칩·맞춤법·~~요금제 줄~~(→ 2026-12-15 ChatGPT 연결 없앰) |
 
 - `features/settings` 는 파일 약 25개가 된다. 도입 조건: 30개를 넘으면 `cards/`·`chip/` 하위 폴더로 나눈다(각 안내 파일).
 
@@ -358,18 +359,18 @@
 | P23 | ~~jobs 선택·재시도 대상~~ → **P6b 에 흡수, 완료**(2026-12-10, 커밋 b157a71·docs/nav-drafts/s55-p6b-split.md). P8 에서 할 것: jobs/select.rs `runs` 제한·`L_AI_STATUS_NOT_SUPPORTED_YET` 삭제, 키 없음·잠김 직접 선택 단언 다시 넣기 | jobs/select.rs · jobs/select_tests.rs | T12.1·T12.21·T5.7·T5.11·T6.4·T6.5 | P4·P6 | — |
 | P24 | jobs 요청·이벤트 정리 — authOverride·retryKey 삭제·provider = 연결 id 는 **P6b 에서 완료**. T7.9 백엔드 몫(넘어온 연결 그대로·auto 불가)은 테스트로 고정 — **완료**(2026-12-10). 기본값 고르기(lastProvider → auto → E_NO_PROVIDER)는 화면 F7 몫 | jobs/commands.rs · jobs/commands_edit.rs · jobs/events.rs · jobs/commands_tests.rs · jobs/commands_edit_tests.rs | T6.1(11종)·T7.9 | P8 | implementer |
 | P25 | 일반 항목 명령·창 테마(boot) | settings/general_commands.rs · settings/general_tests.rs · lib.rs · settings/dto.rs | T12.24(백엔드)·창 생성 때 테마 적용 | P5 | implementer |
-| F1(P26a) | ipc v2 | ipc/settings.ts · ipc/jobs.ts · ipc/ipc.test.ts · ipc/ipc.jobs.test.ts | 새 명령 래퍼·Channel·타입 테스트 | P6·P17·P22·P24·P25 | implementer |
+| F1(P26a) | ipc v2 | ipc/settings.ts · ipc/jobs.ts · ipc/ipc.test.ts · ipc/ipc.jobs.test.ts | 새 명령 래퍼·Channel·타입 테스트 | P6·P17·~~P22~~·P24·P25 (→ 2026-12-15 ChatGPT 연결 없앰: P22 취소로 의존에서 뺌) | implementer |
 | F2(P26b) | 상단 탭 줄 | shell/TopNav.tsx · shell/TopNav.module.css · shell/TopNav.test.tsx · shell/AppFrame.tsx · shell/AppFrame.test.tsx (+삭제 Sidebar 3개) | T1.9(새)·T1.10 유지 | — (병렬 가능) | implementer |
 | F3(P26c) | 테마·글자 크기 적용 | ui/tokens.css · shell/useGeneralAttrs.ts · shell/AppFrame.tsx · features/settings/generalStore.ts · shell/useGeneralAttrs.test.ts | T12.11(테마 시스템 따라감, jsdom matchMedia 모의)·T12.24(화면 적용) | F1·F2 | implementer |
 | F4(P27a) | 설정 창 틀 + 일반·정보 절 | features/settings/SettingsWindow.tsx(+css) · GeneralSection.tsx · AboutSection.tsx · SettingsWindow.test.tsx (+삭제 SettingsDialog.tsx) | T12.11(절 이동)·T12.24·T1.11(`지금 확인`·자동 끔) | F1·F3 | implementer |
-| F5(P27b) | 구독 카드·로그인 흐름 | features/settings/AiSection.tsx · SubCard.tsx · loginStore.ts · aiStore.ts · SubCard.test.tsx | T12.13(9상태 화면)·T12.4(화면)·T12.15(확인창)·T12.10(첫 안내) | F4 | implementer |
+| F5(P27b) | 구독 카드·로그인 흐름 | features/settings/AiSection.tsx · SubCard.tsx · loginStore.ts · aiStore.ts · SubCard.test.tsx | T12.13(9상태 화면)·T12.4(화면)·T12.15(확인창)·~~T12.10(첫 안내)~~(→ 2026-12-15 ChatGPT 연결 없앰) | F4 | implementer |
 | F6(P27c) | 키 카드·OpenRouter 카드 | features/settings/KeyCard.tsx · FreeCard.tsx · keyInput.ts · AiSection.tsx · KeyCard.test.tsx (+삭제 ProviderRow.tsx) | T12.16·T2.6 대체·T2.8(화면) | F5 | implementer |
 | F7a(P28a) | 연결 고르기 순수 규칙 | features/settings/connChoice.ts · connChoice.test.ts | T12.12(쓸 수 있는 연결만·묶음·자동 대상·기본값·이번 요청 choice) | F1 | implementer |
 | F7b(P28a') | 연결 칩·팝업 부품 | features/settings/ConnChip.tsx · ConnPopover.tsx · Chip.module.css · index.ts · ConnPopover.test.tsx | T12.12(화면)·안내 문구 3종·강도 버튼 지원만·`모델 관리…` | F7a | implementer |
-| F8(P28b) | 생성 화면 칩·실패 버튼·요금제 줄 | features/generate/GenerateForm.tsx · generateDraft.ts · FailPanel.tsx · features/settings/PlanUsageLine.tsx · features/generate/model.test.tsx (+삭제 ProviderField·ModelEffortField·Fields.module.css) | T5.12(칩)·T12.10(요금제 줄·사용량 관리 주 버튼)·T12.21(버튼 이름)·T6.1 화면 | F7b | implementer |
-| F9(P28c) | 편집기 칩·맞춤법·글자 크기·요금제 줄 | features/editor/ChatPane.tsx · ChatColumn.tsx · features/settings/index.ts · features/editor/chip.test.tsx · features/editor/chat.test.tsx (+삭제 ModelChip.tsx) | T12.20·T7.9(화면)·맞춤법 속성 | F7b·F8 | implementer |
-| F10(P29) | 배지 4점·ChatGPT 첫 사용 안내 창 | features/settings/ConnBadge.tsx · ChatgptNotice.tsx · providerError.ts · shell/AppFrame.test.tsx | T12.13(배지)·T12.10(첫 안내 1회) | F5 | implementer |
-| P30 | **통합 확인**: 가짜 HTTP·가짜 CLI 로 8종 종단 시험 파일 + 키·토큰 원문 노출 검사(설정 파일·로그·명령줄·화면 데이터) + 실제 확인(사용자 승인: ChatGPT 실제 로그인·갱신 토큰 길이 측정·OpenRouter 무료 1회·anthropic 키 1회) | jobs/conn_e2e_tests.rs · ai/http/fake_server.rs · (실측 결과는 메인이 문서에) | F12 완료 기준·T12.8·T12.1~T12.26 전체 | 전부 | implementer + runner |
+| F8(P28b) | 생성 화면 칩·실패 버튼·~~요금제 줄~~(→ 2026-12-15 ChatGPT 연결 없앰) | features/generate/GenerateForm.tsx · generateDraft.ts · FailPanel.tsx · ~~features/settings/PlanUsageLine.tsx~~ · features/generate/model.test.tsx (+삭제 ProviderField·ModelEffortField·Fields.module.css) | T5.12(칩)·~~T12.10(요금제 줄·사용량 관리 주 버튼)~~(→ 2026-12-15 ChatGPT 연결 없앰)·T12.21(버튼 이름)·T6.1 화면 | F7b | implementer |
+| F9(P28c) | 편집기 칩·맞춤법·글자 크기·~~요금제 줄~~(→ 2026-12-15 ChatGPT 연결 없앰) | features/editor/ChatPane.tsx · ChatColumn.tsx · features/settings/index.ts · features/editor/chip.test.tsx · features/editor/chat.test.tsx (+삭제 ModelChip.tsx) | T12.20·T7.9(화면)·맞춤법 속성 | F7b·F8 | implementer |
+| F10(P29) | ~~배지 4점·ChatGPT 첫 사용 안내 창~~ → 2026-12-15 ChatGPT 연결 없앰: 배지 3점만 | features/settings/ConnBadge.tsx · ~~ChatgptNotice.tsx~~ · providerError.ts · shell/AppFrame.test.tsx | T12.13(배지)·~~T12.10(첫 안내 1회)~~ | F5 | implementer |
+| P30 | **통합 확인**: 가짜 HTTP·가짜 CLI 로 8종 종단 시험 파일 + 키·토큰 원문 노출 검사(설정 파일·로그·명령줄·화면 데이터) + 실제 확인(사용자 승인: ~~ChatGPT 실제 로그인·갱신 토큰 길이 측정~~(→ 2026-12-15 ChatGPT 연결 없앰)·OpenRouter 무료 1회·anthropic 키 1회) | jobs/conn_e2e_tests.rs · ai/http/fake_server.rs · (실측 결과는 메인이 문서에) | F12 완료 기준·T12.8·T12.1~T12.26 전체 | 전부 | implementer + runner |
 | P31 | 문서 동기화: baseline D3·D5·D7, structure.md, ai-cli.md(직접 연결 절), ui.md(왼쪽 메뉴 줄 삭제), 명세 상태 줄 | docs 만 | 문서와 코드 일치 | P30 | documenter(안내 파일은 메인) |
 
 - **직렬 경로(가장 긴 것)**: P1 → P3 → P7 → P8 → P9 → ~~P21 → P22 →~~ F1 → F4 → F5 → F6 → P30 (~~12단계~~ → 10단계, P21·P22 취소 2026-12-15 ChatGPT 연결 없앰).
@@ -391,8 +392,8 @@
 1. **OpenRouter 모델 목록 상한**(명세 1MiB·500개 vs 실측 518개 [실측 s55-terms]) — (권장) OpenRouter 만 2000개·4MiB, 고정 무료 목록과 겹치는 것만 남김 / 명세대로 500개(지금 크기면 늘 고정 목록으로 떨어짐) / 개수 상한 없이 바이트 상한만
 2. **API 키 연결의 조회 목록 거르기**(OpenAI 목록에는 음성·임베딩 모델도 섞임 [추정]) — (권장) 고정 목록과 같은 계열 접두(예 `claude-`·`gpt-`·`o`·`gemini-`)만 더함 / 조회한 것 모두 / 키 연결은 조회 안 함(고정 목록만)
 3. **SVG 첨부를 HTTP 연결로 보낼 때** — (권장) 지금처럼 텍스트 설명으로 대체(새 크레이트 없음) / PNG 로 래스터화해 보냄(resvg 계열 새 의존)
-4. **ChatGPT ID 토큰 서명 검증** — (권장) 공식 지침대로 JWKS 로 서명까지 검증(`ring` 사용, 잠금 파일에 있음 [실측 Cargo.lock:3883], 라이선스는 P1 확인) / 토큰 엔드포인트에서 TLS 로 직접 받은 토큰이라 서명은 건너뛰고 iss·aud·exp·nonce 만(OIDC 가 허용하나 지침과 다름)
-5. **키링에 키가 잠겨 있을 때 ChatGPT 카드 상태 글자**(9종 표에 없음) — (권장) `연결을 확인하지 못했습니다`(빨강) + `잠금 풀기` 버튼 / `로그인 필요`(회색) / 새 상태 `잠김` 추가(표 10종)
+4. ~~**ChatGPT ID 토큰 서명 검증**~~ → 2026-12-15 ChatGPT 연결 없앰(질문 소멸) — (권장) 공식 지침대로 JWKS 로 서명까지 검증(`ring` 사용, 잠금 파일에 있음 [실측 Cargo.lock:3883], 라이선스는 P1 확인) / 토큰 엔드포인트에서 TLS 로 직접 받은 토큰이라 서명은 건너뛰고 iss·aud·exp·nonce 만(OIDC 가 허용하나 지침과 다름)
+5. ~~**키링에 키가 잠겨 있을 때 ChatGPT 카드 상태 글자**~~ → 2026-12-15 ChatGPT 연결 없앰(카드 없음)(9종 표에 없음) — (권장) `연결을 확인하지 못했습니다`(빨강) + `잠금 풀기` 버튼 / `로그인 필요`(회색) / 새 상태 `잠김` 추가(표 10종)
 6. **`다른 계정으로 로그인`**(CLI) — (권장) 확인 뒤 로그아웃 → 로그인을 차례로 / 로그인 명령만 다시 실행
 7. **설정 창 `스킬` 절**(단계 5.6) — (권장) 5.5 에서는 절 목록에 넣지 않음 / 빈 자리 화면으로 미리 보임
 8. **Windows 자격 증명 크기 실측** — (권장) 단계 7 로 미루고 P30 에서 Linux 실제 로그인으로 갱신 토큰 길이만 잼(1200자 넘으면 2항목 분할 도입) / 지금 Windows 기계에서 실측
@@ -413,7 +414,7 @@
 | reqwest 직접 의존 때 새 크레이트 수·기능(stream) | P1 ① |
 | jpeg-encoder·ring 라이선스·의존 | P1 ① |
 | OpenAI discovery 주소·authorize/token/revocation/jwks endpoint·ID 토큰 alg·계정 종류 claim | P1 ② |
-| ChatGPT preview 제한 세부·한국어 버튼 표기 허용 | P1 ② |
+| ~~ChatGPT preview 제한 세부·한국어 버튼 표기 허용~~ → 2026-12-15 ChatGPT 연결 없앰 | P1 ② |
 | OpenRouter 127.0.0.1 콜백 허용 | P1 ③ |
 | 방언별 끝 이벤트·구조화 출력 칸·한도 오류 문자열 | P1 ④ (가짜 서버 시나리오에 반영 P8~P11) |
 | codex `login` TTY 없이 동작·주소 호스트·로그아웃 출력 | 개발 기계에 codex 미설치(2026-12-10 사용자) → P30 또는 단계 7, 그 전까지 claude 실측과 같은 처리(주소 표시·코드 붙여넣기)로 가정 |
@@ -421,7 +422,7 @@
 | WebKitGTK `prefers-color-scheme`·OS 변경 즉시 반영 | P1 ⑥ (안 되면 F3 에 ThemeChanged 대안) |
 | WebKitGTK textarea 맞춤법 사전 | P1 ⑥ |
 | WebKitGTK `navigator.clipboard.writeText`(로그인 주소 `복사`) | P1 ⑥ (안 되면 읽기 전용 입력칸 선택으로 대체, F5) |
-| ChatGPT 갱신 토큰 길이 | P30(실제 로그인, 사용자 승인) |
+| ~~ChatGPT 갱신 토큰 길이~~ → 2026-12-15 ChatGPT 연결 없앰 | ~~P30(실제 로그인, 사용자 승인)~~ |
 | Windows 자격 증명 2560바이트 실제 거부·토큰 저장 | 단계 7 |
 | Windows 에서 CLI 가 파이프 stdin 으로 코드를 받는지 | 단계 7 |
 | Linux 시스템 프록시 env 아래 reqwest 동작 | P30 (가능하면) / 단계 7 |
