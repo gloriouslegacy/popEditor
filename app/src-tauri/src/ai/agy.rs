@@ -1,4 +1,5 @@
-// agy: `-p /model --output-format json` 의 종료 코드로 판별(spec F2 가정, 단계 7 Windows 재판정). 계정 종류는 알 수 없다.
+// agy: `login --status` 의 종료 코드만으로 판별(spec F2). 로그아웃 상태의 `-p` 는 브라우저 로그인을 시작하므로 쓰지 않는다.
+// 로그인 상태의 출력 문구는 [모름]이라 판정에 쓰지 않는다. 계정 종류는 알 수 없다.
 use std::ffi::OsString;
 
 use chrono::{DateTime, Utc};
@@ -17,17 +18,16 @@ impl Provider for Agy {
     }
 
     fn status_args(&self) -> &'static [&'static str] {
-        &["-p", "/model", "--output-format", "json"]
+        &["login", "--status"]
     }
 
+    // 그 밖의 종료(옵션이 없는 옛 버전 포함)·시간 초과(None)는 확인 실패.
     fn parse_status(&self, out: &CliOutput, _now: DateTime<Utc>) -> (Login, Plan) {
-        let is_json = || serde_json::from_str::<serde_json::Value>(out.stdout.trim()).is_ok();
         let login = match out.code {
             _ if out.too_large() => Login::CheckFailed,
-            Some(0) if is_json() => Login::LoggedIn,
-            // 126·127 = 실행 불가(권한·명령 없음). 그 밖의 실패 종료는 안 됨(단계 7 Windows 재판정).
-            Some(0 | 126 | 127) | None => Login::CheckFailed,
-            Some(_) => Login::LoggedOut,
+            Some(0) => Login::LoggedIn,
+            Some(1) => Login::LoggedOut,
+            _ => Login::CheckFailed,
         };
         (login, Plan::Unknown)
     }
@@ -78,20 +78,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn status_args_never_start_a_prompt() {
+        let args = Agy.status_args();
+        assert_eq!(args, ["login", "--status"]);
+        for flag in ["-p", "--print", "--prompt"] {
+            assert!(!args.contains(&flag), "{flag}");
+        }
+    }
+
+    #[test]
     fn exit_code_table() {
-        // 41 = 인증 없음(gemini 실측 stderr 문구 본뜸).
-        let no_auth = "Please set an Auth method ... GEMINI_API_KEY";
-        let json = " {\"model\":\"x\"}\n";
+        // 1 = 로그인 안 됨(Linux agy 1.5.31 실측 stderr). 출력 문구는 판정에 쓰지 않는다.
+        let not_signed_in = "Error: not signed in; run 'agy login' to sign in\n";
         let cases = [
-            (Some(0), json, "", Login::LoggedIn),
-            (Some(0), "", "", Login::CheckFailed),
-            (Some(0), "  \n", "", Login::CheckFailed),
-            (Some(0), "not json", "", Login::CheckFailed),
-            (Some(1), "", "", Login::LoggedOut),
-            (Some(41), "", no_auth, Login::LoggedOut),
-            (Some(126), "", "", Login::CheckFailed),
+            (Some(0), "", "", Login::LoggedIn),
+            (Some(0), "anything", "", Login::LoggedIn),
+            (Some(1), "", not_signed_in, Login::LoggedOut),
+            (Some(1), "signed in", "", Login::LoggedOut),
+            (Some(2), "", "unknown flag: --status", Login::CheckFailed),
+            (Some(41), "", "", Login::CheckFailed),
             (Some(127), "", "", Login::CheckFailed),
-            (None, json, "", Login::CheckFailed),
+            (None, "", "", Login::CheckFailed),
         ];
         for (code, stdout, stderr, want) in cases {
             let got = Agy.parse_status(&CliOutput::new(code, stdout, stderr), Utc::now());

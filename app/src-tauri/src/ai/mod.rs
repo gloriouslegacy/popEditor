@@ -82,7 +82,7 @@ mod tests {
             [
                 &["auth", "status", "--json"][..],
                 &["login", "status"][..],
-                &["-p", "/model", "--output-format", "json"][..],
+                &["login", "--status"][..],
             ]
         );
     }

@@ -13,7 +13,7 @@
 | catalog.rs · catalog.json | 연결별 고정 모델(id·짧은 이름·지원 강도), `include_str!` 후 첫 사용 때 한 번 검사(연결 키 7종 일치·ID 1~128자 `[A-Za-z0-9._:/-]`·중복·모르는 칸 거부, 깨지면 panic — 테스트가 먼저 잡음) |
 | fetched.rs · fetched_tests.rs | 조회 모델 등록부(HTTP 연결만, 같은 문자열은 한 번만 'static 고정, 연결별·전체 개수 상한, 운영 Mutex·테스트 thread_local) · 거르기: `valid_id`·`-` 시작·중복 제거·이름순 + anthropic `claude-`·openai `gpt-`/`o`+숫자에 제외 단어 8개·google `gemini-` + 경로 문자·openrouter 고정 무료 목록 교집합 · `refresh(id, cancel)`: 키 없음·잠김·KeyRead·CLI·모르는 id 는 요청 0회, 실패면 등록부 그대로. 로그는 개수만 |
 | provider.rs | 트레이트(상태: `status_args`·`parse_status(out, now)` / 실행: `run_args`·`extract_payload`·`classify(out)`, 모두 순수)·`classify_failure`(한도 → 인증(늘 Login) → E_CLI, detail 은 등록부 가림 후 200자) |
-| claude.rs · codex.rs · agy.rs | 상태·실행 인자(격리: claude `--no-session-persistence --safe-mode --tools Read --permission-mode dontAsk`, codex `--ephemeral -s read-only`)·봉투 해제·문구 분류 `PHRASES`(추정 문구는 `[추정 — 단계 7]`). claude `model_args`(`--model <전체 ID>`·`--effort`). '구독이 아닌 방식' 판별은 아직 없음(호출자가 `Inputs.non_sub` 로 넘김) |
+| claude.rs · codex.rs · agy.rs | 상태·실행 인자(격리: claude `--no-session-persistence --safe-mode --tools Read --permission-mode dontAsk`, codex `--ephemeral -s read-only`)·봉투 해제·문구 분류 `PHRASES`(추정 문구는 `[추정 — 단계 7]`). agy 상태는 `login --status` 종료 코드만(0 됨·1 안 됨·그 밖 확인 실패, `-p` 금지 시험 고정). claude `model_args`(`--model <전체 ID>`·`--effort`). '구독이 아닌 방식' 판별은 아직 없음(호출자가 `Inputs.non_sub` 로 넘김) |
 | model.rs | 연결 7종 모델·강도는 catalog.json 에서 읽음(강도 = 목록 모든 모델이 지원하는 값, 조회 모델 강도는 HTTP 강도 전송 발주로 미룸)·`validate`(저장·요청 경계, E_FORMAT{field})·`normalize`·`args`. 찾기는 고정 목록 다음 등록부(HTTP 만, CLI 는 카탈로그만). ModelChoice 는 `&'static str`·열거형만 |
 | discover.rs · workdir.rs | PATH 다음 알려진 폴더 탐색 / 임시 작업 폴더(난수 이름·Drop 삭제) |
 | exec.rs · exec_tests.rs · fake_cli.rs | 절대 경로 실행·`base_command(program, cwd)`(auth 와 공유)·args `Vec<OsString>`(앱이 만든 값만)·상속 env 에서 `cleared_envs()`(= `redact::SECRET_ENVS` 17개, 시험 고정 — PDF 자식도 같은 목록) 항상 제거, `CLAUDE_CODE_OAUTH_TOKEN` 은 유지·출력 64KiB(run 은 1MiB)·마감 초과·취소 → kill_tree / cfg(test) 가짜 CLI(env.log 는 지우기 목록 이름만 `이름=값`, 개발 머신 실제 비밀 기록 0)·`run_at`·`FakeServer` 재수출 |
@@ -25,6 +25,6 @@
 규칙
 - 프롬프트·사용자 문자열은 stdin(HTTP 는 요청 본문), argv 는 앱이 만든 값만(고정 옵션·카탈로그 모델·강도·작업 폴더·한 줄 스키마·첨부 복사본). 서버가 준 모델 ID 는 argv 로 가지 않는다. 키 원문은 env 또는 HTTPS 요청 헤더로만
 - CLI 는 키 env 없이 실행(계정 로그인). 권한 우회 플래그 금지(테스트로 고정). 사용자 CLI 설정·로그인 파일은 고치지 않는다(모델·강도는 인자로만). CLI 가 저장한 토큰은 읽지 않는다 — 예외는 Codex 사용량 조회뿐(`ai/usage/`, 2026-12-14 사용자 확정). Claude 토큰은 어디서도 읽지 않는다
-- 판별은 종료 코드만으로 하지 않는다. 한도 문구가 인증 문구보다 먼저, CLI 인증 문구는 Login(Key 는 HTTP 키 연결 몫)
+- 실행 결과 판별은 종료 코드만으로 하지 않는다(예외: agy 상태 확인, F2 2026-12-15). 상태 확인은 로그인·브라우저를 시작하는 명령을 쓰지 않는다. 한도 문구가 인증 문구보다 먼저, CLI 인증 문구는 Login(Key 는 HTTP 키 연결 몫)
 - 실패 로그(D6-1): exec 실패 줄·`run finished` 실패는 DEBUG, 종단 기록은 jobs 한 줄 · status 행은 WARN+사유. 로그 target `ai`, 인자·출력 원문 금지. 시험 실패 메시지에 env 값 금지(이름만)
 테스트: `cargo test -p popeditor ai::` — 연결 표·카탈로그·등록부 거르기(T12.6·T12.26)·상태 9종·재시도 대상·분류 표·봉투 해제·권한 우회 없음·가짜 CLI·취소·argv 무키·모델·강도 인자 순서·env 제거 · `ai::http` 가짜 HTTP 서버 · `ai::auth`·`ai::usage` 가짜 CLI
