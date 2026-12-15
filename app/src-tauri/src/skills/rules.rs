@@ -5,11 +5,9 @@ use popeditor_core::limits;
 
 use crate::error::{AppError, ErrorCode};
 
+use super::builtin::BUILTIN_NAMES;
 use super::frontmatter::{Meta, When};
 
-/// 기본 스킬 이름(s56-structure §4-1). 내 스킬 이름으로 쓰면 E_DUP_NAME(F15 예외).
-pub(super) const BUILTIN_NAMES: [&str; 4] =
-    ["copy-polish", "sale-copy", "event-notice", "english-polish"];
 /// 폴더 이름으로 못 쓰는 Windows 장치 이름(`com1`~`com9`·`lpt1`~`lpt9` 는 `is_device` 가 본다).
 const DEVICE_NAMES: [&str; 4] = ["con", "nul", "aux", "prn"];
 /// 고친 이름이 비면 쓰는 이름(F15 '고쳐서 받기', 2026-12-15 사용자 확정).
@@ -18,6 +16,15 @@ const FALLBACK_NAME: &str = "skill";
 /// 저장 전 칸 검사. 이름 → 제목 → 설명 → 본문 순으로 처음 어긋난 칸 하나를 돌려준다.
 /// 쓰는 때·쓰는 곳은 `When`·`Where` 타입이 이미 보장한다(문자열 해석은 명령 인자 쪽).
 pub(crate) fn check(meta: &Meta, body: &str) -> Result<(), AppError> {
+    // 기본 이름은 이름 형식을 늘 지켜서, 먼저 봐도 '이름 → 제목 …' 순서가 같다.
+    if BUILTIN_NAMES.contains(&meta.name.as_str()) {
+        return Err(AppError::new(ErrorCode::DupName, &[]));
+    }
+    check_fields(meta, body)
+}
+
+/// `check` 에서 기본 이름 거부만 뺀 검사 — 기본 스킬 자신을 검사할 때(builtin).
+pub(super) fn check_fields(meta: &Meta, body: &str) -> Result<(), AppError> {
     let reserved = is_device(&meta.name);
     if reserved || !valid_name(&meta.name) {
         let example = if reserved {
@@ -27,9 +34,6 @@ pub(crate) fn check(meta: &Meta, body: &str) -> Result<(), AppError> {
         };
         let params = [("field", "name"), ("example", example)];
         return Err(AppError::new(ErrorCode::Format, &params));
-    }
-    if BUILTIN_NAMES.contains(&meta.name.as_str()) {
-        return Err(AppError::new(ErrorCode::DupName, &[]));
     }
     let l = limits::get();
     plain("title", &meta.title)?;

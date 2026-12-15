@@ -54,6 +54,10 @@ arboard = { version = "3.7", default-features = false, features = ["image-data",
 # 클립보드 그림 → PNG·JPG(render 와 같은 판, 잠금 파일에 이미 있음).
 png = "0.18"
 jpeg-encoder = { version = "0.7", default-features = false }
+# skills zip 가져오기(stored·deflate 읽기)·내보내기(stored 쓰기). MIT, updater 경유로 잠금 파일에 이미 있음(s56-precheck §3).
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
+# zip 의 deflate 백엔드를 다른 의존 기능에 기대지 않고 고정(png 와 같은 miniz_oxide, 새 패키지 0).
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 
 # platform::fatal_dialog 의 MessageBoxW·limit_own_memory 의 Job Object·open_url 의 ShellExecuteW·os_language_tag 의 UI 언어(Windows 전용, 가벼운 FFI 바인딩).
 [target.'cfg(windows)'.dependencies]
