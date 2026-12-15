@@ -7,25 +7,6 @@ export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
  * efforts 가 비면 그 제공자는 강도를 지원하지 않고 effort 는 null. */
 export type ModelChoice = { model: string | null; effort: Effort | null; models: string[]; efforts: Effort[] };
 
-/** 백엔드 `ProviderRowDto`(제공자 한 행). 키는 끝 4자리만 — 키 없음 null, 4자 이하 키는 빈 문자열.
- * keySupported false = 그 제공자는 키 등록을 지원하지 않음(키 환경변수 모름).
- * keyLocked = 저장한 키가 잠겨 읽을 수 없음(keyLast4 는 null).
- * unusableReason null = 사용 가능하거나 첫 확인 전. */
-export type ProviderRowDto = {
-  id: string;
-  displayName: string;
-  installed: boolean;
-  login: "loggedIn" | "expired" | "loggedOut" | "checkFailed" | "checking";
-  plan: "free" | "paid" | "unknown";
-  imageInput: boolean;
-  keySupported: boolean;
-  keyLast4: string | null;
-  keyLocked: boolean;
-  unusableReason: "notInstalled" | "checkFailed" | "expired" | "loggedOut" | "freePlan" | null;
-  dot: "green" | "red" | "gray";
-  choice: ModelChoice;
-};
-
 /** 구독 연결(기본 우선순위 순). */
 export type SubId = "claude" | "codex" | "agy";
 
@@ -78,17 +59,14 @@ export type General = {
   autoUpdate: boolean;
 };
 
-/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 7종(표 순서).
+/** 설정 창 전체(F2). conns 는 연결 7종(표 순서).
  * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). disabled = '이 앱에서 쓰지 않음' 구독.
  * auto = 우선순위상 첫 `connected` 구독(앞 순위가 확인 중이거나 없으면 null). keyLocked = 키링 잠김.
  * connBadge(F10 배지): state `conn` 이면 자동 대상은 `auto`, dots 는 구독 점(우선순위 순). */
 export type AiOverview = {
-  rows: ProviderRowDto[];
   order: SubId[];
   usage: UsagePrefs;
   general: General;
-  badge: "checking" | "none" | "provider";
-  defaultProvider: string | null;
   modelsFailed: ConnId[];
   conns: ConnRow[];
   disabled: SubId[];
