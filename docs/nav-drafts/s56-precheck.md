@@ -24,3 +24,8 @@
 
 - 권장 [추정]: YAML 은 크레이트 없이 직접 — 앞머리 `---` 사이를 줄 단위로 나눠 필요한 키(`name`·`description`·`metadata` 아래 우리 키)만 읽고 나머지 줄은 원문 그대로 보존(키 순서·주석·모르는 칸 보존이 저절로 됨). 앞머리 64KiB·별칭(`&`·`*`) 거부와도 맞음
 - 확인 못 함: 각 크레이트 마지막 배포일·RustSec 권고(cargo-audit 없음)
+
+## 4. dialog 플러그인 [실측 — P1 runner, cargo info]
+- `tauri-plugin-dialog` 2.9.0(Apache-2.0 OR MIT)·`rfd` 0.18.0(MIT). 새 크레이트는 rfd·tauri-plugin-dialog·tauri-plugin-fs 3개(나머지 GTK 계열은 lock 에 있음). Linux 백엔드 기본 `gtk3`, Windows 는 COM 파일 창
+- 2.9.0 은 rust-version 1.94 로 앱 `rust-version = "1.92"` 보다 높음 → **2.8.x(rust-version 1.90) 로 고정**(메인 결정 2026-12-15 — MSRV 그대로, 화면 동작 같음). `default-features = false, features = ["gtk3"]` [추정]
+- Rust API `app.dialog().file()` 의 `blocking_pick_folder`·`blocking_pick_file`·`blocking_save_file` — 메인 스레드에서 부르면 막힘 → async 명령·spawn_blocking 안에서. 플러그인 등록(`init()`) 필요, Rust 호출엔 capabilities 검사 없음 [추정 — B7c 에서 실측]
