@@ -32,15 +32,15 @@ impl Route<'static> {
 }
 
 #[derive(Clone, Copy)]
-enum Dialect {
+pub(super) enum Dialect {
     Anthropic,
     OpenAi,
     Gemini,
     OpenRouter,
 }
 
-/// 연결 → 방언 표. 방언 판정은 이 표 한 곳이다.
-fn dialect(id: &str) -> Option<Dialect> {
+/// 연결 → 방언 표. 방언 판정은 이 표 한 곳이다(모델 목록 조회도 이것을 본다).
+pub(super) fn dialect(id: &str) -> Option<Dialect> {
     match id {
         "anthropic" => Some(Dialect::Anthropic),
         "openai" => Some(Dialect::OpenAi),

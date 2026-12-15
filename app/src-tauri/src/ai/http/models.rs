@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::classify::HttpFail;
 use super::client::{self, Request, Timing};
+use super::run::{dialect, Dialect};
 use super::{anthropic, gemini, openai};
 use crate::ai::conn::Conn;
 
@@ -40,33 +41,13 @@ pub(in crate::ai) enum ModelsFail {
     Status,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Dialect {
-    Anthropic,
-    OpenAi,
-    Google,
-    OpenRouter,
-}
-
-impl Dialect {
-    fn of(id: &str) -> Option<Self> {
-        match id {
-            "anthropic" => Some(Self::Anthropic),
-            "openai" => Some(Self::OpenAi),
-            "google" => Some(Self::Google),
-            "openrouter" => Some(Self::OpenRouter),
-            _ => None,
-        }
-    }
-
-    /// 한 번에 가장 많이 받는 크기를 쿼리로 적는다(회사 문서의 최댓값 [추정]).
-    fn url(self) -> &'static str {
-        match self {
-            Self::Anthropic => "https://api.anthropic.com/v1/models?limit=1000",
-            Self::OpenAi => "https://api.openai.com/v1/models",
-            Self::Google => "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
-            Self::OpenRouter => "https://openrouter.ai/api/v1/models",
-        }
+/// 한 페이지 크기는 개수 상한 `modelListMaxItems`(500)와 같게 적는다. 더 크게 받으면 정상 응답도 TooMany 가 된다.
+fn url(dialect: Dialect) -> &'static str {
+    match dialect {
+        Dialect::Anthropic => "https://api.anthropic.com/v1/models?limit=500",
+        Dialect::OpenAi => "https://api.openai.com/v1/models",
+        Dialect::Gemini => "https://generativelanguage.googleapis.com/v1beta/models?pageSize=500",
+        Dialect::OpenRouter => "https://openrouter.ai/api/v1/models",
     }
 }
 
@@ -89,7 +70,7 @@ fn fetch_at(
     timing: Timing,
     deadline: Duration,
 ) -> Result<Vec<String>, ModelsFail> {
-    let dialect = Dialect::of(conn.id).ok_or(ModelsFail::Unsupported)?;
+    let dialect = dialect(conn.id).ok_or(ModelsFail::Unsupported)?;
     let l = limits::get();
     let (max_bytes, max_items) = match dialect {
         Dialect::OpenRouter => (
@@ -101,7 +82,7 @@ fn fetch_at(
     let mut headers = match dialect {
         Dialect::Anthropic => anthropic::headers(key.to_owned()),
         Dialect::OpenAi => openai::headers(key.to_owned()),
-        Dialect::Google => gemini::headers(key.to_owned()),
+        Dialect::Gemini => gemini::headers(key.to_owned()),
         Dialect::OpenRouter => Vec::new(),
     };
     headers.push(("User-Agent", USER_AGENT.to_owned()));
@@ -109,7 +90,7 @@ fn fetch_at(
     let req = Request {
         conn,
         method: Method::GET,
-        url: url.unwrap_or(dialect.url()),
+        url: url.unwrap_or(self::url(dialect)),
         headers: &headers,
         body: None,
         limit: max_bytes,
@@ -142,7 +123,7 @@ fn fail(fail: HttpFail) -> ModelsFail {
 /// 목록 개수는 거르기 전 원소 수로 센다. 원소마다 ID 가 문자열이 아니면 목록 전체를 거부한다.
 fn parse(dialect: Dialect, body: &[u8], max_items: usize) -> Result<Vec<String>, ModelsFail> {
     let root: Value = serde_json::from_slice(body).map_err(|_| ModelsFail::Format("not json"))?;
-    let list = if dialect == Dialect::Google {
+    let list = if matches!(dialect, Dialect::Gemini) {
         "models"
     } else {
         "data"
@@ -155,7 +136,7 @@ fn parse(dialect: Dialect, body: &[u8], max_items: usize) -> Result<Vec<String>,
     let mut ids = Vec::new();
     for item in items {
         let id = match dialect {
-            Dialect::Google => (item.get("name").and_then(Value::as_str))
+            Dialect::Gemini => (item.get("name").and_then(Value::as_str))
                 .and_then(|name| name.strip_prefix("models/")),
             _ => item.get("id").and_then(Value::as_str),
         };
@@ -170,7 +151,7 @@ fn parse(dialect: Dialect, body: &[u8], max_items: usize) -> Result<Vec<String>,
 /// google 은 generateContent 지원만, openrouter 는 입력·출력 가격이 문자열 "0" 인 무료만("-1" 동적 라우터 제외).
 fn keep(dialect: Dialect, item: &Value) -> bool {
     match dialect {
-        Dialect::Google => (item
+        Dialect::Gemini => (item
             .get("supportedGenerationMethods")
             .and_then(Value::as_array))
         .is_some_and(|methods| methods.iter().any(|m| m == "generateContent")),

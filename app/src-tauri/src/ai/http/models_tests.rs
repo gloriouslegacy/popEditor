@@ -61,9 +61,9 @@ fn assert_request(seen: &[String], line: &str, headers: &[&str]) {
 #[test]
 fn anthropic_ids_with_key_and_version_headers() {
     let body = r#"{"data":[{"id":"claude-a","type":"model"},{"id":"claude-b"}],"has_more":true,"last_id":"claude-b"}"#;
-    let (out, seen) = call("anthropic", "/v1/models?limit=1000", ok(body));
+    let (out, seen) = call("anthropic", "/v1/models?limit=500", ok(body));
     assert_eq!(out, ids(&["claude-a", "claude-b"]));
-    let line = "get /v1/models?limit=1000 http/1.1\r\n";
+    let line = "get /v1/models?limit=500 http/1.1\r\n";
     let key = format!("x-api-key: {KEY}");
     assert_request(&seen, line, &[&key, "anthropic-version: 2023-06-01"]);
 }
@@ -85,13 +85,13 @@ fn google_keeps_generate_content_and_drops_prefix() {
         {"name":"models/old-c"},
         {"name":"models/gemini-d","supportedGenerationMethods":["generateContent"]}
     ],"nextPageToken":"next"}"#;
-    let path = "/v1beta/models?pageSize=1000";
+    let path = "/v1beta/models?pageSize=500";
     let (out, seen) = call("google", path, ok(body));
     assert_eq!(out, ids(&["gemini-a", "gemini-d"]));
     let key = format!("x-goog-api-key: {KEY}");
     assert_request(
         &seen,
-        "get /v1beta/models?pagesize=1000 http/1.1\r\n",
+        "get /v1beta/models?pagesize=500 http/1.1\r\n",
         &[&key],
     );
 }
@@ -248,19 +248,29 @@ fn production_addresses_pass_the_allow_list() {
     let urls = [
         Dialect::Anthropic,
         Dialect::OpenAi,
-        Dialect::Google,
+        Dialect::Gemini,
         Dialect::OpenRouter,
     ]
-    .map(Dialect::url);
+    .map(url);
     assert_eq!(
         urls,
         [
-            "https://api.anthropic.com/v1/models?limit=1000",
+            "https://api.anthropic.com/v1/models?limit=500",
             "https://api.openai.com/v1/models",
-            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=500",
             "https://openrouter.ai/api/v1/models",
         ]
     );
+}
+
+/// 상한보다 크게 요청하면 정상 서버가 상한 넘게 돌려줘 TooMany 가 된다.
+#[test]
+fn page_size_query_does_not_exceed_item_limit() {
+    let max = limits::get().model_list_max_items;
+    for dialect in [Dialect::Anthropic, Dialect::Gemini] {
+        let (_, size) = url(dialect).rsplit_once('=').expect("page size");
+        assert!(size.parse::<usize>().expect("number") <= max, "{size}");
+    }
 }
 
 #[test]
