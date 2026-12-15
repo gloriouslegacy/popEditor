@@ -1,15 +1,14 @@
-# 세션 메모 (갱신 2026-12-15 · 커밋 750d4ec 기준)
+# 세션 메모 (갱신 2026-12-15 · 커밋 02091fe 기준)
 ## 끝낸 것
-- 단계 5.5 완료 표시(명세 F12 상태·s55 P30·로드맵 5.5) · 단계 5.5b 발주 36건 전부 커밋·푸시, 명세 F14 상태 `완료`·로드맵 5.5b `완료`
-- 마지막 묶음: #29·#30·#33(c275614) · #28·#31(bcb39ca) · #32·#32b 기본 템플릿 이름 키·중복은 ko·en 두 글 비교(f9b7deb) · #35 T14.9 한글 리터럴 0 스캔(750d4ec, `L_FMT_*` 5키 추가 — 메인 결정, 화면 글 불변)
-- 시험: cargo workspace 1091 · npm 65 파일 1519
-## 다음에
-1. 단계 5.5b 끝 구조 점검(architect) → 결과 반영
-2. 로드맵 다음 단계 5.6 스킬 — 착수 전 명세 F 추가(사용자 인터뷰)
+- 단계 5.5b 완료·끝 점검(s55b-review) 반영 · 단계 5.6 스킬(F15) 명세 확정·구조안(s56-structure, 발주 32건)·사전 확인(s56-precheck, dialog 2.8.x 고정)
+- 5.6 커밋: B0 prepare 나눔·지시문 바이트 고정(bc1bd32) · C1 http once 분리(090b457) · B1 상한·코드·문구(5c6f42d) · D1 설계 문서(e1b52c6) · B4 settings `skills.builtin`(e6af1ad) · M1 목업 사용자 승인(5e9769f) · F0 화면 문구 64키(03b66d2) · B2·B3 skills 모듈 앞머리 파서(줄 허용 목록, r6 까지)·칸 검사(02091fe)
+## 진행 중
+- B5a 기본 스킬 4종 · B8a 깃허브 링크 형식 · B7b zip 읽기·쓰기 (셋 다 skills/mod.rs 에 한 줄씩)
+## 다음에 (s56-structure §7)
+- B5b store → {B6 commands(4종 밖 이름 settings 에 넘기지 않게 거름), B7a import(앞머리 직접 적은 긴 제목 60자 자르기 포함), B10 select} → B8b(skill_fetch, structure.md ai 항목 갱신) · B9 → B7c(dialog) → B8c · B11a → B11b · 화면 F1→F2→F3→{F4,F5} · F6a→F6b→F7→F8
 ## 열린 것
-- 분할 대기: platform/other.rs 350줄 · core/conform.rs 386 · presets/store.rs 500(시험 포함 상한) · assets/clipboard.rs 345
-- `{p}` 토큰 Rust·TS 두 곳 · 기본 템플릿 판정 두 곳(갤러리 `builtin`·카드 id 접두) · 스캐너 `#[cfg(test)]` 비항목 오인 가능(지금 없음)·sanity 하한 50
-- generate 시험 모의 데이터(result·screen·job.test)의 기본 템플릿 이름이 아직 한국어 글(DEV Missing key 경고만)
-- 칩 계정 종류(S-5) · image_input 겹침 · TS shorts 필수화 · login_slot pub(super) · settings_login Err 카드 · usage/ L_CONN 조립 · ConnPopover L_CONN_TAG 조립 · platform allow(dead_code) · Intl 객체 매 호출 생성 · usage view `{used}/{limit}` 쉼표 · 시험 픽스처 provider "Claude" 2곳 · FontList FontFace 시험 가끔 실패
-- 사용자 확인: Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 잘림 · 영어 요청 생성·수정 1회씩 · 실제 웹뷰 날짜 글자 · Windows 치명 대화상자 언어(단계 7)
+- 256KiB 지시문 상한 core·jobs 두 곳(잇는 시험 한 줄) · E_SKILL_TOTAL limit=KiB 정수(B11a) · settings 이름 규칙 skills 와 중복
+- 시험 가끔 실패: `ai::usage::claude::tests::deadline_and_cancel_leave_no_process`(동시 실행 때) · FontList FontFace
+- 앞서 남은 것: conform.rs 386 · `{p}` 두 곳 · 기본 템플릿 판정 두 곳 · generate 모의 데이터 한국어 템플릿 이름 · Intl 매 호출 · 시험 provider "Claude" 2곳 · prototype 껍데기 ChatGPT 점(다른 목업)
+- 사용자 확인: Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 · 영어 생성·수정 · 웹뷰 날짜 · Windows 치명 대화상자(단계 7)
 - 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · 동시 발주 땐 바꾼 파일만 rustfmt · 안내 파일은 Write 전체 재작성
