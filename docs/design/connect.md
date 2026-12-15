@@ -14,8 +14,8 @@
 ---
 
 ## V-1 baseline D7 갱신 — `ai` 안에서만 HTTPS
-- **결정**: AI 연결은 `ai` 모듈 안에서만 한다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(ChatGPT·API 키 3사·OpenRouter)을 함께 쓴다. 다른 모듈(jobs·settings·projects…)과 화면은 네트워크를 직접 쓰지 않는다(예외: `update`, 기존). D4 의 "API 방식 도입 조건"은 충족됐다(2026-12-10 사용자 확정).
-  - 허용 호스트는 `ai/conn.rs` 상수 한 곳: `api.anthropic.com`·`api.openai.com`·`auth.openai.com`·`generativelanguage.googleapis.com`·`openrouter.ai`. 운영 빌드는 `https://` 만. 테스트 빌드만 주입한 `http://127.0.0.1:<포트>`(가짜 서버)
+- **결정**: AI 연결은 `ai` 모듈 안에서만 한다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(~~ChatGPT·~~API 키 3사·OpenRouter, 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄))을 함께 쓴다. 다른 모듈(jobs·settings·projects…)과 화면은 네트워크를 직접 쓰지 않는다(예외: `update`, 기존). D4 의 "API 방식 도입 조건"은 충족됐다(2026-12-10 사용자 확정).
+  - 허용 호스트는 `ai/conn.rs` 상수 한 곳: `api.anthropic.com`·`api.openai.com`·~~`auth.openai.com`~~·`generativelanguage.googleapis.com`·`openrouter.ai`. 운영 빌드는 `https://` 만. 테스트 빌드만 주입한 `http://127.0.0.1:<포트>`(가짜 서버)
   - 사용량 조회(F13, 2026-12-14 사용자 확정): Claude·Antigravity 는 공식 CLI 로만. Codex 는 `ai/usage/` 만 CLI 가 저장한 토큰을 읽고, 정확히 `https://chatgpt.com/backend-api/wham/usage` 한 주소에만 보낸다. `chatgpt.com` 은 생성 호출의 허용 호스트가 아니다. redirect 는 따라가지 않고, User-Agent 는 우리 앱 이름이다. 토큰 파일은 읽기만(갱신·쓰기 없음), 저장·로그 없음. 약관 위험은 F13 근거 칸. 401 쉼 해제는 jobs 가 생성·수정 성공 이벤트를 보내기 직전에 `UsageCache::resume(연결 id)` 를 직접 부른다(요청한 시안을 다 얻었거나 건너뛴 변경 0일 때만, 429 대기는 건드리지 않음 — 2026-12-15 사용자 확정). ai/usage 를 settings 밖에서 부르는 유일한 곳
   - 루프백 수신(OAuth 콜백)은 `ai/auth/loopback.rs` 한 곳에서만, 묶는 주소는 127.0.0.1(·::1) 만
   - CSP(connect-src)는 바꾸지 않는다. 화면은 HTTP 를 쓰지 않는다
@@ -24,13 +24,13 @@
 - **포기하는 것**: ai 가 커진다(지금 3,733줄 [실측] → 약 7,500줄 [추정]). 하위 폴더 2개와 안내 파일 2개가 는다.
 - **되돌리기 비용**: 낮음. 문서와 ai 안내 파일의 금지 줄만 바뀐다.
 
-## V-2 연결 모델 — 제공자 × 연결 방식 8종 [되돌리기 어려움: id]
+## V-2 연결 모델 — 제공자 × 연결 방식 ~~8종~~ → 7종(2026-12-15 ChatGPT 연결 없앰, F12 첫 줄) [되돌리기 어려움: id]
 - **결정**: 연결 표를 `ai/conn.rs` 에 데이터 한 줄 = 연결 하나로 둔다. id 는 저장(project.json `lastProvider`·settings `order`·`models` 키)되므로 바꾸지 않는다(2026-12-10 사용자 확정: 연결 목록·짧은 이름).
 
 | id | 묶음 | 전송 | 짧은 이름 / 전체 이름 | 이미지 | 자동 후보 | 키링 target(V-4) |
 |---|---|---|---|---|---|---|
 | `claude` | 구독 | CLI `claude` | Claude / Claude 구독 | 예(경로) | 예 | 없음 |
-| `chatgpt` | 구독 | HTTPS OpenAI Responses(Bearer 접근 토큰) | ChatGPT / ChatGPT 구독 | 예(본문) | 예 | `popeditor:chatgpt` |
+| ~~`chatgpt`~~ | ~~구독~~ | ~~HTTPS OpenAI Responses(Bearer 접근 토큰)~~ | ~~ChatGPT / ChatGPT 구독~~ | ~~예(본문)~~ | ~~예~~ | ~~`popeditor:chatgpt`~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄) |
 | `codex` | 구독 | CLI `codex` | Codex / Codex 구독 | 예(경로) | 예 | 없음 |
 | `agy` | 구독 | CLI `agy` | Antigravity / Antigravity 구독 | 아니오(텍스트) | 예 | 없음 |
 | `anthropic` | API 키 | HTTPS Anthropic Messages | Anthropic 키 / Anthropic API 키 | 예(본문) | 아니오 | `popeditor:claude`(옛 이름 유지) |
@@ -38,13 +38,13 @@
 | `google` | API 키 | HTTPS Gemini generateContent | Google 키 / Google API 키 | 예(본문) | 아니오 | `popeditor:google` |
 | `openrouter` | 무료 | HTTPS OpenRouter chat completions | OpenRouter / OpenRouter 무료 | 아니오(텍스트) | 아니오 | `popeditor:openrouter` |
 
-  - 표 순서가 기본 순서다. 구독 4개 기본 우선순위는 claude → chatgpt → codex → agy 다(D5: ChatGPT 는 Claude 다음).
+  - 표 순서가 기본 순서다. ~~구독 4개 기본 우선순위는 claude → chatgpt → codex → agy 다(D5: ChatGPT 는 Claude 다음).~~ → 구독 3개 기본 우선순위는 claude → codex → agy 다(2026-12-15 ChatGPT 연결 없앰).
   - 짧은/전체 이름 문구는 `messages.ko.json` `L_CONN_<ID>`·`L_CONN_<ID>_FULL` 에 둔다.
   - 이름 정리: 코드·IPC 의 "provider" 는 "연결 id" 를 뜻한다. 칸 이름(`provider`·`lastProvider`·`choice.provider`)은 바꾸지 않는다. 바꾸면 테스트 수십 곳과 저장 칸 이름이 함께 움직이는데 얻는 것은 이름뿐이다 [제안].
   - 요청 `choice`: `{provider: <연결 id>, model: string|null, effort: string|null}` 모양 그대로. 생성 요청 `provider` 는 `"auto"` 또는 연결 id, 수정 요청은 연결 id 만(auto 는 화면이 해석). `authOverride` 칸과 이벤트 `failed.retryKey` 는 **없앤다**(D1). `retryOther` 는 대상 연결 id 를 담는다.
   - 마지막 사용 연결: project.json `lastProvider` 에 연결 id 를 그대로 쓴다. projects·core 는 바꾸지 않는다. 모르는 값은 화면이 '사용 불가 → 자동'(D2)으로 처리한다.
   - 상태 모델: 구독 카드 상태 9종(F12 표)을 `ai::overview` 가 순수 함수로 계산한다. 키 연결 3개와 OpenRouter 는 '키 있음·없음·잠김' 3값. 자동 = 우선순위 순 구독 중 `연결됨` 첫 번째. `다른 제공자로 재시도` 대상(D3) = 다음 사용 가능 구독 → `구독이 아닌 방식으로 로그인됨` 카드 → anthropic → openai → google → openrouter.
-  - 키링이 잠겨 ChatGPT 갱신 토큰을 못 읽으면 카드는 `연결을 확인하지 못했습니다`(빨강) + `잠금 풀기` 다. 상태는 9종 그대로다(2026-12-10 사용자 확정).
+  - ~~키링이 잠겨 ChatGPT 갱신 토큰을 못 읽으면 카드는 `연결을 확인하지 못했습니다`(빨강) + `잠금 풀기` 다. 상태는 9종 그대로다(2026-12-10 사용자 확정).~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄)
 - **대안**: (B) 2단 키 `{vendor, method}` — 저장 칸이 객체가 돼 project.json·jobs 요청 모양이 바뀌고 D5 이전 코드가 필요하다. (C) 새 id 체계(`sub-claude`·`key-anthropic`…) — 옛 id 를 읽는 이전 함수가 필요하다 → 모두 비권장.
 - **포기하는 것**: 같은 회사의 구독과 키(claude·anthropic)를 묶는 정보가 id 에 없다. 필요하면 conn 표의 `vendor` 칸으로 얻는다.
 - **되돌리기 비용**: **높음**. id 는 사용자 데이터(프로젝트·설정)에 남는다. 새 연결 추가는 표 한 줄 + 문구 키 + 방언 파일 1개다.
@@ -54,10 +54,10 @@
 - **결정 — 모양**(formatVersion 2, 메인 결정 2026-12-10):
 ```
 { "formatVersion": 2,
-  "ai": { "order": ["claude","chatgpt","codex","agy"],      // 구독 4개만, 중복 없음
+  "ai": { "order": ["claude","chatgpt","codex","agy"],      // 구독 4개만, 중복 없음 (그 전 결정 — 지금은 chatgpt 없는 3개)
           "disabled": ["agy"],                               // '이 앱에서 쓰지 않음'
           "models": { "<연결 id>": {"model": "…"|null, "effort": "…"|null} },
-          "chatgpt": { "clientId": "…"|null, "hostId": "urn:uuid:…", "noticeSeen": false },
+          "chatgpt": { "clientId": "…"|null, "hostId": "urn:uuid:…", "noticeSeen": false },  // 없앰(2026-12-15)
           "subUsage": true, "usageDisplay": "used"|"remaining", "usageFormat": "compact"|"verbose", "usageHidden": [] },  // F13, 칸 없으면 기본값(2026-12-14)
   "general": { "theme": "system"|"dark"|"light", "chatFont": "small"|"medium"|"large",
                "spellcheck": true, "autoUpdate": true } }
@@ -66,7 +66,7 @@
   - F9 마지막 출력 폴더는 단계 6 에서 `output` 칸으로 추가한다(칸 추가라 버전은 그대로).
 - **결정 — 읽기**(`settings/migrate.rs`, 순수 함수 `v1_to_v2`):
   1. `formatVersion` 만 먼저 읽는다. 1 이면 이전 함수, 2 면 v2 읽기, 3 이상은 지금처럼 "더 새 형식 → 기본값·저장 거부".
-  2. v1 `order` 에 `chatgpt` 를 `claude` 바로 뒤에 끼운다. claude 가 없으면 맨 앞(2026-12-10 사용자 확정 D5).
+  2. ~~v1 `order` 에 `chatgpt` 를 `claude` 바로 뒤에 끼운다. claude 가 없으면 맨 앞(2026-12-10 사용자 확정 D5).~~ → 끼우지 않는다(2026-12-15 ChatGPT 연결 없앰, 위 결정 줄)
   3. v1 `auth.<id>`: `"account"`·`"apiKey"` 는 버린다. 키는 V-4 의 옛 target 을 그대로 써서 Anthropic·OpenAI 키 연결로 보인다. 그 밖 값은 **그 제공자만** 버리고 WARN 한 줄(`settings migrate unknown auth id=<id>`). 파일 전체를 `.corrupt` 로 보내지 않는다(2026-12-10 사용자 확정).
   4. v1 `models.{claude,codex,agy}` 는 그대로 옮긴다. 키 연결의 모델은 기본값(옛 apiKey 제공자의 모델 설정은 옮기지 않음, 메인 결정 2026-12-10 M4).
   5. v2 읽기도 관용으로 한다. 칸마다 문자열로 읽고 정규화한다. 모르는 연결 id 는 버리고, 빠진 구독 id 는 기본 순서대로 뒤에 붙이고, 중복은 첫 번째만 남긴다. `general` 의 모르는 값은 그 칸만 기본값 + WARN. 형식 자체가 깨진 JSON 만 `.corrupt` 로 보낸다.
@@ -79,17 +79,17 @@
 ## V-4 토큰·키 저장 [되돌리기 어려움: target 이름]
 - **결정 — target 이름**(메인 결정 2026-12-10 M1): `popeditor:<이름>` 형식 유지 [실측 keys.rs `target()` · platform `check_cred_target` 은 `popeditor` 접두 검사].
   - Anthropic 키 = `popeditor:claude`, OpenAI 키 = `popeditor:codex` — **옛 이름 그대로**. 이전 코드 0줄이고 F12 "옛 apiKey → 그 키를 Anthropic·OpenAI 키 연결로 보임"이 저절로 성립한다. 대응은 conn 표 `key_target` 칸 한 곳에 두고 이유를 한 줄로 적는다.
-  - 새로 `popeditor:google`·`popeditor:openrouter`·`popeditor:chatgpt`(ChatGPT 갱신 토큰). 테스트 빌드의 무작위 접두(keys.rs `cfg(test)`)는 새 target 에도 적용한다.
-- **결정 — 무엇을 어디에**(2026-12-10 사용자 확정): API 키 3개·OpenRouter 키·ChatGPT **갱신 토큰만** 키링. ChatGPT 접근·ID 토큰은 메모리에만. 발급 client id·host id 는 비밀이 아니므로 settings.json.
-- **결정 — 갱신 직렬화·회전**(`ai/auth/tokens.rs`): 상태 `Mutex<Tokens>` + 갱신 전용 `Mutex<()>`(single-flight). `access(now)` = 만료 60초 전이면 갱신 락 → 다시 확인 → 키링에서 갱신 토큰 읽기 → POST → **새 갱신 토큰을 키링에 먼저 쓰고** → 메모리 접근 토큰 교체. `earliest_refresh_at` 이 있으면 그 전에는 갱신하지 않는다.
-  - 서버가 회전한 뒤 키링 쓰기가 실패하면 옛 토큰은 이미 무효다. ERROR(원인 `cred write`) + 카드 `로그인 필요` + E_KEYSTORE. 막을 방법이 없어 숨기지 않는다.
-  - 호출 중 401 이면 강제 갱신 1회 + 1회 재시도. 갱신이 `invalid_grant` 면 키링 항목 삭제 → `로그인 필요` → E_LOGIN.
-  - 늦은 응답(메인 결정 2026-12-14): 갱신 응답을 쓰기 직전에 키링의 갱신 토큰이 보낸 것과 같은지 다시 본다. 그사이 로그아웃·재로그인으로 바뀌었으면 응답을 버린다(지운 토큰이 되살아나지 않게).
-  - 동시 401(메인 결정 2026-12-14): 강제 갱신은 거절된 접근 토큰을 함께 받는다. 갱신 락을 얻었을 때 메모리 토큰이 이미 다른 값이면 갱신하지 않고 그 값을 쓴다(1회용 갱신 토큰을 두 번 쓰지 않게).
+  - 새로 `popeditor:google`·`popeditor:openrouter`·~~`popeditor:chatgpt`(ChatGPT 갱신 토큰)~~(2026-12-15 ChatGPT 연결 없앰, F12 첫 줄). 테스트 빌드의 무작위 접두(keys.rs `cfg(test)`)는 새 target 에도 적용한다.
+- **결정 — 무엇을 어디에**(2026-12-10 사용자 확정): API 키 3개·OpenRouter 키~~·ChatGPT **갱신 토큰만**~~ 키링. ~~ChatGPT 접근·ID 토큰은 메모리에만. 발급 client id·host id 는 비밀이 아니므로 settings.json.~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄)
+- ~~**결정 — 갱신 직렬화·회전**(`ai/auth/tokens.rs`): 상태 `Mutex<Tokens>` + 갱신 전용 `Mutex<()>`(single-flight). `access(now)` = 만료 60초 전이면 갱신 락 → 다시 확인 → 키링에서 갱신 토큰 읽기 → POST → **새 갱신 토큰을 키링에 먼저 쓰고** → 메모리 접근 토큰 교체. `earliest_refresh_at` 이 있으면 그 전에는 갱신하지 않는다.~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄, 갱신 토큰 코드 제거됨). 아래 세 줄도 같다
+  - ~~서버가 회전한 뒤 키링 쓰기가 실패하면 옛 토큰은 이미 무효다. ERROR(원인 `cred write`) + 카드 `로그인 필요` + E_KEYSTORE. 막을 방법이 없어 숨기지 않는다.~~
+  - ~~호출 중 401 이면 강제 갱신 1회 + 1회 재시도. 갱신이 `invalid_grant` 면 키링 항목 삭제 → `로그인 필요` → E_LOGIN.~~
+  - ~~늦은 응답(메인 결정 2026-12-14): 갱신 응답을 쓰기 직전에 키링의 갱신 토큰이 보낸 것과 같은지 다시 본다. 그사이 로그아웃·재로그인으로 바뀌었으면 응답을 버린다(지운 토큰이 되살아나지 않게).~~
+  - ~~동시 401(메인 결정 2026-12-14): 강제 갱신은 거절된 접근 토큰을 함께 받는다. 갱신 락을 얻었을 때 메모리 토큰이 이미 다른 값이면 갱신하지 않고 그 값을 쓴다(1회용 갱신 토큰을 두 번 쓰지 않게).~~
   - 받은 토큰·키는 받자마자 `redact` 등록부에 등록한다.
-- **결정 — 검사**: API 키는 기존 1~512자. OpenRouter 키는 교환 응답에서 1~512자·인쇄 가능 ASCII 만. 갱신 토큰은 1~4096자·인쇄 가능 ASCII 만, 밖이면 E_LOGIN·저장 안 함.
-- **결정 — Windows 2560바이트**: `cred_write` 는 UTF-16 바이트가 2560 을 넘으면 InvalidInput [실측 platform/mod.rs:93] → 영문 1280자까지. 갱신 토큰은 보통 이보다 짧다 [추정]. 실측은 단계 7 로 미루고(2026-12-10 사용자 확정), 5.5 는 Linux 실제 로그인(P30)에서 갱신 토큰 길이만 잰다. **1200자를 넘으면** `popeditor:chatgpt:0`·`:1` 두 항목으로 나눠 저장한다(쓰기 = 둘 다 쓴 뒤 성공, 읽기 = 둘 다 있어야 유효). 지금은 나누지 않는다.
-- **결정 — Linux 키링 없음·잠김**: ChatGPT·OpenRouter 로그인은 시작 전에 `cred_status` 로 확인한다. 키링이 없으면 E_KEYSTORE 로 거부하고 브라우저를 열지 않는다. 잠김이면 키 연결·ChatGPT·OpenRouter 를 모두 사용 불가로 둔다(F2 규칙).
+- **결정 — 검사**: API 키는 기존 1~512자. OpenRouter 키는 교환 응답에서 1~512자·인쇄 가능 ASCII 만. ~~갱신 토큰은 1~4096자·인쇄 가능 ASCII 만, 밖이면 E_LOGIN·저장 안 함.~~ → 갱신 토큰 없음(2026-12-15 ChatGPT 연결 없앰)
+- ~~**결정 — Windows 2560바이트**: `cred_write` 는 UTF-16 바이트가 2560 을 넘으면 InvalidInput [실측 platform/mod.rs:93] → 영문 1280자까지. 갱신 토큰은 보통 이보다 짧다 [추정]. 실측은 단계 7 로 미루고(2026-12-10 사용자 확정), 5.5 는 Linux 실제 로그인(P30)에서 갱신 토큰 길이만 잰다. **1200자를 넘으면** `popeditor:chatgpt:0`·`:1` 두 항목으로 나눠 저장한다(쓰기 = 둘 다 쓴 뒤 성공, 읽기 = 둘 다 있어야 유효). 지금은 나누지 않는다.~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄, 갱신 토큰 저장 없음)
+- **결정 — Linux 키링 없음·잠김**: ~~ChatGPT·~~OpenRouter 로그인은 시작 전에 `cred_status` 로 확인한다. 키링이 없으면 E_KEYSTORE 로 거부하고 브라우저를 열지 않는다. 잠김이면 키 연결·~~ChatGPT·~~OpenRouter 를 모두 사용 불가로 둔다(F2 규칙).
 - **대안**: (B) 새 이름(`popeditor:key:anthropic` 등) + 시작 때 1회 옮기기 — 옮기기 실패 경로와 테스트가 는다. (C) 토큰 묶음을 JSON 한 항목에 — Windows 상한에 걸릴 수 있다 → 기각.
 - **포기하는 것**: target 이름이 내용과 어긋난다(`popeditor:claude` = Anthropic API 키). 코드 주석 한 줄과 conn 표로 보완한다.
 - **되돌리기 비용**: **높음**. 이름을 바꾸면 사용자가 키를 다시 넣거나 다시 로그인해야 한다.
@@ -107,26 +107,26 @@
 | 전체 시간 | 시도마다 180초(F6, 재시도 대기 포함). 모델 목록 10초 · 토큰/키 교환·갱신·폐기 15초 [제안] |
 | 응답 상한 | 생성: 모은 본문 텍스트 1MiB + 원시 스트림 16MiB(메인 결정 2026-12-10 M2, SSE 덧붙임 때문에 원시 1MiB 는 작은 결과에서도 넘는다) · 모델 목록 1MiB·500개(OpenRouter 만 4MiB·2000개, V-9) · 토큰/키 교환 64KiB · 오류 본문 8KiB |
 | 재시도 | 429·503·529 만, 본문 읽기 전 상태 코드일 때 2초·5초 뒤 최대 2회. `Retry-After`(초)는 `min(값, 20)`. 대기도 취소 가능. 스트림 도중 한도 오류는 재시도 없이 E_LIMIT. 형식 오류 1회 재요청은 jobs `attempts` 몫 |
-| 상태 → 코드 | 401·403 → E_KEY(키)·E_LOGIN(ChatGPT·OpenRouter, ChatGPT 는 갱신 1회 뒤) · 429·한도 문자열 → E_LIMIT · DNS·연결·TLS·프록시 → E_NETWORK · 5xx·529·과부하 → E_AI_BUSY · 끝 이벤트(`response.completed` 등) 없이 끝남 → E_BAD_RESPONSE · 그 밖 → `<연결> 오류: <원문 첫 줄 500자, 가림>`(E_CLI 꼴) |
-| 인증 헤더 | Anthropic `x-api-key`, OpenAI·ChatGPT·OpenRouter `Authorization: Bearer`, Google `x-goog-api-key`. URL 쿼리에 키 금지 |
+| 상태 → 코드 | 401·403 → E_KEY(키)·E_LOGIN(~~ChatGPT·~~OpenRouter~~, ChatGPT 는 갱신 1회 뒤~~) · 429·한도 문자열 → E_LIMIT · DNS·연결·TLS·프록시 → E_NETWORK · 5xx·529·과부하 → E_AI_BUSY · 끝 이벤트(`response.completed` 등) 없이 끝남 → E_BAD_RESPONSE · 그 밖 → `<연결> 오류: <원문 첫 줄 500자, 가림>`(E_CLI 꼴) |
+| 인증 헤더 | Anthropic `x-api-key`, OpenAI~~·ChatGPT~~·OpenRouter `Authorization: Bearer`, Google `x-goog-api-key`. URL 쿼리에 키 금지 |
 | 측정 | 시도마다 한 줄: `ai: http conn=<id> status=<n> ms=<n> retry=<n> bytes=<n> req=<응답 request-id 앞 8자>`. 재시도 대기 WARN, 최종 실패는 jobs 종단 한 줄(D6-1) |
 
 - **대안**: (B) `ureq` 3(동기) — 새 크레이트가 늘고 블로킹 읽기 중 취소가 다음 바이트까지 늦는다. (C) std + rustls 직접 구현 — 길다 → 기각.
 - **포기하는 것**: 호출마다 런타임을 만드는 비용(밀리초, AI 호출 수십 초에 비해 무시) [추정].
 - **되돌리기 비용**: 낮음. `client.rs` 한 파일 안의 일이다.
 
-## V-6 OAuth 루프백 (ChatGPT 127.0.0.1 / OpenRouter localhost)
+## V-6 OAuth 루프백 (~~ChatGPT 127.0.0.1 / ~~OpenRouter localhost 하나, 2026-12-15 ChatGPT 연결 없앰)
 - **결정**:
   - 수신기 `ai/auth/loopback.rs`: std `TcpListener` 비차단(200ms 폴링으로 취소·마감 확인). 요청 줄·헤더 8KiB 까지. 지정 경로가 아니면 404 후 계속 대기(favicon 등). 지정 경로 첫 요청 하나만 처리하고 정적 HTML(외부 자원 없음·`Cache-Control: no-store`)을 준 뒤 닫는다. **HTTP 서버 크레이트는 쓰지 않는다**(요청 줄 파싱 직접 구현, 약 60줄).
-  - ChatGPT: `127.0.0.1:0` 에 묶어 OS 가 고른 포트로 redirect `http://127.0.0.1:<포트>/auth/callback`(localhost 대체 금지·포트만 바뀜 [실측 s55-terms]).
-  - OpenRouter: `127.0.0.1:0` 에 묶은 뒤 같은 포트로 `[::1]` 도 묶어 본다(실패 무시). callback `http://localhost:<포트>/callback`. 둘을 통일하지 않는다(메인 결정 2026-12-10). [실측 2026-12-15 공식 문서] localhost 는 모든 포트 허용, 127.0.0.1 언급 없음 → localhost 유지. 거절 때 state 가 오지 않아 무시 → 취소·마감으로 끝남(2026-12-15 사용자 확정).
-  - PKCE `ai/auth/pkce.rs`: verifier 32바이트 난수(getrandom) → base64url, challenge = SHA-256(sha2, 기존 의존) → base64url. state·nonce 각 16바이트. base64 는 `base64` 0.22 를 직접 의존으로 쓴다(이미지 본문 base64·JWT 해독과 공용).
-  - 검사: state 를 먼저 본다 — 없거나 틀리면 그 요청은 404 처럼 무시하고 계속 기다린다(위조 콜백 방어, 2026-12-15 사용자 확정). state 가 맞을 때만 `error=access_denied` → 조용히 `로그인 필요`, 그 밖 `error`·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. 연결마다 읽기 300ms(말없는 연결이 콜백을 막지 않게, 메인 결정 2026-12-15), 응답 헤더에 `no-store`·`default-src 'none'`·`no-referrer`·`nosniff`. ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용). OpenRouter 는 state·code_verifier 만.
+  - ~~ChatGPT: `127.0.0.1:0` 에 묶어 OS 가 고른 포트로 redirect `http://127.0.0.1:<포트>/auth/callback`(localhost 대체 금지·포트만 바뀜 [실측 s55-terms]).~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄)
+  - OpenRouter: `127.0.0.1:0` 에 묶은 뒤 같은 포트로 `[::1]` 도 묶어 본다(실패 무시, 실패하면 v4 만 받는다). callback `http://localhost:<포트>/callback` 하나. ~~둘을 통일하지 않는다(메인 결정 2026-12-10).~~ [실측 2026-12-15 공식 문서] localhost 는 모든 포트 허용, 127.0.0.1 언급 없음 → localhost 유지. 거절 때 state 가 오지 않아 무시 → 취소·마감으로 끝남(2026-12-15 사용자 확정).
+  - PKCE `ai/auth/pkce.rs`: verifier 32바이트 난수(getrandom) → base64url, challenge = SHA-256(sha2, 기존 의존) → base64url. state ~~·nonce~~ 16바이트. base64 는 `base64` 0.22 를 직접 의존으로 쓴다(이미지 본문 base64·JWT 해독과 공용).
+  - 검사: state 를 먼저 본다 — 없거나 틀리면 그 요청은 404 처럼 무시하고 계속 기다린다(위조 콜백 방어, 2026-12-15 사용자 확정). state 가 맞을 때만 `error=access_denied` → 조용히 `로그인 필요`, 그 밖 `error`·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. 연결마다 읽기 300ms(말없는 연결이 콜백을 막지 않게, 메인 결정 2026-12-15), 응답 헤더에 `no-store`·`default-src 'none'`·`no-referrer`·`nosniff`. ~~ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용).~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄). OpenRouter 는 state·code_verifier 만.
   - 10분 마감·취소: 세션은 전역 하나 [제안], 화면은 다른 로그인 버튼을 끈다. 마감·취소면 수신기를 닫고 `로그인 필요` 로 돌아간다.
   - 포트를 못 열면 E_LOGIN `로그인 창을 열지 못했습니다`.
   - **브라우저 열기**: `platform::open_url(url)` 신설. Windows 는 `ShellExecuteW`(windows-sys `Win32_UI_Shell` 기능 추가, `cmd /c start` 는 `&` 해석 문제로 금지), Linux 는 `xdg-open`(`prepare_child` 로 AppImage env 정리, T1.7). 호출 전 `ai/links.rs` 허용 목록(https + 허용 호스트)으로 검사. 화면은 URL 을 넘기지 않고 **고정 대상 이름**(`usage`·`usage:<API 키 연결>`·`install:<연결>`·`source`·`login:<연결>`)만 넘긴다.
 - **대안**: (B) tauri-plugin-opener — ai 가 tauri 를 모르므로 boot 경유 함수 포인터가 필요하다. 직접 구현이 짧다(약 30줄). (C) 고정 포트 — 충돌 때 로그인을 못 한다 → 기각.
-- **포기하는 것**: `::1` 만 쓰는 환경에서 ChatGPT 콜백이 동작하지 않을 수 있다(문서가 127.0.0.1 을 강제함).
+- **포기하는 것**: `::1` 묶기가 실패하는 환경에서는 v4(127.0.0.1)만 받는다. ~~`::1` 만 쓰는 환경에서 ChatGPT 콜백이 동작하지 않을 수 있다(문서가 127.0.0.1 을 강제함).~~
 - **되돌리기 비용**: 낮음. 저장 데이터와 관계없다.
 
 ## V-7 CLI 로그인·로그아웃 프로세스
@@ -151,7 +151,7 @@
   - 디코드: PNG `png`, JPEG `zune-jpeg`(둘 다 잠금 파일에 있음 [실측]). 디코드 전에 각 디코더의 헤더 읽기(png `read_header_info`·zune `decode_headers`)로 픽셀 수를 보고 상한(4천만, 호출부가 limits.json 값을 넘김 — 보안 검토 반영, 메인 결정 2026-12-10)을 넘으면 거부. 디코드 결과 크기가 헤더와 다르면 거부. JPEG EXIF 방향은 픽셀에 적용하고 EXIF·ICC 는 사본에 넣지 않음(메인 결정 2026-12-10).
   - 축소는 **직접 구현**(면적 평균 박스 필터, RGBA8, 약 50줄). 원본 바이트를 그대로 돌려주는 건 긴 변 2048 이하 + JPEG 방향 1 + 메타데이터 없음일 때만. 메타데이터(JPEG APP1·APP2·APP13·COM, PNG eXIf·tEXt·zTXt·iTXt·iCCP·tIME)가 있거나 구조가 이상하면 같은 크기로 다시 인코딩해 빼 낸다 — 위치 정보가 AI 회사로 가지 않게(메인 결정 2026-12-10). 다시 인코딩한 PNG 는 8비트, APNG 는 첫 프레임만, CMYK JPEG 는 RGB 로.
   - 인코드: PNG → PNG, JPEG → JPEG 품질 85 [제안]. JPEG 인코더 `jpeg-encoder` 를 새로 넣는다(라이선스 (MIT OR Apache-2.0) AND IJG — 배포물 오픈소스 고지에 IJG 출처 표기, 메인 결정 2026-12-10).
-  - 호출: `ai/http/image.rs` 가 요청 본문을 만들 때. 그 뒤 연결별 한도 검사: Anthropic 이미지당 base64 10MB · Google 요청 전체 20MB · OpenAI·ChatGPT 요청 512MB 안 [실측 s55-terms]. 넘으면 E_FILE_SIZE(그 파일 이름). 원본은 건드리지 않는다.
+  - 호출: `ai/http/image.rs` 가 요청 본문을 만들 때. 그 뒤 연결별 한도 검사: Anthropic 이미지당 base64 10MB · Google 요청 전체 20MB · OpenAI~~·ChatGPT~~ 요청 512MB 안 [실측 s55-terms]. 넘으면 E_FILE_SIZE(그 파일 이름). 원본은 건드리지 않는다.
   - CLI 연결은 지금처럼 경로로 넘기고 축소하지 않는다(메인 결정 2026-12-10 M5).
   - SVG 첨부는 HTTP 연결에도 글 설명으로 대체한다. PNG 변환은 안 한다(2026-12-10 사용자 확정).
 - **의존 변경**: `ai → render`(순수 크레이트) 간선을 baseline D3 표에 더한다.
@@ -161,16 +161,16 @@
 
 ## V-9 모델 목록 조회·캐시
 - **결정**:
-  - 표현(메인 결정 2026-12-15, 아래 `String` 문구를 대신함): `ModelChoice` 는 `&'static str` + Copy 그대로 두고, 조회한 ID 는 ai 등록부(`ai/fetched.rs`)가 중복 없이 한 번만 고정해 둔다(개수 상한). `validate`·`normalize` 는 HTTP 연결에서만 고정 목록 ∪ 등록부를 보고 CLI 는 고정 목록만(argv 보장). `models-cache.json` 은 설정 파일을 읽기 전에 등록부에 넣는다(읽기 정규화가 목록 밖 모델을 기본값으로 바꾸므로). 조회 모델 강도는 HTTP 강도 전송 발주로 미룸, HTTP 기본 모델은 고정 목록 첫 모델, ChatGPT 조회는 P21 토큰 뒤
+  - 표현(메인 결정 2026-12-15, 아래 `String` 문구를 대신함): `ModelChoice` 는 `&'static str` + Copy 그대로 두고, 조회한 ID 는 ai 등록부(`ai/fetched.rs`)가 중복 없이 한 번만 고정해 둔다(개수 상한). `validate`·`normalize` 는 HTTP 연결에서만 고정 목록 ∪ 등록부를 보고 CLI 는 고정 목록만(argv 보장). `models-cache.json` 은 설정 파일을 읽기 전에 등록부에 넣는다(읽기 정규화가 목록 밖 모델을 기본값으로 바꾸므로). 조회 모델 강도는 HTTP 강도 전송 발주로 미룸, HTTP 기본 모델은 고정 목록 첫 모델~~, ChatGPT 조회는 P21 토큰 뒤~~(2026-12-15 ChatGPT 연결 없앰)
   - 고정 목록은 데이터 파일 `src-tauri/src/ai/catalog.json`(`include_str!`)에 둔다(연결별 모델 ID·짧은 이름표·지원 강도). `ai/catalog.rs` 가 읽고 검증한다. 모델 갱신 = 데이터 파일 한 곳.
   - `ModelChoice` 규칙: **CLI 연결은 지금처럼 고정 목록만**(argv 로 가므로 `&'static str`). **HTTP 연결은 `String`**(JSON 본문에만). 허용 = 고정 목록 ∪ 마지막 조회값, 문자 규칙 1~128자 `[A-Za-z0-9._:/-]`(F12 무결성).
-  - 조회(`ai/http/models.rs`): anthropic·openai `GET /v1/models` · google `GET /v1beta/models`(generateContent 지원만 [추정]) · chatgpt `GET /v1/models` 중 `visibility=="list"` · openrouter `GET /api/v1/models` 중 가격이 문자열 `"0"` 이고 `"-1"`(동적 라우터)이 아닌 것 ∩ 고정 무료 목록.
+  - 조회(`ai/http/models.rs`): anthropic·openai `GET /v1/models` · google `GET /v1beta/models`(generateContent 지원만 [추정]) · ~~chatgpt `GET /v1/models` 중 `visibility=="list"`~~ · openrouter `GET /api/v1/models` 중 가격이 문자열 `"0"` 이고 `"-1"`(동적 라우터)이 아닌 것 ∩ 고정 무료 목록.
   - **키 연결의 조회 목록 거르기**: 고정 목록과 같은 계열 접두(`claude-`·`gpt-`·`o`·`gemini-` 등)만 더한다(2026-12-10 사용자 확정).
   - **상한**: 10초·1MiB·500개. **OpenRouter 만 2000개·4MiB**(실측 518개 [실측 s55-terms], 2026-12-10 사용자 확정). 넘거나 실패하면 고정 목록 + 회색 안내. 문자 규칙 밖 ID 는 버린다.
   - 마지막 조회값은 파일에 남긴다: `models-cache.json`(settings 소유, 원자적 쓰기, `{v:1, lists:{<연결>:{at, ids:[..]}}}`, 1MiB 상한). 손상이면 지우고 고정 목록으로 간다. 이렇게 하면 조회로 고른 모델이 재시작 뒤에도 '목록 안'으로 남는다(T12.25).
-  - 조회 시점: 설정 AI 절을 처음 열 때(세션당 연결마다 1회)·`다시 확인`·키 저장·로그인 직후. 앱 시작 때는 하지 않는다(ChatGPT 갱신 토큰 회전을 줄임).
+  - 조회 시점: 설정 AI 절을 처음 열 때(세션당 연결마다 1회)·`다시 확인`·키 저장·로그인 직후. 앱 시작 때는 하지 않는다(~~ChatGPT 갱신 토큰 회전을 줄임~~ → 2026-12-15 ChatGPT 연결 없앰으로 이 이유는 없어짐, 동작은 그대로).
   - 강도: 고정 표에 있는 모델만 지원 강도를 보인다. 조회로 더해진 모델은 `지원 안 함`.
-- **대안**: (B) 메모리 캐시만 — 재시작 뒤 조회 모델이 '목록 밖'이 되어 기본값으로 실행되거나, 시작 때 조회(네트워크 4회·ChatGPT 회전)가 필요하다. (C) settings.json 에 저장 — 파일 상한 64KiB [실측 store.rs:23] 에 걸린다 → 기각.
+- **대안**: (B) 메모리 캐시만 — 재시작 뒤 조회 모델이 '목록 밖'이 되어 기본값으로 실행되거나, 시작 때 조회(네트워크 ~~4회·ChatGPT 회전~~ 4회)가 필요하다. (C) settings.json 에 저장 — 파일 상한 64KiB [실측 store.rs:23] 에 걸린다 → 기각.
 - **포기하는 것**: 캐시 파일 하나가 는다(D5 소유 목록에 추가).
 - **되돌리기 비용**: 낮음(캐시는 지워도 된다).
 
@@ -182,7 +182,7 @@
   - OS 제목줄 색은 백엔드가 맞춘다. boot 가 창을 만들 때 settings 의 테마로 `theme(Some(Dark|Light)|None)`, `settings_set_general` 이 `window.set_theme` 를 부른다. **화면 capability 는 늘리지 않는다.**
   - WebKitGTK 가 시스템 밝기를 `prefers-color-scheme` 로 넘기는지·바뀔 때 바로 따라가는지는 [모름] → P1. 안 되면 대안: Rust `WindowEvent::ThemeChanged` → 이벤트 → ipc `onThemeChanged` → `data-theme-os` 속성.
 - **맞춤법**: 편집기 대화 입력칸 textarea 에 `spellCheck={general.spellcheck}`. WebKitGTK 사전 [모름] → P1. 안 되면 켬이어도 아무 일이 없다(오류 없음).
-- **연결·모델 칩 공용 부품**: `features/settings` 에 `ConnChip.tsx`·`ConnPopover.tsx`·`connChoice.ts`(순수)·`PlanUsageLine.tsx`·`ChatgptNotice.tsx` 를 index 로 공개한다. generate·editor 는 이것만 쓴다. 지울 파일: `ProviderField.tsx`·`ModelEffortField.tsx`·`Fields.module.css`, editor `ModelChip.tsx`. 위치 근거: F2/F12 표시 소유자가 settings 다.
+- **연결·모델 칩 공용 부품**: `features/settings` 에 `ConnChip.tsx`·`ConnPopover.tsx`·`connChoice.ts`(순수)·~~`PlanUsageLine.tsx`·`ChatgptNotice.tsx`~~(2026-12-15 ChatGPT 연결 없앰, F12 첫 줄) 를 index 로 공개한다. generate·editor 는 이것만 쓴다. 지울 파일: `ProviderField.tsx`·`ModelEffortField.tsx`·`Fields.module.css`, editor `ModelChip.tsx`. 위치 근거: F2/F12 표시 소유자가 settings 다.
 - **대안**: (B) 설정을 shell 의 화면 하나로 — 생성 진행 중 설정 확인이 어렵다. (C) 별도 Tauri 창 — 창 capability·상태 동기화가 필요 → 기각. (D) 칩을 새 feature `features/conn` 으로 — settings 와 같은 상태(`useAiOverview`)를 써서 순환 위험 → 비권장.
 - **포기하는 것**: features/settings 가 가장 큰 feature 가 된다(약 2,000줄 [추정]). 도입 조건: 파일 30개를 넘으면 `cards/`·`chip/` 하위 폴더로 나눈다.
 - **되돌리기 비용**: 낮음(화면).
@@ -192,20 +192,20 @@
 ## 공개 명령 표 (IPC, 같은 릴리스 안 계약 — 호환 기간 없음)
 | 명령 | 상태 | 요청 | 응답 / 이벤트 |
 |---|---|---|---|
-| `settings_get` | 모양 변경 | — | `AiOverview{usage{subUsage, usageDisplay, usageFormat, usageHidden}(F13), badge, dots[4], subs[{id, state(9종), plan?, enabled, order, loginBusy}], keys[{id, key:none|last4|locked}], free{id, connected, locked}, conns[{id, group, short, usable, models[{id, short?}], efforts[]}], choiceDefaults{<id>:{model, effort}}, chatgpt{noticeSeen}, keyLocked}` + `general{theme, chatFont, spellcheck, autoUpdate}` |
+| `settings_get` | 모양 변경 | — | `AiOverview{usage{subUsage, usageDisplay, usageFormat, usageHidden}(F13), badge, ~~dots[4]~~ dots[3], subs[{id, state(9종), plan?, enabled, order, loginBusy}], keys[{id, key:none|last4|locked}], free{id, connected, locked}, conns[{id, group, short, usable, models[{id, short?}], efforts[]}], choiceDefaults{<id>:{model, effort}}, ~~chatgpt{noticeSeen},~~ keyLocked}`(chatgpt 칸은 2026-12-15 ChatGPT 연결 없앰) + `general{theme, chatFont, spellcheck, autoUpdate}` |
 | `settings_recheck` | 유지 | — | `AiOverview`(+ 모델 조회 트리거) |
-| `settings_set_order` | 값 변경 | `order: string[4]`(구독 id, 중복·누락 E_FORMAT) | `AiOverview` |
+| `settings_set_order` | 값 변경 | `order: ~~string[4]~~ string[3]`(구독 id, 중복·누락 E_FORMAT) | `AiOverview` |
 | `settings_set_enabled` | 새 | `provider, enabled: bool`(구독만) | `AiOverview` |
 | `settings_set_auth` | **삭제** | — | — |
 | `settings_save_key` · `settings_delete_key` | 값 변경 | `provider: anthropic|openai|google`, `key` | `AiOverview` |
 | `settings_unlock_keys` | 유지 | — | `AiOverview` |
 | `settings_set_model` | 값 변경 | `provider: <연결 id>, model|null, effort|null` | `AiOverview` |
 | `settings_refresh_models` | 새 | `provider` | `AiOverview` |
-| `settings_login` | 새 | `provider: claude|codex|chatgpt|openrouter, switchAccount: bool, onEvent: Channel` | 즉시 `()`. 이벤트 `started` → `url{url}`(CLI, 허용 호스트만) → `finished{overview}` / `failed{code, params}` / `cancelled` / `timedOut` |
+| `settings_login` | 새 | `provider: claude|codex|~~chatgpt|~~openrouter, switchAccount: bool, onEvent: Channel` | 즉시 `()`. 이벤트 `started` → `url{url}`(CLI, 허용 호스트만) → `finished{overview}` / `failed{code, params}` / `cancelled` / `timedOut` |
 | `settings_login_cancel` | 새 | `provider` | `()` |
 | `settings_login_code` | 새 | `provider: claude|codex, code` | `()`(1~2048자·공백 없음, 밖이면 E_FORMAT) |
-| `settings_logout` | 새 | `provider`(CLI = CLI 로그아웃, chatgpt = 폐기+키링 삭제, openrouter = 키링 삭제) | `AiOverview` |
-| `settings_ack_notice` | 새 | `notice: "chatgptFirstUse"` | `()` |
+| `settings_logout` | 새 | `provider`(CLI = CLI 로그아웃, ~~chatgpt = 폐기+키링 삭제,~~ openrouter = 키링 삭제) | `AiOverview` |
+| ~~`settings_ack_notice`~~ | ~~새~~ | ~~`notice: "chatgptFirstUse"`~~ | ~~`()`~~ → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄), 명령 없음 |
 | `settings_set_general` | 새 | `{theme, chatFont, spellcheck, autoUpdate}`(목록 밖 E_FORMAT) | `General`(+ 창 테마 적용) |
 | `settings_usage` | 새(F13) | `provider: claude|codex|agy|openrouter, force: bool` | `UsageRow{provider, windows[{kind: fiveHour|weekly|modelWeekly|freeToday, model: 이름|null, usedPercent: 0~100(반올림 전), resetsAt: RFC3339|null, used: 수|null, limit: 수|null}], plan: 글자|null, fetchedAt: RFC3339|null, error: null|failed|denied|limited|outdated|keyLocked, deferred: bool, hidden: bool}`(hidden=true 는 API 키로 로그인한 Codex — 화면이 그 연결을 뺌, 2026-12-15 사용자 확정. 원문 없음. 쓸 수 있는 옛 값이 있으면 windows 와 error 가 함께 옴. CLI 로 시안을 만들거나 로그인·로그아웃이 도는 동안 CLI 조회(Claude·Codex app-server·Antigravity)는 하지 않고 deferred=true 와 보관 값을 주며(HTTP 조회 — Codex 토큰·OpenRouter — 는 그대로 함, 그 연결에 이미 도는 조회가 있으면 기다리지 않고 보관 값+deferred, 메인 결정 2026-12-15), 화면이 10초마다 다시 물음. 이미 도는 조회는 뒤에 시작한 생성을 막지 않아 잠깐 겹칠 수 있음, 로그인·로그아웃은 그 연결의 조회를 취소 — 메인 결정 2026-12-14). 연결마다 따로 불러 느린 CLI 가 다른 값을 막지 않게 |
 | `settings_set_usage` | 새(F13) | `{subUsage, usageDisplay, usageFormat, usageHidden}`(목록 밖·중복 E_FORMAT) | 저장된 값 |
@@ -219,7 +219,7 @@
 
 ## 데이터 소유권 (D5 추가)
 - `settings.json`(v2) · `settings.json.bak`(v1 원본, 첫 v2 저장 때) · `models-cache.json`(버려도 됨) — 모두 settings 소유.
-- 키링 `popeditor:{claude,codex,google,openrouter,chatgpt}` — 쓰기·삭제는 ai(keys·tokens), 명령 경계는 settings.
+- 키링 `popeditor:{claude,codex,google,openrouter~~,chatgpt~~}` — 쓰기·삭제는 ai(keys~~·tokens~~), 명령 경계는 settings.
 - project.json `lastProvider` — 형식 불변, 값 = 연결 id.
 
 ## 모듈 경계·의존 변경 (baseline·structure 갱신 대상)
@@ -245,8 +245,8 @@
 | `tokio` | current-thread 런타임·타이머(V-5) | MIT | 잠금 파일에 이미 있음 [실측], 기능 `rt`·`time`·`macros` |
 | `base64` 0.22 | PKCE·이미지 본문·JWT(V-6) | MIT OR Apache-2.0 | 잠금 파일에 이미 있음 [실측] |
 | `sha2` | PKCE challenge | 기존 의존 | 새로 늘지 않음 |
-| `getrandom` | PKCE·state·nonce 난수 | MIT OR Apache-2.0 [실측 P1] | |
-| `ring` | ID 토큰 JWKS 서명 검증(V-6) | Apache-2.0 AND ISC [실측 P1] | 잠금 파일에 있음 [실측 Cargo.lock:3883] |
+| `getrandom` | PKCE·state 난수(~~nonce~~) | MIT OR Apache-2.0 [실측 P1] | |
+| ~~`ring`~~ | ~~ID 토큰 JWKS 서명 검증(V-6)~~ | Apache-2.0 AND ISC [실측 P1] | ~~잠금 파일에 있음~~ → 2026-12-15 ChatGPT 연결 없앰, 직접 의존에서 뺌(5a248a3) |
 | `png` | 이미지 디코드·인코드(V-8, render) | MIT OR Apache-2.0 | 잠금 파일에 있음 [실측] |
 | `zune-jpeg` | JPEG 디코드(V-8, render) | MIT OR Apache-2.0 OR Zlib | 잠금 파일에 있음 [실측] |
 | `jpeg-encoder` | JPEG 인코드(V-8) | (MIT OR Apache-2.0) AND IJG [실측 P1, 0.7.1] | 새 크레이트, 의존 없음 [추정] |
@@ -257,8 +257,8 @@
 |---|---|
 | reqwest 직접 의존 때 새 크레이트 수·기능 | P1 |
 | jpeg-encoder·ring·getrandom 라이선스·의존 | P1 확인 끝(2026-12-10, docs/nav-drafts/s55-terms.md), imagesize 는 쓰지 않음(P12) |
-| OpenAI discovery 주소·authorize/token/revocation/jwks endpoint·ID 토큰 alg·계정 종류 claim | P1 |
-| ChatGPT preview 제한 세부·한국어 버튼 표기 허용 | P1 |
+| ~~OpenAI discovery 주소·authorize/token/revocation/jwks endpoint·ID 토큰 alg·계정 종류 claim~~ | → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄) |
+| ~~ChatGPT preview 제한 세부·한국어 버튼 표기 허용~~ | → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄) |
 | OpenRouter 127.0.0.1 콜백 허용 | P1 |
 | 방언별 끝 이벤트·구조화 출력 칸·한도 오류 문자열 | P1 (가짜 서버 시나리오에 반영) |
 | codex `login` TTY 없이 동작·주소 호스트(`auth.openai.com` 추정)·로그아웃 출력·코드 붙여넣기 칸이 쓸모 있는지 | 개발 기계에 미설치 → P30 또는 단계 7 (그 전까지 claude 실측과 같은 처리로 가정) |
@@ -269,7 +269,7 @@
 | WebKitGTK `prefers-color-scheme`·OS 변경 즉시 반영 | P1 (안 되면 ThemeChanged 대안) |
 | WebKitGTK textarea 맞춤법 사전 | P1 |
 | WebKitGTK `navigator.clipboard.writeText`(로그인 주소 `복사`) | P1 (안 되면 읽기 전용 입력칸 선택으로 대체) |
-| ChatGPT 갱신 토큰 길이 | P30(실제 로그인, 사용자 승인) |
+| ~~ChatGPT 갱신 토큰 길이~~ | → 2026-12-15 ChatGPT 연결 없앰(F12 첫 줄) |
 | Windows 자격 증명 2560바이트 실제 거부·토큰 저장 | 단계 7 |
 | Windows 에서 CLI 가 파이프 stdin 으로 코드를 받는지 | 단계 7 |
 | Linux 시스템 프록시 env 아래 reqwest 동작 | P30 (가능하면) / 단계 7 |

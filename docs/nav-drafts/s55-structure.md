@@ -352,9 +352,9 @@
 | P17 | 로그인 명령(CLI 분)·링크 명령·종료 정리 | settings/login_commands.rs · settings/login_tests.rs · settings/mod.rs · lib.rs | T12.4(명령 경계)·T12.15(로그아웃 실행·재확인)·`settings_open_link` 대상 검사 | P6·P15·P16 | implementer |
 | P18 | 루프백 수신·PKCE — **완료**(P18a 66ec0fa, P18b 6ad4ee1, 2026-12-15. 위조 콜백은 404 후 계속 대기로 바뀜) | ai/auth/loopback.rs · ai/auth/pkce.rs · ai/auth/loopback_tests.rs | state 불일치 E_LOGIN·거절 조용히·10분·취소·포트 실패 E_LOGIN·404 계속 대기 | P16(auth/mod.rs) | implementer |
 | P19 | OpenRouter 연결(키 교환·저장·해제) — **완료**(넷으로 나눔: P19a·b add8586, P19c 69c2b5b, P19d 59a3a84, 2026-12-15. settings_login 은 login_session.rs) | ai/auth/openrouter.rs · ai/auth/openrouter_tests.rs · settings/login_commands.rs · settings/login_tests.rs | T12.6(키 교환)·키링 없음 E_KEYSTORE·아무것도 저장 안 함 | P17·P18 | implementer |
-| P20 | ChatGPT 등록·인가·교환·ID 토큰 검증 | ai/auth/chatgpt.rs · ai/auth/jwt.rs · ai/auth/chatgpt_tests.rs · Cargo.toml(base64·ring 여부 §7-4) | T12.5(state·nonce·서명·iss·aud·exp, 발급 id 반환, 거절) | P18 | implementer |
-| P21 | ChatGPT 토큰 저장·갱신 직렬화·회전·폐기 | ai/auth/tokens.rs · ai/auth/tokens_tests.rs · ai/http/openai.rs · ai/keys.rs | T12.5(회전·동시 갱신 1회)·T12.16(잠김)·401 → 갱신 1회 | P9·P20 | implementer |
-| P22 | ChatGPT 로그인 명령·client id/host id/첫 안내 저장 | settings/login_commands.rs · settings/login_tests.rs · settings/mod.rs · settings/conn_commands.rs | T12.5(명령 경계)·`settings_ack_notice`·T12.10(백엔드 1회 저장) | P19·P21 | implementer |
+| P20 | **취소**(2026-12-15 ChatGPT 연결 없앰 — P20a b8b1e50·P20b 72554f5 는 5a248a3 에서 제거) ~~ChatGPT 등록·인가·교환·ID 토큰 검증~~ | ai/auth/chatgpt.rs · ai/auth/jwt.rs · ai/auth/chatgpt_tests.rs · Cargo.toml(base64·ring 여부 §7-4) | T12.5(state·nonce·서명·iss·aud·exp, 발급 id 반환, 거절) | P18 | implementer |
+| P21 | **취소**(2026-12-15 ChatGPT 연결 없앰 — P20a b8b1e50·P20b 72554f5 는 5a248a3 에서 제거) ~~ChatGPT 토큰 저장·갱신 직렬화·회전·폐기~~ | ai/auth/tokens.rs · ai/auth/tokens_tests.rs · ai/http/openai.rs · ai/keys.rs | T12.5(회전·동시 갱신 1회)·T12.16(잠김)·401 → 갱신 1회 | P9·P20 | implementer |
+| P22 | **취소**(2026-12-15 ChatGPT 연결 없앰 — P20a b8b1e50·P20b 72554f5 는 5a248a3 에서 제거) ~~ChatGPT 로그인 명령·client id/host id/첫 안내 저장~~ | settings/login_commands.rs · settings/login_tests.rs · settings/mod.rs · settings/conn_commands.rs | T12.5(명령 경계)·`settings_ack_notice`·T12.10(백엔드 1회 저장) | P19·P21 | implementer |
 | P23 | ~~jobs 선택·재시도 대상~~ → **P6b 에 흡수, 완료**(2026-12-10, 커밋 b157a71·docs/nav-drafts/s55-p6b-split.md). P8 에서 할 것: jobs/select.rs `runs` 제한·`L_AI_STATUS_NOT_SUPPORTED_YET` 삭제, 키 없음·잠김 직접 선택 단언 다시 넣기 | jobs/select.rs · jobs/select_tests.rs | T12.1·T12.21·T5.7·T5.11·T6.4·T6.5 | P4·P6 | — |
 | P24 | jobs 요청·이벤트 정리 — authOverride·retryKey 삭제·provider = 연결 id 는 **P6b 에서 완료**. T7.9 백엔드 몫(넘어온 연결 그대로·auto 불가)은 테스트로 고정 — **완료**(2026-12-10). 기본값 고르기(lastProvider → auto → E_NO_PROVIDER)는 화면 F7 몫 | jobs/commands.rs · jobs/commands_edit.rs · jobs/events.rs · jobs/commands_tests.rs · jobs/commands_edit_tests.rs | T6.1(11종)·T7.9 | P8 | implementer |
 | P25 | 일반 항목 명령·창 테마(boot) | settings/general_commands.rs · settings/general_tests.rs · lib.rs · settings/dto.rs | T12.24(백엔드)·창 생성 때 테마 적용 | P5 | implementer |
@@ -372,14 +372,15 @@
 | P30 | **통합 확인**: 가짜 HTTP·가짜 CLI 로 8종 종단 시험 파일 + 키·토큰 원문 노출 검사(설정 파일·로그·명령줄·화면 데이터) + 실제 확인(사용자 승인: ChatGPT 실제 로그인·갱신 토큰 길이 측정·OpenRouter 무료 1회·anthropic 키 1회) | jobs/conn_e2e_tests.rs · ai/http/fake_server.rs · (실측 결과는 메인이 문서에) | F12 완료 기준·T12.8·T12.1~T12.26 전체 | 전부 | implementer + runner |
 | P31 | 문서 동기화: baseline D3·D5·D7, structure.md, ai-cli.md(직접 연결 절), ui.md(왼쪽 메뉴 줄 삭제), 명세 상태 줄 | docs 만 | 문서와 코드 일치 | P30 | documenter(안내 파일은 메인) |
 
-- **직렬 경로(가장 긴 것)**: P1 → P3 → P7 → P8 → P9 → P21 → P22 → F1 → F4 → F5 → F6 → P30 (12단계).
+- **직렬 경로(가장 긴 것)**: P1 → P3 → P7 → P8 → P9 → ~~P21 → P22 →~~ F1 → F4 → F5 → F6 → P30 (~~12단계~~ → 10단계, P21·P22 취소 2026-12-15 ChatGPT 연결 없앰).
+- ChatGPT 연결 제거 발주 표: docs/nav-drafts/s55-chatgpt-removal.md(2026-12-15, F12 첫 줄)
 - **병렬 묶음**(같은 파일을 동시에 두 발주에 주지 않는다):
   - 묶음 ① P1 끝난 뒤: P2 · P3 · P12 (+ F2 는 언제든)
   - 묶음 ② P3 뒤: P4(P2 뒤) · P5 · P7 · P15 · P16(P2 뒤)
   - 묶음 ③: P6(P4·P5) · P8(P7) · P18(P16)
   - 묶음 ④ P8 뒤: P9 · P10 · P11 — 셋 다 `ai/http/run.rs` 에 한 줄씩 더한다. **run.rs 를 겹치지 않게 하려면 차례로 하거나 P8 에서 등록 표를 미리 만들어 둔다**(권장: P8 이 `dialect_for(conn)` match 를 4갈래 자리까지 만들고, P9~P11 은 방언 파일만 채움 → run.rs 는 P13 만 다시 만짐)
-  - 묶음 ⑤: P13 · P14 · P17 · P20 · P23 · P25
-  - 묶음 ⑥: P19 · P21 · P24 / 화면 F7a·F7b 는 F1 뒤 F4 와 병렬(F7b 의 `index.ts` 를 F9 가 다시 만지므로 F9 는 F7b 뒤)
+  - 묶음 ⑤: P13 · P14 · P17 · ~~P20~~ · P23 · P25 (P20 취소)
+  - 묶음 ⑥: P19 · ~~P21~~ · P24 (P21 취소) / 화면 F7a·F7b 는 F1 뒤 F4 와 병렬(F7b 의 `index.ts` 를 F9 가 다시 만지므로 F9 는 F7b 뒤)
 - **shared/messages.ko.json 은 직렬 지점이다.** E_ 코드는 P7 에서 한 번에 넣는다. 화면 문구 키는 화면 발주(F2~F10)가 차례로 더한다(병렬 화면 발주끼리는 문구 키를 겹치지 않게 미리 나눠 준다 — 메인이 발주 Note 로 키 이름표를 줌).
 - `lib.rs` 를 만지는 발주(P6·P14·P17·P25)는 같은 묶음에 두지 않는다. P14·P17·P25 가 묶음 ⑤에 함께 있으므로 **lib.rs 등록은 셋 중 마지막 하나에서 몰아 하거나 차례로 한다**(권장: 차례로, 각 1~3줄).
 
