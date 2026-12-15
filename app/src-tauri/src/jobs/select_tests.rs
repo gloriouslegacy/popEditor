@@ -47,11 +47,16 @@ fn p(board: &Board) -> Providers<'_> {
     Providers { board }
 }
 
-/// 직접 고른 `id` 가 `E_PROVIDER_UNUSABLE: <name>를 사용할 수 없습니다: <status>` 로 거부된다.
-fn assert_refused(board: &Board, id: &str, name: &str, status: &str) {
+/// 직접 고른 `id` 가 E_PROVIDER_UNUSABLE{provider: `L_CONN_<ID>`, status: 상태 키}로 거부된다.
+/// T14.5: params 는 문구 키뿐이라 한글이 없다.
+fn assert_refused(board: &Board, id: &str, status: &str) {
     let err = p(board).resolve(id).expect_err(id).app_error();
-    let want = format!("E_PROVIDER_UNUSABLE: {name}를 사용할 수 없습니다: {status}");
-    assert_eq!(err.to_string(), want);
+    let provider = format!("L_CONN_{}", id.to_uppercase());
+    let params = [("provider", provider.as_str()), ("status", status)];
+    assert_eq!(err, AppError::new(ErrorCode::ProviderUnusable, &params));
+    let json = serde_json::to_value(&err).unwrap();
+    let mut values = json["params"].as_object().unwrap().values();
+    assert!(values.all(|v| v.as_str().unwrap().is_ascii()), "{json}");
 }
 
 /// spec F6 예시: Claude 로그인 만료 · Codex 한도 소진(현재, 로그인 됨) · Antigravity 로그인됨.
@@ -106,25 +111,25 @@ fn t5_11_named_unusable_subscription_shows_card_status() {
     let rows = [claude(true, LoggedIn), codex.clone(), agy.clone()];
     let logging_in = board_with(&rows, &[], &[], Some("claude"), &[]);
     let disabled = board_with(&rows, &[], &[], None, &["claude"]);
-    let (fail, login) = ("연결을 확인하지 못했습니다", "로그인 필요");
+    let login = "L_SUB_LOGIN_NEEDED";
     let table = [
-        (with(claude(false, LoggedOut)), "설치되지 않음"),
+        (with(claude(false, LoggedOut)), "L_SUB_NOT_INSTALLED"),
         (with(claude(true, Expired)), login),
         (with(claude(true, LoggedOut)), login),
-        (with(claude(true, CheckFailed)), fail),
-        (with(free), "무료 계정 사용 불가"),
-        (logging_in, "로그인하는 중…"),
-        (disabled, "이 앱에서 쓰지 않음"),
+        (with(claude(true, CheckFailed)), "L_SUB_CHECK_FAILED"),
+        (with(free), "L_SUB_FREE_BLOCKED"),
+        (logging_in, "L_SUB_LOGGING_IN"),
+        (disabled, "L_SUB_DISABLED"),
     ];
     for (board, status) in table {
-        assert_refused(&board, "claude", "Claude", status);
+        assert_refused(&board, "claude", status);
         assert_eq!(p(&board).resolve(AUTO), Ok("agy"), "{status}");
     }
     // 앞 순위 Claude 가 확인 중이면 자동도 정하지 않는다.
     let checking = board_of(&others, &[]);
-    assert_refused(&checking, "claude", "Claude", "확인 중…");
+    assert_refused(&checking, "claude", "L_SUB_CHECKING");
     assert_eq!(p(&checking).resolve(AUTO), NO_PROVIDER);
-    assert_refused(&checking, "codex", "Codex", "설치되지 않음");
+    assert_refused(&checking, "codex", "L_SUB_NOT_INSTALLED");
 }
 
 #[test]
@@ -132,19 +137,20 @@ fn t5_11_named_key_connection_needs_readable_key() {
     let rows = [row("claude", true, LoggedIn)];
     let board = board_of(&rows, &[("anthropic", Readable), ("openai", Locked)]);
     assert_eq!(p(&board).resolve("anthropic"), Ok("anthropic"));
-    for (key, status) in [(Missing, "API 키 없음"), (Locked, "API 키 잠김")] {
+    let (missing, locked) = ("L_AI_STATUS_KEY_MISSING", "L_AI_STATUS_KEY_LOCKED");
+    for (key, status) in [(Missing, missing), (Locked, locked)] {
         let board = board_of(&rows, &[("anthropic", key)]);
-        assert_refused(&board, "anthropic", "Anthropic", status);
+        assert_refused(&board, "anthropic", status);
     }
-    assert_refused(&board, "openai", "OpenAI", "API 키 잠김");
+    assert_refused(&board, "openai", locked);
     let openai = board_of(&rows, &[("openai", Readable)]);
     assert_eq!(p(&openai).resolve("openai"), Ok("openai"));
     let google = board_of(&rows, &[("google", Readable)]);
     assert_eq!(p(&google).resolve("google"), Ok("google"));
-    assert_refused(&board, "google", "Google", "API 키 없음");
+    assert_refused(&board, "google", missing);
     let openrouter = board_of(&rows, &[("openrouter", Readable)]);
     assert_eq!(p(&openrouter).resolve("openrouter"), Ok("openrouter"));
-    assert_refused(&board, "openrouter", "OpenRouter", "API 키 없음");
+    assert_refused(&board, "openrouter", missing);
 }
 
 #[test]

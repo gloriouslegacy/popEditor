@@ -254,8 +254,8 @@ fn t7_9_edit_uses_given_connection_as_is_key_included() {
     };
     let events = go_edit(&store, &with("anthropic"), provider_inputs(), &run);
     assert_eq!(kinds(&events), ["failed"], "{events:?}");
-    let want = "Anthropic를 사용할 수 없습니다: API 키 없음";
-    assert_eq!(events[0]["error"]["message"], want);
+    let want = json!({ "provider": "L_CONN_ANTHROPIC", "status": "L_AI_STATUS_KEY_MISSING" });
+    assert_eq!(events[0]["error"]["params"], want);
     assert_eq!(calls.get(), 0, "not run");
     let mut readable = provider_inputs();
     let key = readable.board.keys.iter_mut().find(|k| k.0 == "anthropic");

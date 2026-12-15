@@ -21,7 +21,7 @@ use crate::ai::keys::KeyState;
 use crate::ai::run::{RunError, RunInput};
 use crate::ai::usage::{Failure as UsageFailure, UsageCache};
 use crate::ai::{self, Board, Login, Plan, StatusRow};
-use crate::error::{text, AppError, ErrorCode};
+use crate::error::{AppError, ErrorCode};
 use crate::redact;
 
 const BUILTIN: &str = include_str!("../../resources/templates/builtin.json");
@@ -420,23 +420,26 @@ fn cli_login_needed_reaches_e_login() {
     }
 }
 
-/// F5 예외(T5.11 백엔드): 직접 고른 연결이 못 쓰면 다른 연결로 바꾸지 않고 E_PROVIDER_UNUSABLE{상태 글자}, 실행 0회.
+/// F5 예외(T5.11 백엔드): 직접 고른 연결이 못 쓰면 다른 연결로 바꾸지 않고 E_PROVIDER_UNUSABLE{연결·상태 키}, 실행 0회.
+/// T14.5: 이벤트 params 는 문구 키뿐이라 한글이 없다.
 #[test]
 fn direct_unusable_conn_refused_without_run() {
     let cases = [
-        ("claude", "L_SUB_LOGIN_NEEDED"),
-        ("anthropic", "L_AI_STATUS_KEY_MISSING"),
+        ("claude", "L_CONN_CLAUDE", "L_SUB_LOGIN_NEEDED"),
+        ("anthropic", "L_CONN_ANTHROPIC", "L_AI_STATUS_KEY_MISSING"),
     ];
-    for (id, status) in cases {
+    for (id, provider, status) in cases {
         let Some(fake) = Fake::new(id, "unusable", designs, OK_CLI, ok_http) else {
             return;
         };
         let partial = board(&["codex", "agy"], &["openai", "google", "openrouter"]);
         let (events, _) = generate(id, partial, &fake);
         assert_eq!(kinds(&events), ["failed"], "{id}");
-        let params = [("provider", short_name(id)), ("status", text(status))];
+        let params = [("provider", provider), ("status", status)];
         let want = error(ErrorCode::ProviderUnusable, &params);
         assert_failed(&events[0], &want, None);
+        let mut values = events[0]["error"]["params"].as_object().unwrap().values();
+        assert!(values.all(|v| v.as_str().unwrap().is_ascii()));
         assert_eq!(fake.runs.get(), 0, "{id}");
     }
 }

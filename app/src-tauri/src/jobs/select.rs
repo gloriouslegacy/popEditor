@@ -1,10 +1,10 @@
 // jobs select: 연결 결정·다른 제공자 재시도 대상(spec F5·F6·F12 D3·D4, 순수).
 // 판정은 호출자가 작업마다 한 번 만든 `ai::Board`(연결 7종 상태)만 본다.
 use super::NoProvider;
-use crate::ai::conn::short_name;
+use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
 use crate::ai::{Badge, Board, SubState};
-use crate::error::{text, AppError, ErrorCode};
+use crate::error::{AppError, ErrorCode};
 
 /// 요청의 제공자 값 중 자동(F12 자동 선택).
 pub(crate) const AUTO: &str = "auto";
@@ -23,11 +23,14 @@ pub(crate) enum Refused {
 
 impl Refused {
     /// 화면 오류. 사용 불가 이유는 연결 카드와 같은 상태 글자(F12 auth 제거 과도기 결정).
+    /// params 는 문구 키만 싣고 글자는 화면이 채운다(F14).
     pub(crate) fn app_error(self) -> AppError {
         let Self::Unusable { id, status } = self else {
             return AppError::new(ErrorCode::NoProvider, &[]);
         };
-        let params = [("provider", short_name(id)), ("status", text(status))];
+        let conn = CONNS.iter().find(|c| c.id == id);
+        let provider = conn.map_or(id, |c| c.label_key);
+        let params = [("provider", provider), ("status", status)];
         AppError::new(ErrorCode::ProviderUnusable, &params)
     }
 }
