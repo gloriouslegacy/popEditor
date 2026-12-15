@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { AiOverview, ProviderRowDto, settings } from "../../ipc";
+import type { AiOverview, settings } from "../../ipc";
 import { makeOverview } from "../../ipc/overview.testkit";
 import { validateKey } from "./keyInput";
 
@@ -21,23 +21,22 @@ vi.mock("../../ipc", async (importOriginal) => ({
   settings: m,
 }));
 
-const row = (id: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
+const conn = (id: settings.ConnId, over: Partial<settings.ConnRow> = {}): settings.ConnRow => ({
   id,
-  displayName: id,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
+  group: "key",
+  transport: "http",
+  state: null,
+  lamp: null,
+  auto: false,
+  direct: true,
+  keyLast4: "7f3a",
   keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  imageInput: true,
+  choice: { model: null, effort: "low", models: ["m-1", "m-2"], efforts: ["low", "high"] },
   ...over,
 });
 
-const OVERVIEW = makeOverview({ rows: [row("claude"), row("codex", { keyLast4: "7f3a" }), row("agy")] });
+const OVERVIEW = makeOverview({ conns: [conn("openai")] });
 
 const SECRET = "sk-secret-key-1234567890";
 
@@ -115,7 +114,7 @@ describe("load", () => {
 describe("move", () => {
   it("낙관 갱신으로 order 를 먼저 바꾸고 setOrder 응답으로 교체한다", async () => {
     const s = await loaded();
-    const reply: AiOverview = { ...OVERVIEW, order: ["codex", "claude", "agy"], defaultProvider: "codex" };
+    const reply: AiOverview = { ...OVERVIEW, order: ["codex", "claude", "agy"], auto: "codex" };
     let resolve!: (v: AiOverview) => void;
     m.setOrder.mockReturnValueOnce(new Promise((r) => (resolve = r)));
     const p = s.move("codex", -1);
@@ -204,22 +203,9 @@ describe("setEnabled · logout", () => {
 });
 
 describe("setModel", () => {
-  const conn = (id: settings.ConnId): settings.ConnRow => ({
-    id,
-    group: "key",
-    transport: "http",
-    state: null,
-    lamp: null,
-    auto: false,
-    direct: true,
-    keyLast4: "7f3a",
-    keyLocked: false,
-    imageInput: true,
-    choice: { model: null, effort: "low", models: ["m-1", "m-2"], efforts: ["low", "high"] },
-  });
   const WITH_CONNS = makeOverview({ ...OVERVIEW, conns: [conn("anthropic"), conn("openai")] });
 
-  async function withConns() {
+  async function loadConns() {
     const s = await fresh();
     m.get.mockResolvedValueOnce(WITH_CONNS);
     await s.load();
@@ -227,7 +213,7 @@ describe("setModel", () => {
   }
 
   it("conns 의 그 연결 choice 만 먼저 바꾸고 응답으로 교체한다(true)", async () => {
-    const s = await withConns();
+    const s = await loadConns();
     let resolve!: (v: AiOverview) => void;
     m.setModel.mockReturnValueOnce(new Promise((r) => (resolve = r)));
     const p = s.setModel("openai", "m-2", "high");
@@ -242,11 +228,11 @@ describe("setModel", () => {
     expect(s.getAiState()).toEqual({ overview: WITH_CONNS, busy: false, error: null });
   });
 
-  it("옛 rows 도 함께 바꾸고, 실패(E_FORMAT)면 원복·false", async () => {
-    const s = await withConns();
+  it("실패(E_FORMAT)면 낙관 갱신을 원복·false", async () => {
+    const s = await loadConns();
     m.setModel.mockRejectedValueOnce(new s.AppError("E_FORMAT", "settings_set_model E_FORMAT", {}));
-    const p = s.setModel("claude", "x", null);
-    expect(s.getAiState().overview?.rows[0].choice.model).toBe("x");
+    const p = s.setModel("anthropic", "x", null);
+    expect(s.getAiState().overview?.conns[0].choice.model).toBe("x");
     expect(await p).toBe(false);
     expect(s.getAiState().overview).toBe(WITH_CONNS);
     expect(s.getAiState().error?.code).toBe("E_FORMAT");
@@ -277,10 +263,10 @@ describe("saveKey · removeKey", () => {
   it("512자는 통과하고 응답 overview 로 교체한다(true)", async () => {
     const s = await loaded();
     const key = "a".repeat(512);
-    const reply = { ...OVERVIEW, rows: [row("claude", { keyLast4: "aaaa" }), ...OVERVIEW.rows.slice(1)] };
+    const reply = { ...OVERVIEW, conns: [conn("anthropic", { keyLast4: "aaaa" }), ...OVERVIEW.conns] };
     m.saveKey.mockResolvedValueOnce(reply);
-    expect(await s.saveKey("claude", key)).toBe(true);
-    expect(m.saveKey).toHaveBeenCalledWith("claude", key);
+    expect(await s.saveKey("anthropic", key)).toBe(true);
+    expect(m.saveKey).toHaveBeenCalledWith("anthropic", key);
     expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
     expect(JSON.stringify(s.getAiState())).not.toContain(key);
   });
@@ -298,11 +284,11 @@ describe("saveKey · removeKey", () => {
 
   it("removeKey·recheck 은 응답 overview 로 교체한다", async () => {
     const s = await loaded();
-    const afterRemove = { ...OVERVIEW, rows: [OVERVIEW.rows[0], row("codex"), OVERVIEW.rows[2]] };
-    const afterRecheck = { ...afterRemove, badge: "none" as const, defaultProvider: null };
+    const afterRemove = { ...OVERVIEW, conns: [conn("openai", { keyLast4: null })] };
+    const afterRecheck: AiOverview = { ...afterRemove, auto: null, connBadge: { ...afterRemove.connBadge, state: "none" } };
     m.removeKey.mockResolvedValueOnce(afterRemove);
-    await s.removeKey("codex");
-    expect(m.removeKey).toHaveBeenCalledWith("codex");
+    await s.removeKey("openai");
+    expect(m.removeKey).toHaveBeenCalledWith("openai");
     expect(s.getAiState().overview).toBe(afterRemove);
     m.recheck.mockResolvedValueOnce(afterRecheck);
     await s.recheck();

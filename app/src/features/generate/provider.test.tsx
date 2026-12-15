@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AiOverview, presets, ProviderRowDto } from "../../ipc";
-import { makeOverview, withConns } from "../../ipc/overview.testkit";
+import type { AiOverview, presets } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import { providerError } from "./generateDraft";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted.
@@ -13,44 +13,11 @@ vi.mock("../../ipc", async (importOriginal) => ({
   settings: m,
 }));
 
-const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
-  id,
-  displayName,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
-  keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
-  ...over,
-});
-
-// Claude·Codex 사용 가능, Gemini 는 사용 불가(로그인 안 됨). 기본 = Claude.
-const OV = withConns(
-  makeOverview({
-    rows: [
-      row("claude", "Claude"),
-      row("codex", "ChatGPT/Codex"),
-      row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
-    ],
-  }),
-);
-
-const NONE: AiOverview = withConns({
-  ...OV,
-  rows: OV.rows.map((r) => ({ ...r, installed: false, login: "loggedOut", unusableReason: "notInstalled", dot: "gray" })),
-  badge: "none",
-  defaultProvider: null,
-});
-
-const CODEX_EXPIRED: AiOverview = withConns({
-  ...OV,
-  rows: OV.rows.map((r) => (r.id === "codex" ? { ...r, login: "expired", unusableReason: "expired", dot: "red" } : r)),
-});
+// Claude·Codex 사용 가능, Gemini 는 사용 불가(로그인 필요). 자동 = Claude.
+const AGY_OFF = subConn("agy", { state: "loginNeeded" });
+const OV = makeOverview(subConns(subConn("claude"), subConn("codex"), AGY_OFF));
+const NONE = makeOverview(subConns(...OV.order.map((id) => subConn(id, { state: "notInstalled" }))));
+const CODEX_EXPIRED = makeOverview(subConns(subConn("claude"), subConn("codex", { state: "loginNeeded" }), AGY_OFF));
 
 const PRESET: presets.PresetSummary = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" };
 const NO_PROVIDER = "E_NO_PROVIDER: 사용할 수 있는 AI 제공자가 없습니다";
@@ -127,7 +94,7 @@ describe("providerError", () => {
   it("첫 상태 확인 전에는 막지 않는다(백엔드가 최종 판정)", () => {
     expect(providerError(null, null)).toBeNull();
     expect(providerError(null, "codex")).toBeNull();
-    expect(providerError(withConns({ ...NONE, badge: "checking" }), null)).toBeNull();
+    expect(providerError({ ...NONE, connBadge: { ...NONE.connBadge, state: "checking" } }, null)).toBeNull();
   });
 
   it("자동은 기본 제공자가 있으면 통과, 없으면 E_NO_PROVIDER. 고른 제공자는 사용 가능일 때만 통과", () => {

@@ -99,9 +99,8 @@ export async function logout(id: settings.LoginConn): Promise<boolean> {
 export async function setModel(id: string, model: string | null, effort: settings.Effort | null): Promise<boolean> {
   const ov = state.overview;
   if (!ov) return false;
-  const rows = ov.rows.map((r) => (r.id === id ? { ...r, choice: { ...r.choice, model, effort } } : r));
   const conns = ov.conns.map((c) => (c.id === id ? { ...c, choice: { ...c.choice, model, effort } } : c));
-  return run(() => settings.setModel(id, model, effort), { ...ov, rows, conns });
+  return run(() => settings.setModel(id, model, effort), { ...ov, conns });
 }
 
 /**

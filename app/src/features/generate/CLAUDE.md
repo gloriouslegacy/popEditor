@@ -26,4 +26,4 @@
 - 테스트는 늘 있는 live 영역 때문에 전역 `getByRole("alert")` 대신 내용·범위로 찾는다. live 줄은 비어도 `display:none` 금지(ui/global.css `vh`)
 - 명세 F 에 없는 컨트롤은 목업에 있어도 만들지 않는다
 - 실제 웹뷰(WebView2·WebKitGTK)에서 입력칸 밖 포커스의 Ctrl+V 가 paste 이벤트로 오는지는 [모름] — 안 오면 keydown 보조 경로
-테스트: `npm test -- features/generate` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit` withConns) — T5.1~T5.7·T5.11·T5.12(model.test 칩)·T5.14(Attachments 클립보드)·T4.1·T4.4·T6.1·T6.5·T6.7(화면)·T12.21·T13(job.test 성공 뒤 사용량 1회)·provider.test(칩 기본·providerError)
+테스트: `npm test -- features/generate` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit` makeOverview·subConn·subConns) — T5.1~T5.7·T5.11·T5.12(model.test 칩)·T5.14(Attachments 클립보드)·T4.1·T4.4·T6.1·T6.5·T6.7(화면)·T12.21·T13(job.test 성공 뒤 사용량 1회)·provider.test(칩 기본·providerError)
