@@ -1,5 +1,6 @@
 // ai auth loopback: OAuth 콜백을 받는 루프백 수신기(design/connect.md V-6, spec F12). HTTP 서버 크레이트 없이 요청 줄만 읽는다.
 use super::pkce::{state_matches, Secret};
+use crate::error::{text_in, Lang};
 use std::fmt;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
@@ -16,8 +17,6 @@ const CONN_IO: Duration = Duration::from_millis(300);
 const MAX_CONNS: usize = 16;
 /// `[::1]` 이 v4 가 고른 포트를 이미 쓰고 있을 때 두 주소를 새 임의 포트로 다시 묶는 횟수.
 const V6_RETRIES: usize = 3;
-const PAGE: &str = "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\"><title>popEditor</title></head>\
-<body><p>popEditor 로 돌아가세요. 이 창은 닫아도 됩니다.</p></body></html>";
 const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
 const PATH: &str = "/callback";
 
@@ -215,16 +214,45 @@ fn serve(mut stream: TcpStream, state: &Secret) -> Option<Result<Code, Fail>> {
         let _ = stream.write_all(NOT_FOUND);
         return None;
     };
+    let body = page();
     let page = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nContent-Security-Policy: default-src 'none'\r\n\
-         Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{PAGE}",
-        PAGE.len()
+         Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{body}",
+        body.len()
     );
     if let Err(e) = stream.write_all(page.as_bytes()) {
         log::warn!(target: "ai", "loopback page write failed error_kind={:?}", e.kind());
     }
     Some(result)
+}
+
+/// 완료 페이지. 앱 화면 언어를 모르는 브라우저라 두 언어 문단을 한 장에 함께 쓴다(F14).
+fn page() -> String {
+    let para = |lang: Lang, tag: &str| {
+        let text = escape(text_in(lang, "L_AUTH_DONE_PAGE"));
+        format!("<p lang=\"{tag}\">{text}</p>")
+    };
+    format!(
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>popEditor</title></head><body>{}{}</body></html>",
+        para(Lang::Ko, "ko"),
+        para(Lang::En, "en")
+    )
+}
+
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 /// 요청 줄·헤더를 빈 줄까지 읽는다. `MAX_HEAD` 를 넘거나 `CONN_IO` 안에 못 끝나면 None.

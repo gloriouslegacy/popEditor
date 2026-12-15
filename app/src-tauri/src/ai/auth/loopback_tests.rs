@@ -97,10 +97,33 @@ fn callback_with_matching_state_returns_code() {
     ] {
         assert!(resp.contains(&format!("\r\n{header}\r\n")), "{resp}");
     }
+    for (lang, tag) in [(Lang::Ko, "ko"), (Lang::En, "en")] {
+        let text = text_in(lang, "L_AUTH_DONE_PAGE");
+        assert_ne!(text, "L_AUTH_DONE_PAGE");
+        let para = format!("<p lang=\"{tag}\">{}</p>", escape(text));
+        assert!(resp.contains(&para), "{resp}");
+    }
     assert!(resp.contains("이 창은 닫아도 됩니다"), "{resp}");
+    assert!(resp.contains("This window can be closed"), "{resp}");
     let code = finish(run).expect("code");
     assert_eq!(code.as_str(), "ab/c d");
     assert_eq!(format!("{code:?}"), "Code(..)");
+}
+
+#[test]
+fn page_text_is_html_escaped() {
+    assert_eq!(escape("a<b>&\"c'"), "a&lt;b&gt;&amp;&quot;c&#39;");
+    assert_eq!(escape("popEditor 로"), "popEditor 로");
+}
+
+#[test]
+fn production_code_has_no_hangul_literal() {
+    let hangul = |c| matches!(c, '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}' | '\u{AC00}'..='\u{D7A3}');
+    let src = include_str!("loopback.rs");
+    let prod = src.split("#[cfg(test)]").next().unwrap_or_default();
+    for line in prod.lines().filter(|l| !l.trim_start().starts_with("//")) {
+        assert!(!line.chars().any(hangul), "{line}");
+    }
 }
 
 #[test]
