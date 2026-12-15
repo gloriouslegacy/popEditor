@@ -78,6 +78,8 @@ export function AppFrame() {
   const [projectId, setProjectId] = useState<string>();
   const [version, setVersion] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 열 때 보일 절. undefined = 설정 창 기본(AI).
+  const [settingsSection, setSettingsSection] = useState<"skills">();
   // 지금 확인으로 찾을 때마다 알림줄을 새로 그려 "나중에" 로 숨긴 것도 다시 보인다.
   const [noticeKey, setNoticeKey] = useState(0);
   // smoke.ready 가 확인이 끝난 시점의 화면을 보내도록 state 와 함께 갱신한다.
@@ -97,10 +99,14 @@ export function AppFrame() {
     );
   }, []);
 
+  const openSettings = (section?: "skills") => {
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  };
   const navigate = (to: ScreenId, openId?: string) => {
     // 설정은 화면 전환이 아니라 모달(명세 F2·목업 #navSettings). 등록표 항목은 탭 줄 버튼 자리로만 쓴다.
     if (to === "settings") {
-      setSettingsOpen(true);
+      openSettings();
       return;
     }
     if (openId) setProjectId(openId);
@@ -119,7 +125,7 @@ export function AppFrame() {
         {updateCheck?.status === "available" && <UpdateBar key={noticeKey} version={updateCheck.version} />}
       </div>
       <main className={styles.main}>
-        <Screen title={current.label} projectId={projectId} navigate={navigate} />
+        <Screen title={current.label} projectId={projectId} navigate={navigate} openSettings={openSettings} />
       </main>
       <div className={styles.status}>
         <StatusBar
@@ -131,11 +137,12 @@ export function AppFrame() {
           }
           version={version}
           usage={<UsageStatus />}
-          connBadge={<ConnBadge onClick={() => setSettingsOpen(true)} />}
+          connBadge={<ConnBadge onClick={() => openSettings()} />}
         />
       </div>
       <SettingsWindow
         open={settingsOpen}
+        section={settingsSection}
         onClose={() => setSettingsOpen(false)}
         onUpdateFound={(info) => {
           setUpdateCheck(info);

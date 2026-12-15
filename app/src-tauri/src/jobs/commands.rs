@@ -137,11 +137,11 @@ pub(super) fn text<'a>(field: &str, s: &'a str, max: usize) -> Result<&'a str, A
     Ok(s)
 }
 
-/// 칩 이름 사전 검사(크기만): 개수는 내 스킬 상한 + 기본 스킬 수, 이름은 글자 수. 어긋나면 E_FORMAT field `skills`.
+/// 칩 이름 사전 검사(크기만): 개수는 내 스킬 상한 + 기본 스킬 수, 이름은 글자 수. 어긋나면 E_FORMAT field `L_FIELD_SKILLS`.
 /// 있음·켜짐·쓰는 곳은 작업 스레드에서 스킬 파일을 읽고 판정한다.
 pub(super) fn chips(names: &[String]) -> Result<(), AppError> {
     let limits = popeditor_core::limits::get();
-    let bad = || format_error("skills", "L_SKILL_CHIP_EXAMPLE");
+    let bad = || format_error("L_FIELD_SKILLS", "L_SKILL_CHIP_EXAMPLE");
     if names.len() > limits.skills_mine_max + BUILTIN_COUNT {
         return Err(bad().with_cause(format!("skill chips count={}", names.len())));
     }

@@ -16,7 +16,7 @@ export const fontSource: FontSource = {
 };
 
 /** 시안 생성 화면(F5): 왼쪽 요청 폼, 오른쪽 상태(빈·진행·실패·결과)와 템플릿 갤러리. */
-export function GenerateScreen({ title, navigate }: ScreenProps) {
+export function GenerateScreen({ title, navigate, openSettings: openSection }: ScreenProps) {
   const [presetList, setPresetList] = useState<presets.PresetSummary[] | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
   const [pickedPreset, setPickedPreset] = useState<string | null>(null);
@@ -62,7 +62,9 @@ export function GenerateScreen({ title, navigate }: ScreenProps) {
           onPresetChange={setPickedPreset}
           onSubmit={run.submit}
           onOpenSettings={openSettings}
+          onOpenSkills={() => openSection?.("skills")}
           busy={busy}
+          done={run.job.state.phase === "done"}
           goRef={run.goRef}
         />
       </fieldset>

@@ -1,11 +1,12 @@
-import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AppError, type skills } from "../../../ipc";
 import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
-import { format, formatError } from "../../../ui/messages";
+import { format } from "../../../ui/messages";
 import { shownDescription, shownTitle } from "./skillRules";
 import styles from "./Skills.module.css";
 import { refresh, save } from "./skillsStore";
+import { errorText, LABEL, modalKeys, SameName } from "./skillsUi";
 
 /** 폼을 여는 방법. 편집·복제는 `skills.get` 으로 받은 본문과 이름 칸에 미리 넣을 이름을 가진다. */
 export type FormStart = { mode: "new" } | { mode: "edit" | "copy"; doc: skills.SkillDoc; name: string };
@@ -14,15 +15,6 @@ type Draft = Omit<skills.SkillInput, "original" | "overwrite">;
 type Field = "name" | "title" | "description" | "body" | "where";
 
 const HEAD = { new: "L_SKILL_FORM_NEW", edit: "L_SKILL_FORM_EDIT", copy: "L_SKILL_FORM_DUPLICATE" };
-/** 백엔드·사전 검사 params.field → 라벨 키. `skills`(내 스킬 개수)는 폼 칸이 아니라 아래 상자에 보인다. */
-const LABEL: Record<string, string> = {
-  name: "L_FIELD_NAME",
-  title: "L_FIELD_SKILL_TITLE",
-  description: "L_FIELD_SKILL_DESC",
-  body: "L_FIELD_SKILL_BODY",
-  where: "L_FIELD_SKILL_WHERE",
-  skills: "L_FIELD_SKILLS",
-};
 const FIELDS: readonly string[] = ["name", "title", "description", "body", "where"];
 const WHEN: [skills.SkillWhen, string][] = [["manual", "L_SKILL_WHEN_MANUAL"], ["auto", "L_SKILL_WHEN_AUTO"]];
 const WHERE: [skills.SkillWhere, string][] = [["generate", "L_SKILL_WHERE_GENERATE"], ["edit", "L_SKILL_WHERE_EDIT"]];
@@ -36,26 +28,6 @@ const draftOf = (s: FormStart): Draft =>
 /** 오류를 보일 칸. 기본 스킬과 같은 이름(E_DUP_NAME)은 field 가 없어도 이름 칸의 오류다. */
 const fieldOf = (e: AppError | null): Field | null =>
   e?.code === "E_DUP_NAME" ? "name" : FIELDS.includes(e?.params.field ?? "") ? (e?.params.field as Field) : null;
-
-const errorText = (e: AppError): string => {
-  const label = LABEL[e.params.field ?? ""];
-  return formatError({ code: e.code, params: label ? { ...e.params, field: label } : e.params });
-};
-
-/**
- * Esc·Tab 은 이 창 안에서 끝낸다. 설정 창·Modal 은 document 에서 받아 각자 가두는데, 둘 다 textarea 를 모르고
- * 설정 창이 먼저 받아 창 밖으로 보내므로 React 루트에서 멈추고 여기서 가둔다.
- */
-const modalKeys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-  if (e.key !== "Escape" && e.key !== "Tab") return;
-  e.stopPropagation();
-  if (e.key === "Escape") return close();
-  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("input:enabled, textarea:enabled, button:enabled")];
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  if (at !== -1 && at !== (e.shiftKey ? 0 : items.length - 1)) return;
-  e.preventDefault();
-  items[e.shiftKey ? items.length - 1 : 0]?.focus();
-};
 
 type Props = { start: FormStart; onSaved: (row?: skills.SkillRow) => void; onClose: () => void };
 
@@ -223,22 +195,3 @@ function Fld({ id, field, error, value, onChange, hint, textarea }: FldProps) {
     </div>
   );
 }
-
-type SameNameProps = { name: string; onYes: () => void; onNo: () => void };
-
-/** 같은 이름의 내 스킬이 있을 때(`exists`) 덮어쓸지 묻는다(F15). Esc·취소는 이 확인창만 닫고 폼은 그대로. */
-const SameName = ({ name, onYes, onNo }: SameNameProps) => (
-  <div onKeyDown={modalKeys(onNo)}>
-    <Modal title={format("L_SKILL_SAME_NAME_TITLE")} onClose={onNo} testId="skillSameName">
-      <p>{format("I_SKILL_SAME_NAME", { name })}</p>
-      <div className={styles.actions}>
-        <button type="button" className={styles.btn} onClick={onNo}>
-          {format("L_CANCEL")}
-        </button>
-        <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={onYes}>
-          {format("L_SKILL_OVERWRITE")}
-        </button>
-      </div>
-    </Modal>
-  </div>
-);

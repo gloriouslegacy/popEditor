@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { skills } from "../../../ipc";
-import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
 import { format, formatError } from "../../../ui/messages";
+import { importLines, useImportFlow } from "./importFlow";
+import { ImportMenu } from "./ImportMenu";
 import { SkillForm } from "./SkillForm";
 import { filterSkills, shownTitle } from "./skillRules";
 import { SkillRow } from "./SkillRow";
 import styles from "./Skills.module.css";
 import { clearError, refresh, useSkills } from "./skillsStore";
+import { errorText, NoteBox } from "./skillsUi";
 import { useSkillActions } from "./useSkillActions";
 
 /** 절 맨 위 소개, 한 줄에 한 문장. */
@@ -19,8 +21,13 @@ export function SkillsSection() {
   const [query, setQuery] = useState("");
   const searchId = useId();
   const search = useRef<HTMLInputElement>(null);
-  const { note, failed, waiting, asking, form, menu, toggle, removeRow, openNew, saved, closeForm, closeAsk } =
+  const { note, failed, waiting, asking, form, menu, toggle, removeRow, openNew, saved, closeForm, closeAsk, begin } =
     useSkillActions(search);
+  const imp = useImportFlow(() => {
+    begin();
+    clearError();
+  });
+  const { clear: clearImport } = imp;
 
   // 절을 열 때마다 지난 오류를 지우고 목록을 다시 읽는다(앱 밖에서 바뀐 스킬 폴더·지난 읽기 실패).
   useEffect(() => {
@@ -30,6 +37,10 @@ export function SkillsSection() {
 
   const shown = filterSkills(rows ?? [], query);
   const shownError = failed ?? error;
+  // 안내 상자는 마지막 일의 것 하나: 가져오기를 시작하면 지난 안내·오류를 지우고(onBegin), 뒤에 다른 동작이 안내·오류·창을 내면 가져오기 안내를 지운다.
+  useEffect(() => {
+    if (note || shownError || form || asking) clearImport();
+  }, [note, shownError, form, asking, clearImport]);
   return (
     <div className={styles.section} data-testid="skillsSection">
       <div className={styles.head}>
@@ -38,12 +49,17 @@ export function SkillsSection() {
             <p key={k}>{format(k)}</p>
           ))}
         </div>
-        <button type="button" className={styles.btn} onClick={openNew}>
-          {format("L_SKILL_NEW")}
-        </button>
+        <div className={styles.actions}>
+          <ImportMenu flow={imp} />
+          <button type="button" className={styles.btn} onClick={openNew}>
+            {format("L_SKILL_NEW")}
+          </button>
+        </div>
       </div>
       {note && <NoteBox text={format(note.code, { title: shownTitle(note.row), file: note.file ?? "" })} />}
       {shownError && <NoteBox bad text={formatError(shownError)} />}
+      {imp.note && <NoteBox text={importLines(imp.note)} />}
+      {imp.failed && <NoteBox bad text={errorText(imp.failed)} />}
       <div className={styles.find}>
         <label htmlFor={searchId}>{format("L_SKILL_SEARCH")}</label>
         <input ref={search} id={searchId} type="search" autoComplete="off" placeholder={format("L_SKILL_SEARCH_HINT")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -52,7 +68,7 @@ export function SkillsSection() {
       {shown.length > 0 && (
         <ul className={styles.box} aria-label={format("L_SKILL_LIST")}>
           {shown.map((row) => (
-            <SkillRow key={row.name} row={row} busy={busy || waiting} items={menu(row)} onToggle={() => toggle(row)} />
+            <SkillRow key={row.name} row={row} busy={busy || waiting || imp.busy} items={menu(row)} onToggle={() => toggle(row)} />
           ))}
         </ul>
       )}
@@ -62,14 +78,6 @@ export function SkillsSection() {
     </div>
   );
 }
-
-/** 안내(status)·오류(alert) 상자: 오류는 빨간 막대와 경고 아이콘으로 색 말고도 구분된다. */
-const NoteBox = ({ text, bad = false }: { text: string; bad?: boolean }) => (
-  <div className={bad ? `${styles.note} ${styles.bad}` : styles.note} role={bad ? "alert" : "status"}>
-    {bad && <Icon name="warning" />}
-    <p>{text}</p>
-  </div>
-);
 
 type ConfirmProps ={ row: skills.SkillRow; onYes: () => void; onClose: () => void };
 

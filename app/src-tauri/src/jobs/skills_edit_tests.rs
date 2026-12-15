@@ -232,20 +232,23 @@ fn edit_chip_missing_generate_only_or_off_fails_before_started() {
         assert_eq!(kinds(&ran.events), ["failed"], "{chip}: {:?}", ran.events);
         let error = &ran.events[0]["error"];
         assert_eq!(error["code"], "E_FORMAT", "{chip}");
-        let params = json!({ "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" });
+        let params = json!({ "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" });
         assert_eq!(error["params"], params, "{chip}");
         assert!(ran.stdins.is_empty(), "{chip}: CLI not run");
     }
 }
 
-/// 칩 개수(내 스킬 상한 + 기본 스킬 수)·이름 글자 수를 넘으면 자리를 잡기 전에 E_FORMAT field `skills`(생성과 같은 규칙).
+/// 칩 개수(내 스킬 상한 + 기본 스킬 수)·이름 글자 수를 넘으면 자리를 잡기 전에 E_FORMAT field `L_FIELD_SKILLS`(생성과 같은 규칙).
 #[test]
 fn accept_edit_checks_chip_count_and_name_length_before_slot() {
     let limits = popeditor_core::limits::get();
     let names = |n: usize, len: usize| json!(vec!["가".repeat(len); n]);
     let bad = AppError::new(
         ErrorCode::Format,
-        &[("field", "skills"), ("example", "L_SKILL_CHIP_EXAMPLE")],
+        &[
+            ("field", "L_FIELD_SKILLS"),
+            ("example", "L_SKILL_CHIP_EXAMPLE"),
+        ],
     );
     let (max_n, max_len) = (
         limits.skills_mine_max + BUILTIN_COUNT,

@@ -27,7 +27,7 @@ export function selectSkills(rows: readonly Row[], place: Place, chips: readonly
   for (const chip of chips) {
     const skill = rows.find((r) => asciiLower(r.name) === asciiLower(chip));
     if (!skill || !usable(skill, place)) {
-      return new AppError("E_FORMAT", "skills_select E_FORMAT", { field: "skills", example: "L_SKILL_CHIP_EXAMPLE" });
+      return new AppError("E_FORMAT", "skills_select E_FORMAT", { field: "L_FIELD_SKILLS", example: "L_SKILL_CHIP_EXAMPLE" });
     }
     if (!out.some((o) => o.name === skill.name)) out.push(skill);
   }

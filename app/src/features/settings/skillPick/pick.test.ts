@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import table from "../../../../shared/fixtures/skills/select.json";
 import { limits } from "../../../domain";
 import { AppError, type skills } from "../../../ipc";
+import { formatError, setLanguage } from "../../../ui/messages";
 import { candidates, selectSkills, skillsOver } from "./pick";
 
 type Entry = { name: string; builtin: boolean; enabled: boolean; when: string; where: string[]; bodyBytes: number };
@@ -47,6 +48,13 @@ describe("selectSkills — shared/fixtures/skills/select.json", () => {
 
   it("counts every fixture case", () => {
     expect(table.cases).toHaveLength(15);
+  });
+
+  it("shows the chip error field as catalog text in both languages (T14.5)", () => {
+    const err = selectSkills([row("a")], "generate", ["missing"]) as AppError;
+    expect(formatError(err)).toBe("E_FORMAT: 스킬 형식이 올바르지 않습니다 (켜져 있고 이 화면에서 쓰는 스킬만)");
+    setLanguage("en");
+    expect(formatError(err)).toBe("E_FORMAT: Skills: Check the format (only skills that are on and used on this screen).");
   });
 });
 

@@ -43,7 +43,7 @@ function useFormState(search: RefObject<HTMLInputElement | null>) {
   return [form, setForm] as const;
 }
 
-/** 스킬 절의 동작 묶음: 내보내기·삭제·켜기·폼 열기와 그 결과 안내·오류. `search` 는 포커스를 잃을 때 돌아갈 찾기 칸. */
+/** 스킬 절의 동작 묶음: 내보내기·삭제·켜기·폼 열기와 그 결과 안내·오류(`begin` = 지난 안내·오류 지우기). `search` 는 포커스를 잃을 때 돌아갈 찾기 칸. */
 export function useSkillActions(search: RefObject<HTMLInputElement | null>) {
   const { note, setNote, failed, waiting, begin, wait } = useOutcome();
   const [form, setForm] = useFormState(search);
@@ -90,5 +90,5 @@ export function useSkillActions(search: RefObject<HTMLInputElement | null>) {
   };
   const closeForm = () => setForm(null);
   const closeAsk = () => setAsking(null);
-  return { note, failed, waiting, asking, form, menu, toggle, removeRow, openNew, saved, closeForm, closeAsk };
+  return { note, failed, waiting, asking, form, menu, toggle, removeRow, openNew, saved, closeForm, closeAsk, begin };
 }

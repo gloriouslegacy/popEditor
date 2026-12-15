@@ -34,9 +34,10 @@
   min-width: 0;
 }
 
-/* 프롬프트 칸은 남는 높이를 240 까지 채운다. */
+/* 프롬프트 칸은 남는 높이를 240 까지 채운다. 스킬 칩·안내가 늘면 240 을 넘어도 아래 칸과 겹치지 않게 늘어난다. */
 .form > .grow {
   flex: 1 0 auto;
+  min-height: min-content;
   max-height: 240px;
 }
 
@@ -86,6 +87,14 @@
 
 .hint {
   color: var(--dim);
+}
+
+/* 스킬 합계 초과 안내: 오류 글 아래 설정 열기(버튼은 글자 폭). */
+.skillOver {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
 
 .count {

@@ -37,7 +37,7 @@ pub(crate) fn for_request(
 
 /// `list` 는 store.list 순서(기본 4종 → 내 스킬 이름순)라야 한다. 켜진 스스로 쓰기 중 쓰는 곳이 맞는 것(목록 순)
 /// → 칩만으로 고른 것(고른 순), 같은 스킬은 한 번(이름 대소문자 무시). 칩이 없는 이름·꺼짐·쓰는 곳 불일치면
-/// E_FORMAT field `skills`(F15 가정, 몰래 빼지 않음). 본문 바이트 합이 상한을 넘으면 E_SKILL_TOTAL{limit KiB}.
+/// E_FORMAT field `L_FIELD_SKILLS`(F15 가정, 몰래 빼지 않음). 본문 바이트 합이 상한을 넘으면 E_SKILL_TOTAL{limit KiB}.
 pub(crate) fn select<'a>(
     list: &'a [Skill],
     place: Place,
@@ -54,7 +54,10 @@ pub(crate) fn select<'a>(
             .find(|s| s.meta.name.eq_ignore_ascii_case(chip))
             .filter(usable)
             .ok_or_else(|| {
-                let params = [("field", "skills"), ("example", "L_SKILL_CHIP_EXAMPLE")];
+                let params = [
+                    ("field", "L_FIELD_SKILLS"),
+                    ("example", "L_SKILL_CHIP_EXAMPLE"),
+                ];
                 AppError::new(ErrorCode::Format, &params)
             })?;
         if !out.iter().any(|o| o.meta.name == skill.meta.name) {

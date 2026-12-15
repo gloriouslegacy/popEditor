@@ -231,20 +231,23 @@ fn chip_missing_wrong_place_or_off_fails_before_started() {
         assert_eq!(kinds(&events), ["failed"], "{chip}: {events:?}");
         let error = &events[0]["error"];
         assert_eq!(error["code"], "E_FORMAT", "{chip}");
-        let params = json!({ "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" });
+        let params = json!({ "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" });
         assert_eq!(error["params"], params, "{chip}");
         assert!(stdins.is_empty(), "{chip}: CLI not run");
     }
 }
 
-/// 칩 개수(내 스킬 상한 + 기본 스킬 수)·이름 글자 수를 넘으면 자리를 잡기 전에 E_FORMAT field `skills`.
+/// 칩 개수(내 스킬 상한 + 기본 스킬 수)·이름 글자 수를 넘으면 자리를 잡기 전에 E_FORMAT field `L_FIELD_SKILLS`.
 #[test]
 fn accept_checks_chip_count_and_name_length_before_slot() {
     let limits = popeditor_core::limits::get();
     let names = |n: usize, len: usize| json!(vec!["가".repeat(len); n]);
     let bad = AppError::new(
         ErrorCode::Format,
-        &[("field", "skills"), ("example", "L_SKILL_CHIP_EXAMPLE")],
+        &[
+            ("field", "L_FIELD_SKILLS"),
+            ("example", "L_SKILL_CHIP_EXAMPLE"),
+        ],
     );
     let (max_n, max_len) = (
         limits.skills_mine_max + BUILTIN_COUNT,

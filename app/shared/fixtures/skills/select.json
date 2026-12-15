@@ -30,15 +30,15 @@
     { "name": "칩은 스스로 쓰기 뒤에 고른 순서대로(기본 스킬 칩도 고른 순)", "list": "base", "place": "generate", "chips": ["sale-copy", "promo-extra", "copy-polish"], "expect": { "names": ["brand-tone", "footer-rule", "sale-copy", "promo-extra", "copy-polish"] } },
     { "name": "이미 들어간 스스로 쓰기를 칩으로 골라도 한 번만, 자리는 그대로", "list": "base", "place": "generate", "chips": ["footer-rule", "sale-copy"], "expect": { "names": ["brand-tone", "footer-rule", "sale-copy"] } },
     { "name": "같은 칩 두 번·대소문자만 다른 칩은 한 번", "list": "base", "place": "edit", "chips": ["sale-copy", "sale-copy", "SALE-COPY"], "expect": { "names": ["edit-tone", "footer-rule", "sale-copy"] } },
-    { "name": "없는 이름 칩은 거부", "list": "base", "place": "generate", "chips": ["sale-copy", "no-such-skill"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } },
-    { "name": "꺼진 기본 스킬 칩은 거부", "list": "base", "place": "generate", "chips": ["event-notice"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } },
-    { "name": "꺼진 내 스킬 칩은 거부", "list": "base", "place": "edit", "chips": ["muted-auto"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } },
-    { "name": "쓰는 곳이 안 맞는 칩은 거부", "list": "base", "place": "edit", "chips": ["promo-extra"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } },
-    { "name": "켈빈 기호 K 로 쓴 칩은 ASCII k 와 다른 글자라 거부", "list": "kit", "place": "generate", "chips": ["Kit"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } },
+    { "name": "없는 이름 칩은 거부", "list": "base", "place": "generate", "chips": ["sale-copy", "no-such-skill"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } },
+    { "name": "꺼진 기본 스킬 칩은 거부", "list": "base", "place": "generate", "chips": ["event-notice"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } },
+    { "name": "꺼진 내 스킬 칩은 거부", "list": "base", "place": "edit", "chips": ["muted-auto"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } },
+    { "name": "쓰는 곳이 안 맞는 칩은 거부", "list": "base", "place": "edit", "chips": ["promo-extra"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } },
+    { "name": "켈빈 기호 K 로 쓴 칩은 ASCII k 와 다른 글자라 거부", "list": "kit", "place": "generate", "chips": ["Kit"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } },
     { "name": "스킬이 하나도 없으면 빈 결과", "list": "empty", "place": "generate", "chips": [], "expect": { "names": [] } },
     { "name": "본문 합계가 상한과 같으면 통과", "list": "big", "place": "generate", "chips": ["copy-polish"], "expect": { "names": ["big-a", "copy-polish"] } },
     { "name": "칩을 더해 상한을 1바이트 넘으면 막음", "list": "big", "place": "generate", "chips": ["copy-polish", "sale-copy"], "expect": { "error": "E_SKILL_TOTAL", "params": { "limit": "128" } } },
     { "name": "스스로 쓰기만으로 상한을 넘어도 막음", "list": "big", "place": "edit", "chips": [], "expect": { "error": "E_SKILL_TOTAL", "params": { "limit": "128" } } },
-    { "name": "칩 거부가 합계 초과보다 먼저", "list": "big", "place": "generate", "chips": ["copy-polish", "sale-copy", "no-such-skill"], "expect": { "error": "E_FORMAT", "params": { "field": "skills", "example": "L_SKILL_CHIP_EXAMPLE" } } }
+    { "name": "칩 거부가 합계 초과보다 먼저", "list": "big", "place": "generate", "chips": ["copy-polish", "sale-copy", "no-such-skill"], "expect": { "error": "E_FORMAT", "params": { "field": "L_FIELD_SKILLS", "example": "L_SKILL_CHIP_EXAMPLE" } } }
   ]
 }

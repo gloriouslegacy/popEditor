@@ -1,17 +1,19 @@
 # app/src/features/settings/skills — 설정 창 스킬 절 (F15)
-역할: 설정 창 `스킬` 절(목록·찾기·켜기·삭제 확인·내보내기·새로 만들기·편집·복제 폼, F5 가져오기가 더해짐)과 스킬 목록 공유 상태·폼 사전 검사. 스킬 목록 표시·폼 규칙이 바뀔 때 수정된다
+역할: 설정 창 `스킬` 절(목록·찾기·켜기·삭제 확인·내보내기·새로 만들기·편집·복제 폼·`추가` 가져오기 4경로)과 스킬 목록 공유 상태·폼 사전 검사. 스킬 목록 표시·폼·가져오기 화면 규칙이 바뀔 때 수정된다
 설계: docs/spec/popeditor.md F15 · docs/nav-drafts/s56-structure.md §1-2·§2·§4·§7(F2~F5) · docs/design/ui.md · 목업 prototype/settings-skills.html(참고만, import·복사 금지)
 공개 진입점: 상위 `SettingsWindow` 가 `SkillsSection` 을 그린다. 다른 곳은 `skillsStore`(`useSkills`·`getSkillsState`·`load`·`refresh`)·`skillRules`(`shownTitle`·`shownDescription`)만 — generate·editor 는 settings index 재수출로
 의존
-- 나가는 것: ipc(`skills`), ui(messages·`getLanguage`·Modal·Icon), domain(limits)
+- 나가는 것: ipc(`skills` — 가져오기 `importFolder`·`importZip`·`importText`·`importLink`, 취소 null), ui(messages·`getLanguage`·Modal·Icon), domain(limits)
 - 금지: `@tauri-apps/*` 직접, `window.alert`·`window.confirm`(dialog 플러그인이 바꿔 끼워 막힘 — 확인은 `ui/Modal`), skillPick·generate·editor import
 | 파일 | 역할 |
 |---|---|
 | skillsStore.ts(+test) | 목록 공유 상태: `load`(한 번)·`refresh`(실패면 지난 목록 + error)·`clearError`·`save`(사전 검사 걸리면 ipc 안 부르고 throw — 폼이 칸 옆에, busy 면 null)·`remove`·`setEnabled`(낙관 → 실패 되돌림, 실패는 state.error·boolean) |
 | skillRules.ts(+test) | `checkSkill`(백엔드 rules.rs·commands_input 과 같은 판정·순서·코드·params — 이름 길이는 UTF-8 바이트, 글자 수는 코드 포인트, 함께 바꿈)·`filterSkills`(제목·이름·설명, 앞뒤 공백 빼고 대소문자 무시, 기본 스킬은 보이는 언어 글)·`copyName`(`-copy`·`-copy-2`…, 64자 넘으면 뒤를 자르고 끝 `-` 뺌) |
-| SkillsSection.tsx · SkillRow.tsx · useSkillActions.ts · Skills.module.css(+SkillsSection.test) | 절: 소개 + `새로 만들기`·찾기 칸·목록(불러오는 중·읽기 실패·목록 0·찾기 0)·`NoteBox`(안내 status / 오류 alert, 목업 `#note` 상자). 절 열 때 `clearError` → `refresh`. 행: 제목·이름·기본/내 표지·설명·쓰는 곳·쓰는 때·켜기 스위치(`role=switch`)·더 보기 메뉴(내: 편집·복제·내보내기·삭제 / 기본: 복제·내보내기). 동작 묶음은 `useSkillActions`(내보내기 null 이면 아무것도 안 함, 삭제·이름 바꾸기 뒤 포커스는 찾기 칸) |
-| SkillForm.tsx(+test) | 폼(이름·제목·설명·본문·쓰는 때·쓰는 곳, 새로 만들기 기본 = 부를 때만·둘 다, 글자 수 표시·maxlength 없음 — 승인 목업대로): 편집·복제는 `skills.get` 본문으로, 복제 이름 `copyName`. 오류는 field 칸(`aria-invalid`·`describedby`·포커스, E_DUP_NAME 은 이름 칸) / 없으면 상자. saved → 닫고 `I_SKILL_SAVED` · exists → `SameName` 확인 → overwrite · E_SAVE → 입력 보존 + 목록 다시. 편집은 `original`. Esc·Tab 은 `modalKeys` 가 직접(설정 창·ui/Modal 가두기가 textarea 를 모름) |
+| SkillsSection.tsx · SkillRow.tsx · useSkillActions.ts · Skills.module.css(+SkillsSection.test) | 절: 소개 + `추가`·`새로 만들기`·찾기 칸·목록(불러오는 중·읽기 실패·목록 0·찾기 0)·`NoteBox` 하나(마지막 일만 — 가져오기 안내와 다른 동작 안내가 서로 지움). 절 열 때 `clearError` → `refresh`. 행: 제목·이름·기본/내 표지·설명·쓰는 곳·쓰는 때·켜기 스위치(`role=switch`)·더 보기 메뉴(내: 편집·복제·내보내기·삭제 / 기본: 복제·내보내기). 동작 묶음 `useSkillActions`(`begin` = 지난 안내·오류 지움, 내보내기 null 이면 아무것도 안 함, 삭제·이름 바꾸기 뒤 포커스는 찾기 칸). Skills.module.css 290줄 — 더할 것은 새 module.css |
+| SkillForm.tsx(+test) | 폼(이름·제목·설명·본문·쓰는 때·쓰는 곳, 새로 만들기 기본 = 부를 때만·둘 다, 글자 수 표시·maxlength 없음 — 승인 목업대로): 편집·복제는 `skills.get` 본문으로, 복제 이름 `copyName`. 오류는 field 칸(`aria-invalid`·`describedby`·포커스, E_DUP_NAME 은 이름 칸) / 없으면 상자. saved → 닫고 `I_SKILL_SAVED` · exists → `SameName` 확인 → overwrite · E_SAVE → 입력 보존 + 목록 다시. 편집은 `original` |
+| ImportMenu.tsx · importFlow.ts(+ImportMenu.test) | `추가` 메뉴(↑↓·Enter·Esc 는 메뉴만) 폴더·zip(대화상자는 백엔드, null 이면 아무것도 안 함)·붙여넣기 창(여러 줄, 2MB 는 ipc 가 invoke 전 E_FILE_SIZE)·링크 창(한 줄, trim). `useImportFlow(onBegin)`(+내부 `useOutcome`): 창 열기·시작 때 onBegin, exists → `SameName` → `importText(text, true)`, 안내 skipped·fixed 는 첫 응답 값. 진행 중 `running` ref + 추가·창 단추·Esc·행 조작 잠금("가져오는 중…"). 오류는 창이 열려 있으면 칸 아래(넣은 글 보존), 아니면 NoteBox |
+| skillsUi.tsx | 공용 `SameName`(같은 이름 확인)·`NoteBox`(줄 배열, 안내 status / 오류 alert)·`modalKeys`(Esc·Tab 직접 — 설정 창·ui/Modal 가두기가 textarea 를 모름)·`errorText`·`LABEL`(field → `L_FIELD_*`, `entries` 포함) |
 규칙
-- 문구는 카탈로그 키만(`L_SKILL_*`·`I_SKILL_*`), 기본 스킬 제목·설명은 `titleKey`·`descriptionKey` 를 화면 언어로
-- 남은 것: `.wide [role="dialog"]` 가 ui/Modal 내부에 기댐(Modal `wide` prop 생기면 바꿈) · Tab 가두기 세 벌 · SameName·NoteBox 는 F5 때 공용으로 · 점 세 개·info 아이콘이 `ui/Icon` 에 없음 · 메뉴 아래로만 · 첫 읽기 실패에 다시 읽기 없음 · busy 중 저장은 말없이 무시
-테스트: `npm test -- features/settings/skills` — T15.4(새로 만들기·편집·복제 이름·찾기·삭제 확인)·T15.11(기본 4종 두 언어)·T15.13(폼 경계값)·T15.14(E_SAVE)
+- 문구는 카탈로그 키만(`L_SKILL_*`·`I_SKILL_*`), 기본 스킬 제목·설명은 `titleKey`·`descriptionKey` 를 화면 언어로. 가져온 글이 AI 지시가 된다는 안내는 명세에 없어 넣지 않음(메인 결정 2026-12-16)
+- 남은 것: `.wide [role="dialog"]` 가 ui/Modal 내부에 기댐(Modal `wide` prop 생기면 바꿈) · Tab 가두기 세 벌 · `AddMenu`·`RowMenu` 두 벌(셋째가 생기면 공용) · `추가` 아래 화살표 아이콘 없음 · 점 세 개·info 아이콘이 `ui/Icon` 에 없음 · 메뉴 아래로만 · 첫 읽기 실패에 다시 읽기 없음 · busy 중 저장은 말없이 무시 · 가져오는 중 창을 닫으면 결과 표시만 버림
+테스트: `npm test -- features/settings/skills` — T15.1~T15.3(화면 4경로·건너뜀 안내·같은 이름 재전송)·T15.4(새로 만들기·편집·복제 이름·찾기·삭제 확인)·T15.11(기본 4종 두 언어)·T15.13(폼 경계값)·T15.14(E_SAVE·고쳐 받음 안내)

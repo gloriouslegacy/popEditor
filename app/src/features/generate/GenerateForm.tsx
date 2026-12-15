@@ -1,7 +1,7 @@
-import { useState, type Ref } from "react";
+import { useId, useRef, useState, type Ref } from "react";
 import type { presets, ProjectAttachment } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { ConnChip, useAiOverview, type ConnValue } from "../settings";
+import { ConnChip, SkillChips, SkillPopup, skillComboProps, skillsOver, useAiOverview, useSkills, useSkillTrigger, type ConnValue } from "../settings";
 import { attachmentKeys, Attachments, type Attachment } from "./Attachments";
 import { canSubmit, connRequest, COUNTS, DEFAULT_COUNT, promptError, providerError, toInput, type GenerateInput } from "./generateDraft";
 import styles from "./Generate.module.css";
@@ -18,8 +18,12 @@ interface Props {
   onSubmit: (input: GenerateInput, attached: ProjectAttachment[]) => void;
   /** 연결 오류 옆 설정 열기(F5)·칩 팝업 `모델 관리…`. */
   onOpenSettings?: () => void;
+  /** 스킬 합계 초과 안내 옆 설정 열기(설정 창 스킬 절, F15). */
+  onOpenSkills?: () => void;
   /** 작업 중이면 칩을 끄고 열린 팝업을 닫는다. */
   busy?: boolean;
+  /** 마지막 작업이 결과로 끝남 — 스킬 칩을 비운다(실패·취소면 남김, F15). */
+  done?: boolean;
   /** '시안 만들기' 버튼(진행이 끝나면 부르는 쪽이 포커스를 돌린다). */
   goRef?: Ref<HTMLButtonElement>;
 }
@@ -58,32 +62,75 @@ function PresetField({ presetList, presetError, value, onChange }: PresetProps) 
   );
 }
 
-/** 프롬프트(필수). 처음 열었을 때 빈 칸에 오류를 띄우지 않고, 한 번 입력하거나 떠나면 바로 보인다. */
-function PromptField({ value, onChange }: { value: string; onChange: (prompt: string) => void }) {
+type PromptProps = {
+  value: string;
+  onChange: (prompt: string) => void;
+  /** 고른 스킬 칩 이름(고른 순, F15). */
+  chips: string[];
+  onChips: (update: (chips: string[]) => string[]) => void;
+  /** 스킬 합계 초과·쓸 수 없는 칩(formatError 를 거친 값). */
+  skillErr: string | null;
+  onOpenSkills: () => void;
+};
+
+/** 프롬프트(필수)와 맨 앞 `/`·`$` 스킬 칩(F15). 처음 열었을 때 빈 칸에 오류를 띄우지 않고, 한 번 입력하거나 떠나면 바로 보인다. */
+function PromptField({ value, onChange, chips, onChips, skillErr, onOpenSkills }: PromptProps) {
   const [touched, setTouched] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // 수정 화면 입력칸(F8)과 목록 id 가 겹치지 않게.
+  const listId = useId();
+  const trigger = useSkillTrigger("generate", chips, (name, rest) => {
+    onChips((c) => [...c, name]);
+    onChange(rest);
+  });
   const err = touched ? promptError(value) : null;
+  const removeChip = (name: string) => {
+    onChips((c) => c.filter((n) => n !== name));
+    field.current?.focus();
+  };
   return (
     <div className={`${styles.field} ${styles.grow}`}>
       <label className={styles.label} htmlFor="gen-prompt">
         {format("L_FIELD_PROMPT")}
       </label>
+      <SkillChips names={chips} onRemove={removeChip} />
       <textarea
+        ref={field}
         id="gen-prompt"
         data-testid="prompt"
         className={`${styles.input} ${styles.prompt}`}
         value={value}
+        {...skillComboProps(trigger, listId)}
         aria-invalid={err ? true : undefined}
-        aria-describedby={err ? "gen-prompt-err" : undefined}
+        aria-describedby={err ? "gen-prompt-err gen-prompt-hint" : "gen-prompt-hint"}
         onChange={(e) => {
           onChange(e.target.value);
           setTouched(true);
+          trigger.scan(e.target);
         }}
-        onBlur={() => setTouched(true)}
+        onSelect={(e) => trigger.scan(e.currentTarget)}
+        onKeyDown={trigger.onKeyDown}
+        onBlur={() => {
+          setTouched(true);
+          trigger.close();
+        }}
       />
+      <SkillPopup trigger={trigger} id={listId} />
+      <small id="gen-prompt-hint" className={styles.hint}>
+        {format("L_SKILL_PICK_HINT")}
+      </small>
       {err && (
         <p id="gen-prompt-err" className={styles.err} role="alert">
           {err}
         </p>
+      )}
+      {skillErr && (
+        <div className={styles.skillOver} role="alert">
+          <p className={styles.err}>{skillErr}</p>
+          <button type="button" className={styles.btn} onClick={onOpenSkills}>
+            {format("L_SKILL_OPEN_SETTINGS")}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -109,10 +156,23 @@ function CountField({ value, onChange }: { value: number; onChange: (count: numb
 
 const AUTO: ConnValue = { pick: "auto", model: null, effort: null };
 
+/** 스킬 칩(F15): 마지막 작업이 결과로 끝나면 비우고(실패·취소면 남김), 보낼 수 없으면 skillErr. */
+function useChips(done: boolean) {
+  const [chips, setChips] = useState<string[]>([]);
+  const [wasDone, setWasDone] = useState(done);
+  if (done !== wasDone) {
+    setWasDone(done);
+    if (done) setChips([]);
+  }
+  const { rows } = useSkills();
+  return { chips, setChips, skillErr: skillsOver(rows ?? [], "generate", chips) };
+}
+
 /** 왼쪽 요청 폼(F5 입력): 프리셋·프롬프트·첨부·시안 수와 늘 보이는 아래 연결 칩·만들기 버튼. */
-export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, busy, goRef }: Props) {
+export function GenerateForm({ title, presetList, presetError, onPresetChange, onSubmit, onOpenSettings, onOpenSkills, busy, done = false, goRef }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
+  const { chips, setChips, skillErr } = useChips(done);
   const [count, setCount] = useState(DEFAULT_COUNT);
   const [files, setFiles] = useState<Attachment[]>([]);
   // 첨부를 가져오는 중이면 만들기를 막는다(그 파일이 빠진 채 보내지 않게).
@@ -128,11 +188,12 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
   const providerErr = providerError(overview, provider);
   // E_NO_PROVIDER 면 칩 글자가 이미 그 문구라 줄을 따로 두지 않는다(같은 문구 두 번 방지).
   const connAlert = providerErr === formatError({ code: "E_NO_PROVIDER" }) ? null : providerErr;
-  const ready = canSubmit(draft) && !attaching && !providerErr;
+  const ready = canSubmit(draft) && !attaching && !providerErr && !skillErr;
 
   const submit = () => {
     const attached = files.flatMap(({ key, name, mime, w, h }) => (key ? [{ key, name, mime, w, h }] : []));
-    if (presetId !== null && ready) onSubmit({ ...toInput({ ...draft, presetId }), ...(choice && { choice }) }, attached);
+    const skills = chips.length > 0 && { skills: chips };
+    if (presetId !== null && ready) onSubmit({ ...toInput({ ...draft, presetId }), ...(choice && { choice }), ...skills }, attached);
   };
   const openSettings = () => onOpenSettings?.();
 
@@ -155,7 +216,14 @@ export function GenerateForm({ title, presetList, presetError, onPresetChange, o
             onPresetChange?.(id);
           }}
         />
-        <PromptField value={prompt} onChange={setPrompt} />
+        <PromptField
+          value={prompt}
+          onChange={setPrompt}
+          chips={chips}
+          onChips={setChips}
+          skillErr={skillErr && formatError(skillErr)}
+          onOpenSkills={() => onOpenSkills?.()}
+        />
         <Attachments files={files} onChange={setFiles} onBusy={setAttaching} />
         <CountField value={count} onChange={setCount} />
       </div>
