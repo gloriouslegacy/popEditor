@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, Preset, ProjectMeta } from "../../domain";
 import { AppError, assets, fonts, jobs, log, presets, projects, templates, type JobEvent, type ProviderRef, type Variant } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { GenerateScreen } from "./index";
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -160,8 +161,15 @@ describe("카드 선택 → 프로젝트 생성 → 편집기", () => {
       templateId: "builtin-new-portrait",
       provider: "claude",
       prompt: "봄 시즌 세일 30% 세로형",
-    });
+    }, "ko");
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("editor", "proj1"));
+  });
+
+  it("T14.10(화면) 고르는 시점의 화면 언어를 create 에 넘긴다", async () => {
+    await generate([variant("언어 A")]);
+    act(() => setLanguage("en"));
+    await user.click(cards()[0]);
+    expect(createMock.mock.lastCall?.[1]).toBe("en");
   });
 
   it("만드는 중에는 모든 카드를 잠그고 다시 눌러도 한 번만 보낸다", async () => {

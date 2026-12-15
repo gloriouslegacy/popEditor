@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { templates, type AppError } from "../../ipc";
 import { limits, type Design } from "../../domain";
-import { format, formatError } from "../../ui/messages";
+import { format, formatError, getLanguage } from "../../ui/messages";
 import { Modal } from "../../ui/Modal";
 import styles from "./Editor.module.css";
 
@@ -48,7 +48,7 @@ export function SaveTemplateDialog({ design, onSaved, onClose, toError }: Props)
     const name = value.trim();
     setSaving(true);
     templates
-      .save(name, design)
+      .save(name, design, getLanguage())
       .then(() => onSaved(name))
       .catch((err: unknown) => {
         const appErr = toError(err);

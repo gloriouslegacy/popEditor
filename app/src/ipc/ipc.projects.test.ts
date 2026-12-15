@@ -17,9 +17,10 @@ describe("templates·projects·fonts.layout", () => {
   const skipRecord: projects.EditRecord = { result: "notApplied", user: PROMPT, provider };
   const calls: [string, () => Promise<unknown>, string, unknown][] = [
     ["templates.list", () => templates.list(), "templates_list", undefined],
-    ["templates.save", () => templates.save(PROMPT, design), "templates_save", { name: PROMPT, design }],
+    ["templates.save", () => templates.save(PROMPT, design, "en"), "templates_save", { name: PROMPT, design, language: "en" }],
     ["templates.remove", () => templates.remove(ID), "templates_delete", { id: ID }],
-    ["projects.create", () => projects.create(request), "projects_create", { request }],
+    ["projects.create", () => projects.create(request, "ko"), "projects_create", { request, language: "ko" }],
+    ["projects.create(en)", () => projects.create(request, "en"), "projects_create", { request, language: "en" }],
     ["projects.saveDesign", () => projects.saveDesign(ID, design), "projects_save_design", { id: ID, design }],
     ["projects.rename", () => projects.rename(ID, PROMPT), "projects_rename", { id: ID, name: PROMPT }],
     ["projects.reapply", () => projects.reapply(ID, preset), "projects_reapply", { id: ID, preset }],

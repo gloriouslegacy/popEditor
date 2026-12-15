@@ -32,8 +32,9 @@ export const open = (id: string): Promise<Opened | null> => call<Opened | null>(
 /** 삭제(확인창 뒤). 그 프로젝트 폴더만 지운다. 없는 id 도 성공. */
 export const remove = (id: string): Promise<null> => call<null>("projects_delete", { id });
 
-/** 시안 카드 선택 → 새 프로젝트(F10). 첨부·쓰인 프리셋 로고를 프로젝트 폴더로 복사한다. */
-export const create = (request: CreateRequest): Promise<ProjectMeta> => call<ProjectMeta>("projects_create", { request });
+/** 시안 카드 선택 → 새 프로젝트(F10). 첨부·쓰인 프리셋 로고를 프로젝트 폴더로 복사한다. `language` = 화면 언어. 빈 프롬프트일 때 기본 이름을 그 언어로 만든다(F14). */
+export const create = (request: CreateRequest, language: "ko" | "en"): Promise<ProjectMeta> =>
+  call<ProjectMeta>("projects_create", { request, language });
 
 /** 자동 저장. 없는 id 는 null. */
 export const saveDesign = (id: string, design: Design): Promise<ProjectMeta | null> =>

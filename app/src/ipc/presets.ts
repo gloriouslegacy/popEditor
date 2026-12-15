@@ -28,7 +28,9 @@ export const get = (id: string): Promise<Preset | null> => call<Preset | null>("
 /** `preset.id` 가 비어 있으면 새로 만든다. */
 export const save = (preset: Preset): Promise<SaveResult> => call<SaveResult>("presets_save", { preset });
 
-export const duplicate = (id: string): Promise<SaveResult | null> => call<SaveResult | null>("presets_duplicate", { id });
+/** `language` = 화면 언어. 복사본 이름 접미사를 그 언어로 만든다(F14). */
+export const duplicate = (id: string, language: "ko" | "en"): Promise<SaveResult | null> =>
+  call<SaveResult | null>("presets_duplicate", { id, language });
 
 export const remove = (id: string): Promise<null> => call<null>("presets_delete", { id });
 

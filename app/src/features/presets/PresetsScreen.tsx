@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { log, presets, toAppError } from "../../ipc";
-import { formatError } from "../../ui/messages";
+import { formatError, getLanguage } from "../../ui/messages";
 import { PresetForm } from "./PresetForm";
 import { PresetActions, PresetList } from "./PresetList";
 import form from "./PresetForm.module.css";
@@ -47,7 +47,7 @@ function usePresets() {
   const duplicate = (id: string) =>
     run(() =>
       presets
-        .duplicate(id)
+        .duplicate(id, getLanguage())
         .then((r) => setSelected(r?.preset.id ?? id))
         .then(reload),
     );

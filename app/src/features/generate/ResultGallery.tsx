@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LayoutDeps } from "../../canvas";
 import { assetUrl, log, projects, toAppError, type ProjectAttachment } from "../../ipc";
-import { format, formatError } from "../../ui/messages";
+import { format, formatError, getLanguage } from "../../ui/messages";
 import type { JobState } from "./useGenerateJob";
 import { VariantCard } from "./VariantCard";
 import styles from "./ResultGallery.module.css";
@@ -46,7 +46,7 @@ export function ResultGallery({ result, sent, layout, onOpen }: Props) {
     setError(null);
     const v = result.designs[i];
     const request = { preset: result.preset, design: v.design, attachments: sent.attachments, templateId: v.templateId, provider: result.provider.id, prompt: sent.prompt };
-    projects.create(request).then(
+    projects.create(request, getLanguage()).then(
       (meta) => onOpen(meta.id),
       (e: unknown) => {
         // 백엔드 오류는 백엔드가 이미 남긴다. AppError 가 아닌 값(버그)만 E_IPC 로 한 줄(D6-1).

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppError, log, presets } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { PresetsScreen } from "./index";
 import { newPreset } from "./presetDraft";
 
@@ -147,7 +148,7 @@ describe("PresetsScreen 복제", () => {
     renderScreen();
     await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
     await userEvent.click(screen.getByTestId("dup"));
-    expect(duplicateMock).toHaveBeenCalledWith("p1");
+    expect(duplicateMock).toHaveBeenCalledWith("p1", "ko");
     expect(await within(items()).findByRole("button", { name: "본관 1F 세로 복사본 · 1080×1920 · 세로" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -173,6 +174,7 @@ describe("PresetsScreen 복제", () => {
     duplicateMock.mockReturnValue(pending.promise);
     renderScreen();
     await userEvent.click(await within(items()).findByRole("button", { name: PORTRAIT_ROW }));
+    act(() => setLanguage("en"));
     await userEvent.dblClick(screen.getByTestId("dup"));
     expect(await screen.findByTestId("save")).toBeDisabled();
     expect(screen.getByTestId("add")).toBeDisabled();
@@ -180,7 +182,7 @@ describe("PresetsScreen 복제", () => {
     expect(screen.getByTestId("del")).toBeDisabled();
     pending.resolve(null);
     await waitFor(() => expect(screen.getByTestId("dup")).toBeEnabled());
-    expect(duplicateMock).toHaveBeenCalledTimes(1);
+    expect(duplicateMock).toHaveBeenCalledExactlyOnceWith("p1", "en");
   });
 });
 

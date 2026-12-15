@@ -1,9 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, Preset, ProjectMeta } from "../../domain";
 import { fonts, log, presets, projects, templates, type Opened } from "../../ipc";
+import { setLanguage } from "../../ui/messages";
 import { EditorScreen } from "./index";
 import { templateNameError } from "./SaveTemplateDialog";
 import { MAX_WAIT_MS, RETRY_MS } from "./useAutosave";
@@ -166,8 +167,18 @@ describe("T4.2 내 템플릿 저장(화면)", () => {
     await user.type(within(dlg).getByLabelText("템플릿 이름"), "  봄세일 세로 v2 ");
     await user.click(within(dlg).getByRole("button", { name: "저장" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("'봄세일 세로 v2' 템플릿을 저장했습니다."));
-    expect(saveMock).toHaveBeenCalledExactlyOnceWith("봄세일 세로 v2", DESIGN);
+    expect(saveMock).toHaveBeenCalledExactlyOnceWith("봄세일 세로 v2", DESIGN, "ko");
     expect(screen.queryByTestId("saveTplDlg")).not.toBeInTheDocument();
+  });
+
+  it("T14.10 저장 시점의 화면 언어를 넘긴다", async () => {
+    saveMock.mockResolvedValue({ id: "t1", name: "a", orientation: "portrait", builtin: false, design: DESIGN });
+    const dlg = await openDialog();
+    await user.type(within(dlg).getByLabelText("템플릿 이름"), "a");
+    const submit = within(dlg).getByRole("button", { name: "저장" });
+    act(() => setLanguage("en"));
+    await user.click(submit);
+    await waitFor(() => expect(saveMock).toHaveBeenCalledExactlyOnceWith("a", DESIGN, "en"));
   });
 
   it("빈 이름은 E_REQUIRED, 41자는 E_RANGE — 저장하지 않고 칸 옆에, 값은 그대로", async () => {
