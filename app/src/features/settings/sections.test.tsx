@@ -50,6 +50,7 @@ const about = () => within(screen.getByTestId("aboutSection"));
 const radio = (group: string, name: string) => within(gen().getByRole("radiogroup", { name: group })).getByRole("radio", { name });
 const theme = (name: string) => radio("테마", name);
 const font = (name: string) => radio("AI 창 글자 크기", name);
+const lang = (name: string) => radio("화면 언어", name);
 const spell = () => gen().getByRole("switch", { name: "AI 대화 맞춤법 검사" });
 const autoSw = () => about().getByRole("switch", { name: "자동으로 업데이트 확인" });
 const checkBtn = () => about().getByRole("button", { name: "지금 확인" });
@@ -127,6 +128,37 @@ describe("T12.24 일반 절 기본값·저장", () => {
     await user.click(spell());
     expect(m.settings.setGeneral).toHaveBeenLastCalledWith({ ...DEFAULTS, spellcheck: false });
     expect(gen().queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("T14.7 일반 절 화면 언어", () => {
+  it("테마 줄 바로 아래에 시스템 설정·한국어·English 로 보이고 저장된 값이 골라져 있다", async () => {
+    await show({ ...DEFAULTS, language: "en" });
+    const group = (name: string) => gen().getByRole("radiogroup", { name });
+    expect(gen().getAllByRole("radiogroup").slice(0, 2)).toEqual([group("테마"), group("화면 언어")]);
+    expect(lang("시스템 설정")).not.toBeChecked();
+    expect(lang("한국어")).not.toBeChecked();
+    expect(lang("English")).toBeChecked();
+  });
+
+  it.each([
+    ["한국어", "ko"],
+    ["English", "en"],
+  ] as const)("%s 를 고르면 General 전체를 language %s 로 저장한다", async (name, language) => {
+    await show();
+    await userEvent.setup().click(lang(name));
+    expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, language });
+    expect(lang(name)).toBeChecked();
+  });
+
+  it("저장이 E_SAVE 로 실패하면 이전 언어로 되돌리고 오류 문구를 보인다", async () => {
+    await show({ ...DEFAULTS, language: "ko" });
+    m.settings.setGeneral.mockRejectedValueOnce(SAVE_FAILED);
+    await userEvent.setup().click(lang("English"));
+    expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, language: "en" });
+    expect(lang("한국어")).toBeChecked();
+    expect(lang("English")).not.toBeChecked();
+    expect(gen().getByRole("alert")).toHaveTextContent(formatError(SAVE_FAILED));
   });
 });
 

@@ -66,7 +66,7 @@ function Choice<V extends string>({ label, value, options, busy, onPick }: Choic
   );
 }
 
-/** 설정 창 `일반` 절(F12): 테마·AI 창 글자 크기·맞춤법 검사. 바꾸면 바로 저장한다. */
+/** 설정 창 `일반` 절(F12·F14): 테마·화면 언어·AI 창 글자 크기·맞춤법 검사. 바꾸면 바로 저장한다. */
 export function GeneralSection() {
   const { general, saving, error, save } = useGeneralSave();
   const id = useId();
@@ -80,6 +80,13 @@ export function GeneralSection() {
           options={[["system", "L_GENERAL_THEME_SYSTEM"], ["dark", "L_GENERAL_THEME_DARK"], ["light", "L_GENERAL_THEME_LIGHT"]]}
           busy={saving}
           onPick={(theme) => save({ theme })}
+        />
+        <Choice
+          label="L_GENERAL_LANGUAGE"
+          value={general.language}
+          options={[["system", "L_LANG_SYSTEM"], ["ko", "L_LANG_KO"], ["en", "L_LANG_EN"]]}
+          busy={saving}
+          onPick={(language) => save({ language })}
         />
         <Choice
           label="L_GENERAL_CHAT_FONT"
