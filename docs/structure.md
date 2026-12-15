@@ -15,7 +15,9 @@
 - ★`ipc` — 백엔드 명령 래퍼·실패 로그(유일한 `@tauri-apps/*` 사용처) · 의존: domain
 - ★`ui` — 공통 컴포넌트·토큰 CSS·메시지 포맷·화면 언어 상태·날짜/숫자 표기·자리 화면(Placeholder)(2026-12-15, 단계 5.5b) · 의존: 없음(shared JSON)
 - ★`features` — 화면별 폴더 묶음(아래), 서로는 `index.ts` 로만(순환 금지) · 의존: ipc, ui, canvas, domain
-  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2·F12·F13, 큰 설정 창 AI·일반·정보 절·AiSection·SubCard·KeyCard·FreeCard·GeneralSection·AboutSection·`usage/`, 상태줄 배지 ConnBadge, 생성·편집기가 쓰는 연결 칩 ConnChip·ConnPopover·connChoice 규칙·providerError)
+  - `home`(F1 첫 화면) · `projects`(F10) · `presets`(F3·F11 폰트 목록) · `generate`(F4·F5·F6) · `editor`(F7·F8) · `export`(F9) · `settings`(F2·F12·F13·F15, 큰 설정 창 AI·스킬·일반·정보 절·AiSection·SubCard·KeyCard·FreeCard·GeneralSection·AboutSection·`usage/`, 상태줄 배지 ConnBadge, 생성·편집기가 쓰는 연결 칩 ConnChip·ConnPopover·connChoice 규칙·providerError)
+    - `features/settings/skills` — 스킬 절: 목록·검색·폼·추가 4경로·같은 이름 확인·스킬 목록 공유 상태(F15, 단계 5.6, 메인 결정 2026-12-15) · 의존: ipc, ui (settings 안)
+    - `features/settings/skillPick` — 입력칸 `/`·`$` 팝업·칩·합계 초과 판정, `settings/index.ts` 로만 내보내 generate·editor 가 씀(새 feature 간선 없음) · skills → skillPick 참조 금지(순환)
 - `domain` — TS 도메인 타입(시안·프리셋…) — Rust core 에서 ts-rs 로 생성한 `gen/` + limits(F3, design-format.md F1) · 의존: 없음(shared JSON)
 - `canvas` — Design + 레이아웃을 SVG 로 그리는 DesignView·레이아웃 메모·`useFontDeps`(render.md R1·R5) · 의존: domain
 
@@ -38,7 +40,9 @@
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
 - `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render, platform, redact(2026-12-15, 단계 5.5b)
-- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, domain, logging(`job_scope`)(2026-12-15, 단계 5.5b)
+- `skills` — 스킬 저장(`skills/<이름>/SKILL.md`)·가져오기(폴더·zip·붙여넣기·깃허브 링크)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15) · 의존: storage, settings(`skill_prefs` 만), ai(`skill_source` 만), error, domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(Rust 쪽만)
+  - 새 의존 크레이트: `zip`(default-features 끄고 deflate 읽기만, 내보내기는 Stored) · `tauri-plugin-dialog` 2.8.x 고정(MSRV 1.92 유지, `s56-precheck.md` §4) — Rust 쪽 `blocking_*` 만 쓰고 capabilities 는 바꾸지 않는다(JS 는 대화상자를 못 부름). 깃허브 받기는 `ai/http/skill_fetch.rs`(`ai` 쪽 수정, connect.md V-1)
+- `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, skills(`for_request`), domain, logging(`job_scope`)(2026-12-15, 단계 5.5b)
 - `projects` — 프로젝트 저장·열기·재적용(F10)·대화 기록·되돌리기(F7, history·edit) · 의존: storage, domain
 - `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4

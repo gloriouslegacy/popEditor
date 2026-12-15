@@ -52,7 +52,8 @@
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
 | `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render, platform, redact(`SECRET_ENVS`, PDF 자식 env 지우기) (platform 간선 표기 2026-12-15, 단계 5.5b) | 입력 종류 추가 |
-| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, domain, logging(`job_scope`, 2026-12-15, 단계 5.5b) | 생성·수정 흐름 |
+| `skills` | 스킬 저장·가져오기(폴더·zip·붙여넣기·깃허브)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15, `nav-drafts/s56-structure.md` §1-3) | storage(`write_atomic`·데이터 폴더), settings(`skill_prefs` 읽기·쓰기만), ai(`skill_source::fetch` 만), error(`text_in`·`from_arg`), domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(명령 경계만) | 스킬 형식·가져오기 경로·기본 스킬 |
+| `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, skills(`for_request`, 단계 5.6), domain, logging(`job_scope`, 2026-12-15, 단계 5.5b) | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
 | `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |
 
@@ -64,6 +65,8 @@
 - 단계 5.5: `ai` 의 하위 `http`·`auth`·`usage` 는 `ai` 안에서만 쓰고 tauri·storage·settings 를 모른다(`ai/http` 는 `#[cfg]` 도 금지). `settings → ai(auth·usage·links)` 와 `jobs → ai(run·usage::UsageCache::resume)` 는 이 표의 의존이다. jobs 는 `settings` 를 `SettingsStore::get()`·`Prefs::choice` 읽기로만 쓴다
 - (2026-12-05 메인 결정, nav-drafts/s4-structure.md §1) `jobs → settings` 읽기 의존 추가: 우선순위·인증 방식(`SettingsStore::get()`)만 읽어 자동 제공자·재시도 대상을 계산한다. jobs 는 settings 를 쓰지 않는다. projects 는 presets·jobs·assets 를 모른다(화면이 jobs 결과·최신 프리셋을 넘김).
 
+- (단계 5.6, 메인 결정 2026-12-15, nav-drafts/s56-structure.md §1-3) 새 가로 의존 셋: `jobs → skills`(읽기만, `for_request`), `skills → settings`(기본 스킬 켜기 칸 `skill_prefs` 만), `skills → ai`(`skill_source` 만). settings·ai 는 skills 를 모른다(순환 없음). skills 는 jobs·presets·templates·assets·projects·fonts 를 모른다. 잠금 순서는 skills 락 → settings 락. `skills` 는 boot 가 `SkillStore` 를 manage 하고, 들어오는 의존은 boot·jobs 다.
+
 ### D4 인터페이스(trait) 위치 — 변경 축·I/O 경계에만
 - `ai::Provider`(V3): 도입 조건 F2 착수 전 확정(C10 실측 뒤). 방향: `capabilities()`·`status(timeout 10s)`·`run(request, progress, cancel)`. 실행 타임아웃 180s(F6), 자동 재시도는 응답 형식 오류 1회만, 제공자 자동 전환 없음, 인증 = 계정 로그인 또는 환경변수 키(명령줄 금지). 측정: 작업 ID·제공자·경과 ms·종료 코드·분류 코드를 로그 한 줄로.
 - CLI 방식/API 방식 교체(C8): `Provider` 구현체 두 종류로. API 방식 구현은 도입 조건: 사용자가 API 방식을 요구하거나 Android 단계.
@@ -73,7 +76,7 @@
 - 시계·난수: trait 없음. 순수 함수는 `now`·ID 를 인자로 받고, 실제 값은 명령 경계에서 만든다.
 
 ### D5 데이터 소유권 — 지금 도입
-- 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`·`models-cache.json`(settings, 단계 5.5: formatVersion 2, 없앤 연결의 칸은 읽을 때 버림, 키 원문·끝 4자리는 저장 안 함 — API 키·OpenRouter 키는 OS 키링 항목 4개에만) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움).
+- 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`·`models-cache.json`(settings, 단계 5.5: formatVersion 2, 없앤 연결의 칸은 읽을 때 버림, 키 원문·끝 4자리는 저장 안 함 — API 키·OpenRouter 키는 OS 키링 항목 4개에만) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움) · `skills/<이름>/SKILL.md`(skills, 단계 5.6, 메인 결정 2026-12-15 — 기본 스킬 켜기 칸만 `settings.json`).
 - `meta.json { "formatVersion": 1 }` 을 F1 뼈대의 첫 실행부터 만든다. 저장 JSON 은 파일마다 `"v": 1`. **되돌리기 어려움(저장 데이터 형식)** — 바꿀 때는 읽기 쪽 확장 → 쓰기 전환 → 옛 형식 읽기 제거 순, 이전 버전 롤백 대비로 쓰기 전환 전 `<파일>.bak` 보관.
 - 쓰기는 모두 `<파일>.tmp` 쓰고 rename(원자적). API 키는 데이터 폴더·로그·화면 응답 어디에도 두지 않는다(F2).
 
@@ -102,6 +105,7 @@
 - 시안 데이터 형식(요소 스키마·버전 필드) — F3 착수 전(F4·F5·F8·F9·F10 공통).
 - 렌더 방식(편집기 표시와 PNG/PDF 줄바꿈 일치, T9.8) — F8 착수 전, F5 카드 미리보기도 이 결정을 따름.
 - AI 연결 경계: **네트워크는 `ai` 모듈 안에서만 HTTPS** 로 쓴다. CLI 실행(구독 Claude·Codex·Antigravity)과 HTTPS 직접 호출(~~ChatGPT·~~ API 키 3사·OpenRouter — → 2026-12-15 ChatGPT 연결 없앰, ChatGPT 요금제는 Codex CLI 로만)을 함께 쓰고, 다른 모듈·화면은 네트워크를 직접 쓰지 않는다(예외: `update`). HTTPS 호출 코드는 `ai/http/` 한 곳, 호스트는 `ai/conn.rs` 허용 목록만(정확한 주소 예외: 사용량 조회 둘 `ai/http/usage.rs`, OpenRouter 키 교환 하나 `ai/http/auth_keys.rs`). 상세 `docs/design/connect.md` V-1 (2026-12-10 사용자 확정).
+  - 스킬 가져오기(F15, 단계 5.6, 메인 결정 2026-12-15): `skills` 는 네트워크를 직접 쓰지 않는다. 깃허브 링크는 `ai/http/skill_fetch.rs` 경유, 정확한 주소 예외 호스트 `api.github.com` 하나(무인증 GET 한 번·리다이렉트 안 따라감·본문 1MiB·마감 30초). 폴더·zip·붙여넣기·링크는 모두 읽기 전에 크기·개수를 사전 검사하고(앞머리 64KiB·본문·파일 수·zip 풀린 크기·붙여넣기 2MB 등 한도는 `limits.json` 스킬 13키), 넘거나 애매하면 거부한다. 폴더 훑기는 링크를 따라가지 않고, 가져올 때 SKILL.md 외 파일은 버린다. 상세 `connect.md` V-1.
   - ~~AI 연결 경계: **CLI 실행만**으로 정했다(2026-12-05 사용자 확정, C10 실측 docs/design/ai-cli.md). 남은 일은 `Provider` 모양을 F2 구현 전에 확정하는 것이다.~~ → 단계 5.5 connect.md V-1 (2026-12-10 사용자 확정)
   - 실행 규칙: 프롬프트는 stdin 으로 넘긴다. 형식을 강제할 수 있는 CLI(claude·codex)는 스키마를 쓴다. 권한 우회 플래그는 쓰지 않는다. 작업 폴더는 임시 폴더다.
 
