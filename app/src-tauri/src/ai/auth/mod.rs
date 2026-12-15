@@ -2,5 +2,7 @@
 pub(crate) mod cli_login;
 pub(crate) mod cli_logout;
 mod cli_plan;
+#[cfg_attr(not(test), expect(dead_code, reason = "P19·P20 에서 씀"))]
+mod loopback;
 #[cfg_attr(not(test), expect(dead_code, reason = "P18b·P19·P20 에서 씀"))]
 mod pkce;

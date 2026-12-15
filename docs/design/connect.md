@@ -120,7 +120,7 @@
   - ChatGPT: `127.0.0.1:0` 에 묶어 OS 가 고른 포트로 redirect `http://127.0.0.1:<포트>/auth/callback`(localhost 대체 금지·포트만 바뀜 [실측 s55-terms]).
   - OpenRouter: `127.0.0.1:0` 에 묶은 뒤 같은 포트로 `[::1]` 도 묶어 본다(실패 무시). callback `http://localhost:<포트>/callback`. 둘을 통일하지 않는다(메인 결정 2026-12-10). 127.0.0.1 콜백 허용 여부는 [모름] → P1.
   - PKCE `ai/auth/pkce.rs`: verifier 32바이트 난수(getrandom) → base64url, challenge = SHA-256(sha2, 기존 의존) → base64url. state·nonce 각 16바이트. base64 는 `base64` 0.22 를 직접 의존으로 쓴다(이미지 본문 base64·JWT 해독과 공용).
-  - 검사: state 불일치·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. `error=access_denied` → 조용히 `로그인 필요`. ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용). OpenRouter 는 state·code_verifier 만.
+  - 검사: state 를 먼저 본다 — 없거나 틀리면 그 요청은 404 처럼 무시하고 계속 기다린다(위조 콜백 방어, 2026-12-15 사용자 확정). state 가 맞을 때만 `error=access_denied` → 조용히 `로그인 필요`, 그 밖 `error`·`code` 없음 → E_LOGIN, 아무것도 저장 안 함. 연결마다 읽기 300ms(말없는 연결이 콜백을 막지 않게, 메인 결정 2026-12-15), 응답 헤더에 `no-store`·`default-src 'none'`·`no-referrer`·`nosniff`. ChatGPT 는 ID 토큰의 서명(JWKS)·iss·aud(발급 client id)·exp·nonce 를 검증한다(2026-12-10 사용자 확정, `ring` 사용). OpenRouter 는 state·code_verifier 만.
   - 10분 마감·취소: 세션은 전역 하나 [제안], 화면은 다른 로그인 버튼을 끈다. 마감·취소면 수신기를 닫고 `로그인 필요` 로 돌아간다.
   - 포트를 못 열면 E_LOGIN `로그인 창을 열지 못했습니다`.
   - **브라우저 열기**: `platform::open_url(url)` 신설. Windows 는 `ShellExecuteW`(windows-sys `Win32_UI_Shell` 기능 추가, `cmd /c start` 는 `&` 해석 문제로 금지), Linux 는 `xdg-open`(`prepare_child` 로 AppImage env 정리, T1.7). 호출 전 `ai/links.rs` 허용 목록(https + 허용 호스트)으로 검사. 화면은 URL 을 넘기지 않고 **고정 대상 이름**(`usage`·`usage:<API 키 연결>`·`install:<연결>`·`source`·`login:<연결>`)만 넘긴다.
