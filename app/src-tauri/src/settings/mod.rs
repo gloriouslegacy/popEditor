@@ -4,6 +4,8 @@
 mod commands;
 mod general;
 mod migrate;
+#[cfg_attr(not(test), expect(dead_code, reason = "save 는 P14d 조회 명령에서 씀"))]
+mod model_cache;
 mod store;
 
 pub(crate) use commands::conn_commands::*;
@@ -79,7 +81,9 @@ pub(crate) struct SettingsStore {
 
 impl SettingsStore {
     /// `<dir>/settings.json` 을 읽는다. 없으면 기본값(저장하지 않음), 손상이면 `.corrupt` 백업 후 기본값.
+    /// 마지막 조회 모델을 먼저 등록부에 넣어 정규화가 조회 모델 선택을 기본값으로 바꾸지 않게 한다.
     pub(crate) fn load(dir: &Path) -> Self {
+        model_cache::load(dir);
         let (prefs, writable, v1) = store::read(dir);
         Self {
             dir: dir.to_owned(),
