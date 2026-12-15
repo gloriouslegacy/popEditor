@@ -415,19 +415,30 @@ fn printable_checks_length_and_ascii() {
 }
 
 #[test]
-fn codex_home_uses_absolute_paths_only() {
-    let home = std::env::temp_dir();
-    let custom = home.join("custom");
-    let dir = |env: Option<&Path>, home: Option<&Path>| {
-        codex_home(env.map(|p| p.as_os_str().to_owned()), home.map(Into::into))
+fn codex_home_follows_the_f13_rules() {
+    use io::ErrorKind::{NotFound, PermissionDenied};
+    let base = std::env::temp_dir();
+    let (home, cwd, abs) = (base.join("h"), base.join("cwd"), base.join("abs"));
+    let env = |v: &Path| Some(v.as_os_str().to_owned());
+    let dir = |value, home: Option<&Path>, cwd: io::Result<PathBuf>| {
+        codex_home(value, home.map(Into::into), cwd)
     };
-    let default = Some(home.join(".codex"));
-    assert_eq!(dir(Some(&custom), Some(&home)), Some(custom.clone()));
-    assert_eq!(dir(None, Some(&home)), default);
-    assert_eq!(dir(Some("rel".as_ref()), Some(&home)), default);
-    assert_eq!(dir(Some("".as_ref()), Some(&home)), default);
-    assert_eq!(dir(None, Some("rel".as_ref())), None);
-    assert_eq!(dir(None, None), None);
+    let cases = [
+        (None, Some(home.as_path()), Ok(home.join(".codex"))),
+        (env("".as_ref()), Some(&home), Ok(home.join(".codex"))),
+        (env("rel/x".as_ref()), Some(&home), Ok(cwd.join("rel/x"))),
+        (env("~/x".as_ref()), Some(&home), Ok(cwd.join("~/x"))),
+        (env(&abs), Some(&home), Ok(abs.clone())),
+        (None, Some("rel".as_ref()), Err(Failure::File(NotFound))),
+        (None, None, Err(Failure::File(NotFound))),
+    ];
+    for (value, home, want) in cases {
+        assert_eq!(dir(value.clone(), home, Ok(cwd.clone())), want, "{value:?}");
+    }
+    let denied = || Err(PermissionDenied.into());
+    let rel = dir(env("rel".as_ref()), Some(&home), denied());
+    assert_eq!(rel, Err(Failure::File(PermissionDenied)));
+    assert_eq!(dir(env(&abs), None, denied()), Ok(abs));
 }
 
 #[test]

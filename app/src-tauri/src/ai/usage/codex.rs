@@ -31,18 +31,33 @@ pub(super) enum CodexUsage {
 }
 
 pub(super) fn fetch(cancel: Arc<AtomicBool>) -> Result<CodexUsage, Failure> {
-    match codex_home(std::env::var_os("CODEX_HOME"), std::env::home_dir()) {
-        Some(dir) => fetch_with(&dir, |auth| usage::get(Target::Codex, auth, &cancel)),
-        None => Ok(CodexUsage::NeedsAppServer),
-    }
+    fetch_with(&home()?, |auth| usage::get(Target::Codex, auth, &cancel))
 }
 
-/// 상대 경로는 작업 폴더 기준이 되므로 쓰지 않는다.
-fn codex_home(codex_home: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
-    codex_home
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute())
-        .or_else(|| Some(home.filter(|h| h.is_absolute())?.join(".codex")))
+/// 토큰 조회와 app-server 조회가 함께 쓰는 Codex 폴더(절대 경로).
+pub(super) fn home() -> Result<PathBuf, Failure> {
+    codex_home(
+        std::env::var_os("CODEX_HOME"),
+        std::env::home_dir(),
+        std::env::current_dir(),
+    )
+}
+
+/// F13 가정 칸: 없거나 빈 값이면 `~/.codex`, 상대 경로는 `~` 로 시작해도 풀지 않고 앱 현재 폴더 기준.
+/// app-server 는 임시 폴더에서 돌므로 상대 경로를 그대로 넘기면 다른 폴더가 된다.
+pub(super) fn codex_home(
+    codex_home: Option<OsString>,
+    home: Option<PathBuf>,
+    cwd: io::Result<PathBuf>,
+) -> Result<PathBuf, Failure> {
+    match codex_home.filter(|v| !v.is_empty()).map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => Ok(dir),
+        Some(dir) => Ok(cwd.map_err(|e| Failure::File(e.kind()))?.join(dir)),
+        None => home
+            .filter(|h| h.is_absolute())
+            .map(|h| h.join(".codex"))
+            .ok_or(Failure::File(io::ErrorKind::NotFound)),
+    }
 }
 
 /// `get` 은 인증 헤더로 요청을 한 번 보낸다.

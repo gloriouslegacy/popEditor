@@ -1,12 +1,12 @@
 use super::*;
 use crate::ai::usage::{UsageWindow, WindowKind};
 use chrono::DateTime;
-use std::path::Path;
+use std::ffi::OsString;
 
 const LONG: Duration = Duration::from_secs(10);
 const READY: &str = r#"echo '{"id":1,"result":{"userAgent":"x"}}'"#;
 
-/// 가짜 app-server 를 쓴 폴더. 받은 줄은 `in.log`, stdin 이 닫히면 `closed.log`, 자기와 손자 pid 는 `pids`.
+/// 가짜 app-server 를 쓴 폴더. 받은 줄은 `in.log`, `CODEX_HOME` 은 `home.log`, stdin 이 닫히면 `closed.log`, 자기와 손자 pid 는 `pids`.
 /// `body` 의 `got N` 은 N 줄을 받을 때까지 기다린다. sh 를 못 쓰는 OS 면 None(Windows 는 단계 7).
 fn server(tag: &str, body: &str) -> Option<PathBuf> {
     if !platform::fake_cli_supported() {
@@ -16,7 +16,7 @@ fn server(tag: &str, body: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(&dir).expect("create dir");
     let script = format!(
         "ls > '{dir}/cwd.log'\ncd '{dir}'\n\
-         printf '%s\\n' \"$@\" > argv.log\n: > in.log\nexec 3<&0\n\
+         printf '%s\\n' \"$@\" > argv.log\nprintf '%s' \"$CODEX_HOME\" > home.log\n: > in.log\nexec 3<&0\n\
          (cat <&3 >> in.log; echo > closed.log) > /dev/null &\n\
          sleep 600 > /dev/null &\nprintf '%s\\n' $$ $! > pids\n\
          got() {{ until [ \"$(wc -l < in.log)\" -ge \"$1\" ]; do sleep 0.01; done; }}\n{body}",
@@ -30,7 +30,8 @@ fn server(tag: &str, body: &str) -> Option<PathBuf> {
 
 fn ask(dir: &Path, deadline: Duration, cancel: &AtomicBool) -> Result<CodexUsage, Failure> {
     let dirs = [dir.to_path_buf()];
-    fetch_with(|cmd| discover::find(cmd, None, &dirs), deadline, cancel)
+    let locate = |cmd: &str| discover::find(cmd, None, &dirs);
+    fetch_with(locate, dir, deadline, cancel)
 }
 
 fn record(dir: &Path, file: &str) -> String {
@@ -102,10 +103,13 @@ fn asks_in_order_with_stdin_open_and_ignores_everything_else() {
     let Some(dir) = server("order", &body) else {
         return;
     };
-    let got = ask(&dir, LONG, &AtomicBool::default());
+    let name = OsString::from(dir.file_name().expect("name"));
+    let parent = dir.parent().expect("parent").to_path_buf();
+    let token_home = codex::codex_home(Some(name), None, Ok(parent)).expect("home");
+    let got = ask(&token_home, LONG, &AtomicBool::default());
     let gone = all_gone(&dir);
-    let [argv, cwd, first, sent] =
-        ["argv.log", "cwd.log", "first.log", "in.log"].map(|f| record(&dir, f));
+    let [argv, cwd, first, sent, home] =
+        ["argv.log", "cwd.log", "first.log", "in.log", "home.log"].map(|f| record(&dir, f));
     let closed = dir.join("closed.log").exists();
     std::fs::remove_dir_all(&dir).expect("cleanup");
 
@@ -127,6 +131,7 @@ fn asks_in_order_with_stdin_open_and_ignores_everything_else() {
     };
     assert_eq!(got, Ok(expected));
     assert_eq!((argv.as_str(), cwd.as_str()), ("app-server\n", ""));
+    assert_eq!([Path::new(&home), token_home.as_path()], [&*dir; 2]);
     let client = json!({ "name": "popEditor", "version": env!("CARGO_PKG_VERSION") });
     let all = [
         json!({ "method": "initialize", "id": 1, "params": { "clientInfo": client } }),
@@ -183,7 +188,7 @@ fn failures_by_kind_leave_no_process() {
         std::fs::remove_dir_all(&dir).expect("cleanup");
         assert_eq!((got, gone), (Err(expected), true), "{tag}");
     }
-    let missing = fetch_with(|_| None, LONG, &AtomicBool::default());
+    let missing = fetch_with(|_| None, Path::new("h"), LONG, &AtomicBool::default());
     assert_eq!(missing, Err(Failure::Missing));
 }
 

@@ -8,7 +8,7 @@ use crate::platform;
 use popeditor_core::limits;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -35,11 +35,13 @@ type Line = Result<Vec<u8>, Failure>;
 /// 조회 한 번. 어떻게 끝나든 서버 트리를 죽인다.
 pub(super) fn fetch(cancel: Arc<AtomicBool>) -> Result<CodexUsage, Failure> {
     let deadline = Duration::from_secs(limits::get().usage_app_server_deadline_secs);
-    fetch_with(discover::locate, deadline, &cancel)
+    fetch_with(discover::locate, &codex::home()?, deadline, &cancel)
 }
 
+/// `home` 은 토큰 조회가 읽는 폴더와 같은 절대 경로로, `CODEX_HOME` 으로 넘긴다.
 fn fetch_with(
     locate: impl Fn(&str) -> Option<PathBuf>,
+    home: &Path,
     deadline: Duration,
     cancel: &AtomicBool,
 ) -> Result<CodexUsage, Failure> {
@@ -48,6 +50,7 @@ fn fetch_with(
     let work = WorkDir::create().map_err(|e| Failure::Exec(e.kind()))?;
     let mut cmd = exec::base_command(&program, work.path());
     cmd.args(ARGS)
+        .env("CODEX_HOME", home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
