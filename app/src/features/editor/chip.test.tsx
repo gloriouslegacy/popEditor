@@ -41,6 +41,7 @@ const OV: AiOverview = {
   badge: "provider",
   defaultProvider: "claude",
   conns: [],
+  modelsFailed: [],
 };
 const NONE: AiOverview = { ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };

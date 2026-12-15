@@ -36,6 +36,7 @@ const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOv
   badge: "none",
   defaultProvider: null,
   conns,
+  modelsFailed: [],
 });
 
 const NO_COUNT = { resetsAt: null, model: null, used: null, limit: null } as const;

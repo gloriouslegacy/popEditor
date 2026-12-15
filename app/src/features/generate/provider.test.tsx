@@ -41,6 +41,7 @@ const OV: AiOverview = {
   badge: "provider",
   defaultProvider: "claude",
   conns: [],
+  modelsFailed: [],
 };
 
 const NONE: AiOverview = {

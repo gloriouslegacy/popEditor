@@ -44,6 +44,7 @@ const overview = (conns: Conn[], usage: Partial<settings.UsagePrefs> = {}): AiOv
   badge: "none",
   defaultProvider: null,
   conns,
+  modelsFailed: [],
 });
 const row = (provider: Provider, over: Partial<Row> = {}): Row => ({
   provider,

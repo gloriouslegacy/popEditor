@@ -48,6 +48,7 @@ const OV: AiOverview = {
   badge: "provider",
   defaultProvider: "claude",
   conns: [],
+  modelsFailed: [],
 };
 const AGY_FIRST: AiOverview = { ...OV, order: ["agy", "claude", "codex"], defaultProvider: "agy" };
 const CODEX: ProviderRef = { id: "codex", name: "ChatGPT/Codex" };

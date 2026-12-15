@@ -149,6 +149,7 @@ describe("settings", () => {
     ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
     ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
     ["setModel", () => settings.setModel("claude", null, "high"), "settings_set_model", { provider: "claude", model: null, effort: "high" }],
+    ["refreshModels", () => settings.refreshModels("openai"), "settings_refresh_models", { provider: "openai" }],
     ["usage", () => settings.usage("codex", true), "settings_usage", { provider: "codex", force: true }],
     [
       "setUsage",

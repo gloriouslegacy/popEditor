@@ -66,7 +66,8 @@ export type UsagePrefs = {
   usageHidden: UsageProvider[];
 };
 
-/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 8종(표 순서). */
+/** 설정 창 전체(F2). badge `provider` 면 기본 제공자 id 는 `defaultProvider`. conns 는 연결 8종(표 순서).
+ * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). */
 export type AiOverview = {
   rows: ProviderRowDto[];
   order: string[];
@@ -74,6 +75,7 @@ export type AiOverview = {
   badge: "checking" | "none" | "provider";
   defaultProvider: string | null;
   conns: ConnRow[];
+  modelsFailed: string[];
 };
 
 /** 사용량 창 하나. usedPercent 는 0~100(반올림 전), resetsAt 은 RFC3339. */
@@ -110,7 +112,9 @@ export const saveKey = (id: string, key: string): Promise<AiOverview> => call<Ai
 export const setModel = (provider: string, model: string | null, effort: Effort | null): Promise<AiOverview> =>
   call<AiOverview>("settings_set_model", { provider, model, effort });
 
-export const removeKey = (id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
+export const refreshModels = (provider: string): Promise<AiOverview> => call<AiOverview>("settings_refresh_models", { provider });
+
+export const removeKey =(id: string): Promise<AiOverview> => call<AiOverview>("settings_delete_key", { id });
 
 /** OS 잠금 해제 창을 띄운다(사용자가 `잠금 풀기` 를 누를 때만). */
 export const unlockKeys = (): Promise<AiOverview> => call<AiOverview>("settings_unlock_keys");

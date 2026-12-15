@@ -30,7 +30,7 @@ const conn = (id: Provider, over: Partial<Conn> = {}): Conn => ({
 });
 const CONNS = [conn("claude"), conn("codex"), conn("agy"), conn("openrouter", { group: "free", transport: "http", state: null })];
 const DEFAULTS: Prefs = { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] };
-const OVERVIEW: AiOverview = { rows: [], order: [], usage: DEFAULTS, badge: "none", defaultProvider: null, conns: CONNS };
+const OVERVIEW: AiOverview = { rows: [], order: [], usage: DEFAULTS, badge: "none", defaultProvider: null, conns: CONNS, modelsFailed: [] };
 const SAVE_FAILED = new AppError("E_SAVE", "settings_set_usage E_SAVE", { path: "settings.json" });
 
 beforeEach(() => {

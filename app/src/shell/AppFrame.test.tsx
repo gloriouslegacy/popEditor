@@ -210,6 +210,7 @@ const EXAMPLE: AiOverview = {
   badge: "provider",
   defaultProvider: "agy",
   conns: [],
+  modelsFailed: [],
 };
 
 const NONE_INSTALLED: AiOverview = {

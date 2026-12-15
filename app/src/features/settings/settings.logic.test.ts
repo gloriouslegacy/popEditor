@@ -40,6 +40,7 @@ const OVERVIEW: AiOverview = {
   badge: "provider",
   defaultProvider: "claude",
   conns: [],
+  modelsFailed: [],
 };
 
 const SECRET = "sk-secret-key-1234567890";
