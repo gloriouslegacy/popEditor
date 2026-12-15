@@ -4,7 +4,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 모듈 목록·폴더 배치는 `docs/structure.md`, 현황은 `docs/map.md`(자동 생성, 손으로 고치지 않음)가 원천이다.
 
 ## 문서 원천 (읽는 순서)
-- `docs/mem.md`(세션 메모) → `docs/map.md` → `docs/structure.md` → `docs/roadmap.md` → `docs/spec/popeditor.md`(F1~F11) → `docs/design/`
+- `docs/mem.md`(세션 메모) → `docs/map.md` → `docs/structure.md` → `docs/roadmap.md` → `docs/spec/popeditor.md`(F1~F15, 500줄 — 새 F 는 새 파일) · `docs/spec/guide.md`(F16 실사용자 가이드) → `docs/design/`
 - 요구사항 `docs/requirements/popeditor.md`, 설계 `docs/design/{baseline,release,design-format,render,ai-cli,connect}.md`, 구조 초안 `docs/nav-drafts/`
 - 모듈마다 `CLAUDE.md`(30줄 이하, 전체 재작성만)가 역할·의존·파일 표·테스트 명령을 가진다. 작업 전 해당 폴더의 것을 먼저 읽는다
 - 화면 디자인 기준은 `docs/design/ui.md`, 모양 참고는 `prototype/*.html`(2026-12-09 승인) — 앱에서 import·복사 금지(손으로 다시 씀)
@@ -19,7 +19,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 ## 빌드·CI·릴리스 (사용자 결정)
 - 로컬 검사만: `app/` 에서 `npm run typecheck`·`npm run lint`·`npm test`, `app/src-tauri/` 에서 `cargo fmt --all --check`·`cargo clippy --workspace --all-targets -- -D warnings`·`cargo test --workspace`
 - `tauri build`·CI(`ci.yml`, workflow_dispatch 전용)는 단계 7 직전 수동 1~2회만
-- 태그·릴리스는 F1~F11 완료 뒤 v0.1.0 한 번, 사용자 태그 승인 후
+- 태그·릴리스는 F1~F11 완료 뒤 v0.1.0 한 번, 사용자 태그 승인 후. 릴리스에 실사용자 가이드 zip 첨부(F16, 2026-12-16 사용자 확정)
 - 커밋·푸시 방식 → `docs/guides/run-policy.md` (2026-12-05 사용자 확정)
 
 ## 보안
@@ -32,7 +32,7 @@ AI 로 홍보물(포스터·배너) 시안을 만들고 편집·출력하는 Win
 ## 코드 규칙 (공통)
 - 줄 수: TS/TSX·Rust 350, 테스트 500, 함수 50(컴포넌트 80), CSS 300
 - 주석 처리한 코드·안 쓰는 코드·불필요한 주석을 남기지 않는다(지우고 git 이력에 맡김, 2026-12-10 사용자 확정)
-- 오류는 `E_` 코드 + `app/shared/messages.ko.json`(문구 단일 원천). 화면 문구는 한국어 — 단계 5.5b 부터 한국어·English 두 언어(요구사항 C15, 2026-12-15 사용자 확정), 새 문구는 그때 en 도 함께
+- 오류는 `E_` 코드 + `app/shared/messages.ko.json`(문구 단일 원천). 화면 문구는 한국어 — 단계 5.5b 부터 한국어·English 두 언어(요구사항 C15, 2026-12-15 사용자 확정), 새 문구는 그때 en 도 함께. 오류 params 의 화면에 보일 field 는 `L_FIELD_*` 키(2026-12-16 사용자 확정)
 - 수치 한계는 `app/shared/limits.json` 단일 원천. Rust·TS 공유 예제는 `app/shared/fixtures/`(지우지 않음)
 - 파일 쓰기는 원자적 쓰기만. OS 분기는 Rust `platform` 안 `#[cfg]` 로만
 - TS 도메인 타입은 ts-rs 생성물(`app/src/domain/gen/`, 손으로 고치지 않음)
