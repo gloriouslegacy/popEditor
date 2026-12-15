@@ -12,6 +12,7 @@ mod once;
 mod openai;
 mod openrouter;
 pub(super) mod run;
+pub(crate) mod skill_fetch;
 mod sse;
 #[cfg_attr(
     not(test),

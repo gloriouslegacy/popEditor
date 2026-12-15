@@ -34,7 +34,7 @@
 - `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
 - `settings` — settings.json(formatVersion 2)·models-cache.json·`settings_*` 명령(F2·F9·F12·F13; 파일: store·migrate·general·commands·conn_commands·general_commands·model_commands·model_cache·login_session·login_commands·usage_commands·usage_prefs) · 의존: storage, ai, platform(open_url), domain
 - `ai` — 연결 7종 표(conn)·고정 모델 카탈로그·조회 모델 등록부(fetched)·Provider trait·claude/codex/agy·CLI 실행(exec)·상태(status·overview)·키 정책(keys)·링크 허용 목록(links)(F2·F5~F7·F12) · 의존: platform, redact, error, domain(limits)
-  - `ai/http` — HTTPS 직접 호출: client·sse·방언 4종(anthropic·openai·gemini·openrouter)·모델 목록·이미지 조각·사용량 조회 전송·OpenRouter 키 교환 전송(F12) · 의존: ai(conn·run), render(image_fit), redact, error (reqwest·rustls·tokio)
+  - `ai/http` — HTTPS 직접 호출: client·sse·방언 4종(anthropic·openai·gemini·openrouter)·모델 목록·이미지 조각·사용량 조회 전송·OpenRouter 키 교환 전송(F12)·깃허브 SKILL.md 받기 `skill_fetch`(F15, `ai::skill_source` 로 skills 에 공개, `api.github.com` 정확한 주소 예외) · 의존: ai(conn·run), render(image_fit), redact, error (reqwest·rustls·tokio·base64)
   - `ai/auth` — CLI 로그인·로그아웃·OpenRouter 로그인(F12) · `ai/usage` — 사용량 조회·캐시(F13) (안내 파일은 각 폴더의 CLAUDE.md)
 - `fonts` — 폰트 목록·업로드·폰트 바이트 메모리 캐시(F11) · 의존: storage, domain, render(font_info)
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
