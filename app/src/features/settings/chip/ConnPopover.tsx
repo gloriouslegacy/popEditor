@@ -73,7 +73,7 @@ type Props = {
   onChange: (v: ConnValue) => void;
   /** `모델 관리…` — 부른 쪽이 설정 창 AI 절을 연다. */
   onManage: () => void;
-  /** Esc. */
+  /** Esc·자동·모델 줄 고름(강도 버튼은 열린 채). */
   onClose: () => void;
   id?: string;
 };
@@ -88,6 +88,10 @@ export function ConnPopover({ ov, value, onChange, onManage, onClose, id }: Prop
   const auto = autoTarget(ov);
   const conn = ov.conns.find((c) => c.id === value?.pick) ?? null;
   const note = conn && NOTE[conn.group];
+  const choose = (v: ConnValue) => {
+    onChange(v);
+    onClose();
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -107,11 +111,11 @@ export function ConnPopover({ ov, value, onChange, onManage, onClose, id }: Prop
   return (
     <div ref={ref} id={id} role="dialog" aria-label={format("L_CONN_POP")} className={styles.pop} onKeyDown={onKeyDown}>
       {auto && (
-        <Row on={value?.pick === "auto"} onPick={() => onChange({ pick: "auto", model: null, effort: null })}>
+        <Row on={value?.pick === "auto"} onPick={() => choose({ pick: "auto", model: null, effort: null })}>
           {format("L_CONN_POP_AUTO", { name: shortName(auto), model: modelShort(auto) })}
         </Row>
       )}
-      {usableGroups(ov).flatMap((g) => g.conns.map((c) => <ConnBlock key={c.id} conn={c} value={value} onChange={onChange} />))}
+      {usableGroups(ov).flatMap((g) => g.conns.map((c) => <ConnBlock key={c.id} conn={c} value={value} onChange={choose} />))}
       {value && <EffortRow conn={conn} value={value} onChange={onChange} />}
       <hr className={styles.rule} />
       <button type="button" data-row="" className={styles.row} onClick={onManage}>

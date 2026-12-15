@@ -109,6 +109,7 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     expect(within(claude).queryByText("my-tuned", { selector: "small" })).toBeNull();
     await user.click(within(claude).getByRole("button", { name: "Opus claude-opus-5-5" }));
     expect(chip).toHaveTextContent("Claude · Opus");
+    await user.click(chip);
     await user.click(within(block("Claude구독")).getByRole("button", { name: "my-tuned" }));
     expect(chip).toHaveTextContent("Claude · my-tuned");
   });
@@ -126,6 +127,7 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     expect(efforts()).toEqual(["기본"]);
     await user.click(within(block("Claude구독")).getByRole("button", { name: "claude-opus-5-5" }));
     expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: "claude-opus-5-5", effort: null });
+    await user.click(chip);
     expect(efforts()).toEqual(["기본", "높음", "최대"]);
     await user.click(screen.getByRole("button", { name: "최대" }));
     expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: "claude-opus-5-5", effort: "max" });
@@ -133,6 +135,7 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     expect(chip).toHaveTextContent("Claude · claude-opus-5-5");
     await user.click(within(block("AnthropicAPI 키")).getByRole("button", { name: "기본 모델 · claude-sonnet-5-5" }));
     expect(onChange).toHaveBeenLastCalledWith({ pick: "anthropic", model: null, effort: null });
+    await user.click(chip);
     expect(efforts()).toEqual(["기본"]);
     expect(chip).toHaveTextContent("Anthropic 키 · claude-sonnet-5-5");
   });
@@ -143,9 +146,39 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     const notes = () => within(pop()).getByText("이번 요청에만 적용됩니다.").parentElement?.textContent;
     expect(notes()).toBe("이번 요청에만 적용됩니다.");
     await user.click(within(block("OpenAIAPI 키")).getByRole("button"));
+    await user.click(chip);
     expect(notes()).toBe("사용한 만큼 요금이 나갑니다.이번 요청에만 적용됩니다.");
     await user.click(within(block("OpenRouter무료")).getByRole("button"));
+    await user.click(chip);
     expect(notes()).toBe("무료 모델은 느리거나 하루 한도가 있습니다.이번 요청에만 적용됩니다.");
+  });
+
+  it("팝업 닫힘: 자동·모델 줄(클릭·Enter)은 고르면 닫히고 칩으로 포커스, 강도 버튼은 열린 채, Esc 는 닫힘", async () => {
+    const { chip, user, onChange } = setup(OV);
+    await user.click(chip);
+    await user.click(within(block("Claude구독")).getByRole("button", { name: "claude-sonnet-5-5" }));
+    expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: "claude-sonnet-5-5", effort: null });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(chip).toHaveFocus();
+    expect(chip).toHaveTextContent("Claude · claude-sonnet-5-5");
+    await user.click(chip);
+    within(block("Claude구독")).getByRole("button", { name: "기본 모델 · CLI 기본값" }).focus();
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: null, effort: null });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(chip).toHaveFocus();
+    await user.click(chip);
+    await user.click(screen.getByRole("button", { name: "높음" }));
+    expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: null, effort: "high" });
+    expect(pop()).toBeInTheDocument();
+    await user.click(within(pop()).getByRole("button", { name: /^자동/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ pick: "auto", model: null, effort: null });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(chip).toHaveFocus();
+    await user.click(chip);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(chip).toHaveFocus();
   });
 
   it("`모델 관리…` → 부른 쪽 콜백, 팝업 닫고 칩으로 포커스", async () => {

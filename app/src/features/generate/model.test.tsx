@@ -38,12 +38,19 @@ const CLAUDE_SET = { provider: "claude", model: "claude-sonnet-5-5", effort: "hi
 const user = userEvent.setup();
 const chip = () => screen.getByTestId("connChip");
 const pop = () => within(screen.getByRole("dialog", { name: "연결과 모델" }));
-/** 칩 팝업을 열어 묶음 `conn` 의 줄 `row` 를 누른다(팝업이 닫혀 있을 때만 연다). */
-async function pick(conn: string, row: string) {
+/** 칩 팝업이 닫혀 있으면 연다(자동·모델 줄을 고르면 닫힘). */
+async function open() {
   if (chip().getAttribute("aria-expanded") !== "true") await user.click(chip());
+}
+/** 칩 팝업을 열어 묶음 `conn` 의 줄 `row` 를 누른다. */
+async function pick(conn: string, row: string) {
+  await open();
   await user.click(within(pop().getByRole("group", { name: new RegExp(`^${conn}`) })).getByRole("button", { name: row }));
 }
-const pickEffort = (name: string) => user.click(pop().getByRole("button", { name }));
+async function pickEffort(name: string) {
+  await open();
+  await user.click(pop().getByRole("button", { name }));
+}
 const efforts = () => within(pop().getByRole("group", { name: "추론 강도" })).getAllByRole("button").map((b) => b.textContent);
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 const sent = () => m.jobs.generate.mock.lastCall![0];
@@ -108,6 +115,7 @@ describe("T5.12(화면) 연결 칩으로 이번 요청만 모델·추론 강도"
     await pick("Antigravity", "기본 모델 · CLI 기본값");
     expect(chip()).toHaveTextContent("Antigravity · CLI 기본값");
     await pick("Claude", "기본 모델 · claude-sonnet-5-5");
+    await open();
     expect(pop().getByRole("button", { name: "기본" })).toHaveAttribute("aria-pressed", "true");
     await submit();
     expect(sent()).toMatchObject({ provider: "claude", choice: CLAUDE_SET });
@@ -150,8 +158,10 @@ describe("T5.12(화면) 연결 칩으로 이번 요청만 모델·추론 강도"
   it("강도를 지원하지 않는 연결은 강도 버튼이 기본뿐", async () => {
     await renderScreen();
     await pick("Codex", "기본 모델 · CLI 기본값");
+    await open();
     expect(efforts()).toEqual(["기본"]);
     await pick("Antigravity", "gemini-pro");
+    await open();
     expect(efforts()).toEqual(["기본", "낮음", "보통"]);
   });
 });

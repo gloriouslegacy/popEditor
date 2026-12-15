@@ -236,6 +236,7 @@ describe("연결 칩 → jobs.edit choice", () => {
   it("모델·강도를 바꾸면 이번 요청에 choice, 작업 중 칩 끔, 다시 시도도 같은 choice", async () => {
     await renderWired();
     await pick("Claude", "opus");
+    await user.click(chip());
     await user.click(pop().getByRole("button", { name: "높음" }));
     await typeAndSend("제목 크게");
     const choice = { provider: "claude", model: "opus", effort: "high" };
