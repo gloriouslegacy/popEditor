@@ -6,6 +6,7 @@ use super::*;
 use crate::assets::pdf_child::max_side;
 use crate::assets::pdfium;
 use crate::assets::tests::{code, sample_pdf};
+use crate::redact::SECRET_ENVS;
 
 const ROLE: &str = "POPEDITOR_TEST_PDF_CHILD";
 const ROLE_ARGS: [&str; 3] = ["--ignored", "--exact", "assets::pdf::tests::child_role"];
@@ -61,7 +62,7 @@ fn child_role() {
             std::process::exit(0)
         }
         Ok("env") => {
-            let left = AI_KEY_ENVS.iter().filter(|k| std::env::var_os(k).is_some());
+            let left = SECRET_ENVS.iter().filter(|k| std::env::var_os(k).is_some());
             std::process::exit(left.count() as i32)
         }
         _ => {}
@@ -96,11 +97,12 @@ fn child_over_memory_limit_dies_alone_and_is_reference_only() {
 fn ai_key_envs_are_not_passed_to_child() {
     let with_key = || {
         let mut cmd = role_command("env").unwrap();
-        cmd.env("OPENAI_API_KEY", "sk-test-not-real");
+        cmd.envs(SECRET_ENVS.map(|k| (k, "sk-test-not-real")));
         cmd
     };
     let (status, _) = run(Ok(with_key()), CHILD_TIMEOUT).unwrap();
-    assert_eq!(status.code(), Some(1), "control: the role sees a key");
+    let all = SECRET_ENVS.len() as i32;
+    assert_eq!(status.code(), Some(all), "control: the role sees every key");
     let mut cmd = with_key();
     remove_ai_keys(&mut cmd);
     let (status, _) = run(Ok(cmd), CHILD_TIMEOUT).unwrap();

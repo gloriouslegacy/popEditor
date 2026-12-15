@@ -228,14 +228,15 @@ describe("T12.4 로그인 진행(화면)", () => {
     expect(input).toHaveAttribute("aria-describedby", alert.id);
   });
 
-  it("실패 끝 이벤트 → 카드에 오류, 로그인 버튼은 다시 시도 / 마감(timedOut) → 백엔드 상태로", async () => {
+  it("로그인 명령 실패 → 카드에 로그인하지 못했습니다, 로그인 버튼은 다시 시도 / 마감(timedOut) → 백엔드 상태로", async () => {
     await open(ov({ claude: ["loginNeeded", "gray"] }));
     const h = holdLogin();
     await userEvent.click(btn("claude", "Claude 로그인"));
     await act(async () => h.resolve(() => {}));
     m.get.mockResolvedValueOnce(ov({ claude: ["loginNeeded", "gray"] }));
-    await act(async () => h.emit({ type: "failed", code: "E_LOGIN", message: "settings_login E_LOGIN", params: { provider: "Claude" } }));
-    expect(card("claude").getByRole("alert")).toHaveTextContent("E_LOGIN: Claude 로그인이 필요합니다");
+    const params = { provider: "Claude", card: "L_AI_LOGIN_FAILED" };
+    await act(async () => h.emit({ type: "failed", code: "E_LOGIN", message: "settings_login E_LOGIN", params }));
+    expect(card("claude").getByRole("alert")).toHaveTextContent("E_LOGIN: 로그인하지 못했습니다");
     expect(acts("claude")).toEqual(["다시 시도"]);
 
     const h2 = holdLogin();

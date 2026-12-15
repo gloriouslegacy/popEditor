@@ -6,7 +6,7 @@
 
 의존
 - 들어오는 것: boot·jobs·main(숨은 PDF 그리기 모드)
-- 나가는 것: storage(`put_asset`·tmp)·platform(`prepare_child`·`kill_tree`·`limit_own_memory`·`pdfium_library_name`)·popeditor-core(asset_key·`limits::get()`)·popeditor-render(svg_clean)·hayro·pdfium-render(동적 로드만)·arboard 3.7(클립보드, Windows 의존 BSL-1.0 사용자 확정)·png·jpeg-encoder·error(`pixels_text`)
+- 나가는 것: storage(`put_asset`·tmp)·platform(`prepare_child`·`kill_tree`·`limit_own_memory`·`pdfium_library_name`)·popeditor-core(asset_key·`limits::get()`)·popeditor-render(svg_clean)·hayro·pdfium-render(동적 로드만)·arboard 3.7(클립보드, Windows 의존 BSL-1.0 사용자 확정)·png·jpeg-encoder·error(`pixels_text`)·redact(`SECRET_ENVS`)
 - 금지: presets·projects·templates·jobs·ai 참조, 화면 인자로 받은 경로로 파일 읽기(바이트는 raw invoke 본문만 — 예외는 OS 클립보드가 준 파일 목록뿐)
 
 | 파일 | 역할 |
@@ -14,7 +14,7 @@
 | mod.rs · import_tests.rs | 명령·`Importer` 트레이트·tmp 메타 맵(안전 상한 50 — 아직 코드 상수, 새 키만 셈, 같은 키는 첫 이름 유지)·변환 동시 1건(Mutex, 메타 락과 별개)·이름의 제어·서식 문자 `?`·E_ 매핑 |
 | clipboard.rs · clipboard_tests.rs | 클립보드 첨부: 읽기는 별도 스레드 + `clipboardReadTimeoutSecs` → 넘으면 E_CLIPBOARD_READ, 동시 1건(남은 읽기 스레드가 끝날 때까지 두 번째도 E_CLIPBOARD_READ). 파일 목록 먼저 — 확장자 먼저(열지 않고 E_FILE_TYPE)·상대·`\\`·`//`(UNC·장치)·링크·폴더·장치 거부·50MB+1 까지 읽어 `import` 재사용·결과 줄 `attachmentsMax`×3 상한·자리 차면 E_TOO_MANY 한 번. 없으면 그림 — 픽셀 상한 → PNG → 20MB 넘으면 흰 배경 JPG 90 → 그래도 넘으면 E_FILE_SIZE, 이름 `붙여넣은 이미지 <n>`(실패면 n 유지). 둘 다 없으면 empty. 한계: arboard 가 그림 전체를 메모리에 올린 뒤에야 크기를 앎·Wayland 읽기 메모리 상한 없음 |
 | image.rs · image_tests.rs | PNG/JPG 매직·헤더 크기(imagesize)·SVG 정리본(엔티티 선언 거부, 크기는 width/height → 안 되면 viewBox, 둘 다 없으면 E_FILE_BROKEN) |
-| pdf.rs · pdf_tests.rs | 부모: 헤더 `%PDF-` → 자기 실행 파일을 `--popeditor-pdf-draw` 로 띄워(AI 키 env 제거) stdin PDF·stdout PNG. 20초 넘기면 트리 kill, 파이프 스레드는 떼어 둠. 출력 상한(면적×4+1MiB)·PNG 재검사. 실패는 WARN 한 줄 후 참고만(key:null) |
+| pdf.rs · pdf_tests.rs | 부모: 헤더 `%PDF-` → 자기 실행 파일을 `--popeditor-pdf-draw` 로 띄워(`redact::SECRET_ENVS` 17개 제거 — AI CLI 와 같은 목록) stdin PDF·stdout PNG. 20초 넘기면 트리 kill, 파이프 스레드는 떼어 둠. 출력 상한(면적×4+1MiB)·PNG 재검사. 실패는 WARN 한 줄 후 참고만(key:null) |
 | pdf_child.rs · pdfium.rs | 자식: 인자가 정확히 그 하나일 때만. 스스로 25초 타이머·메모리 `pdfChildMemoryMaxBytes`(못 걸면 그리지 않음) → 입력 크기 재검사 → hayro 첫 페이지(1pt=1px, 흰 바탕, 한 변 presetSizeMaxPx·면적 `pdfPageMaxAreaPx`) → 실패면 pdfium(실행 파일 옆·`../lib/popeditor/` 만, 없으면 건너뜀) → PNG. 종료 코드 0 = PNG, 65 = 못 읽음(→ E_FILE_BROKEN), 그 밖 = 참고만 |
 
 규칙
@@ -24,4 +24,4 @@
 - pdfium 바이너리는 아직 동봉하지 않음(늘 건너뜀). 출처·고정·검증과 남은 위험은 render.md R6, 단계 7 전 사용자 확인
 - 남은 일: 링크 판정 뒤 열기 사이 경합(O_NOFOLLOW 는 platform 에서), 확장자 판정이 mod.rs `import` 와 clipboard.rs 두 곳
 
-테스트: `cargo test -p popeditor assets` — T5.3·T5.10·T5.14(클립보드 가짜 읽기) · 자식 정상·비정상 종료·시간 초과·자체 타이머·메모리·키 env·kill 실패·면적 · pdfium 대역(실제 라이브러리는 `--ignored pdfium_real <경로>`) · 실제 OS 클립보드 `--ignored clipboard_real --nocapture`(데스크톱 세션에서 복사 후)
+테스트: `cargo test -p popeditor assets` — T5.3·T5.10·T5.14(클립보드 가짜 읽기) · 자식 정상·비정상 종료·시간 초과·자체 타이머·메모리·키 env 17개 전부·kill 실패·면적 · pdfium 대역(실제 라이브러리는 `--ignored pdfium_real <경로>`) · 실제 OS 클립보드 `--ignored clipboard_real --nocapture`(데스크톱 세션에서 복사 후)

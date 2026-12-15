@@ -18,13 +18,6 @@ const PNG_SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// 자식 그리기 시간 상한(R6 메인 결정).
 const CHILD_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(20);
-/// 자식에게 넘기지 않는 AI 키 env. `ai/exec.rs` 의 `KNOWN_KEY_ENVS` 복제(assets 는 ai 를 참조하지 않는다 — 바뀌면 함께).
-const AI_KEY_ENVS: [&str; 4] = [
-    "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY",
-    "GEMINI_API_KEY",
-    "GOOGLE_API_KEY",
-];
 
 /// PDF·.ai 각 50MB(명세 F5).
 pub(super) struct Pdfs;
@@ -107,7 +100,7 @@ fn child_command() -> io::Result<Command> {
 }
 
 fn remove_ai_keys(cmd: &mut Command) {
-    for name in AI_KEY_ENVS {
+    for name in crate::redact::SECRET_ENVS {
         cmd.env_remove(name);
     }
 }

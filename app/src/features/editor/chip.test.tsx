@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Design, Preset, ProjectMeta } from "../../domain";
-import type { AiOverview, ProviderRowDto } from "../../ipc";
-import { makeOverview, withConns } from "../../ipc/overview.testkit";
+import type { AiOverview, settings } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import type { ChatPane as Pane } from "./ChatPane";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted. settings 의 저장 명령은 불리면 안 된다(이번 요청만).
@@ -19,37 +19,11 @@ vi.mock("../../ipc", async (importOriginal) => ({
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
-  id,
-  displayName,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
-  keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
-  ...over,
-});
-
 // Claude: 설정 모델·강도 있음. Codex: 모델·강도 목록 없음(강도 미지원). Gemini: 로그인 안 됨.
-const OV = withConns(
-  makeOverview({
-    rows: [
-      row("claude", "Claude", { choice: { model: "sonnet", effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } }),
-      row("codex", "ChatGPT/Codex"),
-      row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
-    ],
-  }),
-);
-const NONE: AiOverview = withConns({ ...OV, rows: OV.rows.map((r) => ({ ...r, unusableReason: "notInstalled" })), badge: "none", defaultProvider: null });
-const CODEX_EXPIRED: AiOverview = withConns({
-  ...OV,
-  rows: OV.rows.map((r) => (r.id === "codex" ? { ...r, login: "expired", unusableReason: "expired", dot: "red" } : r)),
-});
+const CLAUDE = subConn("claude", { choice: { model: "sonnet", effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } });
+const OV = makeOverview(subConns(CLAUDE, subConn("codex"), subConn("agy", { state: "loginNeeded" })));
+const NONE: AiOverview = { ...OV, ...subConns(...OV.conns.map((c): settings.ConnRow => ({ ...c, state: "notInstalled", lamp: "gray", auto: false, direct: false }))) };
+const CODEX_EXPIRED: AiOverview = { ...OV, ...subConns(CLAUDE, subConn("codex", { state: "loginNeeded" }), subConn("agy", { state: "loginNeeded" })) };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };
 const editMock = m.jobs.edit;
 const user = userEvent.setup();

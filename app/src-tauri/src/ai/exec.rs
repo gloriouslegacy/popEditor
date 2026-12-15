@@ -15,28 +15,6 @@ use std::time::{Duration, Instant};
 const POLL: Duration = Duration::from_millis(10);
 /// kill_tree 뒤 출력 스레드가 파이프 끝을 볼 때까지 기다리는 상한(손자가 남아도 무한 대기하지 않게).
 const KILL_GRACE: Duration = Duration::from_secs(1);
-/// 제공자 표의 키 env 와 함께 실행마다 항상 지우는 AI 키·토큰·엔드포인트·백엔드 전환 env(표에 없거나 [모름]인
-/// 제공자 키까지 상속 차단, 다른 과금·엔드포인트로 새지 않게). 계정 로그인 수단 `CLAUDE_CODE_OAUTH_TOKEN` 은 넣지 않는다.
-/// Windows 는 std `Command` 의 env 이름 비교가 대소문자를 무시하므로 OS 분기가 필요 없다.
-const KNOWN_KEY_ENVS: [&str; 17] = [
-    "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY",
-    "GEMINI_API_KEY",
-    "GOOGLE_API_KEY",
-    "ANTHROPIC_AUTH_TOKEN",
-    "ANTHROPIC_BASE_URL",
-    "ANTHROPIC_CUSTOM_HEADERS",
-    "ANTHROPIC_PROFILE",
-    "ANTHROPIC_BEDROCK_BASE_URL",
-    "ANTHROPIC_VERTEX_BASE_URL",
-    "CLAUDE_CODE_USE_BEDROCK",
-    "CLAUDE_CODE_USE_VERTEX",
-    "CLAUDE_CODE_USE_FOUNDRY",
-    "OPENAI_BASE_URL",
-    "CODEX_API_KEY",
-    "CODEX_ACCESS_TOKEN",
-    "GOOGLE_GENAI_USE_VERTEXAI",
-];
 
 /// 한 스트림에서 보관한 바이트와 상한 초과 여부.
 type Drained = io::Result<(Vec<u8>, bool)>;
@@ -134,10 +112,10 @@ fn base(cmd: &mut Command, cwd: &Path) {
     }
 }
 
-/// 실행마다 지우는 env 이름(`KNOWN_KEY_ENVS` + 제공자 표 키 env). 가짜 CLI 기록도 이 목록만 쓴다.
+/// 실행마다 지우는 env 이름(`redact::SECRET_ENVS` + 제공자 표 키 env). 가짜 CLI 기록도 이 목록만 쓴다.
 pub(crate) fn cleared_envs() -> impl Iterator<Item = &'static str> {
     let table = super::PROVIDERS.iter().filter_map(|p| p.spec().key_env);
-    KNOWN_KEY_ENVS.into_iter().chain(table)
+    crate::redact::SECRET_ENVS.into_iter().chain(table)
 }
 
 fn collect(spawned: io::Result<Child>, spec: &ExecSpec) -> ExecResult {

@@ -1,10 +1,9 @@
 // settings 로그인 세션 명령(spec F12 T12.4, design/connect.md V-7): `settings_login`·`settings_login_cancel`·
-// `settings_login_code` 와 앱 전체에 하나뿐인 자리 `Logins`. commands.rs 의 하위 모듈(`#[path]`).
+// `settings_login_code`(자리 `Logins` 는 login_slot.rs). commands.rs 의 하위 모듈(`#[path]`).
 // 로그인 주소·코드는 로그·오류에 넣지 않는다(주소는 `url` 이벤트로만).
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -22,8 +21,8 @@ use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use crate::settings::SettingsStore;
 
-/// 앱 종료가 도는 로그아웃의 정리를 기다리는 상한(보통 수십 ms, 재확인 중이면 이만큼 늦을 수 있다).
-const CLOSE_WAIT: Duration = Duration::from_secs(2);
+pub(crate) use super::login_slot::Logins;
+pub(super) use super::login_slot::{Held, Turn};
 
 /// 화면으로 가는 로그인 이벤트. 끝 이벤트(url 다음)는 정확히 한 번이고 늘 상태 재확인 뒤다.
 #[derive(Serialize)]
@@ -57,111 +56,6 @@ impl LoginEvent {
 }
 
 type OnEvent = Box<dyn Fn(Event) + Send + Sync>;
-
-/// 로그인·로그아웃 자리(앱 전체에 하나, boot 가 manage). 복제본은 같은 자리를 가리킨다.
-#[derive(Clone, Default)]
-pub(crate) struct Logins(Arc<Inner>);
-
-#[derive(Default)]
-struct Inner {
-    sessions: Sessions,
-    turn: Mutex<Turn>,
-    freed: Condvar,
-    /// 앱이 끝나는 중: 새로 띄우지 않고 재확인(CLI 실행)도 하지 않는다. 도는 로그아웃은 이것을 보고 끝난다.
-    closing: Arc<AtomicBool>,
-    /// OpenRouter 로그인 취소(`Sessions` 밖이라 따로). 취소·앱 종료가 세운다.
-    http_cancel: AtomicBool,
-}
-
-/// 자리를 잡은 일.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(super) enum Turn {
-    #[default]
-    Free,
-    Login(&'static str),
-    Logout,
-}
-
-impl Logins {
-    fn turn(&self) -> MutexGuard<'_, Turn> {
-        self.0.turn.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// `work` 로 자리를 잡고 `start` 를 부른다. 이미 로그인·로그아웃이 돌고 있으면 E_TOO_MANY(login 최대 1개).
-    /// `start` 를 락 안에서 부르는 이유: `close` 가 막 띄우는 세션을 놓치지 않게.
-    pub(super) fn begin(
-        &self,
-        work: Turn,
-        start: impl FnOnce(&Sessions) -> Result<(), AppError>,
-    ) -> Result<Held, AppError> {
-        let mut turn = self.turn();
-        if *turn != Turn::Free || self.closed() {
-            let params = [("field", "login"), ("n", "1")];
-            return Err(AppError::new(ErrorCode::TooMany, &params));
-        }
-        start(&self.0.sessions)?;
-        *turn = work;
-        Ok(Held(self.clone()))
-    }
-
-    /// 로그인 중인 연결(끝난 뒤 재확인까지).
-    pub(super) fn logging_in(&self) -> Option<&'static str> {
-        match *self.turn() {
-            Turn::Login(conn) => Some(conn),
-            _ => None,
-        }
-    }
-
-    /// 로그인이나 로그아웃이 도는 중인가(끝난 뒤 재확인까지).
-    pub(super) fn busy(&self) -> bool {
-        *self.turn() != Turn::Free
-    }
-
-    pub(super) fn closed(&self) -> bool {
-        self.0.closing.load(Ordering::Relaxed)
-    }
-
-    /// 앱 종료 때 서는 취소 플래그.
-    pub(super) fn closing(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.0.closing)
-    }
-
-    pub(super) fn http_cancel(&self) -> &AtomicBool {
-        &self.0.http_cancel
-    }
-
-    /// `login:<연결>` 이 가리키는 도는 세션의 주소.
-    pub(super) fn url(&self, target: &str) -> Option<String> {
-        self.0.sessions.url(target.strip_prefix("login:")?)
-    }
-
-    /// 앱 종료: 새 시작을 막고 남은 로그인·로그아웃 프로세스를 모두 끝낸다.
-    /// 로그아웃은 그 명령 스레드가 프로세스를 거두므로 자리가 빌 때까지 `CLOSE_WAIT` 안에서 기다린다.
-    pub(crate) fn close(&self) {
-        let turn = self.turn();
-        self.0.closing.store(true, Ordering::Relaxed);
-        self.0.http_cancel.store(true, Ordering::Relaxed);
-        let logging_out = |t: &mut Turn| *t == Turn::Logout;
-        let (turn, wait) = (self.0.freed)
-            .wait_timeout_while(turn, CLOSE_WAIT, logging_out)
-            .unwrap_or_else(PoisonError::into_inner);
-        drop(turn);
-        if wait.timed_out() {
-            log::warn!(target: "settings", "exit while logout still running wait_ms={}", CLOSE_WAIT.as_millis());
-        }
-        self.0.sessions.cancel_all();
-    }
-}
-
-/// 잡은 자리. 패닉해도 놓인다.
-pub(super) struct Held(Logins);
-
-impl Drop for Held {
-    fn drop(&mut self) {
-        *self.0.turn() = Turn::Free;
-        self.0 .0.freed.notify_all();
-    }
-}
 
 /// 로그인을 띄우고 바로 돌아온다(진행은 `on_event`). CLI 는 `switch_account` 면 로그아웃 뒤 로그인,
 /// OpenRouter 는 `switch_account` 와 상관없이 새 키를 받아 바꿔 저장한다.
@@ -331,7 +225,10 @@ fn last_event(
         Some(Err(e)) => LoginEvent::Failed(e),
         // CLI 실패, 또는 끝 이벤트 없이 끊김(None, 세션 스레드 패닉).
         _ => {
-            let params = [("provider", short_name(conn))];
+            let params = [
+                ("provider", short_name(conn)),
+                ("card", "L_AI_LOGIN_FAILED"),
+            ];
             LoginEvent::Failed(AppError::new(ErrorCode::Login, &params))
         }
     }

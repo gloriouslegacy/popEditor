@@ -223,12 +223,38 @@ fn every_end_event_follows_a_recheck_seen_by_next_get() {
         match kind {
             "finished" => assert_eq!(got[1]["overview"], json!(after)),
             "failed" => {
-                let error = AppError::new(ErrorCode::Login, &[("provider", "Claude")]);
+                let params = [("provider", "Claude"), ("card", "L_AI_LOGIN_FAILED")];
+                let error = AppError::new(ErrorCode::Login, &params);
                 assert_eq!(got[1]["code"], "E_LOGIN");
                 assert_eq!(got[1]["params"], json!(error)["params"]);
             }
             _ => assert_eq!(got[1], json!({"type": kind})),
         }
+    }
+}
+
+/// F12: CLI 로그인 명령 실패(주소 뒤 실패·끝 이벤트 없이 끊김)만 카드에 `L_AI_LOGIN_FAILED`, 시간 초과·취소는 카드 문구 없음.
+#[test]
+fn cli_login_failure_reaches_the_card() {
+    let f = Fixture::new("session-card");
+    for (end, card) in [
+        (
+            vec![Event::Url(URL.into()), Event::Failed],
+            json!("L_AI_LOGIN_FAILED"),
+        ),
+        (vec![], json!("L_AI_LOGIN_FAILED")),
+        (vec![Event::Expired], Value::Null),
+        (vec![Event::Cancelled], Value::Null),
+    ] {
+        let (cache, logins) = (SignedIn::new(), Logins::default());
+        let ctx = Ctx {
+            logins: &logins,
+            cache: &cache,
+            ..f.ctx()
+        };
+        let got = events(&ctx, start_with(&logins, end), |_| {});
+        let last = got.last().expect("end event");
+        assert_eq!(last["params"]["card"], card, "{last}");
     }
 }
 

@@ -27,4 +27,4 @@
 - 수치 한계는 domain `limits` 만. 문구는 `ui/messages` 카탈로그, 오류는 `formatError`. design 참조 고정
 - 명세 F 에 없는 컨트롤은 목업에 있어도 만들지 않는다(확대·축소 없음, 주 버튼 "출력"은 F9)
 
-테스트: `npm test -- features/editor` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit` withConns) — editor·state·props·stage(T8.x)·chat(맞춤법·연결)·chip(T7.9·T12.20·T7.12·T5.11 상당)·editJob(T13 성공 뒤 사용량 1회 포함)·undo(T7.x)·autosave(T10.2)
+테스트: `npm test -- features/editor` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit` makeOverview·subConn·subConns — 새 칸만) — editor·state·props·stage(T8.x)·chat(맞춤법·연결)·chip(T7.9·T12.20·T7.12·T5.11 상당)·editJob(T13 성공 뒤 사용량 1회 포함)·undo(T7.x)·autosave(T10.2)

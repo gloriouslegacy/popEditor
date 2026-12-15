@@ -80,13 +80,13 @@
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
 - 단계 7 확인 추가: agy 도구 제한 옵션(쓰기·셸 금지) 여부, claude `dontAsk` 에서 Read 가 작업 폴더 밖 파일을 거부하는지, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
 
-## AI CLI 실행 때 지우는 env (단계 5 구현, `app/src-tauri/src/ai/exec.rs` `KNOWN_KEY_ENVS` 17개)
+## AI CLI 실행 때 지우는 env (단계 5 구현, 2026-12-15 부터 `app/src-tauri/src/redact.rs` `SECRET_ENVS` 17개)
 - 상속 env 에서 지운 뒤 앱이 정한 값(`env_set`)만 넣는다. 이름 목록(값 없음):
   - 키: `ANTHROPIC_API_KEY`·`OPENAI_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`·`CODEX_API_KEY`
   - 인증 토큰·헤더·프로필: `ANTHROPIC_AUTH_TOKEN`·`ANTHROPIC_CUSTOM_HEADERS`·`ANTHROPIC_PROFILE`·`CODEX_ACCESS_TOKEN`
   - 베이스 URL: `ANTHROPIC_BASE_URL`·`ANTHROPIC_BEDROCK_BASE_URL`·`ANTHROPIC_VERTEX_BASE_URL`·`OPENAI_BASE_URL`
   - 클라우드 전환: `CLAUDE_CODE_USE_BEDROCK`·`CLAUDE_CODE_USE_VERTEX`·`CLAUDE_CODE_USE_FOUNDRY`·`GOOGLE_GENAI_USE_VERTEXAI`
-- 지우기 목록의 단일 원천은 `ai/exec.rs` 의 `cleared_envs()`(`KNOWN_KEY_ENVS` 17개 + `PROVIDERS` 키 env). 가짜 CLI 기록·종단 시험도 이 함수를 쓴다. `assets/pdf.rs` 에 4개 복제가 있어 어긋남 [남은 일]
+- 지우기 목록의 단일 원천은 `redact::SECRET_ENVS`(17개, 2026-12-15 사용자 확정 한 목록). `ai/exec.rs` `cleared_envs()` = SECRET_ENVS + `PROVIDERS` 키 env(둘 다 17개 안에 포함, 시험 `cleared_envs_equal_secret_envs` 가 고정) — 가짜 CLI 기록·종단 시험도 이 함수를 쓴다. PDF 그리기 자식(`assets/pdf.rs`)도 같은 17개를 지운다
 - `CLAUDE_CODE_OAUTH_TOKEN` 은 지우지 않는다(계정 로그인 유지). 위 "단계 7 확인 추가"의 env 제거 질문 중 키·토큰 부분은 이 목록으로 답함
 
 ## HTTPS 직접 연결 (단계 5.5, F12 · 구현 `app/src-tauri/src/ai/http/`)

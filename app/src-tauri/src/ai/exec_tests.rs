@@ -334,3 +334,14 @@ fn reader_thread_panic_becomes_error() {
     let err = finish(handle).expect_err("panic is an error");
     assert_eq!(err.kind(), ErrorKind::Other);
 }
+
+/// 제공자 표 키 env 가 모두 `redact::SECRET_ENVS` 안에 있어야 PDF 그리기 자식도 CLI 와 같은 집합을 지운다.
+#[test]
+fn cleared_envs_equal_secret_envs() {
+    let mut got: Vec<_> = super::cleared_envs().collect();
+    got.sort_unstable();
+    got.dedup();
+    let mut want = crate::redact::SECRET_ENVS.to_vec();
+    want.sort_unstable();
+    assert_eq!(got, want);
+}

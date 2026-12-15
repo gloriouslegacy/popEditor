@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChatEntry } from "../../domain";
-import type { AiOverview, ProviderRowDto } from "../../ipc";
-import { makeOverview, withConns } from "../../ipc/overview.testkit";
+import type { AiOverview, settings } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import type { ChatPane as Pane } from "./ChatPane";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted.
@@ -15,39 +15,10 @@ vi.mock("../../ipc", async (importOriginal) => ({
   settings: m,
 }));
 
-const row = (id: string, displayName: string, over: Partial<ProviderRowDto> = {}): ProviderRowDto => ({
-  id,
-  displayName,
-  installed: true,
-  login: "loggedIn",
-  plan: "paid",
-  imageInput: true,
-  keySupported: true,
-  keyLast4: null,
-  keyLocked: false,
-  unusableReason: null,
-  dot: "green",
-  choice: { model: null, effort: null, models: [], efforts: [] },
-  ...over,
-});
-
 // Claude·Codex 사용 가능(기본 Claude), Gemini 는 로그인 안 됨.
-const OV = withConns(
-  makeOverview({
-    rows: [
-      row("claude", "Claude"),
-      row("codex", "ChatGPT/Codex", { imageInput: false }),
-      row("agy", "Gemini/Antigravity", { login: "loggedOut", unusableReason: "loggedOut", dot: "gray" }),
-    ],
-  }),
-);
+const OV = makeOverview(subConns(subConn("claude"), subConn("codex", { imageInput: false }), subConn("agy", { state: "loginNeeded" })));
 
-const NONE: AiOverview = withConns({
-  ...OV,
-  rows: OV.rows.map((r) => ({ ...r, installed: false, unusableReason: "notInstalled", dot: "gray" })),
-  badge: "none",
-  defaultProvider: null,
-});
+const NONE: AiOverview = { ...OV, ...subConns(...OV.conns.map((c): settings.ConnRow => ({ ...c, state: "notInstalled", lamp: "gray", auto: false, direct: false }))) };
 
 const CLAUDE = { id: "claude", name: "Claude" };
 const AT = "2026-12-09T22:10:03+09:00";
@@ -253,7 +224,7 @@ describe("ChatPane 맞춤법 (F12 일반 항목)", () => {
     ["켬", true, "true"],
     ["끔", false, "false"],
   ])("%s → 입력칸 spellcheck=%s", async (_, spellcheck, attr) => {
-    await renderPane({}, withConns({ ...OV, general: { ...OV.general, spellcheck } }));
+    await renderPane({}, { ...OV, general: { ...OV.general, spellcheck } });
     expect(screen.getByLabelText("수정 요청")).toHaveAttribute("spellcheck", attr);
   });
 });

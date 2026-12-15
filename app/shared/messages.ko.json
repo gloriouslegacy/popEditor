@@ -189,6 +189,7 @@
   "L_AI_LOGIN_CHECKING": "확인 중",
   "L_AI_RECHECK": "다시 확인",
   "L_AI_LOGOUT_FAILED": "로그아웃하지 못했습니다. 다시 시도하세요",
+  "L_AI_LOGIN_FAILED": "로그인하지 못했습니다",
   "L_AI_LOGIN_OPEN_FAILED": "로그인 창을 열지 못했습니다. 다시 시도하세요",
   "L_AI_LOGIN_VERIFY_FAILED": "로그인을 확인하지 못했습니다. 다시 로그인하세요",
   "L_CLOSE": "닫기",

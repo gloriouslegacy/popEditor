@@ -39,7 +39,7 @@
 |---|---|---|---|
 | ★`boot`(lib.rs) | 플러그인·setup·명령 등록 조립 | 전부 | 플러그인·시작 순서·명령 추가 |
 | ★`error` | AppError·코드·메시지 카탈로그 조회 | (없음) | 오류 코드·문구 추가 |
-| ★`redact` | 키 가림 순수 함수 + 비밀값 등록부 | (없음) | 가림 규칙 변경 |
+| ★`redact` | 키 가림 순수 함수 + 비밀값 등록부 + 자식 프로세스에 넘기지 않는 비밀 env 목록 `SECRET_ENVS`(ai CLI·assets PDF 자식 공용 단일 원천, 2026-12-15 사용자 확정) | (없음) | 가림 규칙·비밀 env 변경 |
 | ★`logging` | 로그 플러그인 설정·한 줄 형식·세션 ID | redact | 로그 형식·회전 변경 |
 | ★`platform` | OS 차이(치명 대화상자, 이후 자격 증명·프로세스 트리·알려진 폴더). Linux 전용은 `linux.rs`(GTK 대화상자·AppImage 환경변수)·`linux_cred.rs`(Secret Service 키링)로 나누고 `other.rs` 는 Unix 공통으로 유지(제안, nav-drafts/linux-release.md §3) | error | OS 추가(V5)·OS API 변경 |
 | ★`storage` | 데이터 폴더 배치·생성·원자적 쓰기·JSON 읽기/쓰기·`meta.json` | error, platform | 폴더 배치·저장 방식 변경 |
@@ -51,7 +51,7 @@
 | `fonts` | 내장·업로드 폰트 목록·검증·저장·폰트 메모리 캐시·`fonts_layout` | storage, domain, render | 폰트 규칙 |
 | `presets` | 프리셋 CRUD·로고 | storage, domain, render(svg_clean) | 프리셋 항목(V4) |
 | `templates` | 기본 10종(내장 데이터)·내 템플릿 | storage, domain | 템플릿 항목(V4) |
-| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render | 입력 종류 추가 |
+| `assets` | 첨부 가져오기(종류별 importer, V2)·SVG 정리(`render::svg_clean` 호출)·임시 폴더 | storage, domain, render, redact(`SECRET_ENVS`, PDF 자식 env 지우기) | 입력 종류 추가 |
 | `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, domain | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
 | `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |

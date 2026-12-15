@@ -7,6 +7,30 @@ const KEY_PREFIXES: [&str; 2] = ["sk-", "AIza"];
 /// 접두로 찾은 토큰이 키로 취급되는 최소 길이(`sk-abc` 같은 짧은 낱말 오탐 방지).
 const MIN_PATTERN_LEN: usize = 20;
 
+/// 앱이 띄우는 자식(AI CLI·PDF 그리기)에 상속하지 않는 AI 키·토큰·엔드포인트·백엔드 전환 env 단일 원천
+/// (ai-cli.md 지우는 env 목록). 표에 없거나 [모름]인 제공자 키까지 막아 다른 과금·엔드포인트로 새지 않게 한다.
+/// 계정 로그인 수단 `CLAUDE_CODE_OAUTH_TOKEN` 은 넣지 않는다. Windows 는 std `Command` 의 env 이름 비교가
+/// 대소문자를 무시하므로 OS 분기가 필요 없다.
+pub(crate) const SECRET_ENVS: [&str; 17] = [
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_CUSTOM_HEADERS",
+    "ANTHROPIC_PROFILE",
+    "ANTHROPIC_BEDROCK_BASE_URL",
+    "ANTHROPIC_VERTEX_BASE_URL",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    "OPENAI_BASE_URL",
+    "CODEX_API_KEY",
+    "CODEX_ACCESS_TOKEN",
+    "GOOGLE_GENAI_USE_VERTEXAI",
+];
+
 /// 끝 4자리 외에는 `*` 로 바꾼다. 4자 이하면 전부 가린다(끝 4자리 = 원문 전체가 되므로).
 pub(crate) fn mask(secret: &str) -> String {
     let n = secret.chars().count();

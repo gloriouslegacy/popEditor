@@ -35,6 +35,32 @@ export const makeOverview = (over: Partial<AiOverview> = {}): AiOverview => ({
   ...over,
 });
 
+/** 구독 연결 행. 기본은 연결됨·초록. `state` 를 connected 밖으로 덮으면 회색·자동 아님·직접 고를 수 없음. */
+export function subConn(id: SubId, over: Partial<ConnRow> = {}): ConnRow {
+  const on = (over.state ?? "connected") === "connected";
+  return {
+    id,
+    group: "sub",
+    transport: "cli",
+    state: "connected",
+    lamp: on ? "green" : "gray",
+    auto: on,
+    direct: on,
+    keyLast4: null,
+    keyLocked: false,
+    imageInput: true,
+    choice: { model: null, effort: null, models: [], efforts: [] },
+    ...over,
+  };
+}
+
+/** `makeOverview` 에 펼쳐 넣는 새 칸: conns 그대로, auto = 첫 자동 행, connBadge = 자동 행이 있으면 conn(없으면 none)·점은 행 lamp. */
+export function subConns(...conns: ConnRow[]): Pick<AiOverview, "conns" | "auto" | "connBadge"> {
+  const auto = (conns.find((c) => c.auto)?.id ?? null) as SubId | null;
+  const dots = conns.map((c) => ({ id: c.id as SubId, lamp: c.lamp ?? "gray" }));
+  return { conns, auto, connBadge: { state: auto ? "conn" : "none", dots } };
+}
+
 const SUB_OF: Record<NonNullable<ProviderRowDto["unusableReason"]>, [ConnRow["state"], NonNullable<ConnRow["lamp"]>]> = {
   notInstalled: ["notInstalled", "gray"],
   expired: ["loginNeeded", "gray"],
