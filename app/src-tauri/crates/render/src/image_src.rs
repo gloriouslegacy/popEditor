@@ -2,7 +2,7 @@
 //! PNG·JPEG 는 헤더 크기로 픽셀 상한을 먼저 보고 RGBA8(직선 알파)로 디코드하며, JPEG 는 EXIF 방향을
 //! 픽셀에 적용한다(화면 `<img>` 와 같은 방향). SVG 는 저장본도 `svg_clean` 으로 다시 정리한 결과만
 //! usvg 트리로 읽는다. 파일 경로 href 는 읽지 않고, data 이미지는 PNG·JPEG 만 열며(중첩 SVG·gzip
-//! 폭탄 차단), 빈 fontdb 를 쓴다(std::fs·시스템 폰트 없음).
+//! 폭탄 차단), fontdb 에는 호출부가 넘긴 글꼴 바이트만 싣는다(std::fs·시스템 폰트 없음, F9).
 
 use std::fmt;
 use std::io::Cursor;
@@ -84,11 +84,20 @@ impl std::error::Error for SrcError {
 }
 
 /// 헤더의 가로×세로가 0 이거나 `max_pixels` 를 넘으면 디코드 전에 거부한다(SVG 는 픽셀이 없어 상한 밖).
-pub fn decode(bytes: &[u8], kind: SrcKind, max_pixels: u64) -> Result<ImageSrc, SrcError> {
+/// `fonts` 는 SVG 글자에만 쓰는 내장 글꼴 바이트이고, 첫 글꼴의 패밀리가 기본·일반 패밀리가 된다.
+/// 함께 돌려주는 bool 은 정리된 SVG 에 `<text>` 가 있었는지다 — 글꼴이 없어 트리에서 빠졌어도 참,
+/// PNG·JPEG 는 거짓(W_SVG_TEXT_FONT).
+pub fn decode(
+    bytes: &[u8],
+    kind: SrcKind,
+    max_pixels: u64,
+    fonts: &[&'static [u8]],
+) -> Result<(ImageSrc, bool), SrcError> {
+    let raster = |img| (ImageSrc::Raster(img), false);
     match kind {
-        SrcKind::Png => decode_png(bytes, max_pixels).map(ImageSrc::Raster),
-        SrcKind::Jpeg => decode_jpeg(bytes, max_pixels).map(ImageSrc::Raster),
-        SrcKind::Svg => parse_svg(bytes).map(|tree| ImageSrc::Svg(Box::new(tree))),
+        SrcKind::Png => decode_png(bytes, max_pixels).map(raster),
+        SrcKind::Jpeg => decode_jpeg(bytes, max_pixels).map(raster),
+        SrcKind::Svg => parse_svg(bytes, fonts),
     }
 }
 
@@ -157,13 +166,22 @@ fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> Result<Rgba, SrcError> {
     })
 }
 
-fn parse_svg(bytes: &[u8]) -> Result<usvg::Tree, SrcError> {
+fn parse_svg(bytes: &[u8], fonts: &[&'static [u8]]) -> Result<(ImageSrc, bool), SrcError> {
     let clean = svg_clean(bytes).map_err(SrcError::Clean)?;
     let text = std::str::from_utf8(&clean).map_err(|_| SrcError::Svg(usvg::Error::NotAnUtf8Str))?;
-    let mut options = usvg::Options {
-        fontdb: Arc::new(usvg::fontdb::Database::new()),
-        ..usvg::Options::default()
+    // usvg::Tree::from_str 와 같은 파싱 옵션 — 한 번 파싱해 글자 여부를 보고 그대로 트리로 바꾼다.
+    let xml_opt = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
     };
+    let doc = roxmltree::Document::parse_with_options(text, xml_opt)
+        .map_err(|e| SrcError::Svg(usvg::Error::ParsingFailed(e)))?;
+    // defs 안 글자도 참 — 의도(명세 F9 "글자 든 SVG").
+    let has_text = doc
+        .descendants()
+        .any(|n| n.has_tag_name(("http://www.w3.org/2000/svg", "text")));
+    let mut options = usvg::Options::default();
+    load_fonts(&mut options, fonts);
     options.image_href_resolver = usvg::ImageHrefResolver {
         resolve_data: Box::new(|mime, data, _| match mime {
             "image/png" => Some(usvg::ImageKind::PNG(data)),
@@ -172,7 +190,31 @@ fn parse_svg(bytes: &[u8]) -> Result<usvg::Tree, SrcError> {
         }),
         resolve_string: Box::new(|_, _| None),
     };
-    usvg::Tree::from_str(text, &options).map_err(SrcError::Svg)
+    let tree = usvg::Tree::from_xmltree(&doc, &options).map_err(SrcError::Svg)?;
+    Ok((ImageSrc::Svg(Box::new(tree)), has_text))
+}
+
+fn load_fonts(options: &mut usvg::Options<'_>, fonts: &[&'static [u8]]) {
+    let mut db = usvg::fontdb::Database::new();
+    let ids: Vec<_> = fonts
+        .iter()
+        .flat_map(|&data| db.load_font_source(usvg::fontdb::Source::Binary(Arc::new(data))))
+        .collect();
+    let default = ids
+        .first()
+        .and_then(|&id| db.face(id))
+        .and_then(|face| face.families.first())
+        .map(|(name, _)| name.clone());
+    if let Some(name) = default {
+        // 이름 없는·모르는 패밀리는 usvg 가 serif 로 떨어지므로 일반 패밀리 다섯을 모두 기본 글꼴로 둔다.
+        db.set_sans_serif_family(name.as_str());
+        db.set_serif_family(name.as_str());
+        db.set_monospace_family(name.as_str());
+        db.set_cursive_family(name.as_str());
+        db.set_fantasy_family(name.as_str());
+        options.font_family = name;
+    }
+    options.fontdb = Arc::new(db);
 }
 
 fn check_pixels(width: u32, height: u32, max_pixels: u64) -> Result<(), SrcError> {

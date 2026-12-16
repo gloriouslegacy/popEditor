@@ -14,6 +14,9 @@ const MAX_XMLNS: usize = 64;
 pub(crate) const MAX_ATTR_BYTES: usize = 64 * 1024;
 /// `<use>` 를 펼쳤을 때 생기는 인스턴스 수 상한(중첩 use 의 지수 증폭 방어).
 const MAX_USE_EXPANSION: u64 = 100_000;
+/// 출력이 셰이핑할 글자 수 상한 — `<use>` 인스턴스마다 대상 글자를 다시 센다(글자 증폭 방어).
+/// defs 안처럼 그려지지 않을 글자도 센다(거부 쪽).
+const MAX_TEXT_CHARS: u64 = 200_000;
 /// data: 이미지 하나의 픽셀 수 상한(8192×8192) — 디코딩 메모리 폭탄 방어.
 const MAX_IMAGE_PIXELS: u64 = 8192 * 8192;
 /// 문서 전체 data: 이미지 픽셀 합계·개수 상한.
@@ -104,7 +107,8 @@ fn tag_end(b: &[u8], start: usize) -> Result<(usize, usize), SvgError> {
 }
 
 /// 중복 id 가 있거나, `<use>` 를 모두 펼친 인스턴스 수가 상한을 넘거나 참조 사슬이 너무 깊으면(순환 포함) Err.
-pub(crate) fn check_use(doc: &Document) -> Result<(), SvgError> {
+/// Ok 는 use 를 펼쳤을 때 셰이핑될 글자 수(`check_text` 로 넘김).
+pub(crate) fn check_use(doc: &Document) -> Result<u64, SvgError> {
     let mut ids = HashMap::new();
     for n in doc.descendants() {
         if let Some(id) = n.attribute("id") {
@@ -113,16 +117,25 @@ pub(crate) fn check_use(doc: &Document) -> Result<(), SvgError> {
             }
         }
     }
-    use_count(doc.root_element(), &ids, &mut HashMap::new(), 0).map(drop)
+    use_count(doc.root_element(), &ids, &mut HashMap::new(), 0).map(|(_, chars)| chars)
 }
 
-/// node 아래에서 펼쳐질 use 수. id 있는 노드(=use 대상)만 기억해 전체 O(노드 수).
+/// 출력 크기 검사(TooLarge) 뒤에 부른다 — 글자 수 상한 초과는 UseLimit.
+pub(crate) fn check_text(chars: u64) -> Result<(), SvgError> {
+    if chars > MAX_TEXT_CHARS {
+        return Err(SvgError::UseLimit);
+    }
+    Ok(())
+}
+
+/// node 아래에서 펼쳐질 (use 수, 글자 수). 글자는 text·tspan·textPath 바로 아래 글만 세어 겹치지 않는다.
+/// id 있는 노드(=use 대상)만 기억해 전체 O(노드 수).
 fn use_count(
     node: Node,
     ids: &HashMap<&str, Node>,
-    memo: &mut HashMap<NodeId, u64>,
+    memo: &mut HashMap<NodeId, (u64, u64)>,
     depth: usize,
-) -> Result<u64, SvgError> {
+) -> Result<(u64, u64), SvgError> {
     // 트리 깊이 + use 사슬 깊이. 트리만으로 MAX_DEPTH 를 넘으면 어차피 TooDeep 이다.
     if depth > 2 * MAX_DEPTH {
         return Err(SvgError::TooDeep);
@@ -130,7 +143,17 @@ fn use_count(
     if let Some(&n) = memo.get(&node.id()) {
         return Ok(n);
     }
-    let mut total = 0u64;
+    let (mut total, mut chars) = (0u64, 0u64);
+    if ["text", "tspan", "textPath"]
+        .iter()
+        .any(|&t| node.has_tag_name((SVG_NS, t)))
+    {
+        chars = node
+            .children()
+            .filter_map(|c| c.is_text().then(|| c.text()).flatten())
+            .map(|s| s.chars().count() as u64)
+            .sum();
+    }
     if node.has_tag_name((SVG_NS, "use")) {
         let mut hrefs = node.attributes().filter(|a| a.name() == "href");
         let href = hrefs.next().map(|a| a.value());
@@ -141,19 +164,22 @@ fn use_count(
         }
         let target = href.and_then(|v| v.trim().strip_prefix('#'));
         if let Some(&t) = target.and_then(|id| ids.get(id)) {
-            total = 1 + use_count(t, ids, memo, depth + 1)?;
+            let (uses, text) = use_count(t, ids, memo, depth + 1)?;
+            (total, chars) = (1 + uses, text);
         }
     }
     for child in node.children().filter(Node::is_element) {
-        total = total.saturating_add(use_count(child, ids, memo, depth + 1)?);
+        let (uses, text) = use_count(child, ids, memo, depth + 1)?;
+        total = total.saturating_add(uses);
+        chars = chars.saturating_add(text);
         if total > MAX_USE_EXPANSION {
             return Err(SvgError::UseLimit);
         }
     }
     if node.attribute("id").is_some() {
-        memo.insert(node.id(), total);
+        memo.insert(node.id(), (total, chars));
     }
-    Ok(total)
+    Ok((total, chars))
 }
 
 /// 모든 href 의 data: 이미지 개수·픽셀 합계가 문서 상한을 넘으면 Err(남기지 않을 요소의 것도 센다 — 거부 쪽).
@@ -292,6 +318,19 @@ mod tests {
         let cycle = svg("", r##"<g id="a"><use href="#a"/></g>"##);
         assert!(matches!(err(&cycle), SvgError::TooDeep));
         svg_clean(svg("", r##"<g id="a"/><use href="#a"/><use href="#a"/>"##).as_bytes()).unwrap();
+    }
+
+    #[test]
+    fn text_chars_times_use_instances_are_capped() {
+        let text = |n: usize| format!(r#"<text id="t">a<tspan>{}</tspan></text>"#, "가".repeat(n));
+        let uses = |n: usize| r##"<use href="#t"/>"##.repeat(n);
+        timed("text_plain_max", &svg("", &text(199_999))).unwrap();
+        timed("text_normal", &svg("", &(text(500) + &uses(5)))).unwrap();
+        let r = timed("text_plain_over", &svg("", &text(200_000)));
+        assert!(matches!(r, Err(SvgError::UseLimit)));
+        let defs = format!("<defs>{}</defs>{}", text(3_000), uses(99));
+        let r = timed("text_use_bomb", &svg("", &defs));
+        assert!(matches!(r, Err(SvgError::UseLimit)));
     }
 
     fn png_bytes(w: u32, h: u32) -> Vec<u8> {

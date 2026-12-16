@@ -102,7 +102,7 @@ pub fn svg_clean(bytes: &[u8]) -> Result<Vec<u8>, SvgError> {
     if !root.has_tag_name((SVG_NS, "svg")) {
         return Err(SvgError::NotSvg);
     }
-    svg_limits::check_use(&doc)?;
+    let text_chars = svg_limits::check_use(&doc)?;
     svg_limits::check_images(&doc)?;
     let mut out = String::with_capacity(text.len());
     write_element(root, 0, &mut out)?;
@@ -110,6 +110,7 @@ pub fn svg_clean(bytes: &[u8]) -> Result<Vec<u8>, SvgError> {
     if out.len() > MAX_SVG_BYTES {
         return Err(SvgError::TooLarge { len: out.len() });
     }
+    svg_limits::check_text(text_chars)?;
     Ok(out.into_bytes())
 }
 

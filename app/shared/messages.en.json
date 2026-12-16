@@ -43,6 +43,7 @@
   "W_PDF_PAGE_TOO_LARGE": "PDF page is too large. Raise DPI to {dpi} or higher.",
   "W_FONT_FALLBACK": "{font}: font file is missing. Replaced with Pretendard.",
   "W_FONT_OUTLINED": "{font}: embedding is restricted. Converted to outlines.",
+  "W_SVG_TEXT_FONT": "Text inside SVG is drawn with the app's built-in fonts and may look different from the screen.",
   "I_UPDATE_AVAILABLE": "New version {version} —",
   "I_UPDATE_CHECK_FAILED": "Couldn't check for updates.",
   "I_PLACEHOLDER": "Coming soon",

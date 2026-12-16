@@ -43,6 +43,7 @@
   "W_PDF_PAGE_TOO_LARGE": "PDF 페이지가 너무 큽니다. DPI 를 {dpi} 이상으로 올리세요",
   "W_FONT_FALLBACK": "{font} 폰트 파일이 없어 Pretendard 로 바꿨습니다",
   "W_FONT_OUTLINED": "{font}은(는) 포함이 제한돼 윤곽선으로 바꿨습니다",
+  "W_SVG_TEXT_FONT": "SVG 안 글자는 앱 내장 폰트로 그려져 화면과 다를 수 있습니다",
   "I_UPDATE_AVAILABLE": "새 버전 {version} —",
   "I_UPDATE_CHECK_FAILED": "업데이트를 확인하지 못했습니다",
   "I_PLACEHOLDER": "준비 중",
