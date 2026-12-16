@@ -1,0 +1,142 @@
+# 태그 v* → 검사 → ci.yml 재사용(Windows·Linux 빌드·스모크·artifact) → latest.json·가이드 zip 조립 → 릴리스 생성 뒤 바로 공개
+# (docs/design/release.md R7, docs/nav-drafts/s7-structure.md 결정 U1·§5-2). 태그는 사용자 승인 뒤에만 만든다.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# ci.yml 의 그룹(ci-<ref>)과 겹치면 호출한 ci.yml 이 이 실행을 기다리거나 취소하므로 ci- 로 시작하지 않는다.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 빌드(약 1시간) 전에 태그·버전·노트·가이드 폴더를 확인한다. 실패하면 아무것도 만들지 않는다.
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: tag version notes guide
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' app/src-tauri/Cargo.toml | head -n 1)
+          if [ "$TAG" != "v$version" ]; then
+            echo "tag=$TAG cargo_version=$version expected tag=v$version"
+            exit 1
+          fi
+          notes="docs/release-notes/$TAG.md"
+          [ -s "$notes" ] || { echo "release notes missing file=$notes"; exit 1; }
+          for f in docs/guide/index.html docs/guide/en/index.html; do
+            [ -f "$f" ] || { echo "guide missing file=$f"; exit 1; }
+          done
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: latest-json test
+        run: node --test app/scripts/latest-json.test.mjs
+
+  build:
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+  # build 의 두 job 이 스모크까지 통과해야 여기에 온다(U1: 통과하면 바로 공개).
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'popEditor-{windows,linux}-*'
+          path: ${{ runner.temp }}/dist
+          merge-multiple: true
+
+      - name: latest.json
+        run: |
+          node app/scripts/latest-json.mjs --repo "$GITHUB_REPOSITORY" --tag "$TAG" --dir "$RUNNER_TEMP/dist" \
+            --notes "docs/release-notes/$TAG.md" --conf app/src-tauri/tauri.conf.json --out "$RUNNER_TEMP/dist/latest.json"
+
+      - name: guide zip
+        run: |
+          name="popeditor-guide-$VERSION"
+          stage="$RUNNER_TEMP/guide"
+          mkdir -p "$stage"
+          cp -R docs/guide "$stage/$name"
+          (cd "$stage" && zip -r -X -q "$RUNNER_TEMP/dist/$name.zip" "$name")
+          ls -l "$RUNNER_TEMP/dist/$name.zip"
+
+      # 초안으로 자산을 모두 올린 뒤 이름을 대조하고 공개한다(반쯤 올라간 릴리스가 latest 가 되지 않게).
+      - name: create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          dist="$RUNNER_TEMP/dist"
+          assets=("$dist"/*-setup.exe "$dist"/*-setup.exe.sig "$dist"/*.AppImage "$dist"/*.AppImage.sig \
+            "$dist/latest.json" "$dist/popeditor-guide-$VERSION.zip")
+          [ "${#assets[@]}" -eq 6 ] || { echo "asset count=${#assets[@]} expected=6"; exit 1; }
+          # 목록 API 는 초안도 돌려준다. 있던 릴리스는 지우지 않고 사람이 정리하게 멈춘다.
+          if gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep -Fqx -e "$TAG"; then
+            echo "release already exists tag=$TAG (draft included) — delete or rename it by hand, then re-run"
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --draft --title "popEditor $TAG" \
+            --notes-file "docs/release-notes/$TAG.md" "${assets[@]}"
+          for a in "${assets[@]}"; do basename "$a"; done | sort > "$RUNNER_TEMP/want.txt"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/got.txt"
+          diff "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/got.txt"
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --draft=false --latest
+
+      # 앱이 실제로 읽는 주소로 받아 본다. 다운로드 주소가 새 릴리스를 가리키기까지 잠깐 걸릴 수 있어 몇 번 다시 받는다.
+      - name: feed check
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL --max-time 30 -o "$RUNNER_TEMP/feed.json" "$url" &&
+              jq -e --arg v "$VERSION" '.version == $v and (.platforms | has("windows-x86_64") and has("linux-x86_64"))' "$RUNNER_TEMP/feed.json" > /dev/null; then
+              echo "feed ok url=$url version=$VERSION attempt=$attempt"
+              exit 0
+            fi
+            echo "feed not ready url=$url attempt=$attempt"
+            sleep 10
+          done
+          echo "feed check failed url=$url expected version=$VERSION keys=windows-x86_64,linux-x86_64 — release is public, check latest.json by hand"
+          exit 1

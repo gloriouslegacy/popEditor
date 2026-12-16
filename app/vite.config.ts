@@ -1,5 +1,5 @@
-/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 // Tauri 권장 설정: 고정 포트, Rust 오류를 가리지 않음, src-tauri 감시 제외.
@@ -19,5 +19,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
+    // scripts/ 바로 아래 시험은 node 내장 시험(node --test)이라 vitest 가 모으지 않는다.
+    exclude: [...configDefaults.exclude, "scripts/*.test.mjs"],
   },
 });
