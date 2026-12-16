@@ -3,10 +3,11 @@
 mod exporter;
 mod folder;
 mod inputs;
+mod print;
 mod run;
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use popeditor_core::{design_warnings, DesignWarning, OutputFormat};
@@ -14,7 +15,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use self::folder::Folder;
+use self::print::PrintImage;
 use self::run::Request;
+use crate::assets::TmpAssets;
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use crate::projects::{read, ProjectStore};
@@ -33,9 +36,13 @@ pub(crate) struct ExportPrep {
     warnings: Vec<DesignWarning>,
 }
 
-/// export_run 은 앱 전체에서 한 번에 하나 — 뒤에 온 호출은 블로킹 스레드에서 앞 것이 끝날 때까지 기다린다
+/// export_run·인쇄 그림은 앱 전체에서 한 번에 하나 — 뒤에 온 호출은 블로킹 스레드에서 앞 것이 끝날 때까지 기다린다
 /// (같은 폴더·같은 번호를 두고 다투지 않고, 큰 출력 여러 개가 메모리를 동시에 잡지 않게).
 static RUN_TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+    RUN_TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// 내보내기 결과. 실패한 형식이 있어도 이미 쓴 파일은 `files` 에 남는다(F9 쓰기 실패 → 만든 파일 목록).
 #[derive(Debug, Serialize)]
@@ -133,7 +140,7 @@ pub(crate) async fn export_run(
         jpg_quality,
     };
     let work = move |app: &AppHandle| {
-        let _turn = RUN_TURN.lock().unwrap_or_else(PoisonError::into_inner);
+        let _turn = turn();
         let dir = folder::current(app)?.path;
         let today = chrono::Local::now().format("%Y%m%d").to_string();
         run::run(&app.state(), &app.state(), &dir, &req, &today)
@@ -141,6 +148,27 @@ pub(crate) async fn export_run(
     blocking(app, "run", work, move |done| match done {
         Some(d) => format!("formats={n} {}", d.summary()),
         None => format!("formats={n} found=false"),
+    })
+    .await
+}
+
+/// 인쇄 그림: 저장된 시안을 PNG 로 tmp 에 쓰고 키(`popasset://tmp/<key>`)와 실제 크기 mm. 없는 id = null.
+/// 인쇄 창은 화면이 `window.print()` 로 연다(s6-precheck P0a).
+#[tauri::command]
+pub(crate) async fn export_print_image(
+    app: AppHandle,
+    project_id: String,
+) -> Result<Option<PrintImage>, AppError> {
+    let ctx = format!("id={:?}", project_id.chars().take(6).collect::<String>());
+    let work = move |app: &AppHandle| {
+        let data = app.state::<crate::DataDir>();
+        let attachments = app.state::<TmpAssets>();
+        let attached = |key: &str| attachments.get(key).is_some();
+        print::image(&app.state(), &app.state(), &data.0, &project_id, &attached)
+    };
+    blocking(app, "print_image", work, move |p| match p {
+        Some(p) => format!("{ctx} found=true key={}", &p.key[..12]),
+        None => format!("{ctx} found=false"),
     })
     .await
 }

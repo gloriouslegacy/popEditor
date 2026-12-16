@@ -35,8 +35,8 @@ use update::UpdateState;
 const EXIT_DATA_DIR: i32 = 1;
 const EXIT_SMOKE_DATA_DIR: i32 = 2;
 
-/// setup 이 정한 데이터 폴더(popasset 해석용 상태).
-struct DataDir(PathBuf);
+/// setup 이 정한 데이터 폴더(popasset 해석·export 인쇄 그림의 tmp 쓰기용 상태).
+pub(crate) struct DataDir(pub(crate) PathBuf);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -13,6 +13,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         export::export_pick_folder,
         export::export_open_folder,
         export::export_run,
+        export::export_print_image,
         fonts::fonts_list,
         fonts::fonts_upload,
         fonts::fonts_delete,
