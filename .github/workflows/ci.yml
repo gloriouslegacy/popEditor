@@ -1,10 +1,12 @@
-# 검사 + Windows 설치 파일 빌드·무인 설치 스모크·artifact (docs/design/release.md R7)
+# 검사 + Windows 설치 파일 빌드·무인 설치 스모크·artifact, Linux AppImage 빌드·스모크·artifact (docs/design/release.md R7)
 name: ci
 
 # 수동 실행 전용(2026-12-04 사용자 결정): CI·빌드는 1단계 완료 때 v0.1.0 직전에 1~2회만 돌린다.
 # 그 전에는 로컬 검사(fmt·clippy·test·typecheck·lint)만. 자동 트리거를 되살리지 않는다.
+# workflow_call 은 release.yml 이 같은 빌드·스모크를 재사용하기 위함(s7-structure §5-1, 자동 트리거 아님).
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -33,11 +35,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: app/src-tauri -> target
 
@@ -83,7 +85,7 @@ jobs:
           } else {
             Write-Host 'signing=off reason=secret_missing'
           }
-          npm run tauri build
+          npm run tauri build -- --bundles nsis
 
       - name: find installer
         id: bundle
@@ -119,7 +121,7 @@ jobs:
       # 7. artifact
       - uses: actions/upload-artifact@v4
         with:
-          name: popEditor-${{ steps.bundle.outputs.short_sha }}
+          name: popEditor-windows-${{ steps.bundle.outputs.short_sha }}
           path: |
             app/src-tauri/target/release/bundle/nsis/*-setup.exe
             app/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
@@ -146,6 +148,120 @@ jobs:
         if: failure()
         with:
           name: popEditor-diag-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/diag
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Linux AppImage(linux-release L5·L6·L8). 검사(fmt·clippy·test)는 개발 PC 에서 같은 OS 로 돌리므로 빌드·스모크만.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      # 빌드(webkit2gtk·rsvg·dbus·patchelf·xdg-utils) + 스모크(xvfb·dbus·jq) + AppImage 에 넣을 한글 입력 모듈(ibus·fcitx5)
+      - name: apt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils \
+            xvfb dbus jq ibus-gtk3 fcitx5-frontend-gtk3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          check-latest: true
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: npm ci
+        working-directory: app
+        run: npm ci
+
+      # 서명 env 는 windows job 과 같은 조건부 꼴. 값은 출력하지 않는다.
+      - name: tauri build
+        working-directory: app
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$SIGNING_KEY" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
+            echo 'signing=on'
+          else
+            echo 'signing=off reason=secret_missing'
+          fi
+          npm run tauri build -- --bundles appimage
+
+      - name: find appimage
+        id: bundle
+        run: |
+          dir=app/src-tauri/target/release/bundle/appimage
+          shopt -s nullglob
+          found=("$dir"/*.AppImage)
+          [ "${#found[@]}" -eq 1 ] || { echo "appimage count=${#found[@]} expected=1 dir=$dir"; exit 1; }
+          echo "appimage=$(realpath "${found[0]}")" | tee -a "$GITHUB_OUTPUT"
+          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # 한글 입력 모듈이 AppImage 에 들었는지(release.md R10)
+      - name: input method modules
+        run: |
+          missing=0
+          for m in im-ibus.so im-fcitx5.so; do
+            if [ -n "$(find app/src-tauri/target/release/bundle/appimage -path '*.AppDir/*' -name "$m" -print -quit)" ]; then
+              echo "im module=$m found"
+            else
+              echo "im module=$m missing"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # 무인 스모크(release.md R8 Linux). 러너의 FUSE 유무에 기대지 않도록 늘 AppImage 를 풀어서 실행한다.
+      - name: smoke
+        env:
+          APPIMAGE: ${{ steps.bundle.outputs.appimage }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: ./app/scripts/smoke.sh "$APPIMAGE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: popEditor-linux-${{ steps.bundle.outputs.short_sha }}
+          path: |
+            app/src-tauri/target/release/bundle/appimage/*.AppImage
+            app/src-tauri/target/release/bundle/appimage/*.AppImage.sig
+          if-no-files-found: error
+          retention-days: 14
+
+      # 실패 진단: smoke.sh 가 실패 때 남기는 작업 폴더(RUNNER_TEMP/popeditor-smoke.*)의 표식 JSON·session.log 만 모은다.
+      - name: collect diagnostics
+        if: failure()
+        run: |
+          out="$RUNNER_TEMP/diag"
+          mkdir -p "$out"
+          shopt -s nullglob
+          for work in "$RUNNER_TEMP"/popeditor-smoke.*/; do
+            dest="$out/$(basename "$work")"
+            mkdir -p "$dest"
+            for f in "$work"marker-*.json "$work"session.log; do
+              if [ -f "$f" ]; then cp -- "$f" "$dest"/; fi
+            done
+          done
+          find "$out" -type f -printf 'diag file=%p\n'
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: popEditor-diag-linux-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/diag
           if-no-files-found: warn
           retention-days: 14

@@ -246,7 +246,7 @@ exit 0
   npx tauri signer generate --ci -p throwaway -w <임시폴더>/throwaway.key
   npx tauri signer sign -f <임시폴더>/throwaway.key -p throwaway scripts/fixtures/dummy-update.bin
   # 생긴 scripts/fixtures/dummy-update.bin.sig 의 내용(base64 한 줄)을 update-feed.json 의
-  # platforms."windows-x86_64".signature 에 넣고 .sig 파일은 지운다. pub_date 는 서명 시각(UTC RFC3339).
+  # platforms."windows-x86_64"·"linux-x86_64" 두 키의 signature 에 같게 넣고 .sig 파일은 지운다. pub_date 는 서명 시각(UTC RFC3339).
 
 feed: version "99.0.0", url = raw.githubusercontent.com/gloriouslegacy/popEditor/main/app/scripts/fixtures/dummy-update.bin
 dummy-update.bin 을 바꾸면 서명도 다시 만든다(바이트가 바뀌면 키 ID 이전에 서명이 틀려 결과는 같지만 형식을 맞춰 둔다).
