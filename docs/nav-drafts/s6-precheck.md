@@ -3,7 +3,7 @@
 근거 파일은 세션 스크래치(레포 밖). 구조안은 `s6-structure.md`.
 
 ## P0b 크레이트·큰 이미지 [실측, Linux release]
-- 판 고정(Rust 1.92 와 맞는 최신): krilla `=0.8.2`(기본 기능 끔 + `raster-images` — 이미지 API 가 이 기능 안에만 있음) · krilla-svg `=0.8.1` · resvg `=0.50.0`(기본 기능 끔) · svgtypes `=0.16.2` · tiny-skia `=0.12.0` · png `=0.18.1` · jpeg-encoder `=0.7.1`(기본 기능 끔 — 파일 쓰기는 `JfifWrite` 직접 구현)
+- 판 고정(Rust 1.92 와 맞는 최신): krilla `=0.8.2`(기본 기능 끔 + `raster-images` — 이미지 API 가 이 기능 안에만 있음) · krilla-svg `=0.8.1` · resvg `=0.47.0`(usvg 와 한 판, 기본 기능 끔 + `raster-images` — 실제 고정값, 0.50 은 채택 안 함, render/Cargo.toml) · svgtypes `=0.16.2` · tiny-skia `=0.12.0` · png `=0.18.1` · jpeg-encoder `=0.7.1`(기본 기능 끔 — 파일 쓰기는 `JfifWrite` 직접 구현)
 - 전이 의존 94개, GPL·LGPL·AGPL·불명 0. 고지 필요: BSD-3(tiny-skia)·BSD-2·Zlib·Unicode-3.0·IJG(jpeg-encoder)·Apache-2.0 OR BSL-1.0. rust-version 이 1.92 를 넘는 크레이트 0(33개는 미기재 — 1.92 실제 빌드 [모름])
 - 새 크레이트 15개(그중 build.rs 있는 것 slotmap 하나). krilla `raster-images` 는 gif·webp 디코더를 끌어옴(쓰지 않음, 끌 수 없음)
 - 16384² 띠(1024행) 쓰기: JPG q90 67MiB·5.3초, PNG 67MiB·4.8초. 전체 한 장 그리기는 1026MiB → **띠 그리기로 감**. jpeg-encoder 는 baseline 경로(`encode_image_interleaved`)만 띠가 됨 — 허프만 최적화·progressive 금지. `fill_buffers` 는 오류를 못 돌려주므로 띠 오류는 셀에 담아 끝에 확인

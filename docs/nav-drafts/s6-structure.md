@@ -7,7 +7,7 @@
 - 백엔드는 새 모듈 `export` 를 둔다. baseline D3 표에 이미 이름이 있는 모듈이다. 그리기는 render 크레이트에 새 파일(scene·raster·encode·pdf 등)로 넣는다. render 에는 지금 layout 까지만 있고 scene·raster·pdf 는 **없다** [실측 `crates/render/src/` 9파일]. tiny-skia·krilla 는 dev 의존(스파이크)에만 들어 있다 [실측 Cargo.toml].
 - 새 가로 의존은 넷이다: `export → projects`(읽기 둘), `export → settings`(`export_prefs` 만), `export → fonts`(D3 에 있음, 묶음 함수 하나 공개), `export → storage`(새 파일 쓰기·tmp). projects·settings·fonts 는 export 를 모른다. 순환은 없다.
 - **출력 폴더는 화면이 경로로 넘기지 않는다.** OS 폴더 대화상자(`blocking_pick_folder`, skills 가 이미 씀 [실측 import_commands.rs:79])나 기본 폴더로만 정하고 settings 에 둔다. 웹뷰가 뚫려도 임의 경로에는 쓸 수 없다. 대신 화면에서 경로를 직접 입력할 수는 없다(목업의 입력 대화상자는 쓰지 않음).
-- 시안은 화면이 넘기지 않는다. `projectId` 만 받고 백엔드가 디스크의 design.json 을 읽는다. 편집기 "출력" 버튼은 `autosave.run(...)` 안에서 이동해 마지막 편집이 먼저 저장되게 한다.
+- 시안은 화면이 넘기지 않는다. `projectId` 만 받고 백엔드가 디스크의 design.json 을 읽는다. 편집기 "출력" 버튼은 useAutosave `saveNow()` 로 대기분만 저장한 뒤 이동한다(e53a89e).
 - 가장 비싼 문제: ① **인쇄(T9.10)는 두 OS 웹뷰에서 되는지 아직 모른다**(명세 475행) → 사전 확인 P0a 결과에 따라 방식과 발주가 바뀐다. ② 16384² JPG 는 띠 단위 인코딩이 [모름]이다. 전체 버퍼면 RGB 약 805MB → 사전 확인 P0b 와 사용자 질문 Q3. ③ platform/mod.rs 가 341줄이라 출력 도우미를 넣으려면 먼저 나눠야 한다 [실측].
 - 구현 발주는 **19건**이다(백엔드 14 · 화면 5). 그 밖에 사전 확인 2건(runner)과 documenter 1건(D3 표·structure·nav 초안 반영)이 있다. 순서는 §9.
 
@@ -76,12 +76,13 @@
 ## 3. IPC 명령 (`export_<동사>`, 반환 `Result<T, AppError>`) [제안]
 | 명령 | 인자 | 반환 | 오류 |
 |---|---|---|---|
-| `export_prepare` | `projectId` | `{folder: string, warnings: DesignWarning[]}` — folder 는 표시용 전체 경로 | 없는 id → null(projects 규칙과 같음) · 손상 E_FILE_BROKEN |
-| `export_pick_folder` | — | `string \| null`(취소 null) — 고르면 settings 에 저장 | E_SAVE(설정 쓰기) |
-| `export_run` | `projectId, formats: OutputFormat[], dpi, jpgQuality` | `{files: [{name, bytes}], error: AppError \| null, notices: [{code, params}]}` — 쓰기 실패여도 만든 파일은 목록에 남긴다 | 인자 밖 E_RANGE(field `L_FIELD_DPI`·`L_FIELD_JPG_QUALITY`)·형식 0개·중복 E_FORMAT · PDF 5080mm 초과 E_RANGE(field DPI, 직접 호출만 닿음) · E_PATH_TOO_LONG · E_NAME_TOO_LONG · E_SAVE · E_FILE_BROKEN(자산 손상, fault) |
-| `export_open_folder` | — | `()` — settings 의 폴더만 연다(경로 인자 없음) | E_SAVE 아님 → 실패는 WARN 로그만, 화면 오류 없음 |
-| `export_print_image` | `projectId` | `{key, widthMm, heightMm}` — tmp 에 PNG(인쇄 그림 상한 안으로 줄임) | E_FILE_BROKEN |
-| `export_print_open` | — | `()` — 웹뷰 인쇄 창(P0a 가 (b) 를 고르면) | 취소·프린터 없음 = 성공(조용히) |
+| `export_prepare` | `{projectId}` | `{name, w, h, formats, dpi, jpgQuality, folder: {path, reverted}, warnings} \| null` — 없는 id·형식 밖 id 는 null(projects 규칙과 같음), folder 는 표시용 전체 경로 + 되돌림 여부 | 손상 E_FILE_BROKEN |
+| `export_pick_folder` | — | `ExportFolder \| null`(`{path, reverted}`, 취소 null) — 고르면 settings 에 저장 | E_FORMAT(field `L_FIELD_EXPORT_FOLDER`) |
+| `export_run` | `{projectId, formats: OutputFormat[], dpi, jpgQuality}` | `ExportDone \| null` = `{files: [{name, bytes}], failures: [{format, error}], designWarnings, warnings}` — warnings 는 `W_FONT_FALLBACK`·`W_SVG_TEXT_FONT`·`W_FONT_OUTLINED`, 쓰기 실패여도 만든 파일은 files 에 남긴다. 앱 전체에서 한 번에 하나(실행 직렬화) | 인자 밖 E_RANGE(field `L_FIELD_DPI`·`L_FIELD_JPG_QUALITY`)·형식 0개·중복 E_FORMAT · PDF 5080mm 초과 E_RANGE(field DPI, 직접 호출만 닿음) · E_PATH_TOO_LONG · E_NAME_TOO_LONG · E_SAVE(번호 소진 포함) · E_IMAGE_PIXELS · E_FILE_BROKEN(자산 손상, fault) |
+| `export_open_folder` | — | `()` — 현재 출력 폴더만 연다(경로 인자 없음) | 실패는 WARN 로그만, 화면 오류 없음 |
+| `export_print_image` | `{projectId}` | `{key, widthMm, heightMm} \| null` — tmp 에 PNG(긴 변 `printImageMaxPx` 로 줄임, pHYs 비율). export_run 과 같은 실행 차례 | E_FILE_BROKEN |
+- `export_print_open` 은 만들지 않는다(P0a 결과: 화면이 `window.print()`). 근거 커밋 1002901·366487e.
+- 이 표는 구현(fa46cfe·366487e·1002901)에 맞춘 모양이다. 로그에는 오류 코드·원인만 남긴다(`for_log_code`, 경로·파일 이름 없음).
 - 대화상자는 `spawn_blocking` 안에서, 메인 창을 부모로, `set_directory(지금 폴더)`. 발주 Goal 은 "skills 처럼 `blocking_save_file`" 이었지만, F9 는 **폴더 선택**이고 파일 여러 개를 한 번에 만든다. 그래서 `blocking_pick_folder` 로 한다(skills_import_folder 와 같은 호출).
 - 진행 Channel 은 두지 않는다. 명세에 진행 표시·취소가 없다(Q4). `export_run` 은 spawn_blocking 한 번이다. 같은 프로젝트 출력이 동시에 오면 export 안의 Mutex 하나로 줄을 세운다.
 - 오류 params: E_SAVE 의 `path` 는 **파일 이름만** 넣는다(데이터 폴더 밖 전체 경로를 로그에 남기지 않음 — 사용자 이름이 든 경로). 화면은 폴더 줄에 전체 경로를 이미 보인다.
@@ -104,7 +105,7 @@
 
 ### 4-2. shell·편집기 연결
 - `shell/screens.ts` 34행의 `component: Placeholder` 를 `ExportScreen` 으로 바꾼다(import 한 줄). needsProject·NoProject(T1.10)는 이미 있다 [실측].
-- 편집기: EditorScreen 상단 막대 오른쪽 끝에 주 버튼 `출력`(`btn pri`, 목업 editor.html:176 모양)을 둔다. 누르면 `autosave.run(() => navigate("export"))` 로 이동한다(대기 저장을 끝내고 이동). AI 작업 중에는 다른 상단 버튼처럼 끈다. EditorScreen 222줄 [실측] — 버튼 하나는 들어간다.
+- 편집기: EditorScreen 상단 막대 오른쪽 끝에 주 버튼 `출력`(`btn pri`, 목업 editor.html:176 모양)을 둔다. 누르면 useAutosave `saveNow()` 로 대기분만 저장한 뒤 이동한다(실패면 머묾·상태줄, 편집기를 떠났으면 이동 안 함, e53a89e). AI 작업 중에는 다른 상단 버튼처럼 끈다. EditorScreen 222줄 [실측] — 버튼 하나는 들어간다.
 - 출력 화면의 `편집으로 돌아가기` → `navigate("editor")`.
 
 ### 4-3. 인쇄 (P0a 결과로 고름)
@@ -142,11 +143,11 @@
 - **쓰기 위치**: 폴더는 OS 대화상자·기본 폴더·settings 에 저장된 값으로만 정한다. 화면 인자로 경로를 받는 명령은 없다. settings 의 `export.lastDir` 는 `settings_set_general` 로 바꿀 수 없다(별도 칸). 읽을 때 절대 경로가 아니거나 폴더가 아니면 기본 폴더로 간다.
 - **덮어쓰기·링크**: `create_new` 로 자리를 잡으므로 같은 이름 파일이나 링크가 있으면 실패한다 → 다음 `{n}`. 임시 파일도 `create_new` 로 만든다. 존재 확인과 쓰기 사이 경합은 자리 잡기가 막는다.
 - **이름**: 치환값의 금지 문자는 `_` 로 바꾼다. 규칙 글자는 F3 저장 때 이미 검사됐지만 다시 검사한다. 확장자·타일 접미사를 붙인 최종 이름으로 120자·255바이트(Linux)·경로 길이(Windows)를 쓰기 전에 판정한다.
-- **입력 크기**: design.json 은 projects 의 `designFileMaxBytes` 읽기 상한을 그대로 쓴다. 자산 바이트는 `attachmentImageMaxBytes` 상한으로 읽는다. 디코드 전에 헤더로 `attachmentImageMaxPixels` 를 검사한다. 로고에는 업로드 때 픽셀 상한이 없었다(로드맵 8행 보류분) → 출력 때 막는다. 넘으면 E_FILE_SIZE(field 키)로 출력을 멈춘다.
+- **입력 크기**: design.json 은 projects 의 `designFileMaxBytes` 읽기 상한을 그대로 쓴다. 자산 바이트는 `attachmentImageMaxBytes` 상한으로 읽는다. 디코드 전에 헤더로 `attachmentImageMaxPixels` 를 검사한다. 로고에는 업로드 때 픽셀 상한이 없었다(로드맵 8행 보류분) → 출력 때 막는다. 넘으면 E_FILE_SIZE 가 아니라 `E_IMAGE_PIXELS{file, limit}` 로 출력을 멈춘다. 상한은 장당 `attachmentImageMaxPixels` + 합계 `exportImagesMaxPixels`(2억), 둘 다 헤더 사전 스캔(구현 4f84dd0 `export/inputs.rs`).
 - **SVG**: 저장된 것은 정리본뿐이다. 그래도 usvg 는 `Options` 의 이미지·폰트 로더를 끄고(std::fs 안 탐) 그린 크기(캔버스 안)로만 래스터한다. 필터·패턴·마스크 CPU 상한은 svg_limits 의 사전 스캔에 출력용 상한을 더하는 안을 [제안]한다. 프로세스 안 타임아웃은 없다 [추정: 위험 남음 — 자식 프로세스 분리는 도입 조건 "출력 1회가 30초 넘는 SVG 신고 1건"].
 - **메모리**: PNG 는 띠(예 1024행) 단위다. JPG 는 Q3. 이미지는 그린 크기로 줄인 사본을 띠 사이에 다시 쓴다.
 - **로그**: 출력 폴더 전체 경로·파일 이름을 로그에 남기지 않는다(형식·px·수·ms 만). 오류 params 는 파일 이름만.
-- **인쇄 그림**: tmp(데이터 폴더 안)에 put_asset → popasset `tmp` 영역. 앱 시작·종료 때 비운다. CSP 변경은 없다.
+- **인쇄 그림**: tmp(데이터 폴더 안)에 put_asset → popasset `tmp` 영역. 앱 시작·종료 때 비운다. 새 인쇄 그림을 만들 때 앞 것 하나만 남기고 지운다(AI 첨부와 같은 키면 남김 — `TmpAssets::get` 으로 확인, 366487e). CSP 변경은 없다.
 
 ## 8. 사용자 질문 후보 (결과물이 달라지는데 F9 에 없는 것)
 | # | 질문 | 권장 | 선택지 |

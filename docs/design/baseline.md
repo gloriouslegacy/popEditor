@@ -55,7 +55,7 @@
 | `skills` | 스킬 저장·가져오기(폴더·zip·붙여넣기·깃허브)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15, `nav-drafts/s56-structure.md` §1-3) | storage(`write_atomic`·데이터 폴더), settings(`skill_prefs` 읽기·쓰기만), ai(`skill_source::fetch` 만), error(`text_in`·`from_arg`), domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(명령 경계만) | 스킬 형식·가져오기 경로·기본 스킬 |
 | `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, skills(`for_request`, 단계 5.6), domain, logging(`job_scope`, 2026-12-15, 단계 5.5b) | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
-| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render | 출력 형식 추가 |
+| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render, assets(`TmpAssets::get` — 인쇄 그림 삭제 전 첨부 키 확인), boot 상태(`DataDir`) | 출력 형식 추가 |
 
 - 크레이트 의존(render.md·design-format.md 확정): `domain` = `crates/core`(패키지 `popeditor-core`, serde 만), `crates/render`(패키지 `popeditor-render`, tauri 의존 없음, core 의존, 파일·시계 I/O 없음). 앱 크레이트 → render → core.
 
@@ -78,6 +78,7 @@
 ### D5 데이터 소유권 — 지금 도입
 - 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`·`models-cache.json`(settings, 단계 5.5: formatVersion 2, 없앤 연결의 칸은 읽을 때 버림, 키 원문·끝 4자리는 저장 안 함 — API 키·OpenRouter 키는 OS 키링 항목 4개에만) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움) · `skills/<이름>/SKILL.md`(skills, 단계 5.6, 메인 결정 2026-12-15 — 기본 스킬 켜기 칸만 `settings.json`).
 - `meta.json { "formatVersion": 1 }` 을 F1 뼈대의 첫 실행부터 만든다. 저장 JSON 은 파일마다 `"v": 1`. **되돌리기 어려움(저장 데이터 형식)** — 바꿀 때는 읽기 쪽 확장 → 쓰기 전환 → 옛 형식 읽기 제거 순, 이전 버전 롤백 대비로 쓰기 전환 전 `<파일>.bak` 보관.
+- 출력 폴더(데이터 폴더 밖)는 export 만 쓴다. 쓰기는 storage `write_new`(덮어쓰지 않는 원자적 쓰기). 인쇄 그림은 `tmp/` 에 put_asset — tmp 소유는 assets 그대로, export 는 넣기만 한다(비우기는 기존 시점)(nav-drafts/s6-structure.md §2-2).
 - 쓰기는 모두 `<파일>.tmp` 쓰고 rename(원자적). API 키는 데이터 폴더·로그·화면 응답 어디에도 두지 않는다(F2).
 
 ### D6 공통 규칙 — 지금 도입
