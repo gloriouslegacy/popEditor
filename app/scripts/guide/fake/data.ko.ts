@@ -1,7 +1,12 @@
 // 가이드 예시(카페 봄 신메뉴 포스터)의 한국어 가짜 데이터. 시각은 가짜 시계(entry.ts, 2026-12-16 10:30 KST) 기준.
-// 사진·로고 그림은 아직 없어 이미지 요소는 빈 자리(src null)다.
+// 카페 시안은 fixtures/cafe.ko.json(사진·로고는 코드로 그린 fixtures/*.svg), 프로젝트·내 템플릿의 카페 시안은 예시 5 수정까지 마친 것.
 import type { Design, Element, Preset, ProjectMeta } from "../../../src/domain";
+import type { Variant } from "../../../src/ipc";
+import messages from "../../../shared/messages.ko.json";
+import fixtureAssets from "../fixtures/assets.json";
+import cafeFixture from "../fixtures/cafe.ko.json";
 import type { GuideData } from "./backend";
+import { cafeEdit } from "./jobs";
 
 type Box = Pick<Element, "id" | "x" | "y" | "w" | "h"> & { role: NonNullable<Element["role"]> };
 
@@ -26,9 +31,7 @@ const shape = (box: Box, geom: "rect" | "ellipse", fill: string): Element => ({
   ...(geom === "rect" ? { geom, radius: 0 } : { geom }),
 });
 
-const slot = (box: Box): Element => ({ ...box, rotation: 0, kind: "image", src: null, fit: "contain" });
-
-const preset = (id: string, name: string, w: number, h: number, colors: string[], requiredTexts: string[]): Preset => ({
+const preset = (id: string, name: string, w: number, h: number, colors: string[], requiredTexts: string[], logos: string[] = []): Preset => ({
   v: 1,
   id,
   name,
@@ -40,7 +43,7 @@ const preset = (id: string, name: string, w: number, h: number, colors: string[]
   colorSpace: "srgb",
   fileNamePattern: "{project}_{preset}_{n}",
   brand: {
-    logos: [],
+    logos,
     colors,
     titleFont: { family: "Pretendard", weight: 900 },
     bodyFont: { family: "Noto Sans KR", weight: 400 },
@@ -51,24 +54,24 @@ const preset = (id: string, name: string, w: number, h: number, colors: string[]
   logoAnchor: "tr",
 });
 
-const cafe = preset("c0ffee0000000a3a", "봄볕 카페 A3 세로", 3508, 4961, ["#E85D75", "#F6E7D8"], ["봄볕 카페"]);
+const cafe = preset("c0ffee0000000a3a", "봄볕 카페 A3 세로", 3508, 4961, ["#E85D75", "#F6E7D8"], ["봄볕 카페"], [fixtureAssets.logo.key]);
 const banner = preset("b0a2d00000001920", "가로 배너 FHD", 1920, 1080, ["#2E86AB"], []);
 const square = preset("5a0a2e0000001080", "SNS 정사각", 1080, 1080, ["#F2A541"], []);
 
-const cafeDesign: Design = {
-  v: 1,
-  canvas: { w: cafe.w, h: cafe.h, background: "#F6E7D8" },
-  elements: [
-    shape({ id: "00000001", role: "background", x: 0, y: 4161, w: 3508, h: 800 }, "rect", "#E85D75"),
-    shape({ id: "00000002", role: "deco", x: 754, y: 1500, w: 2000, h: 2000 }, "ellipse", "#F9C5CF"),
-    slot({ id: "00000003", role: "product", x: 954, y: 1700, w: 1600, h: 1600 }),
-    slot({ id: "00000004", role: "logo", x: 2900, y: 200, w: 400, h: 400 }),
-    text({ id: "00000005", role: "subtitle", x: 300, y: 500, w: 2908, h: 220 }, "봄 신메뉴", "Pretendard", 700, 180, "#E85D75"),
-    text({ id: "00000006", role: "title", x: 300, y: 760, w: 2908, h: 560 }, "딸기 라떼", "Pretendard", 900, 460, "#3A2A20"),
-    text({ id: "00000007", role: "price", x: 300, y: 3500, w: 2908, h: 400 }, "5,500원", "Pretendard", 700, 320, "#E85D75"),
-    text({ id: "00000008", role: "required", x: 300, y: 4400, w: 2908, h: 240 }, "봄볕 카페", "Noto Sans KR", 700, 180, "#FFFFFF"),
-  ],
-};
+const variants = cafeFixture.variants.map((v) => ({ ...v, warnings: [], imageAsText: false })) as Variant[];
+const cafeDesign = cafeEdit(variants[0].design).design;
+
+const PLACEHOLDER_ROLES = ["title", "subtitle", "body", "price", "required"];
+/** 백엔드 템플릿 저장(core from_design)과 같이: 이미지는 빈 자리, 글은 역할별 기본 글(L_DEFAULT_TEXT_*). */
+const asTemplate = (design: Design): Design => ({
+  ...design,
+  elements: design.elements.map((el): Element => {
+    if (el.kind === "image") return { ...el, src: null };
+    if (el.kind !== "text") return el;
+    const role = el.role && PLACEHOLDER_ROLES.includes(el.role) ? el.role : "text";
+    return { ...el, text: (messages as Record<string, string>)[`L_DEFAULT_TEXT_${role.toUpperCase()}`] };
+  }),
+});
 
 const bannerDesign: Design = {
   v: 1,
@@ -112,7 +115,7 @@ export const ko: GuideData = {
     { meta: meta("b0a2d000000000e2", "여름 빙수 배너", banner, "2026-12-12T15:20:00+09:00", "2026-12-12T16:02:00+09:00"), design: bannerDesign },
     { meta: meta("5a0a2e00000000e3", "주말 플리마켓 안내", square, "2026-12-03T11:00:00+09:00", "2026-12-03T11:40:00+09:00"), design: squareDesign },
   ],
-  templates: [{ id: "7e3a1a7e00000001", name: "카페 메뉴 포스터", orientation: "portrait", builtin: false, design: cafeDesign }],
+  templates: [{ id: "7e3a1a7e00000001", name: "카페 메뉴 포스터", orientation: "portrait", builtin: false, design: asTemplate(cafeDesign) }],
   usage: {
     claude: {
       plan: "Pro",
@@ -124,4 +127,5 @@ export const ko: GuideData = {
     },
   },
   exportFolder: "C:\\Users\\Public\\Pictures\\popEditor",
+  variants,
 };

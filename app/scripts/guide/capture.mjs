@@ -14,6 +14,8 @@ const W = 1280;
 const H = 800;
 const TIMEOUT_MS = 15000;
 
+const FIXTURES = join(here, "fixtures");
+const FIXTURE_ASSETS = new Map(Object.values(JSON.parse(await readFile(join(FIXTURES, "assets.json"), "utf8"))).map((a) => [a.key, a]));
 const ko = JSON.parse(await readFile(join(here, "../../shared/messages.ko.json"), "utf8"));
 const t = (key) => {
   if (!(key in ko)) throw new Error(`unknown message key ${key}`);
@@ -21,11 +23,18 @@ const t = (key) => {
 };
 
 const CAFE = "봄 신메뉴 딸기 라떼 포스터";
+const EDIT_ASK = "제목을 더 크게, 가격을 아래에";
+const PHOTO = "strawberry-latte.svg";
 const keyLabel = t("L_AI_KEY_LABEL").replace("{provider}", t("L_CONN_ANTHROPIC"));
 const settingsAi = [["click", t("L_SCREEN_SETTINGS")], ["wait", t("L_AI_FREE_TITLE")]];
 const openCafe = [["click", t("L_SCREEN_PROJECTS")], ["click", CAFE], ["wait", t("L_LAYERS")]];
+const genForm = [["click", t("L_SCREEN_GENERATE")], ["type", t("L_FIELD_PROMPT"), CAFE], ["attach", PHOTO], ["wait", PHOTO]];
+const generated = [...genForm, ["click", t("L_GEN_SUBMIT")], ["wait", t("I_RESULT_PICK")]];
+const picked = [...generated, ["click", t("L_VARIANT_NAME").replace("{letter}", "A")], ["wait", t("L_LAYERS")]];
+// 가짜 수정 결과(fake/jobs.ts cafeEdit)의 가격 이동 요약 줄.
+const priceMoved = t("L_EDIT_SUM_MOVE").replace("{name}", t("L_ROLE_PRICE")).replace("{from}", "300,3550").replace("{to}", "300,3720");
 
-/** 장 = 이름 · 가짜 상태(`?shot=`, 빈 값 = 첫 실행, cafe = 예시 뒤) · 단계([동작, 보이는 글자]). 마지막 wait 가 화면 준비 표시. */
+/** 장 = 이름 · 가짜 상태(`?shot=`, 빈 값 = 첫 실행, cafe = 예시 뒤, fail = cafe 에서 생성 실패) · 단계([동작, 보이는 글자, 넣을 값]). 마지막 wait 가 화면 준비 표시. */
 const SHOTS = [
   { name: "01-home", shot: "", steps: [["wait", t("I_HOME_RECENT_EMPTY")]] },
   { name: "02-settings-ai", shot: "", steps: [["wait", t("I_HOME_RECENT_EMPTY")], ...settingsAi] },
@@ -37,11 +46,16 @@ const SHOTS = [
   { name: "04-settings-general", shot: "cafe", steps: [...settingsAi, ["click", t("L_SETTINGS_GENERAL")], ["wait", t("L_GENERAL_LANGUAGE")]] },
   { name: "05-preset-list", shot: "cafe", steps: [["click", t("L_SCREEN_PRESETS")], ["wait", "SNS 정사각"]] },
   { name: "e1-preset-cafe", shot: "cafe", steps: [["click", t("L_SCREEN_PRESETS")], ["click", t("L_SECTION_BRAND")], ["wait", t("L_COLOR_ADD")]] },
+  { name: "e2-attach-photo", shot: "cafe", steps: genForm },
+  { name: "e3-candidates", shot: "cafe", steps: generated },
+  { name: "e4-pick", shot: "cafe", steps: picked },
+  { name: "e5-chat", shot: "cafe", steps: [...picked, ["type", t("L_FIELD_EDIT_MESSAGE"), EDIT_ASK], ["click", t("L_EDIT_SEND")], ["wait", priceMoved]] },
   { name: "06-projects", shot: "cafe", steps: [["click", t("L_SCREEN_PROJECTS")], ["wait", "주말 플리마켓 안내"]] },
   { name: "07-templates", shot: "cafe", steps: [["click", t("L_SCREEN_GENERATE")], ["wait", "카페 메뉴 포스터"], ["scroll", "카페 메뉴 포스터"]] },
   { name: "08-skills", shot: "cafe", steps: [...settingsAi, ["click", t("L_SETTINGS_SKILLS")], ["wait", t("L_SKILL_BUILTIN_ENGLISH_POLISH_TITLE")]] },
   { name: "e6-edit", shot: "cafe", steps: [...openCafe, ["click", "딸기 라떼"], ["wait", t("L_WEIGHT")]] },
   { name: "e7-export", shot: "cafe", steps: [...openCafe, ["click", t("L_SCREEN_EXPORT")], ["wait", t("L_EXPORT_FOLDER")]] },
+  { name: "09-error", shot: "fail", steps: [...genForm, ["click", t("L_GEN_SUBMIT")], ["wait", t("L_GEN_FAIL_TITLE")]] },
 ];
 
 const out = process.argv[2];
@@ -127,7 +141,7 @@ const clickJs = (text) => `(() => {
   const hit = [...document.querySelectorAll("button, [role=button], a")]
     .filter((el) => el.offsetParent !== null && el.innerText.includes(want))
     .sort((a, b) => a.innerText.length - b.innerText.length)[0];
-  if (!hit) return false;
+  if (!hit || hit.disabled) return false;
   hit.click();
   return true;
 })()`;
@@ -143,6 +157,16 @@ const scrollJs = (text) => `(() => {
   return true;
 })()`;
 
+/** 라벨 글자로 입력칸을 찾아 포커스 — 글은 그 뒤 Input.insertText 로 사람이 친 것처럼 넣는다(React 입력 이벤트가 난다). */
+const focusJs = (label) => `(() => {
+  const want = ${JSON.stringify(label)};
+  const hit = [...document.querySelectorAll("textarea, input")]
+    .find((el) => el.offsetParent !== null && [...(el.labels ?? [])].some((l) => l.innerText.includes(want)));
+  if (!hit) return false;
+  hit.focus();
+  return true;
+})()`;
+
 async function until(page, expression, what) {
   const end = Date.now() + TIMEOUT_MS;
   while (Date.now() < end) {
@@ -152,19 +176,55 @@ async function until(page, expression, what) {
   throw new Error(`timeout: ${what}`);
 }
 
-async function runStep(page, [action, text]) {
+/** 첨부 칸(파일 선택 대화상자를 거치지 않음)에 fixtures 의 그림 한 장. */
+async function attach(page, file) {
+  const selector = '[data-testid="fileInput"]';
+  await until(page, `document.querySelector(${JSON.stringify(selector)}) !== null`, `attach "${file}"`);
+  const { root } = await page.send("DOM.getDocument");
+  const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  await page.send("DOM.setFileInputFiles", { nodeId, files: [join(FIXTURES, file)] });
+}
+
+/** 화면이 자리 잡은 뒤(열릴 때 포커스를 옮기는 화면이 있음) 넣고, 그 칸에 들어갔는지 확인한다. */
+async function type(page, label, value) {
+  await settle(page);
+  await until(page, focusJs(label), `type "${label}"`);
+  await page.send("Input.insertText", { text: value });
+  await until(page, `document.activeElement?.value === ${JSON.stringify(value)}`, `typed "${label}"`);
+}
+
+async function runStep(page, [action, text, value]) {
   if (action === "wait") return until(page, `document.body.innerText.includes(${JSON.stringify(text)})`, `wait "${text}"`);
   if (action === "click") return until(page, clickJs(text), `click "${text}"`);
   if (action === "scroll") return until(page, scrollJs(text), `scroll "${text}"`);
+  if (action === "type") return type(page, text, value);
+  if (action === "attach") return attach(page, text);
   throw new Error(`unknown step ${action}`);
+}
+
+let assetsInFlight = 0;
+const quiet = async (page) =>
+  assetsInFlight === 0 && (await evaluate(page, 'window.__guide.pending === 0 && document.fonts.status === "loaded"'));
+
+/** 명령 응답·자산 내려받기·글꼴이 끝나고 두 프레임 + 300ms 뒤에도 그대로일 때까지 — 결과 뒤에 이어지는 레이아웃·그림까지 찍히게. */
+async function settle(page) {
+  const end = Date.now() + TIMEOUT_MS;
+  while (Date.now() < end) {
+    if (await quiet(page)) {
+      await evaluate(page, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+      await sleep(300);
+      if (await quiet(page)) return;
+    }
+    await sleep(100);
+  }
+  throw new Error("timeout: settle");
 }
 
 async function capture(page, events, { name, shot, steps }) {
   events.length = 0;
   await page.send("Page.navigate", { url: `${ORIGIN}/scripts/guide/index.html?shot=${shot}` });
   for (const step of steps) await runStep(page, step);
-  await evaluate(page, "document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))");
-  await sleep(300);
+  await settle(page);
   const probe = await evaluate(page, "window.__guide");
   const problems = [
     ...events,
@@ -195,17 +255,27 @@ function watch(cdp, sessionId, events) {
 
 const FONTS = join(here, "../../src-tauri/resources/fonts");
 
-/** `http://popasset.localhost/<영역>/<키>`(Windows 자산 주소) 가로채기 — 내장 폰트만 읽어 돌려주고, 그 밖은 404 + 문제 한 줄. */
+/** 자산 주소 경로 → 읽을 파일·형식: 내장 폰트, 또는 어느 영역이든 fixtures/assets.json 의 키(코드로 그린 예시 사진·로고). 그 밖은 null. */
+function assetOf(pathname) {
+  const font = pathname.match(/^\/builtin-fonts\/([A-Za-z0-9-]+\.otf)$/);
+  if (font) return { file: join(FONTS, font[1]), mime: "font/otf" };
+  const fixture = FIXTURE_ASSETS.get(pathname.split("/").pop());
+  return fixture ? { file: join(FIXTURES, fixture.file), mime: fixture.mime } : null;
+}
+
+/** `http://popasset.localhost/<영역>/<키>`(Windows 자산 주소) 가로채기 — 읽기만 해서 돌려주고, 모르는 주소는 404 + 문제 한 줄. */
 async function serveAsset(cdp, sessionId, { requestId, request }, events) {
-  const m = new URL(request.url).pathname.match(/^\/builtin-fonts\/([A-Za-z0-9-]+\.otf)$/);
-  const body = m && (await readFile(join(FONTS, m[1])).catch(() => null));
+  assetsInFlight++;
+  const hit = assetOf(new URL(request.url).pathname);
+  const body = hit && (await readFile(hit.file).catch(() => null));
   const reply = { requestId, responseCode: 404, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }] };
   if (body) {
     reply.responseCode = 200;
-    reply.responseHeaders.push({ name: "Content-Type", value: "font/otf" });
+    reply.responseHeaders.push({ name: "Content-Type", value: hit.mime });
     reply.body = body.toString("base64");
   } else events.push(`missing asset ${request.url}`);
   await cdp.send("Fetch.fulfillRequest", reply, sessionId).catch((e) => events.push(`asset reply failed ${e.message}`));
+  assetsInFlight--;
 }
 
 let profile, server, chrome, cdp, cleaning;
@@ -246,6 +316,10 @@ try {
   await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" });
   await page.send("Emulation.setTimezoneOverride", { timezoneId: "Asia/Seoul" });
   await page.send("Fetch.enable", { patterns: [{ urlPattern: "http://popasset.localhost/*" }] });
+  // 깜빡이는 입력 커서는 찍는 순간에 따라 보였다 안 보였다 해 같은 장이 다르게 찍힌다 — 커서만 숨긴다.
+  await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "* { caret-color: transparent !important; }" })));`,
+  });
   for (const s of SHOTS) await capture(page, events, s);
 } catch (e) {
   process.stderr.write(`capture failed: ${e.message}\n`);

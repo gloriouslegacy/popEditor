@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FCE8EC"/>
+      <stop offset="1" stop-color="#F7D3DA"/>
+    </linearGradient>
+    <linearGradient id="milk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#FBE3E7"/>
+    </linearGradient>
+    <linearGradient id="berry" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F06C86"/>
+      <stop offset="1" stop-color="#C9304F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#bg)"/>
+  <ellipse cx="600" cy="1050" rx="360" ry="50" fill="#E8B4BE"/>
+  <rect x="690" y="140" width="44" height="520" rx="22" fill="#5BB98C" transform="rotate(14 712 400)"/>
+  <path d="M330 330 L870 330 L810 1040 Q800 1080 760 1080 L440 1080 Q400 1080 390 1040 Z" fill="#FFFFFF" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="10"/>
+  <path d="M352 420 L848 420 L830 640 L370 640 Z" fill="url(#milk)"/>
+  <path d="M370 640 L830 640 L812 860 Q760 900 600 880 Q440 900 388 860 Z" fill="#F7A8B8"/>
+  <path d="M388 860 Q440 900 600 880 Q760 900 812 860 L806 1040 Q800 1070 760 1070 L440 1070 Q400 1070 394 1040 Z" fill="url(#berry)"/>
+  <g fill="#FFFFFF" fill-opacity="0.85">
+    <circle cx="520" cy="520" r="34"/>
+    <circle cx="660" cy="560" r="26"/>
+    <circle cx="740" cy="480" r="18"/>
+  </g>
+  <g transform="translate(600 300)">
+    <path d="M-120 0 Q-120 -110 0 -110 Q120 -110 120 0 Q90 120 0 150 Q-90 120 -120 0 Z" fill="url(#berry)"/>
+    <path d="M-70 -100 Q-40 -170 0 -110 Q40 -170 70 -100 Q20 -130 0 -105 Q-20 -130 -70 -100 Z" fill="#5BB98C"/>
+    <g fill="#FFE9A8">
+      <ellipse cx="-60" cy="-30" rx="8" ry="12"/>
+      <ellipse cx="0" cy="-50" rx="8" ry="12"/>
+      <ellipse cx="60" cy="-30" rx="8" ry="12"/>
+      <ellipse cx="-30" cy="30" rx="8" ry="12"/>
+      <ellipse cx="30" cy="30" rx="8" ry="12"/>
+      <ellipse cx="0" cy="90" rx="8" ry="12"/>
+    </g>
+  </g>
+  <g transform="translate(200 980) rotate(-20)">
+    <path d="M-80 0 Q-80 -70 0 -70 Q80 -70 80 0 Q60 80 0 100 Q-60 80 -80 0 Z" fill="url(#berry)"/>
+    <path d="M-45 -64 Q-25 -110 0 -70 Q25 -110 45 -64 Z" fill="#5BB98C"/>
+  </g>
+  <g transform="translate(1010 1000) rotate(18)">
+    <path d="M-70 0 Q-70 -60 0 -60 Q70 -60 70 0 Q52 70 0 88 Q-52 70 -70 0 Z" fill="url(#berry)"/>
+    <path d="M-40 -55 Q-22 -95 0 -60 Q22 -95 40 -55 Z" fill="#5BB98C"/>
+  </g>
+</svg>

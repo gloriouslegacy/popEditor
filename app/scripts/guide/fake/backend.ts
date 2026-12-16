@@ -1,8 +1,10 @@
 import catalog from "../../../src-tauri/src/ai/catalog.json";
 import builtinTemplates from "../../../src-tauri/resources/templates/builtin.json";
-import type { Design, Preset, ProjectMeta, TextLayout } from "../../../src/domain";
-import type { AiOverview, ExportPrep, fonts, ListItem, Opened, presets, projects, settings, SkillRow, TemplateItem } from "../../../src/ipc";
+import type { ChatEntry, Design, Preset, ProjectMeta, TextLayout } from "../../../src/domain";
+import type { AiOverview, ExportPrep, fonts, ListItem, Opened, presets, projects, settings, SkillRow, TemplateItem, update, Variant } from "../../../src/ipc";
 import { ko } from "./data.ko";
+import { jobHandlers } from "./jobs";
+import { layout } from "./layout";
 
 type ConnRow = settings.ConnRow;
 
@@ -15,20 +17,23 @@ export type GuideData = {
   templates: TemplateItem[];
   usage: Partial<Record<settings.UsageProvider, Pick<settings.UsageRow, "plan" | "fetchedAt" | "windows">>>;
   exportFolder: string;
+  /** 생성 결과 시안(fixtures/cafe.<언어>.json), 요청한 수만큼 앞에서. */
+  variants: Variant[];
 };
 
-/** 캡처가 매 장 읽어 판정하는 기록. 모르는 명령·앱 로그는 여기에만 쌓인다(no-console). */
-export type Probe = { calls: string[]; unknown: string[]; logs: { level: string; msg: string }[] };
+/** 캡처가 매 장 읽어 판정하는 기록. 모르는 명령·앱 로그는 여기에만 쌓인다(no-console). `pending` = 아직 답하지 않은 명령 수(캡처가 0 을 기다림). */
+export type Probe = { calls: string[]; unknown: string[]; logs: { level: string; msg: string }[]; pending: number };
 declare global {
   interface Window {
     __guide: Probe;
   }
 }
-export const probe: Probe = { calls: [], unknown: [], logs: [] };
+export const probe: Probe = { calls: [], unknown: [], logs: [], pending: 0 };
 window.__guide = probe;
 
-/** `?shot=` — 비면 첫 실행(프로젝트·프리셋·내 템플릿 없음), `cafe` 면 예시를 끝낸 뒤 상태. */
-const first = new URLSearchParams(location.search).get("shot") !== "cafe";
+/** `?shot=` — 비면 첫 실행(프로젝트·프리셋·내 템플릿 없음), `cafe` 면 예시를 끝낸 뒤 상태, `fail` 은 cafe 에서 생성이 실패. */
+const shot = new URLSearchParams(location.search).get("shot") ?? "";
+const first = shot === "";
 const data: GuideData = ko;
 
 const EFFORTS: settings.Effort[] = ["low", "medium", "high", "xhigh", "max"];
@@ -126,8 +131,44 @@ const SKILLS: SkillRow[] = (
   bodyBytes,
 }));
 
-const projectList = first ? [] : data.projects;
+/** 생성 화면에서 고른 시안은 여기 맨 앞에 더해져 편집기가 연다. */
+const projectList: GuideData["projects"] = first ? [] : [...data.projects];
 const presetList = first ? [] : data.presets;
+const CREATED_ID = "c0ffee00000000e4";
+const NOW = "2026-12-16T10:30:00+09:00";
+
+/** 백엔드 projects_create 처럼 첨부를 자산 목록에 옮기고, 이름은 프롬프트 앞 20자. */
+function createProject({ request }: { request: projects.CreateRequest }): ProjectMeta {
+  const meta: ProjectMeta = {
+    v: 1,
+    id: CREATED_ID,
+    name: [...request.prompt.trim()].slice(0, 20).join(""),
+    createdAt: NOW,
+    updatedAt: NOW,
+    presetSourceId: request.preset.id,
+    preset: request.preset,
+    templateId: request.templateId,
+    lastProvider: request.provider,
+    assets: Object.fromEntries(request.attachments.map(({ key, ...info }) => [key, info])),
+    attachments: request.attachments.map((a) => a.key),
+  };
+  projectList.unshift({ meta, design: request.design });
+  return meta;
+}
+
+/** 프로젝트 id → 대화 기록(이 페이지 안에서만). */
+const chats = new Map<string, ChatEntry[]>();
+
+/** 백엔드 projects_record_edit 처럼: 기록 한 줄을 더하고, 성공이면 시안을 수정 뒤 값으로. */
+function recordEdit(p: GuideData["projects"][number], record: projects.EditRecord) {
+  const entry: ChatEntry =
+    record.result === "ok"
+      ? { at: NOW, user: record.user, provider: record.provider, result: "ok", summary: record.summary }
+      : { at: NOW, ...record };
+  if (record.result === "ok") p.design = record.after;
+  chats.set(p.meta.id, [...(chats.get(p.meta.id) ?? []), entry]);
+}
+
 /** 프로젝트 명령의 인자 이름은 `id`, 출력 명령은 `projectId`. */
 const find = (args: unknown) => {
   const { id, projectId } = args as { id?: string; projectId?: string };
@@ -141,12 +182,27 @@ const handlers: Record<string, (args: unknown) => unknown> = {
     const provider = (args as { provider: settings.UsageProvider }).provider;
     return { provider, windows: [], plan: null, fetchedAt: null, ...data.usage[provider], error: null, deferred: false, hidden: false };
   },
-  update_check: () => ({ status: "none" }),
+  update_check: (): update.UpdateCheck => ({ status: "none" }),
   smoke_ready: () => null,
   app_version: () => "0.1.0",
   projects_list: (): ListItem[] => projectList.map(({ meta }) => ({ id: meta.id, meta })),
   projects_open: (args): Opened | null => find(args) ?? null,
-  projects_history: (args): projects.History | null => (find(args) ? { chat: [], canUndo: false } : null),
+  projects_history: (args): projects.History | null => {
+    const p = find(args);
+    const chat = (p && chats.get(p.meta.id)) ?? [];
+    return p ? { chat, canUndo: chat.some((c) => c.result === "ok") } : null;
+  },
+  projects_create: (args): ProjectMeta => createProject(args as { request: projects.CreateRequest }),
+  projects_save_design: (args): ProjectMeta | null => {
+    const p = find(args);
+    if (p) p.design = (args as { design: Design }).design;
+    return p?.meta ?? null;
+  },
+  projects_record_edit: (args): ProjectMeta | null => {
+    const p = find(args);
+    if (p) recordEdit(p, (args as { record: projects.EditRecord }).record);
+    return p?.meta ?? null;
+  },
   presets_list: (): presets.PresetSummary[] => presetList.map(({ id, name, w, h }) => ({ id, name, w, h, orientation: orientation(w, h) })),
   presets_get: (args): Preset | null => presetList.find((p) => p.id === (args as { id: string }).id) ?? null,
   presets_validate: (args): presets.ValidateResult => {
@@ -154,10 +210,9 @@ const handlers: Record<string, (args: unknown) => unknown> = {
     const fileNameExample = p.fileNamePattern.replace("{project}", "{p}").replace("{preset}", p.name).replace("{n}", "1");
     return { errors: [], warnings: [], fileNameExample };
   },
-  fonts_list: () => FONTS,
-  // shortcut: 줄 없는 레이아웃이라 시안 글이 그려지지 않음, fake/layout.ts(근사 줄바꿈)가 생기면 그것으로 바꾼다.
-  fonts_layout: (args): TextLayout[] => (args as { texts: unknown[] }).texts.map(() => ({ lines: [], contentHeight: 0, fallback: false })),
-  skills_list: () => SKILLS,
+  fonts_list: (): fonts.FontFamily[] => FONTS,
+  fonts_layout: (args): Promise<TextLayout[]> => layout((args as { texts: fonts.TextInput[] }).texts, FONTS),
+  skills_list: (): SkillRow[] => SKILLS,
   templates_list: (): TemplateItem[] => [
     ...(builtinTemplates as { id: string; name: string; design: Design }[]).map(({ id, name, design }) => ({
       id,
@@ -176,6 +231,7 @@ const handlers: Record<string, (args: unknown) => unknown> = {
     const folder = { path: data.exportFolder, reverted: false };
     return { name, w: preset.w, h: preset.h, formats: preset.outputs, dpi: preset.dpi, jpgQuality: 90, folder, warnings: [] };
   },
+  ...jobHandlers(data, (id) => presetList.find((p) => p.id === id), shot === "fail"),
 };
 
 /** 가짜 invoke 본체. 모르는 명령은 기록하고 reject — 캡처가 그 장을 실패로 끝낸다. */
@@ -186,5 +242,10 @@ export async function handle(cmd: string, args: unknown): Promise<unknown> {
     probe.unknown.push(cmd);
     throw new Error(`fake backend: unknown command ${cmd}`);
   }
-  return structuredClone(fn(args));
+  probe.pending++;
+  try {
+    return structuredClone(await fn(args));
+  } finally {
+    probe.pending--;
+  }
 }

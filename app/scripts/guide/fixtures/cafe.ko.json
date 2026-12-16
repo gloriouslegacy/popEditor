@@ -1,0 +1,60 @@
+{
+  "variants": [
+    {
+      "templateId": "builtin-new-portrait",
+      "templateName": "L_TPL_BUILTIN_NEW_PORTRAIT",
+      "design": {
+        "v": 1,
+        "canvas": { "w": 3508, "h": 4961, "background": "#F6E7D8" },
+        "elements": [
+          { "id": "00000001", "role": "background", "x": 0, "y": 4161, "w": 3508, "h": 800, "rotation": 0, "kind": "shape", "fill": "#E85D75", "stroke": null, "geom": "rect", "radius": 0 },
+          { "id": "00000002", "role": "deco", "x": 854, "y": 1800, "w": 1800, "h": 1800, "rotation": 0, "kind": "shape", "fill": "#F9C5CF", "stroke": null, "geom": "ellipse" },
+          { "id": "00000003", "role": "product", "x": 1004, "y": 1950, "w": 1500, "h": 1500, "rotation": 0, "kind": "image", "src": "1a7e000000000000000000000000000000000000000000000000000000000001.svg", "fit": "contain" },
+          { "id": "00000004", "role": "logo", "x": 2900, "y": 200, "w": 400, "h": 400, "rotation": 0, "kind": "image", "src": "10e0000000000000000000000000000000000000000000000000000000000002.svg", "fit": "contain" },
+          { "id": "00000005", "role": "subtitle", "x": 300, "y": 450, "w": 2908, "h": 220, "rotation": 0, "kind": "text", "text": "봄 신메뉴", "font": { "family": "Pretendard", "weight": 700 }, "size": 180, "color": "#E85D75", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000006", "role": "title", "x": 300, "y": 700, "w": 2908, "h": 560, "rotation": 0, "kind": "text", "text": "딸기 라떼", "font": { "family": "Pretendard", "weight": 900 }, "size": 460, "color": "#3A2A20", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000007", "role": "body", "x": 1104, "y": 1420, "w": 1300, "h": 300, "rotation": 0, "kind": "text", "text": "생딸기를 듬뿍 갈아 넣은 봄 한정 라떼", "font": { "family": "Noto Sans KR", "weight": 400 }, "size": 110, "color": "#3A2A20", "align": "center", "lineHeight": 1.3 },
+          { "id": "00000008", "role": "price", "x": 300, "y": 3550, "w": 2908, "h": 400, "rotation": 0, "kind": "text", "text": "5,500원", "font": { "family": "Pretendard", "weight": 700 }, "size": 320, "color": "#E85D75", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000009", "role": "required", "x": 300, "y": 4400, "w": 2908, "h": 240, "rotation": 0, "kind": "text", "text": "봄볕 카페", "font": { "family": "Noto Sans KR", "weight": 700 }, "size": 180, "color": "#FFFFFF", "align": "center", "lineHeight": 1.2 }
+        ]
+      }
+    },
+    {
+      "templateId": "builtin-brand-portrait",
+      "templateName": "L_TPL_BUILTIN_BRAND_PORTRAIT",
+      "design": {
+        "v": 1,
+        "canvas": { "w": 3508, "h": 4961, "background": "#FCE8EC" },
+        "elements": [
+          { "id": "00000001", "role": "product", "x": 0, "y": 0, "w": 3508, "h": 2600, "rotation": 0, "kind": "image", "src": "1a7e000000000000000000000000000000000000000000000000000000000001.svg", "fit": "cover" },
+          { "id": "00000002", "role": "background", "x": 0, "y": 2600, "w": 3508, "h": 2361, "rotation": 0, "kind": "shape", "fill": "#E85D75", "stroke": null, "geom": "rect", "radius": 0 },
+          { "id": "00000003", "role": "logo", "x": 200, "y": 200, "w": 400, "h": 400, "rotation": 0, "kind": "image", "src": "10e0000000000000000000000000000000000000000000000000000000000002.svg", "fit": "contain" },
+          { "id": "00000004", "role": "subtitle", "x": 300, "y": 2850, "w": 2908, "h": 220, "rotation": 0, "kind": "text", "text": "봄 신메뉴", "font": { "family": "Pretendard", "weight": 700 }, "size": 180, "color": "#FFF4D6", "align": "left", "lineHeight": 1.2 },
+          { "id": "00000005", "role": "title", "x": 300, "y": 3100, "w": 2908, "h": 560, "rotation": 0, "kind": "text", "text": "딸기 라떼", "font": { "family": "Pretendard", "weight": 900 }, "size": 460, "color": "#FFFFFF", "align": "left", "lineHeight": 1.2 },
+          { "id": "00000006", "role": "body", "x": 300, "y": 3700, "w": 1300, "h": 300, "rotation": 0, "kind": "text", "text": "생딸기를 듬뿍 갈아 넣은 봄 한정 라떼", "font": { "family": "Noto Sans KR", "weight": 400 }, "size": 110, "color": "#FFFFFF", "align": "left", "lineHeight": 1.3 },
+          { "id": "00000007", "role": "price", "x": 2208, "y": 3650, "w": 1000, "h": 400, "rotation": 0, "kind": "text", "text": "5,500원", "font": { "family": "Pretendard", "weight": 700 }, "size": 260, "color": "#FFF4D6", "align": "right", "lineHeight": 1.2 },
+          { "id": "00000008", "role": "required", "x": 300, "y": 4450, "w": 2908, "h": 240, "rotation": 0, "kind": "text", "text": "봄볕 카페", "font": { "family": "Noto Sans KR", "weight": 700 }, "size": 160, "color": "#FFFFFF", "align": "right", "lineHeight": 1.2 }
+        ]
+      }
+    },
+    {
+      "templateId": "builtin-event-portrait",
+      "templateName": "L_TPL_BUILTIN_EVENT_PORTRAIT",
+      "design": {
+        "v": 1,
+        "canvas": { "w": 3508, "h": 4961, "background": "#E85D75" },
+        "elements": [
+          { "id": "00000001", "role": "deco", "x": 504, "y": 1350, "w": 2500, "h": 2500, "rotation": 0, "kind": "shape", "fill": "#FFF4D6", "stroke": null, "geom": "ellipse" },
+          { "id": "00000002", "role": "product", "x": 754, "y": 1600, "w": 2000, "h": 2000, "rotation": 0, "kind": "image", "src": "1a7e000000000000000000000000000000000000000000000000000000000001.svg", "fit": "contain" },
+          { "id": "00000003", "role": "title", "x": 300, "y": 350, "w": 2908, "h": 620, "rotation": 0, "kind": "text", "text": "딸기 라떼", "font": { "family": "Pretendard", "weight": 900 }, "size": 520, "color": "#FFFFFF", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000004", "role": "subtitle", "x": 300, "y": 1000, "w": 2908, "h": 220, "rotation": 0, "kind": "text", "text": "봄 신메뉴", "font": { "family": "Pretendard", "weight": 700 }, "size": 180, "color": "#FFF4D6", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000005", "role": "deco", "x": 2300, "y": 3500, "w": 1000, "h": 400, "rotation": 0, "kind": "shape", "fill": "#3A2A20", "stroke": null, "geom": "rect", "radius": 200 },
+          { "id": "00000006", "role": "price", "x": 2300, "y": 3560, "w": 1000, "h": 300, "rotation": 0, "kind": "text", "text": "5,500원", "font": { "family": "Pretendard", "weight": 700 }, "size": 220, "color": "#FFF4D6", "align": "center", "lineHeight": 1.2 },
+          { "id": "00000007", "role": "body", "x": 1104, "y": 4000, "w": 1300, "h": 300, "rotation": 0, "kind": "text", "text": "생딸기를 듬뿍 갈아 넣은 봄 한정 라떼", "font": { "family": "Noto Sans KR", "weight": 400 }, "size": 110, "color": "#FFFFFF", "align": "center", "lineHeight": 1.3 },
+          { "id": "00000008", "role": "logo", "x": 2900, "y": 4380, "w": 400, "h": 400, "rotation": 0, "kind": "image", "src": "10e0000000000000000000000000000000000000000000000000000000000002.svg", "fit": "contain" },
+          { "id": "00000009", "role": "required", "x": 300, "y": 4480, "w": 2908, "h": 240, "rotation": 0, "kind": "text", "text": "봄볕 카페", "font": { "family": "Noto Sans KR", "weight": 700 }, "size": 180, "color": "#FFFFFF", "align": "center", "lineHeight": 1.2 }
+        ]
+      }
+    }
+  ]
+}
