@@ -1,4 +1,5 @@
 // 설정 개요의 조회 모델 목록·조회 실패 연결(spec F12 모델 목록 줄, T12.7, connect.md V-9).
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -135,9 +136,9 @@ fn t12_7_models_failed_reflects_session_set() {
 }
 
 #[test]
-fn refresh_rejects_non_http_ids_without_fetching() {
+fn refresh_rejects_ids_without_registry_without_fetching() {
     let dir = TempDir::new("reject");
-    for id in ["claude", "codex", "agy", "nope", "", "OPENAI"] {
+    for id in ["claude", "codex", "nope", "", "OPENAI", "AGY"] {
         let got = dir.refresh(id, |_| panic!("fetched for {id:?}"));
         assert_eq!(
             got.err(),
@@ -177,6 +178,100 @@ fn t12_7_refresh_failure_keeps_last_list_and_marks_failed() {
         assert_eq!(failed(&ov), json!(["openai"]), "{fail:?}");
     }
     assert!(!dir.path.join("models-cache.json").exists());
+}
+
+const HYDROGEN: &str = "gemini-4-hydrogen-medium";
+
+fn choice(ov: &AiOverview, id: &str) -> Value {
+    let row = (ov.board.conns.iter()).find(|c| c.id == id).expect("conn");
+    serde_json::to_value(&row.choice).expect("json")
+}
+
+/// spec F2(2026-12-16): agy 목록·표시 이름도 등록부·마지막 조회값 파일로 가고, 읽기 실패는 조회 실패로 표시하지 않는다.
+/// 목록을 읽었으면 `CLI 기본값` 선택지가 없고 저장값이 없으면 기본 모델, 표시 이름은 shorts 로.
+#[test]
+fn agy_list_and_names_use_registry_flow_and_read_failure_is_not_marked() {
+    let dir = TempDir::new("agy");
+    let raw = ["gemini-4-neon-low", HYDROGEN];
+    let named = || raw.map(|i| (i.to_owned(), Some(format!("{i} name"))));
+    let ov = (dir.refresh("agy", |id| fetched::put_named(id, named().to_vec()))).expect("overview");
+    let got = choice(&ov, "agy");
+    assert_eq!(
+        (&got["models"], &got["model"]),
+        (&json!(raw), &json!(HYDROGEN))
+    );
+    assert_eq!(got["cliDefault"], false);
+    assert_eq!(got["shorts"][HYDROGEN], format!("{HYDROGEN} name"));
+    let cache: Value =
+        serde_json::from_slice(&fs::read(dir.path.join("models-cache.json")).expect("cache"))
+            .expect("cache json");
+    assert_eq!(cache["lists"]["agy"]["ids"], json!(raw));
+    assert_eq!(
+        cache["lists"]["agy"]["names"]["gemini-4-neon-low"],
+        "gemini-4-neon-low name"
+    );
+    let ov = (dir.refresh("agy", |_| Err(RefreshFail::Fetch))).expect("overview");
+    assert_eq!(
+        choice(&ov, "agy")["shorts"][HYDROGEN],
+        format!("{HYDROGEN} name")
+    );
+    assert_eq!(failed(&ov), json!([]));
+}
+
+/// 옛 캐시 꼴(이름 없음)도 읽히고 화면은 ID 를 쓴다. 새 꼴의 이름도 같은 검사(규칙 밖 이름이면 그 줄 버림).
+#[test]
+fn agy_cache_old_shape_without_names_and_bad_names_dropped() {
+    let dir = TempDir::new("agy-cache");
+    let at = "2026-12-16T00:00:00Z";
+    let lists = json!({"v": 1, "lists": {
+        "agy": {"at": at, "ids": [HYDROGEN, "gemini-4-neon-low", "bad-name"],
+                "names": {"gemini-4-neon-low": "Neon", "bad-name": "x\u{7}"}},
+    }});
+    fs::write(dir.path.join("models-cache.json"), lists.to_string()).expect("write");
+    let got = choice(
+        &with_ctx(&dir.path, |c| current(c).expect("overview")),
+        "agy",
+    );
+    assert_eq!(got["models"], json!([HYDROGEN, "gemini-4-neon-low"]));
+    assert_eq!(got["shorts"], json!({"gemini-4-neon-low": "Neon"}));
+    let old = json!({"v": 1, "lists": {"agy": {"at": at, "ids": [HYDROGEN]}}});
+    fs::write(dir.path.join("models-cache.json"), old.to_string()).expect("write");
+    let got = choice(
+        &with_ctx(&dir.path, |c| current(c).expect("overview")),
+        "agy",
+    );
+    assert_eq!(
+        (&got["models"], &got["shorts"]),
+        (&json!([HYDROGEN]), &json!({}))
+    );
+}
+
+/// 화면 선택값(choice.model)은 늘 실제 실행 인자(`--model <id>`)와 같다: null 저장·목록 밖·고른 값·기본 모델이 없는 목록·빈 목록.
+#[test]
+fn agy_shown_choice_matches_run_args() {
+    let dir = TempDir::new("agy-args");
+    with_ctx(&dir.path, |c| {
+        let check = |ov: Overview| {
+            let shown = choice(&ov.expect("overview"), "agy");
+            let run = model::args("agy", &c.store.get().choice("agy"));
+            let request = model::args("agy", &model::validate("agy", None, None).unwrap());
+            let args = |m: &Value| {
+                m.as_str()
+                    .map(|m| ["--model", m].map(OsString::from).to_vec())
+            };
+            assert_eq!(args(&shown["model"]).unwrap_or_default(), run, "{shown}");
+            assert_eq!(shown["cliDefault"], run.is_empty());
+            assert_eq!(request.is_empty(), run.is_empty());
+        };
+        check(current(c));
+        fetched::put("agy", vec!["gemini-4-neon-low".into(), HYDROGEN.into()]).expect("list");
+        check(set_model(c, "agy", None, None));
+        check(set_model(c, "agy", Some("gemini-4-neon-low"), None));
+        fetched::put("agy", vec!["gemini-4-carbon-low".into()]).expect("list without default");
+        check(current(c));
+        fetched::put("agy", Vec::new()).expect("empty list");
+        check(current(c));
+    });
 }
 
 #[test]

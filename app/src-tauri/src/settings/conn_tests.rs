@@ -226,7 +226,7 @@ fn board_states_and_badge_in_dto() {
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
         "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
-        "choice": {"model": null, "effort": null, "models": [], "efforts": [], "shorts": {}},
+        "choice": {"model": null, "cliDefault": true, "effort": null, "models": [], "efforts": [], "shorts": {}},
     });
     assert_eq!(wire["conns"][1], codex);
     assert_eq!(wire["conns"][6]["group"], "free");

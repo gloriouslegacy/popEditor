@@ -49,7 +49,8 @@ pub(super) fn set_model(
 }
 
 /// 모델 목록을 조회해 등록부·마지막 조회값 파일·조회 실패 표시에 반영한다(조회 시점은 화면이 정함, connect.md V-9).
-/// HTTP 연결 밖 = E_FORMAT(조회 없음). 키 없음·잠김·지원 안 함은 요청 0회라 실패로 표시하지 않는다.
+/// 등록부가 없는 연결 = E_FORMAT(조회 없음). 키 없음·잠김·지원 안 함은 요청 0회라 실패로 표시하지 않는다.
+/// CLI 연결(agy)의 읽기 실패도 오류가 아니라 표시하지 않는다(spec F2 2026-12-16).
 #[tauri::command]
 pub(crate) async fn settings_refresh_models(app: AppHandle, provider: String) -> Overview {
     let (started, ctx) = (Instant::now(), format!("provider={:?}", short(&provider)));
@@ -75,10 +76,10 @@ pub(super) fn refresh_models(
     provider: &str,
     refresh: impl FnOnce(&str) -> Result<usize, RefreshFail>,
 ) -> (String, Overview) {
-    let http = CONNS
+    let listed = CONNS
         .iter()
-        .position(|k| k.id == provider && k.transport == Transport::Http);
-    let Some(i) = http else {
+        .position(|k| k.id == provider && fetched::listed(k.id));
+    let Some(i) = listed else {
         return (String::new(), Err(format_error("provider", "anthropic")));
     };
     let id = CONNS[i].id;
@@ -97,7 +98,7 @@ pub(super) fn refresh_models(
                     model_cache::save(&c.store.dir, id);
                 }
                 Err(RefreshFail::Unsupported | RefreshFail::NoKey | RefreshFail::Locked) => {}
-                Err(_) => mark(id, true),
+                Err(_) => mark(id, CONNS[i].transport == Transport::Http),
             }
             result.map_or_else(|k| format!("{k:?}"), |_| "ok".to_owned())
         }

@@ -5,10 +5,29 @@ use std::ffi::OsString;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
+use super::model::ModelChoice;
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
     RunRequest,
 };
+
+/// 모델 목록 명령(1.5.31 실측, 줄마다 `<id>\t<표시 이름>`). 로그인·브라우저를 시작하지 않는다.
+pub(super) const MODELS_ARGS: [&str; 1] = ["models"];
+
+/// 탭이 있는 줄의 (id, 표시 이름). id·이름·개수 검사는 등록부(`fetched`) 몫(캐시 파일 읽기와 같은 검사).
+pub(super) fn models(stdout: &str) -> Vec<(String, String)> {
+    (stdout.lines())
+        .filter_map(|l| l.split_once('\t'))
+        .map(|(id, name)| (id.to_owned(), name.to_owned()))
+        .collect()
+}
+
+/// `--model <id>`(1.5.31 실측). 강도는 id 에 들어 있어 따로 넘기지 않는다.
+pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
+    choice
+        .model
+        .map_or_else(Vec::new, |m| vec!["--model".into(), m.into()])
+}
 
 pub(super) struct Agy;
 
@@ -115,6 +134,30 @@ mod tests {
         for flag in ["-p", "--print", "--prompt"] {
             assert!(!args.contains(&flag), "{flag}");
         }
+    }
+
+    #[test]
+    fn model_lines_split_at_first_tab() {
+        let out = "gemini-4-hydrogen-medium\tGemini 4 Hydrogen\nno-tab\nempty\t\r\nx\ta\tb\n";
+        let pair = |id: &str, name: &str| (id.to_owned(), name.to_owned());
+        let want = [
+            pair("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen"),
+            pair("empty", ""),
+            pair("x", "a\tb"),
+        ];
+        assert_eq!(models(out), want);
+        assert!(models("").is_empty());
+    }
+
+    #[test]
+    fn model_args_only_when_model_set() {
+        let pick = |model| ModelChoice {
+            model,
+            effort: None,
+        };
+        let want = ["--model", "gemini-4-neon-low"].map(OsString::from);
+        assert_eq!(model_args(&pick(Some("gemini-4-neon-low"))), want);
+        assert!(model_args(&pick(None)).is_empty());
     }
 
     #[test]

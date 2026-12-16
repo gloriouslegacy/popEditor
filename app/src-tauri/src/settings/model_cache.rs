@@ -1,6 +1,8 @@
 // settings::model_cache: 마지막 조회 모델 목록 `models-cache.json`(design/connect.md V-9, spec F12 모델 목록 줄).
-// 형식 `{v:1, lists:{<연결>:{at, ids:[..]}}}`. 버려도 되는 파일이라 손상·크기 초과는 지우고 고정 목록으로 간다.
+// 형식 `{v:1, lists:{<연결>:{at, ids:[..], names?:{<id>:<표시 이름>}}}}`(names 는 CLI 가 준 이름이 있는 연결만, 칸 추가라
+// 버전 그대로 — 옛 꼴은 이름 없이 읽힘). 버려도 되는 파일이라 손상·크기 초과는 지우고 고정 목록으로 간다.
 // settings.json 보다 먼저 등록부에 넣어야 읽기 정규화가 조회 모델을 기본값으로 바꾸지 않는다.
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
@@ -32,6 +34,8 @@ enum Cached {
 #[derive(Deserialize)]
 struct Entry {
     ids: Vec<String>,
+    #[serde(default)]
+    names: HashMap<String, String>,
 }
 
 fn read(dir: &Path) -> Cached {
@@ -72,7 +76,8 @@ fn read(dir: &Path) -> Cached {
     }
 }
 
-/// 연결마다 등록부에 넣는다. 모르는 연결·CLI 연결·모양이 틀리거나 거르기에 실패한 칸은 그 연결만 건너뛴다.
+/// 연결마다 등록부에 넣는다(조회 결과와 같은 `fetched` 거르기 — ID·표시 이름 규칙 밖 줄은 버림). 모르는 연결·
+/// 등록부가 없는 연결(claude·codex)·모양이 틀리거나 개수 상한에 걸린 칸은 그 연결만 건너뛴다.
 /// 읽기만 한다 — 손상·크기 초과 파일을 지우는 것 말고는 파일을 쓰지 않는다.
 pub(super) fn load(dir: &Path) {
     let _write = WRITE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -88,7 +93,15 @@ pub(super) fn load(dir: &Path) {
     let (mut conns, mut ids, mut skipped) = (0, 0, 0);
     for (id, entry) in lists {
         let entry = serde_json::from_value::<Entry>(entry).ok();
-        match entry.and_then(|e| fetched::put(&id, e.ids).ok()) {
+        let named = |Entry { ids, mut names }| {
+            (ids.into_iter())
+                .map(|i| {
+                    let name = names.remove(&i);
+                    (i, name)
+                })
+                .collect()
+        };
+        match entry.and_then(|e| fetched::put_named(&id, named(e)).ok()) {
             Some(n) => (conns, ids) = (conns + 1, ids + n),
             None => skipped += 1,
         }
@@ -129,7 +142,12 @@ pub(super) fn save(dir: &Path, conn: &str) {
     let ids = fetched::ids(conn);
     let n = ids.len();
     let at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
-    lists.insert(conn.to_owned(), json!({ "at": at, "ids": ids }));
+    let mut entry = json!({ "at": at, "ids": ids });
+    let names = fetched::names(conn);
+    if !names.is_empty() {
+        entry["names"] = json!(names);
+    }
+    lists.insert(conn.to_owned(), entry);
     let bytes = serde_json::to_vec(&json!({ "v": VERSION, "lists": lists }))
         .expect("JSON values serialize");
     let max = limits::get().models_cache_max_bytes;

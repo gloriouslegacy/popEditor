@@ -54,8 +54,8 @@ struct ConnList {
     efforts: Vec<Effort>,
 }
 
-// 연결 7종 모두 catalog.json 고정 목록만(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
-// 있음), codex·agy 는 인자 실측 전이라 빈 목록(메인 결정 2026-12-09). HTTP 연결은 조회 등록부(`fetched`)도 허용(V-9).
+// 연결 7종 모두 catalog.json 고정 목록(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
+// 있음), codex·agy 는 빈 목록. HTTP 연결과 agy 는 조회 등록부(`fetched`)도 허용(V-9, agy 는 F2 2026-12-16).
 // 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
 // shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.
 static LISTS: LazyLock<Vec<ConnList>> = LazyLock::new(|| {
@@ -87,6 +87,7 @@ pub(crate) struct ModelChoice {
 }
 
 /// 저장 경계 검사: 목록 밖 모델, 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
+/// 모델 null 은 `CLI 기본값`, 목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
 pub(crate) fn validate(
     id: &str,
     model: Option<&str>,
@@ -97,7 +98,7 @@ pub(crate) fn validate(
         AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
     };
     let model = match model {
-        None => None,
+        None => default_model(id),
         Some(m) => {
             Some(find_model(id, cat, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?)
         }
@@ -119,17 +120,34 @@ pub(crate) fn validate(
     Ok(ModelChoice { model, effort })
 }
 
-/// 읽기 정규화(오류 없음): 목록 밖 모델은 CLI 기본값, 비었거나 지원하지 않는 강도는 기본(지원하면 낮음, 아니면 None).
+/// 목록을 CLI 에서 읽는 연결과 그 기본 모델(spec F2, 2026-12-16 사용자 확정).
+const LISTED_DEFAULTS: [(&str, &str); 1] = [("agy", "gemini-4-hydrogen-medium")];
+
+/// 목록을 읽은 연결이면 기본 모델(목록에 없으면 목록 첫 모델), 아니면 None(`CLI 기본값`).
+fn default_model(id: &str) -> Option<&'static str> {
+    let (_, want) = LISTED_DEFAULTS.iter().find(|(c, _)| *c == id)?;
+    let listed = fetched::ids(id);
+    let found = listed.iter().copied().find(|m| m == want);
+    found.or_else(|| listed.first().copied())
+}
+
+/// 모델 선택지에 `CLI 기본값`(모델 인자 없음)이 있는가. 목록을 읽은 agy 는 없다.
+pub(crate) fn cli_default(id: &str) -> bool {
+    default_model(id).is_none()
+}
+
+/// 읽기 정규화(오류 없음): 비었거나 목록 밖 모델은 `default_model`(대개 CLI 기본값).
+/// 비었거나 지원하지 않는 강도는 기본(지원하면 낮음, 아니면 None).
 pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> ModelChoice {
     let cat = catalog(id);
     let default = cat.efforts.contains(&Effort::Low).then_some(Effort::Low);
     ModelChoice {
-        model: model.and_then(|m| find_model(id, cat, m)),
+        model: (model.and_then(|m| find_model(id, cat, m))).or_else(|| default_model(id)),
         effort: effort.and_then(|e| find_effort(cat, e)).or(default),
     }
 }
 
-/// 고정 목록 ∪ 등록부. 등록부는 HTTP 연결만 받으므로 CLI 연결은 고정 목록만 통과한다(argv 보장).
+/// 고정 목록 ∪ 등록부. 등록부의 CLI 연결 ID 는 `fetched` 가 옵션으로 읽히지 않게 거른 값만이다(argv 보장).
 fn find_model(id: &str, cat: Catalog, m: &str) -> Option<&'static str> {
     let fetched = || fetched::ids(id).into_iter().find(|&x| x == m);
     cat.models
@@ -147,6 +165,7 @@ fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
 pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
     match id {
         "claude" => super::claude::model_args(choice),
+        "agy" => super::agy::model_args(choice),
         _ => Vec::new(),
     }
 }
@@ -175,8 +194,10 @@ mod tests {
         assert!(args("claude", &pick(None, None)).is_empty());
         for id in ["codex", "agy"] {
             assert!(args(id, &normalize(id, None, None)).is_empty(), "{id}");
-            assert!(args(id, &sonnet_high).is_empty(), "{id}");
         }
+        assert!(args("codex", &sonnet_high).is_empty());
+        let agy = ["--model", "claude-sonnet-5-5"];
+        assert_eq!(strs(args("agy", &sonnet_high)), agy);
     }
 
     #[test]
