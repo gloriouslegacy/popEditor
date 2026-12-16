@@ -34,7 +34,7 @@
 - 바닥 서드파티 고지 링크는 GitHub 레포의 `docs/third-party-notices.md` 주소. ⑤ 설치 요구는 `docs/design/release.md` 와 가이드 ① 절 내용만 옮김
 화면: 없음(앱 밖 문서)
 완료 기준: T17.1 두 언어 첫 화면이 같은 절 순서·같은 그림 수, 다른 언어 링크, 깨진 상대 링크·그림 0, 모든 그림 alt 비지 않음 / T17.2 폭 360·768·1280 에서 첫 화면·가이드 모두 문서 가로 스크롤 없음 / T17.3 첫 화면·가이드 모두 외부 요청 0, 콘솔 오류 0, 파일로 열어도 글꼴 적용(가이드 zip 포함) / T17.4 UA 가 Windows·Linux·Android·그 밖일 때 주 버튼이 각각 Windows·Linux·없음·없음, 스크립트 끔이면 두 버튼 보임 / T17.5 English 첫 화면 글에 한글 0(`한국어` 링크 예외), T16.5 기준 금지 항목 0 / T17.6 가이드 T16.1~T16.10 계속 통과(guide:check·guide:browser) / T17.7 푸시 뒤 Pages 배포 실행 성공·루트 주소 200 / T17.8 첫 화면·가이드: `prefers-color-scheme: dark` 에뮬레이션에서 본문 배경색이 라이트와 다름, `prefers-reduced-motion: reduce` 에서 실행 중 애니메이션·전환 0
-상태: 진행(2026-12-16 — 구현·검사 통과, 푸시 뒤 T17.7 확인) · 확정(2026-12-16 사용자 확인 — 3문항 권장안 + 참고 화면 2장)
+상태: 완료(2026-12-16 — 3309346 푸시, Pages 배포 성공·루트·en·가이드·글꼴 200, guide:check·guide:browser 432건·test:scripts 75 통과) · 확정(2026-12-16 사용자 확인 — 3문항 권장안 + 참고 화면 2장)
 - 확정: 정책 2026-12-16
 산출물: `docs/index.html`·`docs/en/index.html`·`docs/site/`·`docs/guide/fonts/`·`docs/guide/theme.css`·`docs/guide/guide*.css` + 검사 스크립트 확장
 테스트: T17.1~T17.8(`app/scripts/guide/` 의 guide:check·guide:browser 가 첫 화면도 보게 확장)
