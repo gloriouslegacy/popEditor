@@ -1,0 +1,169 @@
+/* 모양은 prototype/export.html #set·.fmt·.two 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) 0;
+}
+
+.heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 24px;
+}
+
+.fmt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--dim);
+}
+
+.fmt:hover {
+  background: var(--hover);
+}
+
+.fmt label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+.fmt:has(input:disabled) label {
+  cursor: default;
+}
+
+.fmt:has(input:disabled):hover {
+  background: none;
+}
+
+.fmt b {
+  flex: none;
+  width: 40px;
+  color: var(--text);
+  font-weight: var(--font-weight-bold);
+}
+
+.fmt input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.warn,
+.err,
+.hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--warn);
+}
+
+.err {
+  color: var(--bad);
+}
+
+.hint {
+  color: var(--dim);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field label {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.input:disabled {
+  opacity: 0.5;
+}
+
+.warnList {
+  max-height: 160px;
+  margin: 0;
+  padding-left: var(--space-5);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.btn,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--line);
+}
+
+.primary {
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.primary:hover {
+  box-shadow: inset 0 0 0 1px var(--acc-text);
+}
