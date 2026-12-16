@@ -5,6 +5,8 @@
 use super::*;
 
 const LEAK_CHILD: &str = "POPEDITOR_TEST_P30A_LEAK_CHILD";
+/// 가짜 CLI 를 못 쓰는 OS(Windows `.cmd` 판은 단계 7)에서 자식이 건너뛴 CLI 연결을 알리는 줄 머리.
+const CLI_SKIPPED: &str = "leak-cli-skipped:";
 /// 방언별 키 헤더(소문자). 요청에서 키는 이 머리 줄 하나에만 있어야 한다.
 const KEY_HEADERS: [&str; 3] = ["x-api-key: ", "authorization: bearer ", "x-goog-api-key: "];
 
@@ -30,7 +32,14 @@ fn t12_8_key_absent_from_logs_events_requests_and_cli() {
         "{stdout}"
     );
     let logs: Vec<_> = stdout.lines().filter(|l| l.starts_with("log:")).collect();
-    for id in ["claude", "openrouter"] {
+    let cli_skipped = stdout.lines().any(|l| l.starts_with(CLI_SKIPPED));
+    let ran: &[&str] = if cli_skipped {
+        eprintln!("t12_8: fake CLI unsupported on this OS, CLI conns skipped, HTTP 4 checked");
+        &["openrouter"]
+    } else {
+        &["claude", "openrouter"]
+    };
+    for id in ran {
         let line = format!("run finished provider={id:?} class=ok");
         assert!(logs.iter().any(|l| l.contains(&line)), "{id} {logs:?}");
     }
@@ -92,9 +101,12 @@ fn leak_child() {
     }
     log::set_logger(&StdoutLog).expect("only logger in the child");
     log::set_max_level(log::LevelFilter::Trace);
-    let mut seen = Vec::new();
+    let (mut seen, mut skipped) = (Vec::new(), Vec::new());
     for conn in &CONNS {
-        let gen = Fake::new(conn.id, "leak-gen", designs, OK_CLI, ok_http).unwrap();
+        let Some(gen) = Fake::new(conn.id, "leak-gen", designs, OK_CLI, ok_http) else {
+            skipped.push(conn.id);
+            continue;
+        };
         let (events, _) = generate(conn.id, all(), &gen);
         assert_eq!(kinds(&events), ["started", "done"], "{}", conn.id);
         let fix = Fake::new(conn.id, "leak-edit", ops, OK_CLI, ok_http).unwrap();
@@ -105,6 +117,10 @@ fn leak_child() {
             assert_cli_clean(fake);
         }
         seen.extend(events.into_iter().chain(edited));
+    }
+    if !skipped.is_empty() {
+        assert_eq!(skipped, SUBS, "only CLI conns may be skipped");
+        println!("{CLI_SKIPPED}{skipped:?}");
     }
     let echo: [(&str, Steps); 4] = [
         ("anthropic", |_, _| {

@@ -406,8 +406,10 @@ fn directory_is_read_error() {
     let mut a = dir.put("folder.png", b"");
     a.source = dir.0.clone();
     let r = parts(Shape::Gemini, &[a], 0);
+    // Windows 는 폴더 열기부터 PermissionDenied(Os 5) 라 kind 는 둘 다 받는다(운영 결과는 같은 Read).
+    use std::io::ErrorKind::{InvalidInput, PermissionDenied};
     assert!(
-        matches!(&r, Err(ImageError::Read { source, .. }) if source.kind() == std::io::ErrorKind::InvalidInput),
+        matches!(&r, Err(ImageError::Read { source, .. }) if matches!(source.kind(), InvalidInput | PermissionDenied)),
         "{r:?}"
     );
 }
