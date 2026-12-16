@@ -30,12 +30,13 @@ png = "0.18.1"
 zune-jpeg = "0.5.15"
 # AI 첨부 사본 축소(image_fit) JPEG 인코드. (MIT OR Apache-2.0) AND IJG
 jpeg-encoder = { version = "0.7.1", default-features = false }
+# 출력용 SVG 트리(image_src)·svg_clean 시험. krilla-svg 와 같은 판(s6-precheck 메인 결정).
+# text 만 켬 — 시스템 폰트 조회(system-fonts)·memmap 은 끔. Apache-2.0 OR MIT
+usvg = { version = "=0.47.0", default-features = false, features = ["text"] }
 
 [dev-dependencies]
 # 줄바꿈 골든 JSON 비교. MIT OR Apache-2.0
 serde_json = "1"
-# 정리 결과가 렌더 가능한 SVG 인지 테스트에서만 확인한다. Apache-2.0 OR MIT
-usvg = { version = "0.50.0", default-features = false }
 # 렌더 스파이크(E10b, tests/spike_output.rs) — 본체 채택은 단계 6 결정. BSD-3-Clause
 tiny-skia = "0.12.0"
 # 스파이크 PDF(서브셋 임베드·ToUnicode). MIT OR Apache-2.0

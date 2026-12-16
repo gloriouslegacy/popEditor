@@ -4,6 +4,7 @@
 mod exif;
 mod font_info;
 mod image_fit;
+pub mod image_src;
 mod layout;
 mod layout_chars;
 mod path_d;
