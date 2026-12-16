@@ -18,16 +18,24 @@ const DATA = {
     otherProject: "주말 플리마켓 안내",
     template: "카페 메뉴 포스터",
   },
+  en: {
+    cafe: "Spring latte poster",
+    editAsk: "Make the title bigger, move the price down",
+    title: "Strawberry Latte",
+    squarePreset: "Social Square",
+    otherProject: "Weekend flea market notice",
+    template: "Cafe menu poster",
+  },
 };
 export const LANGS = Object.keys(DATA);
 
-/** 그 글자를 innerText 로 가진 가장 안쪽 보이는 버튼(같은 길이면 문서 앞쪽)을 내는 식. */
-const byText = (text) => `[...document.querySelectorAll("button, [role=button], a")]
+/** 그 글자를 innerText 로 가진 가장 안쪽 보이는 버튼(같은 길이면 문서 앞쪽)을 내는 식. `selector` = 글자가 같은 다른 버튼과 가를 때(en 은 탭과 제출 단추가 둘 다 Generate). */
+const byText = (text, selector = "button, [role=button], a") => `[...document.querySelectorAll(${JSON.stringify(selector)})]
   .filter((el) => el.offsetParent !== null && el.innerText.includes(${JSON.stringify(text)}))
   .sort((a, b) => a.innerText.length - b.innerText.length)[0]`;
 
-const clickJs = (text) => `(() => {
-  const hit = ${byText(text)};
+const clickJs = (text, selector) => `(() => {
+  const hit = ${byText(text, selector)};
   if (!hit || hit.disabled) return false;
   hit.click();
   return true;
@@ -71,10 +79,10 @@ async function type(page, label, value, settle) {
   await until(page, `document.activeElement?.value === ${JSON.stringify(value)}`, `typed "${label}"`);
 }
 
-/** 단계 하나. settle(page) 는 명령 응답·자산·글꼴이 끝날 때까지 기다리는 캡처 쪽 함수. */
+/** 단계 하나(click 의 value = byText 의 selector). settle(page) 는 명령 응답·자산·글꼴이 끝날 때까지 기다리는 캡처 쪽 함수. */
 export async function runStep(page, [action, text, value], settle) {
   if (action === "wait") return until(page, `document.body.innerText.includes(${JSON.stringify(text)})`, `wait "${text}"`);
-  if (action === "click") return until(page, clickJs(text), `click "${text}"`);
+  if (action === "click") return until(page, clickJs(text, value), `click "${text}"`);
   if (action === "scroll") return until(page, scrollJs(text), `scroll "${text}"`);
   if (action === "type") return type(page, text, value, settle);
   if (action === "attach") return attach(page, text);
@@ -97,7 +105,8 @@ export async function shotsFor(lang) {
   const settingsAi = [["click", t("L_SCREEN_SETTINGS")], ["wait", t("L_AI_FREE_TITLE")]];
   const openCafe = [["click", t("L_SCREEN_PROJECTS")], ["click", d.cafe], ["wait", t("L_LAYERS")]];
   const genForm = [["click", t("L_SCREEN_GENERATE")], ["type", t("L_FIELD_PROMPT"), d.cafe], ["attach", PHOTO], ["wait", PHOTO]];
-  const generated = [...genForm, ["click", t("L_GEN_SUBMIT")], ["wait", t("I_RESULT_PICK")]];
+  const submit = [t("L_GEN_SUBMIT"), "button[type=submit]"];
+  const generated = [...genForm, ["click", ...submit], ["wait", t("I_RESULT_PICK")]];
   const picked = [...generated, ["click", variantA], ["wait", t("L_LAYERS")]];
   // 수정 결과 요약의 가격 이동 줄 앞부분 — 좌표는 가짜 수정(fake/jobs.ts)만 정한다.
   const priceMoved = t("L_EDIT_SUM_MOVE").split("{from}")[0].replace("{name}", t("L_ROLE_PRICE")).trim();
@@ -114,7 +123,7 @@ export async function shotsFor(lang) {
       steps: [["click", t("L_SCREEN_PRESETS")], ["click", t("L_SECTION_BRAND")], ["wait", t("L_COLOR_ADD")]],
       target: byText(t("L_SCREEN_GENERATE")),
     },
-    { name: "e2-attach-photo", shot: "cafe", steps: genForm, target: byText(t("L_GEN_SUBMIT")) },
+    { name: "e2-attach-photo", shot: "cafe", steps: genForm, target: byText(...submit) },
     { name: "e3-candidates", shot: "cafe", steps: generated, target: byText(variantA) },
     { name: "e4-pick", shot: "cafe", steps: picked, target: byText(t("L_EDIT_SEND")) },
     {
@@ -128,6 +137,6 @@ export async function shotsFor(lang) {
     { name: "08-skills", shot: "cafe", steps: [...settingsAi, ["click", t("L_SETTINGS_SKILLS")], ["wait", t("L_SKILL_BUILTIN_ENGLISH_POLISH_TITLE")]] },
     { name: "e6-edit", shot: "cafe", steps: [...openCafe, ["click", d.title], ["wait", t("L_WEIGHT")]], target: byText(t("L_SCREEN_EXPORT")) },
     { name: "e7-export", shot: "cafe", steps: [...openCafe, ["click", t("L_SCREEN_EXPORT")], ["wait", t("L_EXPORT_FOLDER")]] },
-    { name: "09-error", shot: "fail", steps: [...genForm, ["click", t("L_GEN_SUBMIT")], ["wait", t("L_GEN_FAIL_TITLE")]] },
+    { name: "09-error", shot: "fail", steps: [...genForm, ["click", ...submit], ["wait", t("L_GEN_FAIL_TITLE")]] },
   ];
 }

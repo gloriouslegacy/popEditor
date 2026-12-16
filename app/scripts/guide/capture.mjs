@@ -22,8 +22,20 @@ const FIXTURE_ASSETS = new Map(Object.values(JSON.parse(await readFile(join(FIXT
 const FORBIDDEN = {
   key: /\bsk-[\w-]{16,}|\bAIza[\w-]{30,}|[\w-]{32,}/,
   email: /[\w.%+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}/,
-  path: /\/home\/|\/Users\/|\/root\/|[A-Za-z]:\\Users\\(?!Public\\)/i,
+  path: /\/home\/|\/Users\/|\/root\/|[A-Za-z]:\\Users\\(?!Public\\)|file:\/\/\/|~\//i,
 };
+const builtinTexts = JSON.parse(await readFile(join(here, "../../src-tauri/resources/templates/builtin.json"), "utf8"))
+  .flatMap((t) => t.design.elements.filter((el) => el.kind === "text").flatMap((el) => [el.text, ...el.text.split("\n")]));
+/**
+ * 한국어 아닌 장의 화면 글자에 있어도 되는 한국어(F16 예외 칸) — 언어 이름 `한국어`(L_LANG_KO), F14·F15 가 한국어 한 벌로 정한 내장 견본 중 템플릿 견본 글.
+ * 견본은 전체 글과 줄마다(썸네일 SVG 는 줄을 따로 그림). 이것들을 지우고도 한글이 남으면 촬영 실패(T16.4). 긴 것부터 지워 짧은 견본이 긴 견본 일부를 먼저 지우지 않게.
+ * 한글 2자 이상 또는 전체 4자 이상인 글만 — 짧은 견본(예: 단위 글자)이 화면 어디서나 지워져 다른 한글을 놓치지 않게.
+ */
+const KO_ALLOWED = [JSON.parse(await readFile(join(here, "../../shared/messages.en.json"), "utf8")).L_LANG_KO, ...builtinTexts]
+  .filter((s) => (s.match(/\p{Script=Hangul}/gu) ?? []).length >= 2 || [...s].length >= 4)
+  .sort((a, b) => b.length - a.length);
+const strayHangul = (text) => KO_ALLOWED.reduce((rest, s) => rest.split(s).join(" "), text).match(/.{0,12}\p{Script=Hangul}.{0,12}/u);
+
 /** 그림(`img`·SVG `image`)이 다 받아져 디코드될 때까지 — 늦게 그려진 썸네일이 장마다 다르게 찍히지 않게. 깨진 그림은 decode 가 실패해 촬영 실패. */
 const imagesJs = `(async () => {
   const imgs = [...document.querySelectorAll("img, image")];
@@ -34,7 +46,11 @@ const imagesJs = `(async () => {
 /** 포커스 요소와 스크롤 자리 — 두 프레임 사이에 같아야 찍는다. */
 const viewJs = `JSON.stringify([document.activeElement?.outerHTML.slice(0, 200), scrollX, scrollY,
   ...[...document.querySelectorAll("*")].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el.tagName, el.scrollTop, el.scrollLeft])])`;
-const screenTextJs = `[document.body.innerText, ...[...document.querySelectorAll("input, textarea")].map((el) => el.value)].join(" ")`;
+/** 화면 글자: 본문 글, 입력값, 보이는 요소의 대체 글 속성(읽어 주는 글·말풍선), SVG 글. */
+const screenTextJs = `[document.body.innerText, ...[...document.querySelectorAll("input, textarea")].map((el) => el.value),
+  ...[...document.querySelectorAll("[placeholder], [title], [aria-label], [alt], svg text")].filter((el) => el.checkVisibility())
+    .flatMap((el) => [...["placeholder", "title", "aria-label", "alt"].map((a) => el.getAttribute(a)), el instanceof SVGTextElement ? el.textContent : null]),
+].filter(Boolean).join(" ")`;
 
 /** 누를 곳 요소의 화면 위치(px)와, 중심점에서 고른 요소가 그 요소(또는 그 안쪽)인지. 요소가 없으면 null. */
 const targetJs = (find) => `(() => {
@@ -101,12 +117,13 @@ async function steady(page) {
 /** 한 장: 단계를 밟고 자리 잡으면 판정·글자·누를 곳·그림을 같은 순간에 잰다. 파일은 아직 쓰지 않는다. */
 async function capture(page, events, lang, { name, shot, steps, target }) {
   events.length = 0;
-  await page.send("Page.navigate", { url: `${ORIGIN}/scripts/guide/index.html?shot=${shot}` });
+  await page.send("Page.navigate", { url: `${ORIGIN}/scripts/guide/index.html?shot=${shot}&lang=${lang}` });
   for (const step of steps) await runStep(page, step, settle);
   await steady(page);
   const probe = await evaluate(page, "window.__guide");
   const text = await evaluate(page, screenTextJs);
   const box = target && (await evaluate(page, targetJs(target)));
+  const stray = lang !== "ko" && strayHangul(text);
   const { data } = await page.send("Page.captureScreenshot", { format: "webp", quality: QUALITY });
   const bytes = Buffer.from(data, "base64");
   const problems = [
@@ -114,6 +131,7 @@ async function capture(page, events, lang, { name, shot, steps, target }) {
     ...probe.unknown.map((cmd) => `unknown command ${cmd}`),
     ...probe.logs.filter((l) => l.level === "error").map((l) => `app log error ${l.msg}`),
     ...Object.keys(FORBIDDEN).filter((kind) => FORBIDDEN[kind].test(text)).map((kind) => `screen text has ${kind}`),
+    ...(stray ? [`screen text has hangul "${stray[0]}"`] : []),
     ...(bytes.length > MAX_SHOT_BYTES ? [`${bytes.length} bytes > ${MAX_SHOT_BYTES}`] : []),
     ...[target && targetProblem(box)].filter(Boolean),
   ];
@@ -184,10 +202,9 @@ async function serveAsset(page, { requestId, request }, events) {
   assetsInFlight--;
 }
 
-try {
-  for (const lang of langs) await prepare(join(OUT, lang));
-  await startVite();
-  const page = await openPage(W, H);
+/** 그 언어 로캘의 Chrome 탭(앞 언어의 Chrome 은 openPage 가 끝냄)과 판정 이벤트 목록. */
+async function openLangPage(lang) {
+  const page = await openPage(W, H, lang);
   const events = [];
   watch(page, events);
   for (const domain of ["Page", "Runtime", "Log", "Network"]) await page.send(`${domain}.enable`);
@@ -200,8 +217,15 @@ try {
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "* { caret-color: transparent !important; }" })));`,
   });
+  return { page, events };
+}
+
+try {
+  for (const lang of langs) await prepare(join(OUT, lang));
+  await startVite();
   const done = [];
   for (const lang of langs) {
+    const { page, events } = await openLangPage(lang);
     const shots = [];
     for (const s of await shotsFor(lang)) shots.push(await capture(page, events, lang, s));
     done.push([lang, shots]);

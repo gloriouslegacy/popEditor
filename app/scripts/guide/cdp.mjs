@@ -14,8 +14,14 @@ export const TIMEOUT_MS = 15000;
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function launchChrome(profile, width, height) {
+/** 언어 → Chrome 로캘. 파일 선택 단추처럼 브라우저가 그리는 글이 PC 로캘이 아니라 찍는 언어를 따르게. */
+const LOCALES = { ko: "ko_KR.UTF-8", en: "en_US.UTF-8" };
+
+function launchChrome(profile, width, height, lang) {
+  const locale = LOCALES[lang];
+  if (!locale) throw new Error(`chrome locale for lang=${lang} unknown`);
   const args = [
+    `--lang=${lang}`,
     "--headless=new",
     "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
@@ -32,7 +38,8 @@ function launchChrome(profile, width, height) {
     "--disable-extensions",
     "about:blank",
   ];
-  const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"] });
+  const env = { ...process.env, LANGUAGE: lang, LANG: locale, LC_ALL: locale };
+  const proc = spawn(CHROME, args, { stdio: ["ignore", "ignore", "pipe"], env });
   const ws = new Promise((resolve, reject) => {
     let buf = "";
     const timer = setTimeout(() => reject(new Error("chrome did not start")), TIMEOUT_MS);
@@ -96,18 +103,28 @@ export async function until(page, expression, what) {
 
 let profile, server, chrome, cdp, cleaning;
 
-/** Chrome 이 끝난 뒤에 프로필을 지운다(살아 있으면 파일을 다시 써서 폴더가 남는다). 정상·실패·신호 모두 한 번만. */
+const KILL_AFTER_MS = 5000;
+
+/** 띄운 Chrome 을 끝낸 뒤에 프로필을 지운다(살아 있으면 파일을 다시 써서 폴더가 남는다). SIGTERM 에 안 끝나면 SIGKILL. */
+async function closeChrome() {
+  cdp?.close();
+  const proc = chrome?.proc;
+  if (proc && proc.exitCode === null && proc.signalCode === null) {
+    const exited = new Promise((r) => proc.once("exit", r));
+    proc.kill();
+    const force = setTimeout(() => proc.kill("SIGKILL"), KILL_AFTER_MS);
+    await exited;
+    clearTimeout(force);
+  }
+  if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  [cdp, chrome, profile] = [];
+}
+
+/** Chrome·프로필·서버 정리. 정상·실패·신호 모두 한 번만. */
 export const cleanup = () =>
   (cleaning ??= (async () => {
-    cdp?.close();
-    const proc = chrome?.proc;
-    if (proc && proc.exitCode === null && proc.signalCode === null) {
-      const exited = new Promise((r) => proc.once("exit", r));
-      proc.kill();
-      await exited;
-    }
+    await closeChrome();
     await server?.close();
-    if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   })());
 
 /** Vite 의 신호 처리기는 서버만 닫고 바로 exit 해 Chrome·프로필 정리를 끊는다 — 떼고 같은 정리 함수로 바꾼다. */
@@ -125,16 +142,20 @@ export async function startVite() {
   await server.listen();
 }
 
-/** Chrome 을 띄우고 빈 탭 하나에 붙는다. send 는 그 탭에 보내고, on 은 그 탭의 이벤트만 받는다. 끝나면 cleanup(). */
-export async function openPage(width, height) {
+/**
+ * `lang`(LOCALES 의 키) 로캘의 Chrome 을 띄우고 빈 탭 하나에 붙는다 — 앞서 띄운 Chrome 은 먼저 끝내고 지운다(언어마다 다시 부름).
+ * send 는 그 탭에 보내고, on 은 그 탭의 이벤트만 받는다. 끝나면 cleanup().
+ */
+export async function openPage(width, height, lang) {
   guardSignals();
+  await closeChrome();
   profile = await mkdtemp(join(tmpdir(), "guide-chrome-"));
-  chrome = launchChrome(profile, width, height);
-  cdp = await connect(await chrome.ws);
-  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
-  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+  chrome = launchChrome(profile, width, height, lang);
+  const conn = (cdp = await connect(await chrome.ws));
+  const { targetId } = await conn.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await conn.send("Target.attachToTarget", { targetId, flatten: true });
   return {
-    send: (method, params) => cdp.send(method, params, sessionId),
-    on: (fn) => cdp.on((msg) => msg.sessionId === sessionId && fn(msg)),
+    send: (method, params) => conn.send(method, params, sessionId),
+    on: (fn) => conn.on((msg) => msg.sessionId === sessionId && fn(msg)),
   };
 }

@@ -2,6 +2,7 @@ import catalog from "../../../src-tauri/src/ai/catalog.json";
 import builtinTemplates from "../../../src-tauri/resources/templates/builtin.json";
 import type { ChatEntry, Design, Preset, ProjectMeta, TextLayout } from "../../../src/domain";
 import type { AiOverview, ExportPrep, fonts, ListItem, Opened, presets, projects, settings, SkillRow, TemplateItem, update, Variant } from "../../../src/ipc";
+import { en } from "./data.en";
 import { ko } from "./data.ko";
 import { jobHandlers } from "./jobs";
 import { layout } from "./layout";
@@ -31,10 +32,13 @@ declare global {
 export const probe: Probe = { calls: [], unknown: [], logs: [], pending: 0 };
 window.__guide = probe;
 
-/** `?shot=` — 비면 첫 실행(프로젝트·프리셋·내 템플릿 없음), `cafe` 면 예시를 끝낸 뒤 상태, `fail` 은 cafe 에서 생성이 실패. */
-const shot = new URLSearchParams(location.search).get("shot") ?? "";
+/** `?shot=` — 비면 첫 실행(프로젝트·프리셋·내 템플릿 없음), `cafe` 면 예시를 끝낸 뒤 상태, `fail` 은 cafe 에서 생성이 실패. `?lang=` — 가짜 데이터와 화면 언어 설정. */
+const params = new URLSearchParams(location.search);
+const shot = params.get("shot") ?? "";
 const first = shot === "";
-const data: GuideData = ko;
+const lang = params.get("lang") ?? "";
+const data = ({ ko, en } as Record<string, GuideData | undefined>)[lang];
+if (!data) throw new Error(`fake backend: unknown lang ${lang}`);
 
 const EFFORTS: settings.Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
