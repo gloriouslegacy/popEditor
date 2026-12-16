@@ -20,11 +20,28 @@ const t = (key) => {
   return ko[key];
 };
 
-/** 장 = 이름 · 가짜 상태(`?shot=`) · 단계([동작, 보이는 글자]). 마지막 wait 가 화면 준비 표시. */
+const CAFE = "봄 신메뉴 딸기 라떼 포스터";
+const keyLabel = t("L_AI_KEY_LABEL").replace("{provider}", t("L_CONN_ANTHROPIC"));
+const settingsAi = [["click", t("L_SCREEN_SETTINGS")], ["wait", t("L_AI_FREE_TITLE")]];
+const openCafe = [["click", t("L_SCREEN_PROJECTS")], ["click", CAFE], ["wait", t("L_LAYERS")]];
+
+/** 장 = 이름 · 가짜 상태(`?shot=`, 빈 값 = 첫 실행, cafe = 예시 뒤) · 단계([동작, 보이는 글자]). 마지막 wait 가 화면 준비 표시. */
 const SHOTS = [
   { name: "01-home", shot: "", steps: [["wait", t("I_HOME_RECENT_EMPTY")]] },
-  { name: "02-settings-ai", shot: "", steps: [["wait", t("I_HOME_RECENT_EMPTY")], ["click", t("L_SCREEN_SETTINGS")], ["wait", t("L_AI_FREE_TITLE")]] },
-  { name: "e6-editor-empty", shot: "editor", steps: [["click", "빈 포스터"], ["wait", t("I_LAYERS_EMPTY")]] },
+  { name: "02-settings-ai", shot: "", steps: [["wait", t("I_HOME_RECENT_EMPTY")], ...settingsAi] },
+  {
+    name: "03-settings-key",
+    shot: "cafe",
+    steps: [...settingsAi, ["click", t("L_AI_KEY_ADD")], ["wait", keyLabel], ["scroll", keyLabel]],
+  },
+  { name: "04-settings-general", shot: "cafe", steps: [...settingsAi, ["click", t("L_SETTINGS_GENERAL")], ["wait", t("L_GENERAL_LANGUAGE")]] },
+  { name: "05-preset-list", shot: "cafe", steps: [["click", t("L_SCREEN_PRESETS")], ["wait", "SNS 정사각"]] },
+  { name: "e1-preset-cafe", shot: "cafe", steps: [["click", t("L_SCREEN_PRESETS")], ["click", t("L_SECTION_BRAND")], ["wait", t("L_COLOR_ADD")]] },
+  { name: "06-projects", shot: "cafe", steps: [["click", t("L_SCREEN_PROJECTS")], ["wait", "주말 플리마켓 안내"]] },
+  { name: "07-templates", shot: "cafe", steps: [["click", t("L_SCREEN_GENERATE")], ["wait", "카페 메뉴 포스터"], ["scroll", "카페 메뉴 포스터"]] },
+  { name: "08-skills", shot: "cafe", steps: [...settingsAi, ["click", t("L_SETTINGS_SKILLS")], ["wait", t("L_SKILL_BUILTIN_ENGLISH_POLISH_TITLE")]] },
+  { name: "e6-edit", shot: "cafe", steps: [...openCafe, ["click", "딸기 라떼"], ["wait", t("L_WEIGHT")]] },
+  { name: "e7-export", shot: "cafe", steps: [...openCafe, ["click", t("L_SCREEN_EXPORT")], ["wait", t("L_EXPORT_FOLDER")]] },
 ];
 
 const out = process.argv[2];
@@ -115,6 +132,17 @@ const clickJs = (text) => `(() => {
   return true;
 })()`;
 
+/** 그 글자를 가진 가장 안쪽 요소를 화면 가운데로 — 창 아래에 가려진 구획을 찍을 때. */
+const scrollJs = (text) => `(() => {
+  const want = ${JSON.stringify(text)};
+  const hit = [...document.querySelectorAll("body *")]
+    .filter((el) => el.offsetParent !== null && el.innerText?.includes(want))
+    .sort((a, b) => a.innerText.length - b.innerText.length)[0];
+  if (!hit) return false;
+  hit.scrollIntoView({ block: "center" });
+  return true;
+})()`;
+
 async function until(page, expression, what) {
   const end = Date.now() + TIMEOUT_MS;
   while (Date.now() < end) {
@@ -127,6 +155,7 @@ async function until(page, expression, what) {
 async function runStep(page, [action, text]) {
   if (action === "wait") return until(page, `document.body.innerText.includes(${JSON.stringify(text)})`, `wait "${text}"`);
   if (action === "click") return until(page, clickJs(text), `click "${text}"`);
+  if (action === "scroll") return until(page, scrollJs(text), `scroll "${text}"`);
   throw new Error(`unknown step ${action}`);
 }
 
@@ -158,9 +187,25 @@ function watch(cdp, sessionId, events) {
       events.push(`console.${p.type} ${p.args.map((a) => a.value ?? a.description).join(" ")}`);
     else if (msg.method === "Runtime.exceptionThrown") events.push(`exception ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`);
     else if (msg.method === "Log.entryAdded" && p.entry.level === "error") events.push(`log ${p.entry.text} ${p.entry.url ?? ""}`);
-    else if (msg.method === "Network.requestWillBeSent" && !/^(http:\/\/127\.0\.0\.1:1430\/|data:|blob:)/.test(p.request.url))
+    else if (msg.method === "Network.requestWillBeSent" && !/^(http:\/\/127\.0\.0\.1:1430\/|http:\/\/popasset\.localhost\/|data:|blob:)/.test(p.request.url))
       events.push(`external request ${p.request.url}`);
+    else if (msg.method === "Fetch.requestPaused") void serveAsset(cdp, sessionId, p, events);
   });
+}
+
+const FONTS = join(here, "../../src-tauri/resources/fonts");
+
+/** `http://popasset.localhost/<영역>/<키>`(Windows 자산 주소) 가로채기 — 내장 폰트만 읽어 돌려주고, 그 밖은 404 + 문제 한 줄. */
+async function serveAsset(cdp, sessionId, { requestId, request }, events) {
+  const m = new URL(request.url).pathname.match(/^\/builtin-fonts\/([A-Za-z0-9-]+\.otf)$/);
+  const body = m && (await readFile(join(FONTS, m[1])).catch(() => null));
+  const reply = { requestId, responseCode: 404, responseHeaders: [{ name: "Access-Control-Allow-Origin", value: "*" }] };
+  if (body) {
+    reply.responseCode = 200;
+    reply.responseHeaders.push({ name: "Content-Type", value: "font/otf" });
+    reply.body = body.toString("base64");
+  } else events.push(`missing asset ${request.url}`);
+  await cdp.send("Fetch.fulfillRequest", reply, sessionId).catch((e) => events.push(`asset reply failed ${e.message}`));
 }
 
 let profile, server, chrome, cdp, cleaning;
@@ -197,6 +242,10 @@ try {
   watch(cdp, sessionId, events);
   for (const domain of ["Page", "Runtime", "Log", "Network"]) await page.send(`${domain}.enable`);
   await page.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  // 자산 주소를 가로챌 수 있는 http 꼴(Windows)로 만들고, 날짜 표시가 PC 시간대에 따라 바뀌지 않게 고정한다.
+  await page.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" });
+  await page.send("Emulation.setTimezoneOverride", { timezoneId: "Asia/Seoul" });
+  await page.send("Fetch.enable", { patterns: [{ urlPattern: "http://popasset.localhost/*" }] });
   for (const s of SHOTS) await capture(page, events, s);
 } catch (e) {
   process.stderr.write(`capture failed: ${e.message}\n`);
