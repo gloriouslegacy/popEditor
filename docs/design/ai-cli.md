@@ -31,7 +31,7 @@
 ## agy — 공식 배포 경로 못 찾음
 
 - npm 에 google 게시 `agy`·antigravity 패키지 없음(`antigravity` 는 개인 placeholder, 나머지 제3자) [실측]. Antigravity IDE 설치가 `agy` 명령을 넣는지 [모름]
-- 대신 측정한 `gemini`(@google/gemini-cli 0.72.0, Apache-2.0, node ≥20, 96MB):
+- (옛 참고) 대신 측정한 `gemini`(@google/gemini-cli 0.72.0, Apache-2.0, node ≥20, 96MB):
   - 비대화 `-p`, JSON `-o json`, `-m` [실측] · 형식 강제 옵션 없음 [실측] · 이미지 옵션 없음(프롬프트 경로 처리 [모름])
   - 상태 조회 하위 명령 없음 [실측]
   - 인증 없음 → 종료 41, 4.9s, stderr `Please set an Auth method ... GEMINI_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_GENAI_USE_GCA` [실측]
@@ -48,9 +48,11 @@
 - 로그인 판별
   - claude: `auth status --json` 의 `loggedIn`. `loginExpiresAt` 이 10일 안이면 안내한다
   - codex: `login status` 종료 0
-  - agy: `agy login --status` 종료 0(1 은 로그인 안 됨). `-p` 는 로그아웃 상태에서 브라우저 로그인을 시작해 쓰지 않음(2026-12-15 실측·사용자 확정)
+  - agy: `agy login --status` 종료 0(1 은 로그인 안 됨). ~~`-p` 는 로그아웃 상태에서 브라우저 로그인을 시작해 쓰지 않음(2026-12-15 실측·사용자 확정)~~ → (2026-12-16 실측, agy 1.5.31 이상) `-p`/`--print` 가 값을 받고 stdin 을 읽지 않게 바뀜. 앱은 `--input-format stream-json --output-format stream-json` 로 실행한다 [실측]. 로그아웃 상태에서 stream-json 모드 동작 [모름]
 - 실행
-  - 프롬프트는 stdin 으로 넘긴다(Windows 명령줄 길이 회피). 이미지는 base64 블록(claude·agy) 또는 경로(codex)
+  - ~~프롬프트는 stdin 으로 넘긴다(Windows 명령줄 길이 회피). 이미지는 base64 블록(claude·agy) 또는 경로(codex)~~ → (2026-12-16 실측, agy 1.5.31 이상) agy 는 stdin 에 `{"event":"user","message":{"content":"<프롬프트>"}}` 한 줄(JSON 직렬화, 줄바꿈 이스케이프)을 쓴다. 답은 마지막 `{"event":"result","result":{"status":"SUCCESS"|"ERROR","response":…,"error":…}}` 줄, 실패면 종료 코드 1·stderr `error: …` [실측]. 명령줄 길이 한도 없음, 사용자 글은 인자로 가지 않음. 도구 권한 요청 시 동작 [모름]. claude·codex 는 위 그대로
+  - agy 사용량: `agy usage` 기본 출력은 탭 표 → 앱은 `agy usage --output-format json`(`command.data.groups[].buckets[]` 의 `window` 5h/weekly·`remaining_fraction`·`reset_time`) [실측 2026-12-16]
+  - agy 모델: `agy models` 가 `<id>\t<표시 이름>` 줄(1.5.31 실측 20개 — gemini-4-neon/carbon/hydrogen 각 강도, gemini-pro-orchestrator 3종, claude-opus-5-5·claude-sonnet-5-5 각 강도). `--model <id>`·`--effort none|low|medium|high|xhigh|max` 있음 [실측]. 앱은 목록을 CLI 에서 읽고 기본 `gemini-4-hydrogen-medium`(F2, 2026-12-16 사용자 확정)
   - 타임아웃 600s, 취소하면 자식 프로세스까지 종료. 스키마 강제는 쓰지 않는다
   - 권한 우회 플래그로 돌리는데, 우리는 따르지 않는다(시안 텍스트만 받음)
 - 한도 소진 문구: codex `you’ve hit your usage limit`(U+2019), agy `you have exhausted your quota on this model`, claude 는 `rate_limit_event`, API 크레딧은 `credit balance is too low`
@@ -78,6 +80,7 @@
   - codex: `--ephemeral -s read-only` [추정 — 단계 7]
 - claude 사용량(2026-12-14): `claude -p "/usage" --output-format json --verbose --no-session-persistence --safe-mode` 가 3초, 토큰 0·턴 0 으로 `usage_report.rate_limits.limits[]` 에 창별 %·초기화 시각을 준다 [실측 2.1.346]. `--verbose` 가 없으면 사람이 읽는 영어 문장(`result`)뿐이다. 문서에 없는 칸이라 바뀔 수 있다(명세 F13)
 - E_CLI detail 은 등록부 키까지 가린 뒤 200자로 자른다
+- agy 1.5.x 에 `--sandbox`·`--json-schema` 옵션 있음(미사용) [실측 2026-12-16]
 - 단계 7 확인 추가: agy 도구 제한 옵션(쓰기·셸 금지) 여부, claude `dontAsk` 에서 Read 가 작업 폴더 밖 파일을 거부하는지, 상속 env 중 키 외 인증 토큰(`ANTHROPIC_AUTH_TOKEN`·`CLAUDE_CODE_OAUTH_TOKEN`·`CODEX_API_KEY` 등) 제거 여부, Windows `.cmd` 셰임의 인자 거부, tmp 가 정션일 때 `clear_tmp` 가 대상을 보존하는지
 
 ## AI CLI 실행 때 지우는 env (단계 5 구현, 2026-12-15 부터 `app/src-tauri/src/redact.rs` `SECRET_ENVS` 17개)
