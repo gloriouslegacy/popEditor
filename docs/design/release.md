@@ -65,16 +65,32 @@ app/src-tauri/  Cargo.toml([workspace]) · Cargo.lock · build.rs · tauri.conf.
 7. `actions/upload-artifact@v4`: 설치 파일 + `.sig`, 이름 `popEditor-<짧은 sha>`, 보관 14일. 실패 시(`if: failure()`) 스모크 표식 JSON·앱 로그 폴더도 업로드.
 - (대체됨, 2026-12-09) ~~Linux job 없음: apt 의존(webkit2gtk) 실패 지점을 뺌.~~ 단계 7 직전에 `ubuntu-24.04` 고정 job 을 더한다(L6): 빌드 + `smoke.sh` 만 하고 검사(fmt·clippy·test)는 개발 PC 에서 같은 OS 로 이미 돌린다. 한 번의 수동 실행에 Windows·Linux job 이 같이 돌아 "CI 1~2회" 결정을 지킨다. apt 목록은 첫 실행에서 확인(`libwebkit2gtk-4.1-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils xvfb dbus jq` + 한글 입력용 `ibus-gtk3 fcitx5-frontend-gtk3`).
 - Windows 에서만 컴파일되는 `cfg(windows)` 코드는 3·4단계가 검사.
-- release.yml 모양(제안, 단계 7): `windows` → `linux`(needs windows) → `publish`(needs linux: `latest.json` 에 두 OS 키가 다 있는지 검사한 뒤 `--draft=false --latest`). 각 OS job 안에서 스모크. tauri-action 이 기존 초안의 `latest.json` 에 합치는지는 [추정].
+- (대체됨, 2026-12-16) ~~release.yml 모양 제안: tauri-action·`releaseDraft`·`includeUpdaterJson` 으로 OS job 마다 초안에 올림~~ — 두 job 의 `latest.json` 합치기가 [추정] 이라 쓰지 않고, 아래처럼 ci.yml 을 재사용해 artifact 로 모은 뒤 직접 조립한다.
+- ci.yml 최종 모양(단계 7): 트리거는 `workflow_dispatch`·`workflow_call`(secret 2개 required 선언), 자동 트리거 없음. job `windows`(windows-2022, 검사 6종 → `tauri build -- --bundles nsis` → `smoke.ps1` → artifact `popEditor-windows-<짧은 sha>`)·`linux`(ubuntu-24.04, apt → `tauri build -- --bundles appimage` → AppImage 1개 확인 → 입력기 모듈(`im-ibus.so`·`im-fcitx5.so`) 검사 → `smoke.sh`(AppImage 를 늘 추출해 실행, `APPIMAGE_EXTRACT_AND_RUN=1`) → artifact `popEditor-linux-<짧은 sha>`). 실패 때만 진단 artifact(스모크 표식·로그).
 
-**release.yml — 도입 조건: 1단계 F1~F11 모두 완료 + 사용자가 v0.1.0 승인.** 트리거 `push: tags: v*`, job 1개 `windows-2022`, `permissions: contents: write`:
-1. 태그 = `v` + Cargo 버전인지 검사, 다르면 즉시 실패(메시지에 두 값).
-2. ci.yml 1~3 과 같은 준비(검사는 main 에서 통과한 커밋에만 태그하므로 생략 가능 — 구현 때 결정).
-3. `tauri-apps/tauri-action@v0`: `projectPath: app`, `tagName: ${{ github.ref_name }}`, `releaseName: popEditor ${{ github.ref_name }}`, `releaseDraft: true`, `prerelease: false`, `includeUpdaterJson: true`. 결과: 초안 릴리스에 설치 파일·`.sig`·`latest.json`.
-4. 같은 job 에서 `smoke.ps1`(로컬 번들 경로) — 실패하면 초안 그대로 두고 job 실패(사용자에게 아무것도 안 나감).
-5. `gh release edit <tag> --draft=false --latest`(env `GH_TOKEN: ${{ github.token }}`).
-6. v0.1.0 다음 태그부터: `update-e2e` 단계(R9).
-- 첫 실행 위험 줄이기: release.yml 은 R8 스모크와 서명 빌드를 1단계 내내 ci.yml 에서 이미 통과한 상태로 시작한다. 새로 처음 돌아가는 부분은 3·5단계(업로드·공개)뿐.
+**release.yml — 도입 조건: 1단계 F1~F11 모두 완료 + 사용자가 v0.1.0 승인.** 트리거 `push: tags: v*`, 기본 `permissions: contents: read`(publish job 만 `contents: write`), concurrency 그룹 `release-<ref>`(`ci-` 로 시작하면 호출한 ci.yml 과 겹쳐 취소됨). job 3개:
+1. `verify`(ubuntu-24.04, 10분): 태그가 정식 꼴 `vX.Y.Z` 이고 `v` + Cargo 버전과 같은지(다르면 두 값을 출력하고 실패) · `docs/release-notes/<태그>.md` 가 비어 있지 않은지 · `docs/guide/index.html`·`docs/guide/en/index.html` 존재 · `node --test app/scripts/latest-json.test.mjs`. 빌드(약 1시간) 전에 실패시켜 아무것도 만들지 않는다.
+2. `build`(needs verify): `uses: ./.github/workflows/ci.yml`, secret `TAURI_SIGNING_PRIVATE_KEY`·`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 두 개만 명시 전달(`secrets: inherit` 쓰지 않음). 스모크까지 통과해야 다음으로 간다.
+3. `publish`(needs verify·build, ubuntu-24.04, 20분):
+   1. artifact `popEditor-{windows,linux}-*` 를 한 폴더로 내려받음.
+   2. `app/scripts/latest-json.mjs` 로 `latest.json` 조립: 키 `windows-x86_64`(`-setup.exe`)·`linux-x86_64`(`.AppImage`), 각 파일이 1개이고 파일명에 버전이 들었는지, `.sig` 존재, `tauri.conf.json` 의 updater 공개키로 `.sig` 서명(minisign Ed25519) 검증, 엔드포인트가 이 레포 `latest/download/latest.json` 하나인지 확인.
+   3. 실사용자 가이드 zip `popeditor-guide-<버전>.zip`(`docs/guide` 전체).
+   4. 같은 태그의 릴리스가 이미 있으면(초안 포함) 지우지 않고 중단 — 사람이 정리하고 다시 실행.
+   5. 초안 생성 + 자산 6개(설치 파일·`.sig`·AppImage·`.sig`·`latest.json`·가이드 zip)를 올리고, 올린 이름이 기대 목록과 같은지 대조(반쯤 올라간 릴리스가 `latest` 가 되지 않게).
+   6. 바로 공개: `gh release edit <태그> --draft=false --latest`(U1, 2026-12-16 사용자 확정 — 초안에서 멈추지 않으므로 태그 전에 가이드·노트·버전 확인을 끝낸다).
+   7. 피드 확인: 앱이 읽는 주소로 `latest.json` 을 받아 `version` 과 두 OS 키를 확인(주소가 새 릴리스를 가리키기까지 걸릴 수 있어 10초 간격 6회).
+- 첫 실행 위험 줄이기: 빌드·스모크는 ci.yml 로 이미 통과한 것을 재사용한다. 새로 처음 돌아가는 부분은 verify·publish 뿐.
+
+**운영 주의**
+- CI 예산(1~2회)은 전체 실행만 센다. 실패한 job 만 다시 돌리는 것은 1회로 안 센다(2026-12-16 사용자 확정).
+- "모든 job 다시 돌리기"는 쓰지 않는다: 이미 올라간 artifact 와 이름이 충돌한다. 실패 job 만 다시 돌린다.
+- 피드 확인이 실패하면 릴리스는 이미 공개 상태다. 사람이 `latest.json` 을 확인하고, 잘못됐으면 `gh release edit <태그> --prerelease` 로 `latest` 에서 내린다(R9). 고친 뒤에는 새 태그(다음 패치 버전)로 낸다.
+- 같은 태그 릴리스가 이미 있어 중단되면 초안·릴리스를 사람이 지우거나 이름을 바꾼 뒤 다시 실행한다.
+
+**위험 수용(단계 7, 사용자 1인 관리)**
+- AppImage 번들러가 빌드 중 내려받는 외부 도구(linuxdeploy 등)는 해시로 고정할 수 없다. 서명 키 env 가 있는 job 안에서 실행된다 — 수용.
+- cargo·npm 의 빌드 스크립트(의존 패키지)도 같은 job 에서 서명 키 env 아래 실행된다 — 수용. 완화: 서드파티 action 은 커밋 sha 고정, `actions/*` 는 메이저 태그, 서명 secret 은 build 단계 env 로만.
+- 태그 보호 규칙과 GitHub environment 필수 승인은 지금 설정돼 있지 않다(관리자 1명이라 효과가 작음, 설정 여부는 v0.1.0 태그 승인 때 사용자에게 묻는다). 설정하지 않으면 태그 푸시 권한이 곧 릴리스 권한이다.
 
 ### R8 스모크 — 지금 도입: 환경변수 스모크 모드 + 표식 파일
 배포 바이너리 그대로를 시험한다(빌드 플래그 없음). 환경변수 `POPEDITOR_SMOKE_OUT=<경로>` 가 있을 때만 켜진다.
@@ -112,7 +128,7 @@ v0.1.0 전에는 태그·릴리스가 없어 GitHub 피드로 두 버전을 잇�
   3. 스모크 모드 + `AUTO_UPDATE=1`(피드는 기본 = 실제 `latest`) → 새 버전 내려받기·설치.
   4. 설치된 exe 의 ProductVersion 이 새 버전이 될 때까지 180초 폴링, 남은 프로세스 종료.
   5. 스모크 모드 재실행 → `version` = 새 버전, 표지 파일 존재 → **T1.6**·F1 완료.
-- 실패 시 롤백: `gh release edit <새 태그> --prerelease` → `latest` 가 v0.1.0 으로 돌아가 사용자에게 업데이트가 안 나간다. 원인은 artifact 로그로.
+- 실패 시 롤백(R7 운영 주의의 피드 확인 실패 때도 같음): `gh release edit <새 태그> --prerelease` → `latest` 가 v0.1.0 으로 돌아가 사용자에게 업데이트가 안 나간다. 원인은 artifact 로그로.
 - Linux: AppImage 로 같은 실측을 한다. updater 2.14.1 이 `APPIMAGE` 경로를 대상으로 잡고 ELF 확인·교체 실패 때 되돌리기를 하며 [실측: 플러그인 소스], 쓰기 권한 없는 폴더에서는 `E_UPDATE_DOWNLOAD` 가 뜰 수 있다 [추정] → 릴리스 노트에 "홈 폴더에 두세요". 서명 대상이 AppImage 자체인지 `.tar.gz` 인지는 첫 빌드에서 확인 [추정].
 - 그래서 F1 상태: 1단계 동안 "구현 완료, T1.6 은 다음 릴리스에서 검증"으로 둔다(메인이 명세 상태 줄 처리).
 
@@ -124,13 +140,13 @@ v0.1.0 전에는 태그·릴리스가 없어 GitHub 피드로 두 버전을 잇�
 | 아이콘 없음 → Windows 리소스 단계 실패 | `tauri icon` 으로 만든 `icons/` 를 커밋(발주 완료 기준) |
 | lock 불일치 → `npm ci` 실패 | `package-lock.json`·`Cargo.lock` 커밋, 로컬 `npm ci` 로 확인 |
 | 러너 이미지 변동 | `windows-2022` 고정 |
-| 태그·버전 불일치 | release.yml 1단계 즉시 검사 |
-| 릴리스 쓰기 권한 | job 단위 `permissions: contents: write` |
-| `latest` 가 초안·프리릴리스를 무시 | 5단계 `--draft=false --latest` |
+| 태그·버전 불일치 | release.yml `verify` job 에서 즉시 검사(정식 꼴 `vX.Y.Z` 포함) |
+| 릴리스 쓰기 권한 | `publish` job 만 `permissions: contents: write` |
+| `latest` 가 초안·프리릴리스를 무시 | publish 의 `--draft=false --latest` + 피드 확인 |
 | 웹뷰 빈 화면·IPC 차단 | CSP `null`(baseline D6), 스모크가 `smoke_ready` 로 IPC 까지 확인, 실패 시 로그 artifact |
 | tauri-action 이 `tauri` 스크립트 필요 | `package.json` `"tauri": "tauri"` + devDep `@tauri-apps/cli` |
 | AppImage 도구(linuxdeploy·AppRun)를 빌드 중에 내려받다 실패 | 그 job 만 다시 실행 |
-| `latest.json` 에 한 OS 만 들어감 | 두 OS job 을 차례로(`needs`) 돌리고, 공개 전에 두 키가 다 있는지 검사. 없으면 초안 유지 |
+| `latest.json` 에 한 OS 만 들어감 | `latest-json.mjs` 가 두 OS 파일·`.sig` 가 각각 1개씩 없으면 실패(초안도 안 만듦), 공개 뒤 피드 확인이 두 키를 다시 봄 |
 | 한글 입력 모듈 누락 | 빌드 뒤 AppDir 에 `im-ibus.so` 와 fcitx5 모듈이 있는지 검사 |
 
 ## 근거
