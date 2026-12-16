@@ -18,6 +18,7 @@ const RUST_LIMIT_KEYS = [
   "jpgQualityMax",
   "jpgQualityDefault",
   "printImageMaxPx",
+  "exportImagesMaxPixels",
   "fileNamePatternMinChars",
   "fileNamePatternMaxChars",
   "fileNameMaxChars",

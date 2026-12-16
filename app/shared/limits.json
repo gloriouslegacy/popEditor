@@ -12,6 +12,7 @@
   "jpgQualityMax": 100,
   "jpgQualityDefault": 90,
   "printImageMaxPx": 8192,
+  "exportImagesMaxPixels": 200000000,
   "fileNamePatternMinChars": 1,
   "fileNamePatternMaxChars": 100,
   "fileNameMaxChars": 120,

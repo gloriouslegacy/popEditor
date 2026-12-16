@@ -1,6 +1,8 @@
 // export: 출력(F9) 명령 경계 — 준비 정보·출력 폴더 고르기·폴더 열기(s6-structure §3). 폴더는 화면이 경로로 넘기지 않고
 // 대화상자·설정·기본 폴더로만 정한다(§7). 명령은 async + spawn_blocking, 종단 로그 한 줄(D6-1). 폴더 경로는 로그에 싣지 않는다.
 mod folder;
+#[cfg_attr(not(test), expect(dead_code, reason = "export_run(B11b)"))]
+mod inputs;
 
 use std::time::Instant;
 

@@ -66,6 +66,7 @@ fn export_notice_and_field_keys_exist_in_both_catalogs() {
         "W_FONT_FALLBACK",
         "W_FONT_OUTLINED",
         "W_PDF_PAGE_TOO_LARGE",
+        "W_SVG_TEXT_FONT",
         "L_FIELD_DPI",
         "L_FIELD_JPG_QUALITY",
     ];

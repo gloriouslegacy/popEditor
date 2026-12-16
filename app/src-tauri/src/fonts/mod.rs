@@ -191,6 +191,11 @@ pub(crate) fn builtin_file(name: &str) -> Option<&'static [u8]> {
         .map(|f| f.file.data)
 }
 
+/// 내장 폰트 바이트 전부(목록 순서, 첫 항목 = Pretendard Regular) — 출력의 SVG 글자용(F9).
+pub(crate) fn builtin_data() -> Vec<&'static [u8]> {
+    builtin::fonts().iter().map(|f| f.file.data).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

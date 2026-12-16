@@ -28,6 +28,8 @@ pub struct Limits {
     pub jpg_quality_default: u8,
     /// 인쇄 그림의 긴 변 상한 px(F9 인쇄).
     pub print_image_max_px: u32,
+    /// 출력 한 번에 디코드하는 래스터 이미지(고유 src) 픽셀 합계 상한(F9). 장당 `attachment_image_max_pixels` 이상.
+    pub export_images_max_pixels: u64,
     pub file_name_pattern_min_chars: usize,
     pub file_name_pattern_max_chars: usize,
     /// 확장자 뺀 파일 이름 상한(확장자·타일 번호 여유 포함). 경로 전체 길이는 export 몫.
@@ -209,6 +211,9 @@ fn parse(json: &str) -> Result<Limits, LimitsError> {
     if !(q.0 <= q.1 && q.1 <= q.2 && q.2 <= 100) {
         return relation("jpgQualityMin <= jpgQualityDefault <= jpgQualityMax <= 100 must hold");
     }
+    if limits.attachment_image_max_pixels > limits.export_images_max_pixels {
+        return relation("attachmentImageMaxPixels must not exceed exportImagesMaxPixels");
+    }
     Ok(limits)
 }
 
@@ -294,6 +299,15 @@ mod tests {
         assert_eq!(get().jpg_quality_max, 100);
         assert_eq!(get().jpg_quality_default, 90);
         assert_eq!(get().print_image_max_px, 8192);
+        assert_eq!(get().export_images_max_pixels, 200_000_000);
+    }
+
+    #[test]
+    fn attachment_pixels_above_export_total_is_error() {
+        let mut m = keys();
+        m.insert("exportImagesMaxPixels".into(), Value::from(39_999_999));
+        let err = parse(&Value::Object(m).to_string()).expect_err("relation");
+        assert!(err.to_string().contains("exportImagesMaxPixels"), "{err}");
     }
 
     #[test]
