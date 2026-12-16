@@ -1,0 +1,34 @@
+/* 인쇄 전용 영역. 화면에선 숨기고 인쇄 때는 이 영역만 한 장(docs/nav-drafts/s6-precheck.md P0a). */
+.print-area {
+  display: none;
+}
+
+@media print {
+  /* 인쇄 영역 높이를 %로 잡으려면 html·body 높이가 있어야 한다(0 이면 Invalid page range). */
+  html,
+  body {
+    height: 100%;
+    background: none;
+  }
+
+  body > :not(.print-area) {
+    display: none;
+  }
+
+  /* 용지·여백은 인쇄 창 설정을 따르고(@page 무시됨), 실제 크기가 넘치면 왼쪽 위 기준으로 잘린다. */
+  .print-area {
+    display: block;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .print-area img {
+    display: block;
+  }
+
+  .print-area[data-mode="fit"] img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}

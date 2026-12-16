@@ -9,7 +9,9 @@ import { NoProject } from "../../ui/NoProject";
 import { FileList } from "./FileList";
 import { FormatPicker } from "./FormatPicker";
 import { OutputFields } from "./OutputFields";
+import { PrintButton, PrintPanel } from "./PrintPanel";
 import { useExport } from "./useExport";
+import { usePrint } from "./usePrint";
 import { WarnConfirm } from "./WarnConfirm";
 import styles from "./Export.module.css";
 
@@ -117,6 +119,7 @@ export function ExportScreen({ projectId = "", ...rest }: ScreenProps) {
 function ExportBody(props: ScreenProps & { projectId: string }) {
   const { title, projectId, navigate } = props;
   const x = useExport(projectId);
+  const p = usePrint(projectId);
   if (x.prep === null) return <NoProject {...props} />;
   const bar = (
     <div className={styles.bar}>
@@ -148,6 +151,7 @@ function ExportBody(props: ScreenProps & { projectId: string }) {
         <section className={styles.section}>
           <OutputFields dpi={draft.dpi} jpgQuality={draft.jpgQuality} jpgOn={x.jpgOn} onChange={x.setField} />
         </section>
+        <PrintPanel p={p} />
         {x.folder && <FolderRow folder={x.folder} error={failed?.at === "pick" ? failed.error : null} disabled={x.busy !== null} onPick={x.pick} />}
         {x.done && <FileList done={x.done} disabled={x.busy !== null} onOpen={x.open} />}
       </div>
@@ -157,6 +161,12 @@ function ExportBody(props: ScreenProps & { projectId: string }) {
             {formatError(failed.error)}
           </p>
         )}
+        {p.error && (
+          <p className={styles.err} role="alert" data-testid="printErr">
+            {formatError(p.error)}
+          </p>
+        )}
+        <PrintButton p={p} />
         <button type="button" className={styles.primary} disabled={!x.canRun} onClick={x.request} data-testid="go">
           {format(x.busy === "run" ? "L_EXPORT_RUNNING" : "L_EXPORT_RUN")}
         </button>
