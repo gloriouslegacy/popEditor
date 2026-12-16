@@ -1,4 +1,5 @@
-// 실사용자 가이드 정적 검사(F16): `npm run guide:check [-- --lang <ko|en>] [-- --names <목록 파일>] [-- --dir <가이드 폴더>]`(app/ 에서).
+// 실사용자 가이드(F16)·공개 첫 화면(F17) 정적 검사: `npm run guide:check [-- --lang <ko|en>] [-- --names <목록 파일>] [-- --dir <가이드 폴더>]`(app/ 에서).
+// 첫 화면은 `--dir` 없이 레포 `docs/` 를 볼 때만 검사한다(릴리스는 푼 가이드 zip 만 `--dir` 로 봄).
 // 브라우저가 필요한 검사(폭·복사·스크립트 끔·시뮬레이터·zip)는 여기서 하지 않는다. 새 패키지 0 — HTML 은 정규식 태그 훑기로 읽는다.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
@@ -50,6 +51,9 @@ const VALUES = {
   ".css": (s) => s.replace(/--[\w-]+|[\w-]+(?=\s*:)/g, (m) => blank(m)),
   ".js": (s) => s.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|[^\n]/g, (_, q) => q ?? " "),
 };
+/** English 첫 화면에 허용되는 한글은 한국어 페이지 링크 글뿐이다(T17.5). */
+const HANGUL = /\p{Script=Hangul}/gu;
+const KO_LINK = "한국어";
 const REF = new Map([["a", "href"], ["link", "href"], ["script", "src"], ["img", "src"]]);
 const TAG = /<([a-zA-Z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
 const ATTR = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
@@ -64,6 +68,7 @@ const decode = (s) =>
   );
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, f)).filter((f) => statSync(f).isFile());
+const texts = (dir) => (existsSync(dir) ? walk(dir).filter((f) => /\.(html|css|js)$/i.test(f)) : []);
 
 /** 주석·script·style 본문을 같은 길이 공백으로 가려 태그 훑기가 그 안의 `<` 에 속지 않게 한다(줄 번호 유지). */
 function parsePage(file) {
@@ -116,8 +121,8 @@ function checkExample(page, lang, fail) {
 }
 
 /** 상대 경로만 받는다(외부 주소는 `a` 의 http(s) 만, 형식만 본다). 폴더 링크는 파일로 열 때 깨지므로 거부. */
-function checkRef(page, tag, value, fail) {
-  const at = (why) => fail(page.file, tag.line, "T16.2", why);
+function checkRef(page, tag, value, fail, item) {
+  const at = (why) => fail(page.file, tag.line, item, why);
   if (value.startsWith("#")) return page.ids.has(value.slice(1)) || at(`없는 위치 링크 ${value}`);
   if (/^[a-z][\w+.-]*:|^\/\//i.test(value)) {
     return (tag.name === "a" && /^https?:\/\//i.test(value) && URL.canParse(value)) || at(`상대 경로가 아님 ${value}`);
@@ -132,21 +137,21 @@ function checkRef(page, tag, value, fail) {
   else if (!valid(readFileSync(target))) at(`깨진 이미지 ${value}`);
 }
 
-function checkRefs(page, fail) {
+function checkRefs(page, fail, item = "T16.2") {
   for (const t of page.tags) {
     const attr = REF.get(t.name);
-    if (t.name === "img" && !t.attrs.alt?.trim()) fail(page.file, t.line, "T16.2", "img alt 비어 있음");
+    if (t.name === "img" && !t.attrs.alt?.trim()) fail(page.file, t.line, item, "img alt 비어 있음");
     if (!attr || (t.name === "a" && "hreflang" in t.attrs)) continue;
-    if (attr in t.attrs || t.name === "img") checkRef(page, t, t.attrs[attr] ?? "", fail);
+    if (attr in t.attrs || t.name === "img") checkRef(page, t, t.attrs[attr] ?? "", fail, item);
   }
 }
 
 /** 다른 언어 페이지 링크는 경로만 본다 — `--lang` 으로 한 언어만 쓸 때 상대 페이지가 아직 없어도 된다. */
-function checkLangLink(page, lang, guideDir, fail) {
+function checkLangLink(page, lang, guideDir, fail, item = "T16.2") {
   const other = Object.keys(PAGES).find((l) => l !== lang);
   const want = join(guideDir, PAGES[other]);
   const ok = page.tags.some((t) => t.name === "a" && t.attrs.hreflang === other && resolve(dirname(page.file), t.attrs.href ?? "") === want);
-  if (!ok) fail(page.file, 0, "T16.2", `다른 언어 링크 없음(<a hreflang="${other}" href="${relative(dirname(page.file), want)}">)`);
+  if (!ok) fail(page.file, 0, item, `다른 언어 링크 없음(<a hreflang="${other}" href="${relative(dirname(page.file), want)}">)`);
 }
 
 function loadMessages(dir, lang, fail) {
@@ -199,11 +204,13 @@ function checkPrompts(page, lang, fail) {
   }
 }
 
-function compareLangs([a, b], fail) {
-  const order = (p) => p.tags.filter(isBlock).map(label).join(" / ");
+const guideOrder = (p) => p.tags.filter(isBlock).map(label).join(" / ");
+const siteOrder = (p) => p.tags.filter((t) => "data-site-section" in t.attrs).map((t) => t.attrs["data-site-section"]).join(",");
+
+function compareLangs([a, b], fail, item = "T16.1", order = guideOrder) {
   const images = (p) => p.tags.filter((t) => t.name === "img").length;
-  if (order(a) !== order(b)) fail(b.file, 0, "T16.1", `절 순서가 ${rel(a.file)} 와 다름 — ${order(b)} | ${order(a)}`);
-  if (images(a) !== images(b)) fail(b.file, 0, "T16.1", `이미지 ${images(b)}장 — ${rel(a.file)} 는 ${images(a)}장`);
+  if (order(a) !== order(b)) fail(b.file, 0, item, `절 순서가 ${rel(a.file)} 와 다름 — ${order(b)} | ${order(a)}`);
+  if (images(a) !== images(b)) fail(b.file, 0, item, `이미지 ${images(b)}장 — ${rel(a.file)} 는 ${images(a)}장`);
 }
 
 function loadNames(file, note) {
@@ -218,15 +225,38 @@ function loadNames(file, note) {
     .map(([s, n]) => [`외부 앱 이름(목록 ${n}번째 줄)`, new RegExp(`(?<![\\p{L}\\p{N}])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu")]);
 }
 
-function scanText(guideDir, names, fail) {
-  for (const file of walk(guideDir).filter((f) => /\.(html|css|js)$/i.test(f))) {
+const hits = (s, re) => [...s.matchAll(re)].map((m) => lineAt(s, m.index));
+
+function scanText(files, names, fail, item) {
+  for (const file of files) {
     const text = readFileSync(file, "utf8");
-    const hits = (s, re) => [...s.matchAll(re)].map((m) => lineAt(s, m.index));
     const keys = [...hits(text, KEY), ...hits(VALUES[extname(file).toLowerCase()](text), KEY_RUN)];
     for (const [kind, lines] of [["키 꼴", keys], ...[...FORBIDDEN, ...names].map(([kind, re]) => [kind, hits(text, re)])]) {
-      for (const line of new Set(lines)) fail(file, line, "T16.5", kind);
+      for (const line of new Set(lines)) fail(file, line, item, kind);
     }
   }
+}
+
+/** 첫 화면(F17): 두 언어 절 순서·그림 수, 링크·그림·alt, 다른 언어 링크(T17.1), en 한글 0·T16.5 금지 꼴(T17.5). */
+function checkSite(siteDir, names, fail) {
+  const pages = [];
+  for (const lang of Object.keys(PAGES)) {
+    const file = join(siteDir, PAGES[lang]);
+    if (!existsSync(file)) {
+      fail(file, 0, "T17.1", "파일 없음");
+      continue;
+    }
+    const page = parsePage(file);
+    pages.push(page);
+    if (!siteOrder(page)) fail(file, 0, "T17.1", "절 표식(data-site-section) 없음");
+    checkRefs(page, fail, "T17.1");
+    checkLangLink(page, lang, siteDir, fail, "T17.1");
+    // 같은 길이 공백으로 바꿔 줄 번호를 지킨다. page.html 은 주석·script·style 본문이 가려진 글이다.
+    const text = page.html.replaceAll(KO_LINK, " ".repeat(KO_LINK.length));
+    if (lang === "en") for (const line of new Set(hits(text, HANGUL))) fail(file, line, "T17.5", "한글");
+  }
+  if (pages.length === 2) compareLangs(pages, fail, "T17.1", siteOrder);
+  scanText([...pages.map((p) => p.file), ...texts(join(siteDir, "site"))], names, fail, "T17.5");
 }
 
 function checkSizes(guideDir, fail) {
@@ -274,10 +304,12 @@ export function check(options = {}) {
   }
   if (o.lang) notes.push(`T16.1 두 언어 비교 건너뜀: --lang ${o.lang}`);
   else if (pages.length === 2) compareLangs(pages, fail);
+  const names = loadNames(o.namesFile, (n) => notes.push(n));
   if (existsSync(o.guideDir)) {
-    scanText(o.guideDir, loadNames(o.namesFile, (n) => notes.push(n)), fail);
+    scanText(texts(o.guideDir), names, fail, "T16.5");
     checkSizes(o.guideDir, fail);
   }
+  if (o.siteDir) checkSite(o.siteDir, names, fail);
   checkNotes(o.notesDir, fail);
   return { failures, notes };
 }
@@ -294,6 +326,7 @@ function main(argv) {
       return 2;
     }
   }
+  if (!options.guideDir) options.siteDir = join(REPO, "docs");
   const { failures, notes } = check(options);
   for (const line of [...notes, ...failures]) process.stdout.write(`${line}\n`);
   process.stdout.write(failures.length ? `guide:check 실패 ${failures.length}건\n` : "guide:check 통과\n");

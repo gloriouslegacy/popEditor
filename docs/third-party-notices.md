@@ -34,3 +34,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 공개 웹 페이지의 글꼴 (`docs/guide/fonts/`)
+
+첫 화면과 가이드가 쓰는 글꼴이다. 라이선스 원문은 같은 폴더의 `LICENSE.txt` 에 있다.
+
+| 글꼴 | 출처 | 라이선스 |
+|---|---|---|
+| Pretendard Regular · Bold · ExtraBold(부분집합 woff2) | pretendard 1.3.9 | OFL-1.1 |

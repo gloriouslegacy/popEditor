@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { check } from "./check.mjs";
@@ -25,6 +25,22 @@ const FAKE_KEY = ["sk", "test", "x".repeat(20)].join("-");
 const FAKE_MAIL = ["someone", "mail.example"].join("@");
 const RUN = "a1".repeat(16);
 const WEB = "https://example.github.io/popEditor/guide/";
+const SITE_KO = "index.html";
+const SITE_EN = "en/index.html";
+const SITE_IMG = '<img src="guide/img/ko/shot.svg" alt="앱 화면">';
+const SITE_GUIDE = '<a href="guide/index.html">가이드</a>';
+/** 통과하는 첫 화면 한 쌍(언어 링크·절 표식·그림·가이드 링크·외부 링크·스크립트). */
+const SITE = [
+  [SITE_KO, null, `<html lang="ko"><a hreflang="en" href="en/index.html">English</a>
+<section data-site-section="1" id="top"><h1>시안 만들기</h1>${SITE_IMG}${SITE_GUIDE}</section>
+<section data-site-section="2"><a href="https://github.com/example/app/releases/latest" data-os="windows">Windows</a><a href="#top">위로</a></section>
+<script src="site/site.js"></script></html>\n`],
+  [SITE_EN, null, `<html lang="en"><a hreflang="ko" href="../index.html">한국어</a>
+<section data-site-section="1" id="top"><h1>Make drafts</h1><img src="../guide/img/en/shot.svg" alt="App screen"><a href="../guide/en/index.html">Guide</a></section>
+<section data-site-section="2"><a href="https://github.com/example/app/releases/latest" data-os="windows">Windows</a><a href="#top">Top</a></section>
+<script src="../site/site.js"></script></html>\n`],
+  ["site/site.js", null, "document.documentElement.dataset.ready = \"1\";\n"],
+];
 
 /** 통과 표본을 임시 폴더로 복사하고 [파일, 찾을 글, 바꿀 글] 을 적용한다(찾을 글 null 이면 파일 전체를 씀). */
 function sample(t, edits = []) {
@@ -36,6 +52,7 @@ function sample(t, edits = []) {
   for (const [file, from, to] of edits) {
     const path = join(dir, file);
     if (from === null) {
+      mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, to);
       continue;
     }
@@ -118,6 +135,34 @@ for (const [item, name, edits] of BROKEN) {
   });
 }
 
+test("첫 화면 통과 표본은 실패 0", (t) => {
+  const dir = sample(t, SITE);
+  assert.deepEqual(run(dir, { siteDir: dir }).failures, []);
+});
+
+const BROKEN_SITE = [
+  ["T17.1", "첫 화면 en 절 순서 바뀜", [[SITE_EN, 'data-site-section="1"', 'data-site-section="3"']]],
+  ["T17.1", "첫 화면 en 그림 수 다름", [[SITE_EN, 'alt="App screen">', 'alt="App screen"><img src="../guide/img/en/shot.svg" alt="App">']]],
+  ["T17.1", "첫 화면 절 표식 없음", [[SITE_KO, null, `<a hreflang="en" href="en/index.html">English</a>${SITE_IMG}\n`], [SITE_EN, null, '<a hreflang="ko" href="../index.html">한국어</a><img src="../guide/img/en/shot.svg" alt="App">\n']]],
+  ["T17.1", "첫 화면 없는 그림", [[SITE_KO, SITE_IMG, '<img src="guide/img/ko/none.svg" alt="앱 화면">']]],
+  ["T17.1", "첫 화면 alt 비어 있음", [[SITE_KO, 'alt="앱 화면"', 'alt=""']]],
+  ["T17.1", "첫 화면 깨진 가이드 링크", [[SITE_KO, SITE_GUIDE, '<a href="guide/none.html">가이드</a>']]],
+  ["T17.1", "첫 화면 다른 언어 링크 없음", [[SITE_EN, 'hreflang="ko"', 'lang="ko"']]],
+  ["T17.1", "첫 화면 en 페이지 없음", [], (dir) => rmSync(join(dir, SITE_EN))],
+  ["T17.5", "첫 화면 en 글에 한글", [[SITE_EN, "<h1>Make drafts</h1>", "<h1>Make drafts 시안</h1>"]]],
+  ["T17.5", "첫 화면 en 속성에 한글", [[SITE_EN, 'alt="App screen"', 'alt="앱 screen"']]],
+  ["T17.5", "첫 화면 명세 번호", [[SITE_KO, "<h1>시안 만들기</h1>", "<h1>시안 만들기 F17</h1>"]]],
+  ["T17.5", "첫 화면 스크립트에 키 꼴", [["site/site.js", null, `const k = "${FAKE_KEY}";\n`]]],
+];
+
+for (const [item, name, edits, after] of BROKEN_SITE) {
+  test(`${item} ${name} → 그 항목만 실패`, (t) => {
+    const dir = sample(t, [...SITE, ...edits]);
+    after?.(dir);
+    onlyFails(run(dir, { siteDir: dir }).failures, item);
+  });
+}
+
 test("T16.5 오탐 제외: css `--` 식별자·속성 이름, html 속성 이름, js 문자열 밖, 16진 색, 키 이름, 붙은 글자, 그림 배율", (t) => {
   const css = ":root { --guide-simulator-target-highlight-color: #F16; }\n.a { color: #F5F5F5; }\n/* logo@2x.webp shot@3x.png */\n";
   const edits = [
@@ -196,7 +241,7 @@ test("CLI: 모르는 인자(--zip 포함)는 종료 2", () => {
   }
 });
 
-test("CLI: --dir 은 그 폴더를 검사(풀린 zip) — 빈 폴더면 두 페이지 파일 없음, 종료 1", (t) => {
+test("CLI: --dir 은 그 폴더를 검사(풀린 zip) — 빈 폴더면 두 페이지 파일 없음, 종료 1, 첫 화면은 보지 않음", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "guide-check-dir-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const r = spawnSync(process.execPath, [SCRIPT, "--dir", dir, "--names", "no-such-list.txt"], { encoding: "utf8" });
@@ -204,12 +249,12 @@ test("CLI: --dir 은 그 폴더를 검사(풀린 zip) — 빈 폴더면 두 페�
   for (const page of ["index.html", "en/index.html"]) {
     assert.ok(r.stdout.includes(`${basename(dir)}/${page}:0 T16.1 파일 없음`), r.stdout);
   }
+  assert.ok(!r.stdout.includes("T17."), r.stdout);
 });
-
-test("CLI: 레포 가이드 검사 — 실패면 종료 1, 줄마다 `파일:줄 항목 이유`", () => {
+test("CLI: 레포 가이드·첫 화면 검사 — 실패면 종료 1, 줄마다 `파일:줄 항목 이유`", () => {
   const r = spawnSync(process.execPath, [SCRIPT, "--names", "no-such-list.txt"], { encoding: "utf8" });
   const lines = r.stdout.trim().split("\n");
   assert.match(lines[0], /^T16\.5 외부 앱 이름 검사 건너뜀: /);
   assert.equal(r.status, lines.at(-1) === "guide:check 통과" ? 0 : 1);
-  for (const line of lines.slice(1, -1)) assert.match(line, /^\S+:\d+ T16\.\d+ \S/);
+  for (const line of lines.slice(1, -1)) assert.match(line, /^\S+:\d+ T1[67]\.\d+ \S/);
 });

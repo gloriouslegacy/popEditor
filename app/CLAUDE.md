@@ -1,13 +1,13 @@
 # app/ — popEditor Tauri 앱
 
 역할: 화면(React, `src/`)과 백엔드(Rust, `src-tauri/`)를 담는 앱 전체. 레포 루트에는 앱 파일을 두지 않는다.
-설계: docs/design/baseline.md(경계·공통 규칙) · docs/design/release.md(번들·업데이트·CI·스모크) · docs/design/design-format.md · docs/design/render.md · 화면 언어 명세 F14 · 가이드 명세 docs/spec/guide.md F16
+설계: docs/design/baseline.md(경계·공통 규칙) · docs/design/release.md(번들·업데이트·CI·스모크) · docs/design/design-format.md · docs/design/render.md · 화면 언어 명세 F14 · 가이드 명세 docs/spec/guide.md F16 · 공개 첫 화면 docs/spec/site.md F17
 
 공개 진입점
 - `npm run tauri dev` 개발 실행 · `npm run tauri build` 설치 파일(서명 키 env 필요, 없으면 `-- --no-bundle`). 빌드는 1단계 완료 때만(사용자 결정)
 - `shared/messages.{ko,en}.json` 오류·안내 문구 원천 두 파일(키 = 코드, 자리표시 `{name}`, 두 파일 키 집합·순서 같음, en 값에 한글 0 — `L_LANG_KO` 만 예외, T14.1). 새 키는 두 파일 같은 자리에 함께
 - `shared/fixtures/` Rust·TS 공유 예제(지우지 않음) · `shared/limits.json` 수치 한계 단일 원천(E3 이후)
-- `scripts/` — 스모크 `smoke.ps1`(Windows)·`smoke.sh`(Linux, CI 전용) · `latest-json.mjs`(릴리스 latest.json 조립·서명 공개키 검증, release.yml) · `guide/`(가이드 캡처·검사, 대상 `docs/guide`): `npm run guide:shots`(가짜 ipc 웹 빌드 + 헤드리스 Chrome, 캡처 WebP·누를 곳 `targets.js`) · `guide:check`(정적, `--dir`) · `guide:browser`(브라우저, 태그 전 로컬) · `npm run test:scripts`(node 시험). Chrome 은 `/usr/bin/google-chrome` 또는 env `CHROME`
+- `scripts/` — 스모크 `smoke.ps1`(Windows)·`smoke.sh`(Linux, CI 전용) · `latest-json.mjs`(릴리스 latest.json 조립·서명 공개키 검증, release.yml) · `guide/`(가이드 캡처·검사, 대상 `docs/guide` + `--dir` 없을 때 첫 화면 `docs/index.html`·`docs/en/` — 첫 화면 판정 `site.mjs`): `npm run guide:shots`(가짜 ipc 웹 빌드 + 헤드리스 Chrome, 캡처 WebP·누를 곳 `targets.js`) · `guide:check`(정적, `--dir`) · `guide:browser`(브라우저, 서버 루트 `docs/`, 태그 전 로컬) · `npm run test:scripts`(node 시험). Chrome 은 `/usr/bin/google-chrome` 또는 env `CHROME`
 
 의존
 - 허용: `src/` ↔ `src-tauri/` 는 Tauri 명령으로만, 둘 다 `shared/` 를 읽기만

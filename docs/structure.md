@@ -9,7 +9,8 @@
 - ★`app/scripts/` — Windows 스모크 `smoke.ps1`·Linux 스모크 `smoke.sh`(단계 7 직전)·피드 고정본 · 릴리스 `latest-json.mjs` · 가이드 `guide/`(캡처 capture·cdp·shots, 정적 검사 check, 브라우저 검사 browser — F16, 대상 `docs/guide`) · 의존: 설치 파일·헤드리스 Chrome(가이드만)
 - ★`.github/workflows/` — ci.yml(검사·빌드·스모크·artifact), release.yml(마지막 단계) · 의존: app
 - `prototype/` — 버리는 목업, 제품 코드가 import 금지 · 의존: 없음
-- `docs/guide/` — 실사용자 가이드 정적 페이지 ko·en(F16, 단계 7) — GitHub Pages(main `/docs`)·릴리스 zip(CLAUDE.md 제외) · 의존: 없음(그림·targets.js 는 `app/scripts/guide` 생성물)
+- `docs/guide/` — 실사용자 가이드 정적 페이지 ko·en(F16, 단계 7) + 공통 디자인 `theme.css`·글꼴 `fonts/`(F17) — GitHub Pages(main `/docs`)·릴리스 zip(CLAUDE.md 제외) · 의존: 없음(그림·targets.js 는 `app/scripts/guide` 생성물)
+- `docs/index.html`·`docs/en/index.html`·`docs/site/` — 공개 웹 첫 화면 ko·en(F17, Pages 루트) · 의존: `docs/guide/` 의 theme·글꼴·그림을 읽기만(가이드는 이쪽을 읽지 않음)
 
 ## 화면 `app/src`
 - ★`shell` — 앱 창 껍데기(사이드바·상태줄·업데이트 알림줄)·화면 전환 등록표·스모크 신호(F1, 공통 앱 창) · 의존: features, ipc, ui

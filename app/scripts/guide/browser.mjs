@@ -1,15 +1,15 @@
-// 실사용자 가이드 브라우저 검사(F16 T16.3·T16.7·T16.9·T16.10): `npm run guide:browser [-- --dir <가이드 폴더>]`(app/ 에서).
-// ko·en 페이지를 파일(file://)과 임시 정적 서버(http://127.0.0.1) 두 방식으로 헤드리스 Chrome 에서 열어 본다. 정적 검사는 check.mjs.
+// 실사용자 가이드(F16 T16.3·T16.7·T16.9·T16.10)·공개 첫 화면(F17 T17.1~T17.4·T17.8) 브라우저 검사: `npm run guide:browser [-- --dir <가이드 폴더>]`(app/ 에서).
+// ko·en 페이지를 파일(file://)과 임시 정적 서버(http://127.0.0.1) 두 방식으로 헤드리스 Chrome 에서 열어 본다. 첫 화면은 `--dir` 없이 `docs/` 를 볼 때만. 정적 검사는 check.mjs.
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cleanup, evaluate, openPage, sleep, until } from "./cdp.mjs";
+import { WIDTHS, siteMode, themeChecks } from "./site.mjs";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const PAGES = { ko: "index.html", en: "en/index.html" };
-const WIDTHS = [360, 768, 1280];
 /** 시뮬레이터 표시 위치·마우스 걷기를 보는 폭(T16.10). */
 const WALK_WIDTHS = [360, 1280];
 const HEIGHT = 800;
@@ -17,10 +17,17 @@ const HEIGHT = 800;
 const HIT_HALF = 12;
 /** 요소 상자의 오른쪽·아래 끝 좌표는 상자 밖으로 친다 — 그쪽 점만 이만큼 안으로 당긴다. */
 const EDGE = 0.05;
-const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".svg": "image/svg+xml" };
+const TYPES = {
+  ".html": "text/html",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
 const near = (a, b) => Math.abs(a - b) <= 1;
 
-/** 가이드 폴더만 내주는 127.0.0.1 임시 서버. 없는 파일은 404(페이지 콘솔 오류로 드러난다). */
+/** 검사 폴더(기본 `docs/`)만 내주는 127.0.0.1 임시 서버, 그 밖은 403. 없는 파일은 404(페이지 콘솔 오류로 드러난다). */
 async function startServer(root) {
   const server = createServer((req, res) => {
     const reply = (code, body, type) => {
@@ -52,15 +59,17 @@ const closeServer = (server) =>
 /** 페이지 하나(언어 하나)의 콘솔 오류·외부 요청을 모은다. 방식마다 base 를 바꾸고 비운다. */
 function watch(page) {
   const w = { base: "", errors: [], external: [] };
+  // http 로 열면 브라우저가 스스로 서버 맨 위 /favicon.ico 를 한 번 청한다(검사 폴더에 없음) — 이 한 건만 예외.
+  const favicon = (url) => url === new URL("/favicon.ico", w.base).href;
   page.on(({ method, params }) => {
     if (method === "Runtime.exceptionThrown") w.errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
     if (method === "Runtime.consoleAPICalled" && params.type === "error") w.errors.push(params.args.map((a) => a.value ?? a.description).join(" "));
-    // http 로 열면 브라우저가 스스로 /favicon.ico 를 한 번 청한다(가이드에 없음) — 이 한 건만 예외.
-    if (method === "Log.entryAdded" && params.entry.level === "error" && params.entry.url !== `${w.base}favicon.ico`) {
+    if (method === "Log.entryAdded" && params.entry.level === "error" && !favicon(params.entry.url)) {
       w.errors.push(`${params.entry.text} url=${params.entry.url ?? ""}`);
     }
-    if (method === "Network.requestWillBeSent" && !params.request.url.startsWith(w.base) && !params.request.url.startsWith("data:")) {
-      w.external.push(params.request.url);
+    const url = params.request?.url;
+    if (method === "Network.requestWillBeSent" && !url.startsWith(w.base) && !url.startsWith("data:") && !favicon(url)) {
+      w.external.push(url);
     }
   });
   return w;
@@ -84,18 +93,24 @@ async function enter(c) {
 }
 
 const centerOf = (c, selector) =>
-  evaluate(c.page, `(() => { const b = document.querySelector(${JSON.stringify(selector)}); b.scrollIntoView({ block: "center" });
+  evaluate(c.page, `(() => { const b = document.querySelector(${JSON.stringify(selector)}); b.scrollIntoView({ block: "center", behavior: "instant" });
     const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
 
-/** 지금 보이는 단계·표시·그림 위치와 포커스. 표시(없으면 그림)를 화면 가운데로 옮긴 뒤 잰다. */
+/**
+ * 지금 보이는 단계·표시·그림 위치와 포커스. 표시(없으면 그림)를 화면 가운데로 즉시 옮긴 뒤 잰다.
+ * guide.js 의 focus() 는 theme.css 의 부드러운 스크롤을 타 그 남은 프레임이 위치를 밀 수 있어, 두 프레임 뒤 한 번 더 옮긴다.
+ */
 const state = (c) =>
-  evaluate(c.page, `(() => {
+  evaluate(c.page, `(async () => {
     const box = document.querySelector("[data-guide-sim]");
     const steps = [...box.querySelectorAll("[data-guide-step]")];
     const i = steps.findIndex((s) => !s.hidden);
     const mark = steps[i].querySelector(".guide-mark");
     const img = steps[i].querySelector("img");
-    (mark || img).scrollIntoView({ block: "center" });
+    const center = () => (mark || img).scrollIntoView({ block: "center", behavior: "instant" });
+    center();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    center();
     const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
     const key = steps[i].dataset.guideTarget ?? null;
     const t = key ? ((window.popGuideTargets || {})[${JSON.stringify(c.lang)}] || {})[key] ?? null : null;
@@ -202,7 +217,7 @@ async function noScript(c, url) {
   }
 }
 
-/** 한 언어·한 방식: 폭마다 넘침·시뮬레이터, 그다음 Enter 걷기·복사·스크립트 끔. */
+/** 한 언어·한 방식: 폭마다 넘침(T16.3·T17.2)·시뮬레이터, 그다음 디자인(T17.3·T17.8)·Enter 걷기·복사·스크립트 끔. */
 async function runMode(c, url) {
   for (const width of WIDTHS) {
     await c.size(width);
@@ -211,15 +226,19 @@ async function runMode(c, url) {
     c.check(o.sw <= o.iw, "T16.3", `문서 가로 넘침 scrollWidth=${o.sw} innerWidth=${o.iw}`);
     if (WALK_WIDTHS.includes(width)) await walkMouse(c);
   }
+  await themeChecks(c, url);
   c.width = "-";
   await walkKeys(c);
   await copyAll(c);
   await noScript(c, url);
 }
 
-/** 언어마다 그 로캘 Chrome 하나로 file → http 차례. 실패마다 `언어 방식 폭 항목 이유` 한 줄. */
-async function runLang(lang, dir, [fileBase, httpBase], out) {
-  if (!existsSync(join(dir, PAGES[lang]))) return out.fail(`${lang} - - T16.1 파일 없음 ${PAGES[lang]}`);
+/**
+ * 대상(가이드·첫 화면)의 언어마다 그 로캘 Chrome 하나로 file → http 차례. 실패마다 `대상언어 방식 폭 항목 이유` 한 줄
+ * (가이드는 `ko`, 첫 화면은 `site:ko`).
+ */
+async function runLang({ who, dir, bases: [fileBase, httpBase], run, items }, lang, out) {
+  if (!existsSync(join(dir, PAGES[lang]))) return out.fail(`${who}${lang} - - ${items.missing} 파일 없음 ${PAGES[lang]}`);
   const page = await openPage(WIDTHS.at(-1), HEIGHT, lang);
   const w = watch(page);
   for (const d of ["Runtime", "Log", "Network", "Page"]) await page.send(`${d}.enable`);
@@ -234,39 +253,50 @@ async function runLang(lang, dir, [fileBase, httpBase], out) {
     };
     c.check = (ok, item, why) => {
       out.checks++;
-      if (!ok) out.fail(`${lang} ${mode} ${c.width} ${item} ${why}`);
+      if (!ok) out.fail(`${who}${lang} ${mode} ${c.width} ${item} ${why}`);
       return ok;
     };
     try {
-      await runMode(c, `${base}${PAGES[lang]}`);
+      await run(c, `${base}${PAGES[lang]}`);
     } catch (e) {
-      out.fail(`${lang} ${mode} ${c.width} 실행 ${e.message}`);
+      out.fail(`${who}${lang} ${mode} ${c.width} 실행 ${e.message}`);
     }
     c.width = "-";
-    c.check(!w.errors.length, "T16.10", `콘솔 오류 ${w.errors.length}건: ${w.errors.join(" | ")}`);
-    c.check(!w.external.length, "T16.7", `외부 요청 ${w.external.length}건: ${w.external.join(" ")}`);
+    c.check(!w.errors.length, items.errors, `콘솔 오류 ${w.errors.length}건: ${w.errors.join(" | ")}`);
+    c.check(!w.external.length, items.external, `외부 요청 ${w.external.length}건: ${w.external.join(" ")}`);
   }
 }
 
+/** 인자 없으면 서버 루트 `docs/`·가이드 `docs/guide`·첫 화면도, `--dir` 이면 그 폴더가 루트이자 가이드(풀린 zip, 첫 화면 없음). */
 function parseArgs(argv) {
-  if (!argv.length) return join(REPO, "docs/guide");
-  if (argv.length === 2 && argv[0] === "--dir" && argv[1]) return resolve(process.env.INIT_CWD ?? process.cwd(), argv[1]);
+  if (!argv.length) return { root: join(REPO, "docs"), guide: "guide/" };
+  if (argv.length === 2 && argv[0] === "--dir" && argv[1]) return { root: resolve(process.env.INIT_CWD ?? process.cwd(), argv[1]), guide: "" };
   return null;
 }
 
 async function main(argv) {
-  const dir = parseArgs(argv);
-  if (!dir) {
+  const args = parseArgs(argv);
+  if (!args) {
     process.stderr.write("usage: npm run guide:browser [-- --dir <guide folder>]\n");
     return 2;
   }
-  const server = await startServer(dir);
-  const bases = [pathToFileURL(dir + sep).href, `http://127.0.0.1:${server.address().port}/`, dir + sep];
+  const server = await startServer(args.root);
+  const roots = [pathToFileURL(args.root + sep).href, `http://127.0.0.1:${server.address().port}/`];
+  const targets = [
+    {
+      who: "",
+      dir: join(args.root, args.guide),
+      bases: roots.map((r) => r + args.guide),
+      run: runMode,
+      items: { missing: "T16.1", errors: "T16.10", external: "T16.7" },
+    },
+  ];
+  if (args.guide) targets.push({ who: "site:", dir: args.root, bases: roots, run: siteMode, items: { missing: "T17.1", errors: "T17.3", external: "T17.3" } });
   const out = { checks: 0, failures: [] };
   // 콘솔 오류의 주소·스택에 든 검사 폴더 절대 경로를 빼 폴더 기준 상대 이름만 남긴다(T16.5 개인 경로).
-  out.fail = (line) => out.failures.push(bases.reduce((s, b) => s.replaceAll(b, ""), line));
+  out.fail = (line) => out.failures.push([...roots, args.root + sep].reduce((s, b) => s.replaceAll(b, ""), line));
   try {
-    for (const lang of Object.keys(PAGES)) await runLang(lang, dir, bases, out);
+    for (const target of targets) for (const lang of Object.keys(PAGES)) await runLang(target, lang, out);
   } finally {
     await cleanup();
     await closeServer(server);

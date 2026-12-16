@@ -1,0 +1,295 @@
+/* 첫 화면과 가이드가 함께 쓰는 디자인 기반. 글자 대비는 WCAG AA(4.5:1) 이상, 4색 강조는 면·선에만 쓰고 글자 색은 --acc-text 만. */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-Regular.subset.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-Bold.subset.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/Pretendard-ExtraBold.subset.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #141519);
+  --alt: light-dark(#f3f4f6, #1d1e23);
+  --surface: light-dark(#f3f4f6, #26272d);
+  --text: light-dark(#111111, #f2f2f3);
+  --dim: light-dark(#4b4f58, #b4b7bf);
+  --line: light-dark(#e3e5e8, #33353c);
+  --acc: #0a5cff;
+  --on-acc: #ffffff;
+  --acc-text: light-dark(#0a5cff, #7fa8ff);
+  --blue: light-dark(#0a5cff, #3d7dff);
+  --yellow: #ffb400;
+  --green: light-dark(#0a9b55, #22b86b);
+  --red: light-dark(#e6261f, #f0443d);
+  --note-bg: light-dark(#fff7dc, #3b2f0b);
+  --code-bg: light-dark(#111216, #0b0c0f);
+  --shadow: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.4));
+  --font: "Pretendard", system-ui, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --wrap: 1120px;
+  --gutter: 16px;
+  --tap: 44px;
+  --toc-h: 56px;
+}
+
+@media (min-width: 768px) {
+  :root { --gutter: 32px; --tap: 32px; }
+}
+
+/* 4색 강조는 --c 하나로 받는다: 칩 테두리·정보 칸 윗줄·노선 구간·범례·목록 왼쪽 줄. */
+.blue { --c: var(--blue); }
+.yellow { --c: var(--yellow); }
+.green { --c: var(--green); }
+.red { --c: var(--red); }
+
+html { scroll-padding-top: calc(var(--toc-h) + 16px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+a { color: var(--acc-text); }
+:focus-visible { outline: 2px solid var(--acc-text); outline-offset: 2px; }
+
+.band { padding-block: 64px; background: var(--bg); }
+.band.alt { background: var(--alt); }
+
+@media (min-width: 768px) {
+  .band { padding-block: 96px; }
+}
+
+.wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
+
+.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+.toc li { flex: none; }
+
+.toc ol {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--toc-h);
+  margin: 0 auto;
+  max-width: var(--wrap);
+  padding: 0 var(--gutter);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.toc a:hover,
+.toc a[aria-current] { color: var(--acc-text); text-decoration: underline 2px; text-underline-offset: 6px; }
+
+.title,
+.heading { margin: 0 0 16px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.title { max-width: 20em; font-size: clamp(32px, 3vw + 20px, 56px); }
+.heading { font-size: clamp(28px, 1.5vw + 20px, 40px); }
+.lead { max-width: 40em; margin: 0 0 32px; color: var(--dim); font-size: clamp(16px, 0.5vw + 14px, 18px); }
+
+/* 전환 없음 — 스크립트가 늦게 붙이는 .primary 가 전환 도중 옅게 보이지 않게. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 2px solid var(--text);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 700 16px/1.2 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn:hover { background: var(--surface); }
+.btn.primary { border-color: var(--acc); background: var(--acc); color: var(--on-acc); }
+.btn.primary:hover { background: color-mix(in srgb, var(--acc) 85%, #000); }
+
+.btns,
+.chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.chips { gap: 8px; }
+
+.frame { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 24px var(--shadow); }
+.frame img { display: block; width: 100%; height: auto; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 2px solid var(--c, var(--line));
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.grid,
+.facts,
+.numbered { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 288px), 1fr)); }
+.card { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
+.card h3,
+.numbered h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.card p,
+.facts span,
+.lines span { margin: 0; color: var(--dim); }
+
+.facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 16px 24px; }
+.facts li { padding-top: 16px; border-top: 4px solid var(--c, var(--blue)); font-size: 14px; }
+.facts b,
+.lines b { display: block; margin-bottom: 4px; font-size: 16px; }
+.lines,
+.legend,
+.route { margin: 0; padding: 0; list-style: none; }
+.lines li { margin-bottom: 16px; padding: 4px 0 4px 16px; border-left: 6px solid var(--c, var(--blue)); font-size: 14px; }
+.aside { padding: 24px; border-radius: 16px; background: var(--surface); }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--yellow); color: #111111; font-size: 14px; font-weight: 700; }
+
+/* 지하철 노선: 좁은 폭은 세로, 768 이상은 가로. 구간 색은 정거장마다 .blue 등, 사용자가 고르는 정거장은 .pick. */
+.route { display: grid; margin-bottom: 32px; }
+.route li { position: relative; padding: 2px 0 24px 48px; color: var(--dim); font-size: 14px; }
+.route li::before,
+.route li::after { content: ""; position: absolute; }
+.route li::before { inset: 0 auto 0 11px; width: 6px; background: var(--c, var(--blue)); }
+.route li::after { top: 0; left: 0; box-sizing: border-box; width: 28px; height: 28px; border: 5px solid var(--text); border-radius: 50%; background: var(--bg); }
+.route li.pick::after { background: var(--yellow); }
+.route b { display: block; color: var(--text); font-size: 16px; }
+.route p { margin: 4px 0 8px; }
+
+@media (min-width: 768px) {
+  .route { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .route li { padding: 44px 16px 0 0; }
+  .route li::before { inset: 11px 0 auto; width: auto; height: 6px; }
+}
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--dim); font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend li::before { content: ""; width: 24px; height: 6px; border-radius: 3px; background: var(--c, var(--blue)); }
+
+.numbered { counter-reset: step; }
+.numbered > li { position: relative; padding: 24px 16px 24px 64px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); counter-increment: step; }
+
+.numbered > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 20px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: 800;
+}
+
+@media (min-width: 768px) {
+  .numbered > li { padding: 24px 24px 24px 80px; }
+  .numbered > li::before { left: 24px; width: 40px; height: 40px; }
+}
+
+/* 글 칸과 복사 버튼을 격자 두 칸에 둬서 좁은 폭에서도 겹치지 않는다. */
+.code,
+.prompt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; margin: 16px 0; padding: 12px 12px 12px 16px; border-radius: 12px; }
+.code > :first-child,
+.prompt > :first-child { align-self: center; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code { border: 1px solid var(--line); background: var(--code-bg); color: #f2f2f3; font: 14px/1.6 var(--mono); }
+.prompt { border: 1px solid var(--yellow); background: var(--note-bg); }
+
+.copy,
+.tabs > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  font: 700 14px/1.2 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.copy { background: #2c2d33; color: #ffffff; }
+.prompt .copy { border-radius: 999px; background: light-dark(#111111, #f2f2f3); color: light-dark(#ffffff, #111111); }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.tabs > * { min-width: 64px; background: transparent; color: var(--text); }
+.tabs > [aria-selected="true"] { background: var(--acc); color: var(--on-acc); }
+
+/* 히어로 포스터 시안 그림: 액자 안 .sheet 3장(색 블록 = .blue 등, 큰 글 <b>, 작은 칩 <span>). 크기는 액자 폭(cqi)에 맞춰 준다. */
+.poster { position: relative; container-type: inline-size; aspect-ratio: 5 / 4; margin: 0; overflow: hidden; border: 8px solid light-dark(#111111, #3a3c43); border-radius: 32px; background: var(--surface); }
+
+.sheet {
+  position: absolute;
+  top: 20%;
+  left: 4%;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqi;
+  box-sizing: border-box;
+  width: 34%;
+  aspect-ratio: 3 / 4;
+  padding: 4cqi;
+  border-radius: 3cqi;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 12px 24px var(--shadow);
+  rotate: -9deg;
+}
+
+.sheet::before { content: ""; flex: 1; border-radius: 2cqi; background: var(--c, var(--blue)); }
+.sheet:nth-child(2) { top: 8%; left: 33%; z-index: 1; rotate: 2deg; }
+.sheet:nth-child(3) { top: 22%; left: 62%; z-index: 2; rotate: 9deg; }
+.sheet b { font-size: 5cqi; font-weight: 800; line-height: 1.1; }
+.sheet span { align-self: flex-start; padding: 0.5cqi 2cqi; border: 2px solid var(--c, var(--blue)); border-radius: 999px; font-size: max(12px, 2.8cqi); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
