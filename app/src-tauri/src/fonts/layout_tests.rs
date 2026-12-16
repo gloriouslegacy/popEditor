@@ -1,5 +1,5 @@
 // fonts_layout 테스트(layout.rs 의 `mod tests`): 줄바꿈 골든(app/shared/fixtures/layout)과 같은 결과(T9.8 기반),
-// 개수·글자 수·크기·폭 상한 거부, 업로드 폰트 사용.
+// 개수·글자 수·크기·폭 상한 거부, 업로드 폰트 사용, 출력 묶음 layout_bundle 의 줄 일치(T9.8)·대체 표시.
 use popeditor_render::Align;
 use serde_json::{json, Value};
 
@@ -148,4 +148,70 @@ fn upload_family_is_used_and_missing_family_falls_back() {
     let font = &layouts[1].lines[0].runs[0].font;
     assert_eq!((font.family.as_str(), font.weight), ("Pretendard", 400));
     assert!(layouts[1].fallback);
+}
+
+/// 시안 fixture 의 텍스트 하나는 여러 줄, 하나는 없는 패밀리로 바꾼다.
+fn export_design() -> Design {
+    let json = include_str!("../../../shared/fixtures/design/v1/basic.json");
+    let mut design: Value = serde_json::from_str(json).expect("json");
+    design["elements"][2]["text"] = json!("봄 시즌 세일 지금 바로 만나 보세요\n마지막 기회");
+    design["elements"][3]["font"]["family"] = json!("NoSuchFont");
+    serde_json::from_value(design).expect("design")
+}
+
+/// T9.8 줄 일치: 화면이 보내는 입력(layoutMemo.ts `inputOf` 와 같은 칸)으로 부른 `fonts_layout` 결과와 출력 묶음의 레이아웃이 같다.
+#[test]
+fn t9_8_layout_bundle_matches_fonts_layout_lines() {
+    let store = empty_store();
+    let design = export_design();
+    let bundle = layout_bundle(&store, &design).expect("bundle");
+    let elements = serde_json::to_value(&design).expect("json")["elements"].clone();
+    let texts: Vec<&Value> = elements
+        .as_array()
+        .expect("elements")
+        .iter()
+        .filter(|e| e["kind"] == "text")
+        .collect();
+    let screen: Vec<TextInput> = texts
+        .iter()
+        .map(|e| {
+            let input = json!({
+                "content": e["text"], "family": e["font"]["family"], "weight": e["font"]["weight"],
+                "size": e["size"], "lineHeight": e["lineHeight"], "width": e["w"], "align": e["align"],
+            });
+            serde_json::from_value(input).expect("input")
+        })
+        .collect();
+    let expected = layout_all(&store, &screen).expect("layout");
+    assert_eq!(bundle.layouts.len(), design.elements.len());
+    let actual: Vec<&TextLayout> = bundle.layouts.iter().flatten().collect();
+    assert_eq!(actual, expected.iter().collect::<Vec<_>>());
+    assert!(bundle.layouts[2]
+        .as_ref()
+        .is_some_and(|l| l.lines.len() > 2));
+    assert!(bundle.layouts[0].is_none() && bundle.layouts[4].is_none());
+}
+
+/// 없는 패밀리는 Pretendard 로 대체 표시(fallback), 묶음 폰트는 런이 쓴 것만 한 번씩·바이트·포함 허용.
+#[test]
+fn layout_bundle_marks_missing_font_fallback_and_collects_used_fonts() {
+    let store = empty_store();
+    let bundle = layout_bundle(&store, &export_design()).expect("bundle");
+    let title = bundle.layouts[2].as_ref().expect("title");
+    let price = bundle.layouts[3].as_ref().expect("price");
+    assert!(!title.fallback);
+    assert!(price.fallback);
+    let font = &price.lines[0].runs[0].font;
+    assert_eq!((font.family.as_str(), font.weight), ("Pretendard", 400));
+    let keys: Vec<(&str, u16)> = bundle
+        .fonts
+        .iter()
+        .map(|f| (f.key.family.as_str(), f.key.weight))
+        .collect();
+    assert_eq!(keys, [("Pretendard", 700), ("Pretendard", 400)]);
+    for f in &bundle.fonts {
+        let bytes = store.bytes(&f.key.family, f.key.weight).expect("bytes");
+        assert_eq!(&*f.bytes, &*bytes);
+        assert!(f.embeddable);
+    }
 }

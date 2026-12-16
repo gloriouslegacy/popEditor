@@ -4,6 +4,8 @@ mod create;
 mod edit;
 mod history;
 mod manage;
+#[cfg_attr(not(test), expect(dead_code, reason = "export 출력(F9)이 부른다"))]
+pub(crate) mod read; // open_for_export·asset — export 읽기 전용
 mod store;
 mod store_fs;
 
