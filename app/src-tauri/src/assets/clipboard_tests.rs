@@ -152,15 +152,18 @@ fn t5_14_folder_link_device_and_relative_path_are_e_file_type() {
     let target = d.file("real.png", &png(1, 1));
     let folder = d.0.join("files").join("folder.png");
     fs::create_dir(&folder).expect("dir");
-    let mut paths = vec![folder, PathBuf::from("host/share/x.png")];
-    let mut want = vec![Some("not a regular file"); 2];
+    let paths = vec![folder, PathBuf::from("host/share/x.png")];
+    let want = vec![Some("not a regular file"); 2];
     #[cfg(unix)]
-    {
+    let (paths, want) = {
         let link = d.0.join("files").join("link.png");
         std::os::unix::fs::symlink(&target, &link).expect("symlink");
-        paths.extend([link, PathBuf::from("/dev/null")]);
-        want.extend([Some("not a regular file"), Some("type checked before open")]);
-    }
+        let unix_want = [Some("not a regular file"), Some("type checked before open")];
+        (
+            [paths, vec![link, PathBuf::from("/dev/null")]].concat(),
+            [want, unix_want.to_vec()].concat(),
+        )
+    };
     let n = paths.len();
     let got = run(&d.tmp(), files(paths), 10, 1).expect("paste");
     assert!(got.added.is_empty());
