@@ -144,6 +144,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   height: var(--control-height);
   padding: 0 var(--space-3);
   border: 0;
@@ -154,7 +155,7 @@
   cursor: pointer;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: var(--line);
 }
 
@@ -164,6 +165,122 @@
   font-weight: var(--font-weight-bold);
 }
 
-.primary:hover {
+.primary:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--acc-text);
+}
+
+.btn:disabled,
+.primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 화면 배치: prototype/export.html main·#bar·#stage·#set·#foot 를 손으로 옮김. */
+.screen {
+  display: grid;
+  grid-template: "bar bar" auto "stage set" minmax(0, 1fr) "stage foot" auto / minmax(0, 1fr) 400px;
+  height: 100%;
+  background: var(--panel);
+  word-break: keep-all;
+}
+
+.bar {
+  display: flex;
+  grid-area: bar;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar h1 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loadErr {
+  grid-column: 1 / -1;
+  padding: var(--space-4);
+}
+
+.stage {
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5);
+  background: var(--bg);
+}
+
+.set {
+  grid-area: set;
+  min-height: 0;
+  padding: 0 var(--space-4);
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+}
+
+.set > section + section {
+  border-top: 1px solid var(--line);
+}
+
+.dir {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.files,
+.notes {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  line-height: 24px;
+}
+
+.files li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.files small {
+  flex: none;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+
+.foot {
+  display: flex;
+  grid-area: foot;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.foot .err {
+  flex: 1;
+  min-width: 0;
 }
