@@ -31,7 +31,7 @@
 - ★`update` — 업데이트 확인·설치·E_UPDATE_VERIFY 매핑 · 의존: error
 - ★`smoke` — 스모크 모드 설정·표식 파일 · 의존: error
 - `domain` = `crates/core`(패키지 popeditor-core) — 저장 형식 타입·검증·파일명 규칙·AI 와이어 정규화·수정 적용(edit_wire·apply_ops)·변경 요약(diff)·대화 기록(history)·마이그레이션(design-format.md) · 의존: serde(+dev ts-rs)
-- `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·PNG/JPG 래스터·PDF·font_info·svg_clean, I/O 없음(단계 2 뼈대, render.md, 초안) · 의존: domain
+- `crates/render`(popeditor-render) — 텍스트 레이아웃·그리기 목록·그릴 항목(scene)·PNG/JPG 래스터·encode·PDF·출력 이미지 읽기·font_info·svg_clean, I/O 없음(render.md) · 의존: domain
 - `settings` — settings.json(formatVersion 2)·models-cache.json·`settings_*` 명령(F2·F9·F12·F13; 파일: store·migrate·general·commands·conn_commands·general_commands·model_commands·model_cache·login_session·login_commands·usage_commands·usage_prefs) · 의존: storage, ai, platform(open_url), domain
 - `ai` — 연결 7종 표(conn)·고정 모델 카탈로그·조회 모델 등록부(fetched)·Provider trait·claude/codex/agy·CLI 실행(exec)·상태(status·overview)·키 정책(keys)·링크 허용 목록(links)(F2·F5~F7·F12) · 의존: platform, redact, error, domain(limits)
   - `ai/http` — HTTPS 직접 호출: client·sse·방언 4종(anthropic·openai·gemini·openrouter)·모델 목록·이미지 조각·사용량 조회 전송·OpenRouter 키 교환 전송(F12)·깃허브 SKILL.md 받기 `skill_fetch`(F15, `ai::skill_source` 로 skills 에 공개, `api.github.com` 정확한 주소 예외) · 의존: ai(conn·run), render(image_fit), redact, error (reqwest·rustls·tokio·base64)
@@ -40,10 +40,10 @@
 - `presets` — 프리셋 CRUD·로고(F3) · 의존: storage, domain, render(svg_clean)
 - `templates` — 기본 10종·내 템플릿(F4) · 의존: storage, domain
 - `assets` — 첨부 importer·tmp(F5), SVG 정리는 render::svg_clean 호출 · 의존: storage, domain, render, platform, redact(2026-12-15, 단계 5.5b)
-- `skills` — 스킬 저장(`skills/<이름>/SKILL.md`)·가져오기(폴더·zip·붙여넣기·깃허브 링크)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15) · 의존: storage, settings(`skill_prefs` 만), ai(`skill_source` 만), error, domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(Rust 쪽만)
+- `skills` — 스킬 저장(`skills/<이름>/SKILL.md`)·가져오기(폴더·zip·붙여넣기·깃허브 링크)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15) · 의존: storage, settings(`skill_prefs` 만), ai(`skill_source` 만), error, domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(Rust 쪽만, export 도 같은 크레이트로 폴더 선택)
   - 새 의존 크레이트: `zip`(default-features 끄고 deflate 읽기만, 내보내기는 Stored) · `tauri-plugin-dialog` 2.8.x 고정(MSRV 1.92 유지, `s56-precheck.md` §4) — Rust 쪽 `blocking_*` 만 쓰고 capabilities 는 바꾸지 않는다(JS 는 대화상자를 못 부름). 깃허브 받기는 `ai/http/skill_fetch.rs`(`ai` 쪽 수정, connect.md V-1)
 - `jobs` — AI 작업 조율(생성 generate·수정 edit·공용 attempts)·진행·취소·재시도(F5·F6·F7) · 의존: ai(run·board·usage resume), settings(읽기), presets, templates, assets, skills(`for_request`), domain, logging(`job_scope`)(2026-12-15, 단계 5.5b)
 - `projects` — 프로젝트 저장·열기·재적용(F10)·대화 기록·되돌리기(F7, history·edit) · 의존: storage, domain
-- `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일명·쓰기(F9), 그리기는 render · 의존: fonts, domain, platform, render
+- `export` — Exporter(PNG·JPG·PDF·.ai)·타일·파일 이름 묶음·출력 폴더·인쇄 그림(F9), 그리기는 render · 의존: fonts(layout_bundle), projects(read), settings(last_dir), storage, platform, render, domain, assets(TmpAssets::get), boot(DataDir) — 예외 사유 baseline D3
 - (초안 추가) `storage` 에 자산 키 쓰기(put_asset, sha256)·`popasset://` 해석, `boot` 가 스킴 등록 — design-format.md F4
 - (단계 4) `storage` 에 tmp 비우기·자산 복사(`tmp.rs`)·공용 ID(`id.rs`, presets 에서 옮김) — nav-drafts/s4-structure.md

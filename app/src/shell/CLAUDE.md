@@ -1,7 +1,7 @@
 # app/src/shell — 앱 창 껍데기
 
 역할: 명세 공통 "앱 창" — OS 제목줄 아래 가로 탭 줄 `TopNav`(왼쪽 홈·프로젝트·프리셋·시안 생성·편집·출력 아이콘+이름, 오른쪽 끝 설정, 접기 없음), 그 아래 업데이트 알림줄(F1), 화면, 맨 아래 상태줄(왼쪽 저장·업데이트 상태, 오른쪽 #connBadge·버전). 화면 전환 등록표. 저장된 테마·대화 글자 크기·화면 언어 적용. 제목줄은 OS 기본(직접 그리지 않음).
-설계: docs/design/ui.md(메뉴 위치·색) · docs/design/baseline.md D2 · docs/design/release.md R4·R8 · docs/design/connect.md V-10 · 명세 F1·F2·F12·F14·F15(설정 창 스킬 절 열기)
+설계: docs/design/ui.md(메뉴 위치·색) · docs/design/baseline.md D2 · docs/design/release.md R4·R8 · docs/design/connect.md V-10 · 명세 F1·F2·F9(출력 화면 등록)·F12·F14·F15(설정 창 스킬 절 열기)
 
 공개 진입점
 - `AppFrame`(main.tsx 가 렌더) · `screens.ts`(화면 id → 라벨 키 `L_SCREEN_*`·컴포넌트·`needsProject`·`group` 등록표, `label` 은 format 으로 읽는 getter, 아이콘은 `<Icon name={id} />`)
@@ -18,11 +18,11 @@
 - F14 화면 언어(같은 훅): `general.language` → `pickLanguage(setting, navigator.language)`(ko·en 그대로, system 은 앞이 `ko` 면 ko·그 밖·빈 값 en, 대소문자 구분 — Rust `error::Lang::from_tag` 와 같은 규칙, 값 받기 전 system) → `<html lang>`·`ui` 의 `setLanguage`. 실행 중 OS 언어 변경은 따르지 않음. AppFrame 이 `useLanguage()` 를 구독해 언어가 바뀌면 트리 전체를 다시 그림. 알림줄·설정 창 정보 절은 코드·값을 담아 즉시 바뀌고, 그 밖 화면이 상태에 담아 둔 폼·대화상자 오류 글은 다음 동작까지 옛 언어(Q4, 2026-12-15 사용자 확정)
 - 화면 상태는 shell 의 state(화면 id·열린 프로젝트 id, 라우터 없음). 모든 화면에 `ui/nav.ts` 의 ScreenProps 를 넘긴다. `navigate` 에 projectId 가 없으면 열린 프로젝트 유지. `needsProject` 화면(편집·출력)은 열린 프로젝트가 없으면 `NoProject`
 - 창 끌어 놓기는 웹뷰가 받는다(tauri.conf `dragDropEnabled:false`). `useCancelWindowDrop` 이 window 의 dragover·drop 에서 파일 끌기(`dataTransfer.types` 에 Files)일 때만 기본 동작 취소, 받는 칸은 각 화면이 처리
-- 새 화면 = feature 폴더 + 등록표 1줄. 아직 없는 화면은 `ui` 의 Placeholder. 문구는 모두 카탈로그 키, 색은 `ui/tokens.css` 변수만. 상태에 완성 문장 대신 코드·params·값을 담는다
+- 새 화면 = feature 폴더 + 등록표 1줄(단계 6 으로 모든 화면이 등록됨, 설정은 창). 문구는 모두 카탈로그 키, 색은 `ui/tokens.css` 변수만. 상태에 완성 문장 대신 코드·params·값을 담는다
 
 의존
 - 허용: `features/<x>`(index.ts 만), `ipc`(index 만, 테스트의 `ipc/overview.testkit` 직접 import 는 예외), `ui`
 - 금지: `@tauri-apps/*` 직접, feature 내부 파일, `prototype/`
 
 파일: AppFrame.tsx(+module.css·test, `useStartupUpdate` 포함, AppFrame 컴포넌트 78줄 — 80 상한) · useSettingsWindow.ts · TopNav.tsx(+module.css·test) · StatusBar·UpdateBar(+css·test) · useGeneralAttrs.ts(+test) · language.test.tsx(F14 언어 적용) · screens.ts
-테스트: `npm test -- shell` (Vitest, ipc 모의, matchMedia 기본 대역과 OS 언어 `ko-KR` 고정은 test/setup.ts) — 업데이트 3상태·나중에·설치 실패·화면 전환·T1.9 탭 줄(키보드 포함)·T1.10·T1.11(자동 끔·실패면 켬·지금 확인 알림줄)·StrictMode 1회·AI 배지·배지/탭 줄 → 설정 창·`openSettings("skills")` → 스킬 절, 탭 줄·배지로 다시 열면 AI 절·창 끌어 놓기 취소(파일만)·T12.11 테마·T12.24 글자 크기 속성·T14.2 언어 판정·T14.3 html lang·즉시 전환(탭 줄·화면·설정 창·알림줄 오류)
+테스트: `npm test -- shell` (Vitest, ipc 모의, matchMedia 기본 대역과 OS 언어 `ko-KR` 고정은 test/setup.ts) — 업데이트 3상태·나중에·설치 실패·화면 전환·T1.9 탭 줄(키보드 포함)·T1.10(편집·출력 needsProject, 출력 화면 등록·편집으로 돌아가기)·T1.11(자동 끔·실패면 켬·지금 확인 알림줄)·StrictMode 1회·AI 배지·배지/탭 줄 → 설정 창·`openSettings("skills")` → 스킬 절, 탭 줄·배지로 다시 열면 AI 절·창 끌어 놓기 취소(파일만)·T12.11 테마·T12.24 글자 크기 속성·T14.2 언어 판정·T14.3 html lang·즉시 전환(탭 줄·화면·설정 창·알림줄 오류)

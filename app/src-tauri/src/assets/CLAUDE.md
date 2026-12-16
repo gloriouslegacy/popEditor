@@ -2,12 +2,12 @@
 역할: 첨부 형식(이미지 PNG/JPG/SVG·참고 PDF/.ai) 판별·크기 검사·정리·tmp 보관·PDF 첫 페이지 그리기·클립보드 첨부가 바뀔 때 수정된다
 설계: docs/nav-drafts/s4-structure.md §1-1·§6 임시분 · docs/design/design-format.md F4 · docs/design/render.md R6 · baseline D4(Importer, V2) · 명세 F5(클립보드 첨부 109~110행)·공통 SVG 정리 · F14(오류 params 는 키·숫자만, 저장 기본 글)
 
-공개 진입점: 명령 `assets_import`(raw 본문 + `x-file-name` 헤더)·`assets_paste(remaining 0~10, nextIndex ≥1, language ko|en)`(바이트·경로 인자 없이 백엔드가 OS 클립보드를 읽음 → `Pasted{added, errors, empty, nextIndex}`, language 밖이면 다른 검사·읽기 전에 E_FORMAT field `language`)·`assets_clear_tmp` · `TmpAssets`(boot manage, 키 → {name,mime,w,h} 메모리 맵, `get` 은 jobs 가 읽음) · 예외로 `pub` `pdf_child_main`(lib.rs 재수출, `main` 첫 줄이 부름)
+공개 진입점: 명령 `assets_import`(raw 본문 + `x-file-name` 헤더)·`assets_paste(remaining 0~10, nextIndex ≥1, language ko|en)`(바이트·경로 인자 없이 백엔드가 OS 클립보드를 읽음 → `Pasted{added, errors, empty, nextIndex}`, language 밖이면 다른 검사·읽기 전에 E_FORMAT field `language`)·`assets_clear_tmp` · `TmpAssets`(boot manage, 키 → {name,mime,w,h} 메모리 맵, `get` 은 jobs·export 가 읽음) · 예외로 `pub` `pdf_child_main`(lib.rs 재수출, `main` 첫 줄이 부름)
 
 의존
-- 들어오는 것: boot·jobs·main(숨은 PDF 그리기 모드)
+- 들어오는 것: boot·jobs·main(숨은 PDF 그리기 모드)·export(`TmpAssets::get` 만 — 인쇄 그림 지우기 전 첨부 키 확인)
 - 나가는 것: storage(`put_asset`·tmp)·platform(`prepare_child`·`kill_tree`·`limit_own_memory`·`pdfium_library_name`)·popeditor-core(asset_key·`limits::get()`)·popeditor-render(svg_clean)·hayro·pdfium-render(동적 로드만)·arboard 3.7(클립보드, Windows 의존 BSL-1.0 사용자 확정)·png·jpeg-encoder·error(`Lang::from_arg`·`text_in`)·redact(`SECRET_ENVS`)
-- 금지: presets·projects·templates·jobs·ai 참조, 화면 인자로 받은 경로로 파일 읽기(바이트는 raw invoke 본문만 — 예외는 OS 클립보드가 준 파일 목록뿐)
+- 금지: presets·projects·templates·jobs·ai·export 참조, 화면 인자로 받은 경로로 파일 읽기(바이트는 raw invoke 본문만 — 예외는 OS 클립보드가 준 파일 목록뿐)
 
 | 파일 | 역할 |
 |---|---|
@@ -21,7 +21,7 @@
 - 크기 한계는 core `limits::get()`(원천 `app/shared/limits.json`: `attachmentImageMaxBytes` 20MB·`attachmentPdfMaxBytes` 50MB·`attachmentImageMaxPixels`·`clipboardReadTimeoutSecs`, 부모·자식 같은 임베드). 요청당 개수는 jobs 경계에서 센다(클립보드는 화면이 준 remaining). 형식 E_FILE_TYPE·크기 E_FILE_SIZE·픽셀 E_IMAGE_PIXELS·개수 E_TOO_MANY·손상/비호환 .ai E_FILE_BROKEN — 그 파일만 거부
 - 오류 params 에 화면용 한국어 글을 넣지 않는다(문구 키·숫자·파일 이름만, T14.5)
 - SVG 는 정리본만 저장(스크립트·이벤트 속성·외부 참조 제거), `<!ENTITY` 는 E_FILE_BROKEN + 안내. PDF 원본은 저장하지 않는다. 클립보드의 SVG 그림 데이터는 받지 않음(empty)
-- tmp 는 앱 시작·종료(RunEvent::Exit)·생성 화면 이탈 때 비운다. 원래 파일 이름은 메타에만(경로 조립 금지). 로그에 클립보드 경로·이름 금지
+- tmp 는 앱 시작·종료(RunEvent::Exit)·생성 화면 이탈 때 비운다(출력 인쇄 그림도 같은 tmp 에 있어 함께 지워짐). 원래 파일 이름은 메타에만(경로 조립 금지). 로그에 클립보드 경로·이름 금지
 - pdfium 바이너리는 아직 동봉하지 않음(늘 건너뜀). 출처·고정·검증과 남은 위험은 render.md R6, 단계 7 전 사용자 확인
 - 남은 일: 링크 판정 뒤 열기 사이 경합(O_NOFOLLOW 는 platform 에서), 확장자 판정이 mod.rs `import` 와 clipboard.rs 두 곳
 

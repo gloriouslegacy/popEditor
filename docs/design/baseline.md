@@ -55,7 +55,9 @@
 | `skills` | 스킬 저장·가져오기(폴더·zip·붙여넣기·깃허브)·내보내기·기본 4종·요청에 넣을 스킬 고르기(F15, 단계 5.6, 메인 결정 2026-12-15, `nav-drafts/s56-structure.md` §1-3) | storage(`write_atomic`·데이터 폴더), settings(`skill_prefs` 읽기·쓰기만), ai(`skill_source::fetch` 만), error(`text_in`·`from_arg`), domain(`popeditor_core::limits`), zip, tauri-plugin-dialog(명령 경계만) | 스킬 형식·가져오기 경로·기본 스킬 |
 | `jobs` | AI 작업(F5 생성·F7 대화 수정) 조율·진행·취소·재시도 | ai, settings(읽기), presets, templates, assets, skills(`for_request`, 단계 5.6), domain, logging(`job_scope`, 2026-12-15, 단계 5.5b) | 생성·수정 흐름 |
 | `projects` | 프로젝트 저장·열기·자동 저장·재적용 | storage, domain | 프로젝트 형식 |
-| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts, domain, platform, render, assets(`TmpAssets::get` — 인쇄 그림 삭제 전 첨부 키 확인), boot 상태(`DataDir`) | 출력 형식 추가 |
+| `export` | 형식별 Exporter(V1)·타일 분할·파일명 충돌 | fonts(`layout_bundle`), projects(`read`), settings(`last_dir`), storage(`write_new`·`put_asset`·tmp), domain, platform, render, assets(`TmpAssets::get` — 인쇄 그림 삭제 전 첨부 키 확인), boot 상태(`DataDir`) | 출력 형식 추가 |
+
+- (단계 6) export 의 새 가로 의존은 projects(`read::open_for_export`·`read::asset` 만)·settings(`get_last_dir`·`set_last_dir` 만)·storage 다. 반대 방향(projects·settings·storage 가 export 를 앎)은 없다. assets·`DataDir` 는 구조안 밖 예외이고 이유는 인쇄 그림 지우기다. 구조 정리(`TmpAssets` 메서드로 옮겨 두 간선 없앰)는 부채(nav-drafts/s6-review.md §1-1).
 
 - 크레이트 의존(render.md·design-format.md 확정): `domain` = `crates/core`(패키지 `popeditor-core`, serde 만), `crates/render`(패키지 `popeditor-render`, tauri 의존 없음, core 의존, 파일·시계 I/O 없음). 앱 크레이트 → render → core.
 
@@ -78,7 +80,7 @@
 ### D5 데이터 소유권 — 지금 도입
 - 데이터 폴더 배치는 `storage` 한 곳이 경로를 정의하고, 하위 폴더 내용은 각 모듈이 소유: `settings.json`·`models-cache.json`(settings, 단계 5.5: formatVersion 2, 없앤 연결의 칸은 읽을 때 버림, 키 원문·끝 4자리는 저장 안 함 — API 키·OpenRouter 키는 OS 키링 항목 4개에만) · `presets/`(presets) · `templates/`(templates) · `projects/<내부 ID>/`(projects) · `fonts/`(fonts) · `tmp/`(assets, 시작·종료 때 비움) · `skills/<이름>/SKILL.md`(skills, 단계 5.6, 메인 결정 2026-12-15 — 기본 스킬 켜기 칸만 `settings.json`).
 - `meta.json { "formatVersion": 1 }` 을 F1 뼈대의 첫 실행부터 만든다. 저장 JSON 은 파일마다 `"v": 1`. **되돌리기 어려움(저장 데이터 형식)** — 바꿀 때는 읽기 쪽 확장 → 쓰기 전환 → 옛 형식 읽기 제거 순, 이전 버전 롤백 대비로 쓰기 전환 전 `<파일>.bak` 보관.
-- 출력 폴더(데이터 폴더 밖)는 export 만 쓴다. 쓰기는 storage `write_new`(덮어쓰지 않는 원자적 쓰기). 인쇄 그림은 `tmp/` 에 put_asset — tmp 소유는 assets 그대로, export 는 넣기만 한다(비우기는 기존 시점)(nav-drafts/s6-structure.md §2-2).
+- 출력 폴더(데이터 폴더 밖)는 export 만 쓴다. 쓰기는 storage `write_new`(덮어쓰지 않는 원자적 쓰기). 인쇄 그림은 `tmp/` 에 put_asset — 인쇄 그림: export 가 tmp 에 넣고, 앞 인쇄 그림 하나는 export 가 지운다(AI 첨부와 같은 키면 남김). 그 밖의 비우기는 기존 시점. 구조 정리(`TmpAssets` 메서드로 옮김)는 부채(nav-drafts/s6-structure.md §2-2, s6-review.md §1-1).
 - 쓰기는 모두 `<파일>.tmp` 쓰고 rename(원자적). API 키는 데이터 폴더·로그·화면 응답 어디에도 두지 않는다(F2).
 
 ### D6 공통 규칙 — 지금 도입
@@ -130,7 +132,7 @@ Prettier 는 넣지 않는다(검사 1개 줄임). 도입 조건: 형식 차이 
 
 - C8 이 "React 는 표시·편집만"을 확정했고 F2 완료 기준이 "키 원문이 백엔드가 화면으로 보내는 데이터에 없음"을 요구 → 키·파일·프로세스를 Rust 에 두는 것은 선택이 아니라 조건.
 - 경계를 `ipc/` 한 곳에 모으면 화면 테스트에서 백엔드를 모의하기 쉽고(Vitest), 명령 시그니처 변경이 한 폴더로 모인다.
-- 변경 축별 수정 파일 수(목표): V3 제공자 추가 = `ai/<제공자>.rs` + 기능 표 1줄 + 설정 화면 표시 문구(2모듈) / V1 형식 추가 = `export/<형식>.rs` + 출력 화면 선택지(2모듈) / V2 = `assets/<종류>.rs` + 생성 화면 / V4 = 데이터 파일만 / V5 = `platform/<os>.rs` + 번들 설정.
+- 변경 축별 수정 파일 수(목표): V3 제공자 추가 = `ai/<제공자>.rs` + 기능 표 1줄 + 설정 화면 표시 문구(2모듈) / V1 형식 추가 = core 저장 enum + `Exporter` 구현 + 두 화면 선택지(출력·프리셋) + 문구(여러 모듈 — 형식이 저장 데이터에 있어 피할 수 없음, s6-review.md §1-6) / V2 = `assets/<종류>.rs` + 생성 화면 / V4 = 데이터 파일만 / V5 = `platform/<os>.rs` + 번들 설정.
 - 메시지 카탈로그 공유: E_DATA_DIR 은 화면이 뜨기 전 Rust 대화상자로, 나머지는 화면으로 나가므로 양쪽이 같은 문구를 써야 한다.
 
 ## 검토한 대안
