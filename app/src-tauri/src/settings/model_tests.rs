@@ -138,7 +138,7 @@ fn t12_7_models_failed_reflects_session_set() {
 #[test]
 fn refresh_rejects_ids_without_registry_without_fetching() {
     let dir = TempDir::new("reject");
-    for id in ["claude", "codex", "nope", "", "OPENAI", "AGY"] {
+    for id in ["claude", "nope", "", "OPENAI", "AGY"] {
         let got = dir.refresh(id, |_| panic!("fetched for {id:?}"));
         assert_eq!(
             got.err(),
@@ -224,8 +224,8 @@ fn agy_cache_old_shape_without_names_and_bad_names_dropped() {
     let dir = TempDir::new("agy-cache");
     let at = "2026-12-16T00:00:00Z";
     let lists = json!({"v": 1, "lists": {
-        "agy": {"at": at, "ids": [HYDROGEN, "gemini-4-neon-low", "bad-name"],
-                "names": {"gemini-4-neon-low": "Neon", "bad-name": "x\u{7}"}},
+        "agy": {"at": at, "ids": [HYDROGEN, "gemini-4-neon-low", "gemini-bad-name"],
+                "names": {"gemini-4-neon-low": "Neon", "gemini-bad-name": "x\u{7}"}},
     }});
     fs::write(dir.path.join("models-cache.json"), lists.to_string()).expect("write");
     let got = choice(

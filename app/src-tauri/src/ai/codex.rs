@@ -1,5 +1,4 @@
 // codex: `login status` 의 종료 코드와 `Not logged in` 문구로 판별(ai-cli.md 실측). 계정 종류는 알 수 없다.
-use std::collections::HashSet;
 use std::ffi::OsString;
 
 use chrono::{DateTime, Utc};
@@ -24,37 +23,33 @@ pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
     model.into_iter().chain(effort).flatten().collect()
 }
 
+/// 모델 목록 명령의 고정 인자(spec F2 2026-12-17).
+pub(super) const MODELS_ARGS: [&str; 2] = ["debug", "models"];
+
 /// `codex debug models` stdout → (slug, display_name, 지원 강도) 목록(spec F2 2026-12-17).
-/// slug 는 argv 로 가므로 agy 목록과 같은 규칙(`[A-Za-z0-9._-]` 1~64자·`-` 시작 거부)으로 거른다.
-/// `visibility == "list"` 만·받은 순서·규칙 밖 항목과 겹친 slug 는 버림·200개까지, JSON 이 깨지면 빈 목록.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "codex 모델 목록 읽기 연결 발주가 부른다")
-)]
-pub(super) fn models(stdout: &str) -> Vec<(String, String, Vec<Effort>)> {
+/// `visibility == "list"` 만·받은 순서·앞에서 `max` 개까지·같은 강도는 한 번만, JSON 이 깨지면 빈 목록.
+/// slug·이름 규칙·겹친 slug·개수 상한은 `fetched` 가 agy 목록과 같은 규칙으로 거른다(slug 는 argv 로 감).
+pub(super) fn models(stdout: &str, max: usize) -> Vec<(String, String, Vec<Effort>)> {
     let Ok(root) = serde_json::from_str::<Value>(stdout) else {
         return Vec::new();
     };
-    let allowed = |c: char| c.is_ascii_alphanumeric() || "._-".contains(c);
-    let valid_id =
-        |s: &&str| (1..=64).contains(&s.len()) && !s.starts_with('-') && s.chars().all(allowed);
-    let valid_name =
-        |n: &&str| (1..=80).contains(&n.chars().count()) && !n.chars().any(char::is_control);
-    let mut seen = HashSet::new();
     (root["models"].as_array().into_iter().flatten())
         .filter(|m| m["visibility"] == "list")
         .filter_map(|m| {
-            let id = m["slug"].as_str().filter(valid_id)?;
-            let name = m["display_name"].as_str().filter(valid_name)?;
-            let levels = m["supported_reasoning_levels"]
-                .as_array()
-                .into_iter()
-                .flatten();
-            let efforts = (levels.filter_map(|l| Effort::deserialize(&l["effort"]).ok())).collect();
+            let id = m["slug"].as_str()?;
+            let name = m["display_name"].as_str()?;
+            let levels = m["supported_reasoning_levels"].as_array();
+            let efforts = (levels.into_iter().flatten())
+                .filter_map(|l| Effort::deserialize(&l["effort"]).ok())
+                .fold(Vec::new(), |mut v, e| {
+                    if !v.contains(&e) {
+                        v.push(e);
+                    }
+                    v
+                });
             Some((id.to_owned(), name.to_owned(), efforts))
         })
-        .filter(|(id, ..)| seen.insert(id.clone()))
-        .take(200)
+        .take(max)
         .collect()
 }
 
@@ -299,7 +294,7 @@ mod tests {
          "supported_reasoning_levels":[{"effort":"low","description":"a"}]},
         {"slug":"gpt-6.2-sol","display_name":"GPT-6.2-Sol","visibility":"list",
          "supported_reasoning_levels":[{"effort":"ultra"},{"effort":"high"},{"effort":"persistent"},
-           {"effort":"low"},{"effort":"turbo"},{"effort":7}]},
+           {"effort":"low"},{"effort":"high"},{"effort":"turbo"},{"effort":7}]},
         {"slug":"gpt-ultra","display_name":"Ultra Only","visibility":"list",
          "supported_reasoning_levels":[{"effort":"ultra","description":"u"}]},
         {"display_name":"No Slug","visibility":"list","supported_reasoning_levels":[]},
@@ -309,38 +304,22 @@ mod tests {
         {"slug":"gpt-5.6-luna","display_name":"Bad\nName","visibility":"list"}
     ]}"#;
 
+    /// 숨김·slug 나 이름 없는 항목만 여기서 버리고, 규칙·겹침 거르기는 `fetched` 몫이라 그대로 넘긴다.
     #[test]
-    fn models_keep_listed_rule_abiding_items_in_order() {
+    fn models_keep_listed_items_in_order_with_unique_efforts() {
         use Effort::*;
-        let got = models(MODELS);
+        let got = models(MODELS, usize::MAX);
+        assert_eq!(models(MODELS, 2)[..], got[..2]);
         let all = vec![Low, Medium, High, Xhigh, Max];
-        let want = [
+        let head = [
             ("gpt-6-luna", "GPT-6-Luna", all),
             ("gpt-6.2-sol", "GPT-6.2-Sol", vec![High, Low]),
             ("gpt-ultra", "Ultra Only", vec![]),
         ]
         .map(|(id, name, efforts)| (id.to_owned(), name.to_owned(), efforts));
-        assert_eq!(got, want);
-    }
-
-    #[test]
-    fn models_slug_name_bounds_and_count_cap() {
-        let item = |slug: &str, name: &str| {
-            format!(r#"{{"slug":"{slug}","display_name":"{name}","visibility":"list"}}"#)
-        };
-        let ids = |json: String| -> Vec<_> { models(&json).into_iter().map(|m| m.0).collect() };
-        let one = |slug: &str, name: &str| ids(format!(r#"{{"models":[{}]}}"#, item(slug, name)));
-        let (id64, id65) = ("a".repeat(64), "a".repeat(65));
-        assert_eq!(one(&id64, "n"), [id64.as_str()]);
-        assert!(one(&id65, "n").is_empty());
-        assert!(one("", "n").is_empty());
-        assert!(one("a/b", "n").is_empty());
-        assert_eq!(one("a", &"N".repeat(80)), ["a"]);
-        assert!(one("a", &"N".repeat(81)).is_empty());
-        assert!(one("a", "").is_empty());
-        let many: Vec<_> = (0..201).map(|i| item(&format!("m{i}"), "n")).collect();
-        let got = ids(format!(r#"{{"models":[{}]}}"#, many.join(",")));
-        assert_eq!((got.len(), got[199].as_str()), (200, "m199"));
+        assert_eq!(got[..3], head);
+        let rest: Vec<_> = got[3..].iter().map(|m| m.0.as_str()).collect();
+        assert_eq!(rest, ["-m", "gpt 6", "gpt-6-luna", "gpt-5.6-luna"]);
     }
 
     #[test]
@@ -353,7 +332,7 @@ mod tests {
             r#"{"data":[]}"#,
             r#"{"models":{"slug":"a"}}"#,
         ] {
-            assert!(models(raw).is_empty(), "{raw}");
+            assert!(models(raw, usize::MAX).is_empty(), "{raw}");
         }
     }
 

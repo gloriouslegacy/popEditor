@@ -199,6 +199,31 @@ fn cli_unknown_and_bad_entries_skipped_per_conn() {
     assert!(d.cache().exists());
 }
 
+/// spec F2: 저장된 agy 목록도 `gemini-` 시작·`orchestrator` 없음만 남고, codex·HTTP 연결 목록은 그대로.
+#[test]
+fn agy_cache_drops_non_gemini_and_orchestrator_only_for_agy() {
+    let d = TempDir::new("agy-orch");
+    let at = "2026-12-17T00:00:00Z";
+    let mixed = [
+        "gemini-4-neon-high",
+        "gemini-pro-orchestrator",
+        "gemini-pro-orchestrator-neon",
+        "claude-opus-5-5-high",
+    ];
+    let codex = ["gpt-orchestrator-x", "o9-codex"];
+    let openai = ["gpt-7-orchestrator", MODEL];
+    let body = json!({"v": 1, "lists": {
+        "agy": {"at": at, "ids": mixed},
+        "codex": {"at": at, "ids": codex},
+        "openai": {"at": at, "ids": openai},
+    }});
+    fs::write(d.cache(), body.to_string()).expect("write");
+    load(&d.0);
+    assert_eq!(fetched::ids("agy"), ["gemini-4-neon-high"]);
+    assert_eq!(fetched::ids("codex"), codex);
+    assert_eq!(fetched::ids("openai"), openai);
+}
+
 #[test]
 fn save_keeps_other_conns() {
     let d = TempDir::new("save");

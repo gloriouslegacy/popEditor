@@ -74,8 +74,8 @@ const MODELS_FRESH_MS = 60_000;
 /** 연결별 모델 목록 새로 고침이 끝난 시각. 진행 중은 Infinity(늘 새것으로 보여 다시 부르지 않음). */
 const modelsRefreshed = new Map<string, number>();
 
-/** 목록을 읽을 수 있는 연결: HTTP 연결 + agy(`agy models`). claude·codex 는 백엔드가 E_FORMAT 이라 부르지 않는다(메인 결정 2026-12-16). */
-const listable = (c: settings.ConnRow): boolean => c.transport === "http" || c.id === "agy";
+/** 목록을 읽을 수 있는 연결: HTTP 연결 + agy·codex(CLI 에서 읽음). claude 는 백엔드가 E_FORMAT 이라 부르지 않는다. */
+const listable = (c: settings.ConnRow): boolean => c.transport === "http" || c.id === "agy" || c.id === "codex";
 
 /**
  * 모델 목록 새로 고침(F2 2026-12-16 — 설정 AI 절·연결 칩 팝업을 열 때): 목록을 읽을 수 있고 직접 고를 수 있는(direct) 연결만,

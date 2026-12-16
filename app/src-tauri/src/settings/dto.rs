@@ -76,8 +76,9 @@ pub(crate) struct SubDotDto {
 /// 모델·추론 강도 칸: 현재 값과 고를 수 있는 목록. model null = `CLI 기본값`(목록 `models` 에는 없음, 화면이 맨 위에 붙임),
 /// cliDefault false = `CLI 기본값` 선택지 없음(목록을 읽은 agy, spec F2 2026-12-16 — model 은 늘 목록 안 값).
 /// effort `low`|`medium`|`high`|`xhigh`|`max`, null = 지원 안 함(`efforts` 가 빔).
-/// models = 고정 목록 순서 그대로 + 고정 목록에 없는 조회 모델(HTTP 연결 이름순·agy CLI 출력 순서, V-9).
-/// shorts = 고정 모델 ID → 짧은 이름(catalog.json) + CLI 가 준 표시 이름(agy). 없는 ID 는 화면이 ID 를 쓴다(F12).
+/// models = `model::models`: 고정 목록 순서 그대로 + 고정 목록에 없는 조회 모델(HTTP 연결 이름순, V-9), CLI 연결은
+/// 읽은 목록이 있으면 그 목록만(CLI 출력 순서). shorts = models 중 고정 모델 → 짧은 이름(catalog.json), CLI 가 준
+/// 표시 이름(agy·codex)이 앞선다. 없는 ID 는 화면이 ID 를 쓴다(F12).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChoiceDto {
@@ -90,23 +91,21 @@ pub(crate) struct ChoiceDto {
 }
 
 pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
-    let (now, cat) = (prefs.choice(id), model::catalog(id));
-    let mut models = cat.models.to_vec();
+    let (now, models) = (prefs.choice(id), model::models(id));
     let mut shorts: BTreeMap<_, _> = (catalog::models(id).iter())
         .map(|m| (m.id, m.short.to_owned()))
         .collect();
     // 등록부가 없는 연결은 읽지 않는다(build 가 연결마다 등록부를 한 번만 읽게).
     if fetched::listed(id) {
-        let fetched = fetched::ids(id).into_iter();
-        models.extend(fetched.filter(|m| !cat.models.contains(m)));
         shorts.extend(fetched::names(id));
+        shorts.retain(|m, _| models.contains(m));
     }
     ChoiceDto {
         model: now.model,
         cli_default: model::cli_default(id),
         effort: now.effort,
         models,
-        efforts: cat.efforts,
+        efforts: model::catalog(id).efforts,
         shorts,
     }
 }

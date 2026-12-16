@@ -191,25 +191,25 @@ describe("모델 목록 새로 고침(F2 2026-12-16)", () => {
   }
   const refreshed = () => m.refreshModels.mock.calls.map(([id]) => id);
 
-  it("절을 열면 목록을 읽는 direct 연결(HTTP·agy)만 한 번, claude·codex 0회 → 진행 중·끝난 뒤 60초 안에는 다시 열어도 부르지 않음 → 끝나면 개요를 다시 읽음", async () => {
+  it("절을 열면 목록을 읽는 direct 연결(HTTP·agy·codex)만 한 번, claude 0회 → 진행 중·끝난 뒤 60초 안에는 다시 열어도 부르지 않음 → 끝나면 개요를 다시 읽음", async () => {
     const show = await loaded(ov({ openai: { direct: true, keyLast4: "7f3a" } }));
     let done!: () => void;
     m.refreshModels.mockReturnValue(new Promise<void>((r) => (done = r)));
     show().unmount();
-    expect(refreshed()).toEqual(["agy", "openai"]);
+    expect(refreshed()).toEqual(["codex", "agy", "openai"]);
     show().unmount();
-    expect(m.refreshModels).toHaveBeenCalledTimes(2);
+    expect(m.refreshModels).toHaveBeenCalledTimes(3);
     expect(m.get).toHaveBeenCalledOnce();
     await act(async () => done());
     expect(m.get).toHaveBeenCalledTimes(2);
     const t = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(t + 59_000);
     show().unmount();
-    expect(m.refreshModels).toHaveBeenCalledTimes(2);
+    expect(m.refreshModels).toHaveBeenCalledTimes(3);
     clock.mockReturnValue(t + 61_000);
     show();
     clock.mockRestore();
-    expect(m.refreshModels).toHaveBeenCalledTimes(4);
+    expect(m.refreshModels).toHaveBeenCalledTimes(6);
   });
 
   it("새로 고침이 실패해도 알림 없이 다시 읽은 개요의 조회 실패 안내만 그 카드에", async () => {

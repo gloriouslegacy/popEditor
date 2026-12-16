@@ -257,7 +257,7 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     expect(outside).toHaveFocus();
   });
 
-  it("팝업을 열면 목록을 읽는 direct 연결(HTTP)만 새로 고침 한 번·claude·codex 0회, 진행 중이면 다시 열어도 부르지 않음 (F2 2026-12-16)", async () => {
+  it("팝업을 열면 목록을 읽는 direct 연결(HTTP·codex)만 새로 고침 한 번·claude 0회, 진행 중이면 다시 열어도 부르지 않음 (F2 2026-12-16)", async () => {
     vi.resetModules();
     const store = await import("../aiStore");
     const { ConnChip: Chip } = await import("../index");
@@ -267,11 +267,11 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     const chip = screen.getByTestId("connChip");
     expect(refreshModels).not.toHaveBeenCalled();
     await user.click(chip);
-    expect(refreshModels.mock.calls.map(([id]) => id)).toEqual(["anthropic", "openai", "openrouter"]);
+    expect(refreshModels.mock.calls.map(([id]) => id)).toEqual(["codex", "anthropic", "openai", "openrouter"]);
     await user.click(chip);
     await user.click(chip);
     expect(pop()).toBeInTheDocument();
-    expect(refreshModels).toHaveBeenCalledTimes(3);
+    expect(refreshModels).toHaveBeenCalledTimes(4);
   });
 
   it("강도 버튼에 포커스가 있으면 위·아래 화살표로 줄을 옮기지 않는다", async () => {

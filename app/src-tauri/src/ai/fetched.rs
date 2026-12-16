@@ -1,7 +1,7 @@
 // ai fetched: 조회한 모델 ID 등록부(design/connect.md V-9 표현, spec F12 모델 목록·무결성).
 // ModelChoice 가 &'static str 로 남도록 거른 ID 를 한 번만 고정(leak)한다. 고정 개수는 연결별 상한의 합까지.
-// HTTP 연결과 목록 명령이 있는 CLI 연결(agy, spec F2 2026-12-16)만 받는다. CLI 연결의 ID 는 argv 로 가므로
-// `[A-Za-z0-9._-]` 1~64자·`-` 시작 거부로 걸러 옵션으로 읽힐 수 없게 한다. 표시 이름은 1~80자·제어 문자 없음.
+// HTTP 연결과 목록 명령이 있는 CLI 연결(agy 2026-12-16·codex 2026-12-17, spec F2)만 받는다. CLI 연결의 ID 는
+// argv 로 가므로 `[A-Za-z0-9._-]` 1~64자·`-` 시작 거부로 걸러 옵션으로 읽힐 수 없게 한다. 표시 이름은 1~80자·제어 문자 없음.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -13,6 +13,7 @@ use super::conn::{Conn, Group, Transport, CONNS};
 use super::discover;
 use super::http::models::{self, ModelsFail};
 use super::keys::{self, KeyState};
+use super::model::Effort;
 use cli::{cli_filter, cli_list, refresh_cli, CLI_MAX_ITEMS};
 
 #[path = "fetched_cli.rs"]
@@ -21,7 +22,7 @@ mod cli;
 /// 조회 실패 종류(키·ID 원문 없음). 실패해도 그 연결의 마지막 조회값은 그대로 둔다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RefreshFail {
-    /// 등록부가 없는 연결(claude·codex·모르는 id). 요청 0회.
+    /// 등록부가 없는 연결(claude·모르는 id). 요청 0회.
     Unsupported,
     /// 저장한 키 없음. 요청 0회.
     NoKey,
@@ -54,33 +55,43 @@ const OPENAI_SKIP: [&str; 8] = [
 /// ID 와 CLI 가 준 표시 이름(없으면 화면이 ID 를 쓴다).
 pub(crate) type Named = (String, Option<String>);
 
+/// `Named` 에 CLI 가 준 지원 강도를 더한 것(없으면 빈 목록).
+type Listed = (String, Option<String>, Vec<Effort>);
+
 #[derive(Default)]
 struct State {
     interned: HashSet<&'static str>,
     lists: HashMap<&'static str, Vec<&'static str>>,
     /// 연결 → ID → 표시 이름. 화면 글이라 고정하지 않는다.
     names: HashMap<&'static str, BTreeMap<&'static str, String>>,
+    /// 연결 → ID → 지원 강도(CLI 가 준 것이 있는 모델만).
+    efforts: HashMap<&'static str, BTreeMap<&'static str, Vec<Effort>>>,
 }
 
 impl State {
     /// 모두 고정하거나 하나도 바꾸지 않는다.
-    fn store(&mut self, conn: &'static str, entries: Vec<Named>) -> Result<usize, RefreshFail> {
+    fn store(&mut self, conn: &'static str, entries: Vec<Listed>) -> Result<usize, RefreshFail> {
         let new = (entries.iter())
-            .filter(|(id, _)| !self.interned.contains(id.as_str()))
+            .filter(|(id, ..)| !self.interned.contains(id.as_str()))
             .count();
         if self.interned.len() + new > total_max() {
             return Err(RefreshFail::TooMany);
         }
         let mut names = BTreeMap::new();
+        let mut efforts = BTreeMap::new();
         let mut list = Vec::with_capacity(entries.len());
-        for (id, name) in entries {
+        for (id, name, levels) in entries {
             let id = self.intern(id);
             list.push(id);
             names.extend(name.map(|n| (id, n)));
+            if !levels.is_empty() {
+                efforts.insert(id, levels);
+            }
         }
         let n = list.len();
         self.lists.insert(conn, list);
         self.names.insert(conn, names);
+        self.efforts.insert(conn, efforts);
         Ok(n)
     }
 
@@ -145,6 +156,11 @@ pub(crate) fn names(id: &str) -> BTreeMap<&'static str, String> {
     with(|s| s.names.get(id).cloned().unwrap_or_default())
 }
 
+/// 그 연결의 조회 모델 ID → 지원 강도(CLI 가 준 것만, 빈 목록인 모델과 HTTP 연결은 빠짐).
+pub(crate) fn efforts(id: &str) -> BTreeMap<&'static str, Vec<Effort>> {
+    with(|s| s.efforts.get(id).cloned().unwrap_or_default())
+}
+
 /// 원문 ID 목록을 걸러 그 연결 등록부를 바꾼다(조회 결과·마지막 조회값 파일 공용). HTTP 는 거르기 전 원소 수가
 /// 상한을 넘으면 거부, CLI 는 규칙 밖 줄을 버리고 앞에서 200개까지(spec F2).
 pub(crate) fn put(id: &str, raw: Vec<String>) -> Result<usize, RefreshFail> {
@@ -153,15 +169,29 @@ pub(crate) fn put(id: &str, raw: Vec<String>) -> Result<usize, RefreshFail> {
 
 /// `put` 과 같되 표시 이름을 함께 둔다(CLI 연결만 이름을 남기고 HTTP 연결은 버린다).
 pub(crate) fn put_named(id: &str, raw: Vec<Named>) -> Result<usize, RefreshFail> {
+    put_listed(
+        id,
+        raw.into_iter().map(|(i, n)| (i, n, Vec::new())).collect(),
+    )
+}
+
+/// `put_named` 과 같되 지원 강도를 함께 둔다(CLI 연결만 남기고 HTTP 연결은 버린다).
+fn put_listed(id: &str, raw: Vec<Listed>) -> Result<usize, RefreshFail> {
     if let Some(list) = cli_list(id) {
+        let raw = raw.into_iter().filter(|(i, ..)| (list.keep)(i)).collect();
         return with(|s| s.store(list.id, cli_filter(raw)));
     }
     let conn = http_conn(id).ok_or(RefreshFail::Unsupported)?;
     if raw.len() > max_items(conn.id) {
         return Err(RefreshFail::TooMany);
     }
-    let ids = filter(conn.id, raw.into_iter().map(|(i, _)| i).collect());
-    with(|s| s.store(conn.id, ids.into_iter().map(|i| (i, None)).collect()))
+    let ids = filter(conn.id, raw.into_iter().map(|(i, ..)| i).collect());
+    with(|s| {
+        s.store(
+            conn.id,
+            ids.into_iter().map(|i| (i, None, Vec::new())).collect(),
+        )
+    })
 }
 
 /// 공통(ID 문자 규칙·`-` 시작 거부·중복 제거·이름순) + 연결별 계열 규칙.
@@ -191,7 +221,7 @@ fn keep(conn: &str, id: &str) -> bool {
 }
 
 /// 그 연결의 모델 목록을 조회해 등록부를 바꾼다. 결과 한 줄을 남기고, 실패면 등록부를 그대로 둔다.
-/// CLI 연결은 목록 명령 실행(취소 없이 마감만 — `cancel` 은 HTTP 조회만 본다).
+/// CLI 연결은 목록 명령 실행(마감만 보고 `cancel` 은 HTTP 조회에만 쓴다).
 pub(crate) fn refresh(id: &str, cancel: &AtomicBool) -> Result<usize, RefreshFail> {
     let start = Instant::now();
     let result = match cli_list(id) {

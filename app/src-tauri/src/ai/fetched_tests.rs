@@ -74,8 +74,8 @@ fn common_rules_drop_dash_bad_chars_and_duplicates_sorted() {
 }
 
 #[test]
-fn registry_takes_http_connections_and_agy_only() {
-    for id in ["claude", "codex", "nope"] {
+fn registry_takes_http_connections_agy_and_codex_only() {
+    for id in ["claude", "nope"] {
         assert_eq!(
             put(id, owned(&["claude-a-1"])),
             Err(RefreshFail::Unsupported),
@@ -169,7 +169,7 @@ fn refresh_without_key_or_locked_sends_nothing() {
 #[test]
 fn refresh_cli_and_unknown_send_nothing() {
     let cancel = AtomicBool::new(false);
-    for id in ["chatgpt", "claude", "codex", "nope"] {
+    for id in ["chatgpt", "claude", "nope"] {
         let r = refresh_with(id, &cancel, no_key_read, no_request);
         assert_eq!(kind(r), Err(RefreshFail::Unsupported), "{id}");
         assert_eq!(refresh(id, &cancel), Err(RefreshFail::Unsupported), "{id}");
@@ -220,28 +220,33 @@ fn over_limits_change_nothing() {
 
 pub(super) const HYDROGEN: &str = "gemini-4-hydrogen-medium";
 
-/// CLI 출력 순서 유지, id `[A-Za-z0-9._-]` 1~64자·`-` 시작 아님 밖은 그 줄만 버림, 200개까지.
+/// CLI 출력 순서 유지, id `[A-Za-z0-9._-]` 1~64자·`-` 시작 아님·`gemini-` 시작·`orchestrator` 없음 밖은 그 줄만 버림,
+/// 200개까지(규칙 밖 줄은 200개에 세지 않음).
 #[test]
 fn agy_registry_keeps_cli_order_and_drops_bad_ids() {
-    let (long, edge) = ("g".repeat(65), "g".repeat(64));
+    let g = |n| format!("gemini-{}", "g".repeat(n));
+    let (long, edge) = (g(58), g(57));
     let raw = [
         "gemini-4-neon-low",
         "gemini x",
         "-x",
         &long,
-        "bad\u{1}id",
-        "a/b",
-        "m:1",
+        "gemini-bad\u{1}id",
+        "gemini-a/b",
+        "gemini-m:1",
         "",
         "claude-opus-5-5",
+        "gemini-pro-orchestrator-neon",
         "gemini-4-neon-low",
         &edge,
     ];
-    let want = ["gemini-4-neon-low", "claude-opus-5-5", edge.as_str()];
+    let want = ["gemini-4-neon-low", edge.as_str()];
     assert_eq!(put_ok("agy", &raw), want);
-    let many: Vec<_> = (0..250).map(|i| format!("m-{i}")).collect();
+    let mut many: Vec<_> = (0..250).map(|i| format!("gemini-m-{i}")).collect();
+    many.insert(0, "gemini-pro-orchestrator".to_owned());
     assert_eq!(put("agy", many), Ok(200));
-    assert_eq!((ids("agy")[0], ids("agy")[199]), ("m-0", "m-199"));
+    let got = ids("agy");
+    assert_eq!((got[0], got[199]), ("gemini-m-0", "gemini-m-199"));
 }
 
 /// 표시 이름은 1~80자·제어 문자 없음이어야 그 줄을 받고, 이름 없음(옛 캐시)은 ID 만. HTTP 연결은 이름을 버린다.
@@ -251,15 +256,18 @@ fn agy_names_kept_with_ids_and_bad_names_drop_the_line() {
     let (long, edge) = ("N".repeat(81), "N".repeat(80));
     let raw = vec![
         named(HYDROGEN, Some("Gemini 4 Hydrogen")),
-        named("no-name", None),
-        named("empty", Some("")),
-        named("long", Some(&long)),
-        named("ctl", Some("A\u{1b}[31m")),
-        named("edge", Some(&edge)),
+        named("gemini-no-name", None),
+        named("gemini-empty", Some("")),
+        named("gemini-long", Some(&long)),
+        named("gemini-ctl", Some("A\u{1b}[31m")),
+        named("gemini-edge", Some(&edge)),
     ];
     assert_eq!(put_named("agy", raw), Ok(3));
-    assert_eq!(ids("agy"), [HYDROGEN, "no-name", "edge"]);
-    let want = BTreeMap::from([(HYDROGEN, "Gemini 4 Hydrogen".to_owned()), ("edge", edge)]);
+    assert_eq!(ids("agy"), [HYDROGEN, "gemini-no-name", "gemini-edge"]);
+    let want = BTreeMap::from([
+        (HYDROGEN, "Gemini 4 Hydrogen".to_owned()),
+        ("gemini-edge", edge),
+    ]);
     assert_eq!(names("agy"), want);
     put_ok("agy", &[HYDROGEN]);
     assert!(names("agy").is_empty());

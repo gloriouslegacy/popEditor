@@ -77,7 +77,7 @@ fn read(dir: &Path) -> Cached {
 }
 
 /// 연결마다 등록부에 넣는다(조회 결과와 같은 `fetched` 거르기 — ID·표시 이름 규칙 밖 줄은 버림). 모르는 연결·
-/// 등록부가 없는 연결(claude·codex)·모양이 틀리거나 개수 상한에 걸린 칸은 그 연결만 건너뛴다.
+/// 등록부가 없는 연결(claude)·모양이 틀리거나 개수 상한에 걸린 칸은 그 연결만 건너뛴다.
 /// 읽기만 한다 — 손상·크기 초과 파일을 지우는 것 말고는 파일을 쓰지 않는다.
 pub(super) fn load(dir: &Path) {
     let _write = WRITE.lock().unwrap_or_else(PoisonError::into_inner);

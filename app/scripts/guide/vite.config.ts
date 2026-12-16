@@ -31,6 +31,7 @@ export default defineConfig({
         "node_modules",
         "src-tauri/resources/templates/builtin.json",
         "src-tauri/src/ai/catalog.json",
+        "src-tauri/Cargo.toml",
       ],
     },
   },

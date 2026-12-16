@@ -1,5 +1,6 @@
 import catalog from "../../../src-tauri/src/ai/catalog.json";
 import builtinTemplates from "../../../src-tauri/resources/templates/builtin.json";
+import cargoToml from "../../../src-tauri/Cargo.toml?raw";
 import type { ChatEntry, Design, Preset, ProjectMeta, TextLayout } from "../../../src/domain";
 import type { AiOverview, ExportPrep, fonts, ListItem, Opened, presets, projects, settings, SkillRow, TemplateItem, update, Variant } from "../../../src/ipc";
 import { en } from "./data.en";
@@ -39,6 +40,8 @@ const first = shot === "";
 const lang = params.get("lang") ?? "";
 const data = ({ ko, en } as Record<string, GuideData | undefined>)[lang];
 if (!data) throw new Error(`fake backend: unknown lang ${lang}`);
+const appVersion = /^\[package\][^[]*?^version = "([^"]+)"/m.exec(cargoToml)?.[1];
+if (!appVersion) throw new Error("fake backend: no [package] version in src-tauri/Cargo.toml");
 
 const EFFORTS: settings.Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
@@ -190,7 +193,7 @@ const handlers: Record<string, (args: unknown) => unknown> = {
   },
   update_check: (): update.UpdateCheck => ({ status: "none" }),
   smoke_ready: () => null,
-  app_version: () => "0.1.1",
+  app_version: () => appVersion,
   projects_list: (): ListItem[] => projectList.map(({ meta }) => ({ id: meta.id, meta })),
   projects_open: (args): Opened | null => find(args) ?? null,
   projects_history: (args): projects.History | null => {

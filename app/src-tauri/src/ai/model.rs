@@ -6,12 +6,13 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 use super::catalog as fixed;
-use super::conn::CONNS;
+use super::conn::{Transport, CONNS};
 use super::fetched;
 use crate::error::{AppError, ErrorCode};
 
 /// 추론 강도. 화면 `낮음`·`보통`·`높음`·`매우 높음`·`최대` = CLI 값 low·medium·high·xhigh·max.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// 선언 순서가 강도 순서다(`Ord`, 실행 때 낮춤이 씀).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Effort {
     Low,
@@ -99,9 +100,7 @@ pub(crate) fn validate(
     };
     let model = match model {
         None => default_model(id),
-        Some(m) => {
-            Some(find_model(id, cat, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?)
-        }
+        Some(m) => Some(find_model(id, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?),
     };
     let effort = match effort {
         None if cat.efforts.is_empty() => None,
@@ -126,12 +125,10 @@ const LISTED_DEFAULTS: [(&str, &str, Effort); 2] = [
     ("agy", "gemini-4-hydrogen-medium", Effort::Low),
 ];
 
-/// 표의 연결이면 기본 모델(고정 목록·등록부에 없으면 그 첫 모델, 둘 다 비면 None), 아니면 None(`CLI 기본값`).
+/// 표의 연결이면 기본 모델(`models` 에 없으면 그 첫 모델, 비면 None), 아니면 None(`CLI 기본값`).
 fn default_model(id: &str) -> Option<&'static str> {
     let (_, want, _) = LISTED_DEFAULTS.iter().find(|(c, ..)| *c == id)?;
-    let listed: Vec<_> = (catalog(id).models.iter().copied())
-        .chain(fetched::ids(id))
-        .collect();
+    let listed = models(id);
     let found = listed.iter().copied().find(|m| m == want);
     found.or_else(|| listed.first().copied())
 }
@@ -148,19 +145,34 @@ pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> 
     let want = (LISTED_DEFAULTS.iter().find(|(c, ..)| *c == id)).map_or(Effort::Low, |d| d.2);
     let default = cat.efforts.contains(&want).then_some(want);
     ModelChoice {
-        model: (model.and_then(|m| find_model(id, cat, m))).or_else(|| default_model(id)),
+        model: (model.and_then(|m| find_model(id, m))).or_else(|| default_model(id)),
         effort: effort.and_then(|e| find_effort(cat, e)).or(default),
     }
 }
 
-/// 고정 목록 ∪ 등록부. 등록부의 CLI 연결 ID 는 `fetched` 가 옵션으로 읽히지 않게 거른 값만이다(argv 보장).
-fn find_model(id: &str, cat: Catalog, m: &str) -> Option<&'static str> {
-    let fetched = || fetched::ids(id).into_iter().find(|&x| x == m);
-    cat.models
+/// 고를 수 있는 모델: 고정 목록 순서 다음 고정 목록에 없는 등록부 모델. CLI 연결은 읽은 목록이 있으면 그것만
+/// (CLI 가 실제로 받는 목록, 예비 고정 목록에만 있는 모델은 목록 밖 — spec F2 2026-12-17).
+/// 등록부의 CLI 연결 ID 는 `fetched` 가 옵션으로 읽히지 않게 거른 값만이다(argv 보장).
+pub(crate) fn models(id: &str) -> Vec<&'static str> {
+    let fixed = catalog(id).models;
+    // 등록부가 없는 연결은 읽지 않는다(settings build 가 연결마다 등록부를 한 번만 읽게).
+    let read = if fetched::listed(id) {
+        fetched::ids(id)
+    } else {
+        Vec::new()
+    };
+    let cli = CONNS
         .iter()
-        .copied()
-        .find(|&x| x == m)
-        .or_else(fetched)
+        .any(|c| c.id == id && c.transport == Transport::Cli);
+    if cli && !read.is_empty() {
+        return read;
+    }
+    let extra = read.into_iter().filter(|m| !fixed.contains(m));
+    fixed.iter().copied().chain(extra).collect()
+}
+
+fn find_model(id: &str, m: &str) -> Option<&'static str> {
+    models(id).into_iter().find(|&x| x == m)
 }
 
 fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
@@ -171,10 +183,28 @@ fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
 pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
     match id {
         "claude" => super::claude::model_args(choice),
-        "codex" => super::codex::model_args(choice),
+        "codex" => super::codex::model_args(&ModelChoice {
+            effort: (choice.effort).map(|e| lowered(&supported(id, choice.model), e)),
+            ..*choice
+        }),
         "agy" => super::agy::model_args(choice),
         _ => Vec::new(),
     }
+}
+
+/// CLI 가 준 그 모델의 지원 강도. 예비 고정 목록 모델·재시작 뒤 아직 안 읽음이면 빈 목록(강도 정보 없음).
+fn supported(id: &str, model: Option<&str>) -> Vec<Effort> {
+    (model.and_then(|m| fetched::efforts(id).remove(m))).unwrap_or_default()
+}
+
+/// 화면 강도 칸은 모든 모델에 공통이라, 모델이 지원하지 않는 강도는 지원 강도 중 그보다 낮은 것 가운데 가장 높은 값
+/// (없으면 지원 강도 첫 값)으로 보낸다. 강도 정보가 없으면 그대로(spec F2 2026-12-17).
+fn lowered(levels: &[Effort], e: Effort) -> Effort {
+    if levels.contains(&e) {
+        return e;
+    }
+    let below = levels.iter().copied().filter(|&l| l < e).max();
+    below.or(levels.first().copied()).unwrap_or(e)
 }
 
 #[cfg(test)]
@@ -296,6 +326,77 @@ mod tests {
         assert_eq!(codex_model, model_err);
         assert_eq!(validate("codex", None, None), err("effort", "low"));
         assert_eq!(validate("agy", None, Some("low")), err("effort", "null"));
+    }
+
+    fn read_codex(list: &[(&str, &str)]) {
+        let named = (list.iter())
+            .map(|(i, n)| (i.to_string(), Some(n.to_string())))
+            .collect();
+        fetched::put_named("codex", named).expect("codex registry");
+    }
+
+    /// 읽은 codex 목록이 있으면 그 목록만: 예비 목록에만 있는 모델은 목록 밖 → Luna·보통, Luna 가 없으면 첫 모델.
+    #[test]
+    fn codex_read_list_replaces_fallback() {
+        read_codex(&[
+            ("gpt-6-luna", "GPT-6-Luna"),
+            ("gpt-5.6-luna", "GPT-5.6-Luna"),
+        ]);
+        assert_eq!(models("codex"), ["gpt-6-luna", "gpt-5.6-luna"]);
+        let luna = ModelChoice {
+            model: Some("gpt-6-luna"),
+            effort: Some(Effort::Medium),
+        };
+        assert_eq!(normalize("codex", Some("gpt-6.2-astra"), None), luna);
+        assert_eq!(
+            normalize("codex", Some("gpt-6.2-astra"), Some("medium")),
+            luna
+        );
+        let astra = validate("codex", Some("gpt-6.2-astra"), Some("medium"));
+        let outside = [("field", "model"), ("example", "L_AI_MODEL_DEFAULT")];
+        assert_eq!(astra, Err(AppError::new(ErrorCode::Format, &outside)));
+        assert_eq!(validate("codex", None, Some("medium")).unwrap(), luna);
+        let old = validate("codex", Some("gpt-5.6-luna"), Some("max")).unwrap();
+        assert_eq!(
+            (old.model, old.effort),
+            (Some("gpt-5.6-luna"), Some(Effort::Max))
+        );
+        read_codex(&[("gpt-5.6-luna", "GPT-5.6-Luna"), ("gpt-5.5", "GPT-5.5")]);
+        let first = normalize("codex", None, None);
+        assert_eq!(
+            (first.model, first.effort),
+            (Some("gpt-5.6-luna"), Some(Effort::Medium))
+        );
+        assert!(!cli_default("codex"));
+    }
+
+    #[test]
+    fn codex_without_read_list_uses_fallback() {
+        assert_eq!(models("codex"), catalog("codex").models);
+        let astra = normalize("codex", Some("gpt-6.2-astra"), Some("high"));
+        assert_eq!(
+            (astra.model, astra.effort),
+            (Some("gpt-6.2-astra"), Some(Effort::High))
+        );
+    }
+
+    /// 실행 때 강도 낮춤: 지원 안 하면 그보다 낮은 지원 강도 중 가장 높은 값, 없으면 첫 값, 정보 없으면 그대로.
+    #[test]
+    fn codex_effort_lowered_to_model_support() {
+        use Effort::*;
+        assert_eq!(lowered(&[Low, Medium, High, Xhigh], Max), Xhigh);
+        assert_eq!(lowered(&[Low, High], Xhigh), High);
+        assert_eq!(lowered(&[Medium], Low), Medium);
+        assert_eq!(lowered(&[Low, High], High), High);
+        assert_eq!(lowered(&[], Max), Max);
+        read_codex(&[("gpt-6-luna", "GPT-6-Luna")]);
+        assert!(supported("codex", Some("gpt-6-luna")).is_empty());
+        let max = ModelChoice {
+            model: Some("gpt-6-luna"),
+            effort: Some(Max),
+        };
+        let want = ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=max"];
+        assert_eq!(strs(args("codex", &max)), want);
     }
 
     /// T14.5: 모델·강도 형식 오류 params 는 키·값만 — 한글 0.

@@ -271,6 +271,27 @@ fn choice_shorts_are_catalog_short_names_only() {
     assert!(openai["shorts"].get("gpt-7-zeta").is_none());
 }
 
+/// 읽은 codex 목록이 있으면 `choice.models` 는 그 목록만, `shorts` 는 CLI 표시 이름(예비 고정 목록 짧은 이름 없음).
+#[test]
+fn codex_choice_is_read_list_only() {
+    let named = [
+        ("gpt-6-luna", "GPT-6-Luna"),
+        ("gpt-5.6-luna", "GPT-5.6-Luna"),
+    ];
+    let named = named.map(|(i, n)| (i.to_owned(), Some(n.to_owned())));
+    fetched::put_named("codex", named.to_vec()).expect("codex registry");
+    let wire = serde_json::to_value(current(&Fixture::new("conn-codex").ctx()).unwrap()).unwrap();
+    let codex = &wire["conns"][1]["choice"];
+    assert_eq!(codex["models"], json!(["gpt-6-luna", "gpt-5.6-luna"]));
+    let shorts = json!({"gpt-6-luna": "GPT-6-Luna", "gpt-5.6-luna": "GPT-5.6-Luna"});
+    assert_eq!(codex["shorts"], shorts);
+    assert_eq!(
+        (&codex["model"], &codex["effort"]),
+        (&json!("gpt-6-luna"), &json!("medium"))
+    );
+    assert_eq!(codex["cliDefault"], false);
+}
+
 /// 상태 9종·점 5색의 화면 문자열(로그인 중·구독이 아닌 방식은 P17·P23 이 입력을 채우면 나옴).
 #[test]
 fn nine_state_strings() {
