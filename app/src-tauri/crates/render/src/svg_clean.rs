@@ -44,7 +44,7 @@ pub enum SvgError {
     TagTooBig {
         at: usize,
     },
-    /// `<use>` 를 펼친 인스턴스 수가 상한을 넘었다.
+    /// `<use>` 를 펼친 인스턴스 수·글자 수, 또는 필터 원소 수·비용 값이 상한을 넘었다.
     UseLimit,
     /// `xmlns:` 선언 총수가 상한을 넘었다(네임스페이스 증폭, svg_limits).
     Namespaces,
@@ -64,7 +64,7 @@ impl fmt::Display for SvgError {
             Self::NotSvg => f.write_str("root element is not svg"),
             Self::TooDeep => write!(f, "svg nesting deeper than {MAX_DEPTH}"),
             Self::TagTooBig { at } => write!(f, "svg tag too big at={at}"),
-            Self::UseLimit => f.write_str("svg use expansion too large"),
+            Self::UseLimit => f.write_str("svg use expansion, text or filter cost too large"),
             Self::Namespaces => f.write_str("svg declares too many namespaces"),
             Self::AmbiguousRef => f.write_str("svg has duplicate id or use with two hrefs"),
             Self::ImageLimit => f.write_str("svg data images exceed count or pixel limit"),
@@ -104,6 +104,7 @@ pub fn svg_clean(bytes: &[u8]) -> Result<Vec<u8>, SvgError> {
     }
     let text_chars = svg_limits::check_use(&doc)?;
     svg_limits::check_images(&doc)?;
+    svg_limits::check_filters(&doc)?;
     let mut out = String::with_capacity(text.len());
     write_element(root, 0, &mut out)?;
     // 이스케이프로 입력보다 커질 수 있다.

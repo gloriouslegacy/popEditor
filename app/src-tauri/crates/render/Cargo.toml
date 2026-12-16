@@ -33,12 +33,14 @@ jpeg-encoder = { version = "0.7.1", default-features = false }
 # 출력용 SVG 트리(image_src)·svg_clean 시험. krilla-svg 와 같은 판(s6-precheck 메인 결정).
 # text 만 켬 — 시스템 폰트 조회(system-fonts)·memmap 은 끔. Apache-2.0 OR MIT
 usvg = { version = "=0.47.0", default-features = false, features = ["text"] }
+# PNG·JPG 출력 그리기(raster, render.md R4). 판 고정(s6-precheck P0b). BSD-3-Clause
+tiny-skia = "=0.12.0"
+# 출력의 SVG 이미지 그리기 — usvg 와 같은 0.47 한 판(s6-precheck 메인 결정). 기본 기능 끔. Apache-2.0 OR MIT
+resvg = { version = "=0.47.0", default-features = false }
 
 [dev-dependencies]
 # 줄바꿈 골든 JSON 비교. MIT OR Apache-2.0
 serde_json = "1"
-# 렌더 스파이크(E10b, tests/spike_output.rs) — 본체 채택은 단계 6 결정. BSD-3-Clause
-tiny-skia = "0.12.0"
 # 스파이크 PDF(서브셋 임베드·ToUnicode). MIT OR Apache-2.0
 krilla = { version = "0.8.2", default-features = false }
 # 스파이크 PDF 재파싱·텍스트 추출(lopdf 재노출). MIT

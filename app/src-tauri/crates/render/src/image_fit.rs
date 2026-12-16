@@ -194,7 +194,7 @@ fn target(w: u32, h: u32, max_edge: u32) -> Option<(u32, u32)> {
 }
 
 /// 면적 평균 박스 필터(정수 경계, 감마 무시). 가로를 먼저 줄인 뒤 세로를 줄인다.
-fn shrink(src: &[u8], (w, h): (u32, u32), (tw, th): (u32, u32), ch: usize) -> Vec<u8> {
+pub(crate) fn shrink(src: &[u8], (w, h): (u32, u32), (tw, th): (u32, u32), ch: usize) -> Vec<u8> {
     let (w, h, tw) = (w as usize, h as usize, tw as usize);
     let xs = spans(w, tw);
     let mut mid = vec![0u8; h * tw * ch];
