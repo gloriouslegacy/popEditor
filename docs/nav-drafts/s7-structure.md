@@ -14,6 +14,7 @@
 - 사용자 요청: 릴리스에 들어갈 실사용자 가이드는 완성되면 태그 전에 사용자에게 먼저 보여 준다(★사용자 확인 지점)
 - P1 결과: 이 PC 에서 앱 크레이트 Windows 교차 clippy 는 도구(llvm-rc·MSVC 용 C 컴파일러) 없음으로 불가, core·render 는 통과 → 로컬 도구 설치 없이 CI 첫 실행에서 확인(사용자 확정). P2 없음
 - 메인 결정: M1 줄바꿈 JS 근사 · M2 그림 WebP · M3 캡처 이미지는 생성물이라 수정 파일 5개 셈에서 뺌
+- F16 추가(2026-12-16 사용자 확정, 명세 guide.md T16.9·T16.10): ② 설정 절 AI CLI 프롬프트(CLI 마다 1개·OS 고르기·구독 계정 로그인까지·복사 버튼) · 카페 예시 "화면 클릭 따라하기" 시뮬레이터. 발주 표 변경(메인 결정): A4 에 `cdp.mjs`·`shots.mjs` 분리(capture.mjs 329줄) + WebP + `guide:shots` + e1~e6 누를 곳 위치를 같은 순간에 재어 `docs/guide/img/<lang>/targets.js` 생성(영역 화면 안·중심점 요소 일치 검사, 생성물은 파일 수 셈 제외) · A5 에 en 위치 파일 · A6 을 A6a(정적 검사 T16.1·2·5·8·9 존재·설치 명령 꼴)와 A6b(브라우저 조작 검사 T16.3·7·9 복사·스크립트 끔·10, cdp.mjs 재사용)로 나눔 · 새 행 G1(impl, A6b 뒤): `docs/guide/guide.js`(복사·시뮬레이터, 모듈 아닌 스크립트)·시뮬레이터 CSS, 표본 페이지로 T16.9·T16.10 통과, reviewer 검토 · D1·D2 에 프롬프트 상자·시뮬레이터 마크업, 선행 G1 · release.yml publish 에 zip 검사(T16.7) 단계는 A6b 뒤 · A7 커밋 대상에 targets.js · 사용자 확인(★)에 시뮬레이터 따라가기·프롬프트 1개 실제 AI 에 붙여 보기
 
 ## 0. 결론 (메인이 읽을 칸)
 - **캡처**: 개발 PC 의 헤드리스 Chrome + Vite 로 실제 화면 코드(`app/src`)를 띄우고, 가이드 전용 Vite 설정의 `resolve.alias` 로 `@tauri-apps/api/core`·`@tauri-apps/plugin-log` 두 모듈만 가짜로 바꾼다. 운영 코드 diff 0, 새 npm 패키지 0(Node 22 내장 WebSocket 으로 CDP 직접). [제안]
