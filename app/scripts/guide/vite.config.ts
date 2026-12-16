@@ -16,5 +16,22 @@ export default defineConfig({
       { find: /^@tauri-apps\/plugin-log$/, replacement: FAKE },
     ],
   },
-  server: { port: 1430, strictPort: true, host: "127.0.0.1", hmr: false, watch: null },
+  server: {
+    port: 1430,
+    strictPort: true,
+    host: "127.0.0.1",
+    hmr: false,
+    watch: null,
+    // 화면 코드·가짜·문구와 가짜 백엔드가 읽는 src-tauri JSON 두 개만 내준다(글꼴·그림은 캡처가 가로채 직접 줌).
+    fs: {
+      allow: [
+        "src",
+        "scripts/guide",
+        "shared",
+        "node_modules",
+        "src-tauri/resources/templates/builtin.json",
+        "src-tauri/src/ai/catalog.json",
+      ],
+    },
+  },
 });
