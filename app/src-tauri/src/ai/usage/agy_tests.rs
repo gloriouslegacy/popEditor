@@ -79,7 +79,7 @@ fn version_is_the_first_three_part_number() {
 
 #[test]
 fn args_by_version_threshold() {
-    let usage: Option<&[&str]> = Some(&["usage"]);
+    let usage: Option<&[&str]> = Some(&["usage", "--output-format", "json"]);
     let prompt: Option<&[&str]> = Some(&["-p", "/usage"]);
     let cases = [
         (Some((1, 5, 22)), usage),
@@ -103,7 +103,12 @@ fn t13_4_version_thresholds_pick_the_command_or_skip_it() {
         Err(Failure::Outdated),
     );
     let cases = [
-        ("agy-1522", says("1.5.22"), "usage\n", ok.clone()),
+        (
+            "agy-1522",
+            says("1.5.22"),
+            "usage\n--output-format\njson\n",
+            ok.clone(),
+        ),
         ("agy-1521", says("1.5.21"), "-p\n/usage\n", ok.clone()),
         ("agy-1111", says("1.1.11"), "-p\n/usage\n", ok),
         ("agy-1110", says("1.1.10"), "--version\n", old.clone()),

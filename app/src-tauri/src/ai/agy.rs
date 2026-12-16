@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 
 use chrono::{DateTime, Utc};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
@@ -32,16 +32,31 @@ impl Provider for Agy {
         (login, Plan::Unknown)
     }
 
-    // 스키마 옵션·이미지 입력 없음: 스키마는 프롬프트(stdin) 안 예시로 준다. `-p` + stdin [추정 — 단계 7].
+    // 1.5.31·1.5.32 의 `-p` 는 값을 받고 stdin 을 읽지 않는다(실측). stream-json 입력은 stdin 의 NDJSON 한 줄을
+    // 한 턴으로 읽어 인자 길이 한도가 없다. 스키마는 프롬프트 안 예시로 준다. 이미지 입력 없음.
     fn run_args(&self, _req: &RunRequest) -> Vec<OsString> {
-        ["-p", "--output-format", "json"].map(OsString::from).into()
+        [
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+        ]
+        .map(OsString::from)
+        .into()
     }
 
-    // JSON 출력의 `response` 문자열(gemini `-o json` 모양) [추정 — 단계 7]. 코드펜스 제거는 core extract_json.
+    // 1.5.32 실측 입력 꼴. 줄바꿈은 JSON 이스케이프로 한 줄에 들어간다.
+    fn stdin(&self, prompt: &str) -> Vec<u8> {
+        let line = json!({ "event": "user", "message": { "content": prompt } });
+        format!("{line}\n").into_bytes()
+    }
+
+    // 마지막 result 줄의 `response`(1.5.32 실측). `status` 가 있으면 SUCCESS 만. 코드펜스 제거는 core extract_json.
     fn extract_payload(&self, stdout: &str) -> Result<String, &'static str> {
-        let v: Value = serde_json::from_str(stdout.trim()).map_err(|_| "output not json")?;
-        match v["response"].as_str() {
-            Some(s) if !s.trim().is_empty() && v["error"].is_null() => Ok(s.to_owned()),
+        let r = result(stdout).ok_or("output without result")?;
+        let success = r.get("status").is_none_or(|s| *s == "SUCCESS");
+        match r["response"].as_str() {
+            Some(s) if success && !s.trim().is_empty() && r["error"].is_null() => Ok(s.to_owned()),
             _ => Err("output without response"),
         }
     }
@@ -51,13 +66,29 @@ impl Provider for Agy {
         if out.code == Some(41) {
             return RunErrorKind::Login;
         }
-        let v = serde_json::from_str::<Value>(out.stdout.trim()).unwrap_or_default();
-        let reported = match &v["error"] {
+        let r = result(&out.stdout).unwrap_or_default();
+        let reported = match &r["error"] {
             Value::String(s) => Some(s.as_str()),
             e => e["message"].as_str(),
         };
-        classify_failure(out, reported, &PHRASES)
+        // stdout 첫 줄은 모델 글이 든 step_update 라 detail 로 쓰지 않는다(stderr·result.error 만).
+        match classify_failure(out, reported, &PHRASES) {
+            RunErrorKind::Cli { .. } if reported.is_none() && out.stderr.trim().is_empty() => {
+                RunErrorKind::Cli { detail: None }
+            }
+            kind => kind,
+        }
     }
+}
+
+/// stream-json 출력의 마지막 `{"event":"result","result":{…}}` 줄의 `result`. 앞의 `step_update` 줄은 건너뛴다.
+fn result(stdout: &str) -> Option<Value> {
+    stdout
+        .lines()
+        .rev()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find(|v| v["event"] == "result")
+        .map(|mut v| v["result"].take())
 }
 
 // `exhausted your quota`(ai-cli.md 참고 문구)·`Auth method`(gemini 실측), 나머지 [추정] [단계 7 agy 재확인].
@@ -113,17 +144,49 @@ mod tests {
             schema: "{}".into(),
             attachments: vec!["a1.png".into()],
         };
-        let want = ["-p", "--output-format", "json"].map(OsString::from);
-        assert_eq!(Agy.run_args(&req), want);
+        let want = [
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+        ];
+        assert_eq!(Agy.run_args(&req), want.map(OsString::from));
     }
 
     #[test]
-    fn payload_is_response_text() {
-        let ok = r#"{"response":"```json\n{}\n```","stats":{}}"#;
-        assert_eq!(Agy.extract_payload(ok).unwrap(), "```json\n{}\n```");
-        let with_error = r#"{"response":"x","error":{"message":"m"}}"#;
-        assert!(Agy.extract_payload(with_error).is_err());
-        assert!(Agy.extract_payload(r#"{"response":""}"#).is_err());
+    fn stdin_is_one_user_line_with_the_whole_prompt() {
+        let prompt = "-p \"quoted\"\n두 번째 줄";
+        let bytes = Agy.stdin(prompt);
+        let text = String::from_utf8(bytes).unwrap();
+        assert_eq!(text.matches('\n').count(), 1, "{text}");
+        assert!(text.ends_with('\n'));
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            v,
+            json!({ "event": "user", "message": { "content": prompt } })
+        );
+    }
+
+    /// 1.5.32 실측 출력 꼴: 진행 줄 뒤 마지막 result 줄.
+    fn stream(result: &str) -> String {
+        let step = r#"{"event":"step_update","step_update":{"text_delta":"{\"x\":1}"}}"#;
+        format!("{step}\n{{\"event\":\"result\",\"result\":{result}}}\n")
+    }
+
+    #[test]
+    fn payload_is_last_result_response() {
+        let ok = stream(r#"{"status":"SUCCESS","response":"```json\n{}\n```","num_turns":1}"#);
+        assert_eq!(Agy.extract_payload(&ok).unwrap(), "```json\n{}\n```");
+        let failed = stream(r#"{"status":"ERROR","response":"x","error":"boom"}"#);
+        assert!(Agy.extract_payload(&failed).is_err());
+        let error_without_message = stream(r#"{"status":"ERROR","response":"x"}"#);
+        assert!(Agy.extract_payload(&error_without_message).is_err());
+        let no_status = stream(r#"{"response":"x"}"#);
+        assert_eq!(Agy.extract_payload(&no_status).unwrap(), "x");
+        assert!(Agy.extract_payload(&stream(r#"{"response":""}"#)).is_err());
+        let no_result = r#"{"event":"step_update","step_update":{}}"#;
+        assert!(Agy.extract_payload(no_result).is_err());
+        assert!(Agy.extract_payload(r#"{"response":"x"}"#).is_err());
         assert!(Agy.extract_payload("not json").is_err());
     }
 
@@ -133,7 +196,8 @@ mod tests {
         // 41·Auth method 는 gemini 실측 본뜸, quota 는 참고 문구.
         let no_auth = "Please set an Auth method in your settings.json or GEMINI_API_KEY\n";
         let quota = "You have exhausted your quota on this model.\n";
-        let err_json = r#"{"error":{"type":"ApiError","message":"overloaded"}}"#;
+        let err_json = stream(r#"{"status":"ERROR","response":"","error":"overloaded"}"#);
+        let err_json = err_json.as_str();
         let overloaded = Cli {
             detail: Some("overloaded".into()),
         };
@@ -152,6 +216,26 @@ mod tests {
         }
     }
 
+    /// 결과 줄 없이 끝나면 모델 글이 든 stdout 첫 줄을 detail 로 쓰지 않는다. 공용 classify_failure(claude·codex)는 그대로.
+    #[test]
+    fn failure_detail_never_comes_from_model_text() {
+        let steps = r#"{"event":"step_update","step_update":{"text_delta":"model text /home/u"}}"#;
+        let silent = CliOutput::new(Some(1), steps, "");
+        assert_eq!(Agy.classify(&silent), RunErrorKind::Cli { detail: None });
+        let shared = classify_failure(&silent, None, &PHRASES);
+        assert_eq!(
+            shared,
+            RunErrorKind::Cli {
+                detail: Some(steps.into())
+            }
+        );
+        let with_stderr = CliOutput::new(Some(1), steps, "error: boom\n");
+        let want = RunErrorKind::Cli {
+            detail: Some("error: boom".into()),
+        };
+        assert_eq!(Agy.classify(&with_stderr), want);
+    }
+
     #[test]
     fn quota_lines_are_limit_only_on_failure() {
         for line in [
@@ -163,7 +247,7 @@ mod tests {
         ] {
             let failed = CliOutput::new(Some(1), "", line);
             assert_eq!(Agy.classify(&failed), RunErrorKind::Limit, "{line}");
-            let ok = format!(r#"{{"response":{line:?}}}"#);
+            let ok = stream(&format!(r#"{{"response":{line:?}}}"#));
             assert_eq!(Agy.extract_payload(&ok).unwrap(), line);
             let ok = CliOutput::new(Some(0), &ok, "");
             assert_eq!(Agy.classify(&ok), RunErrorKind::BadEnvelope, "{line}");

@@ -194,6 +194,32 @@ fn payload_has_prompt_on_stdin_only_and_no_key_env() {
     assert_eq!(stdin, PROMPT);
 }
 
+/// agy 1.5.31+ 는 `-p` 가 값을 받는다: 프롬프트는 argv 가 아니라 stdin 의 stream-json 한 줄, 답은 마지막 result 줄.
+#[test]
+fn agy_prompt_is_one_stream_json_line_on_stdin() {
+    let response = serde_json::to_string(DESIGNS).expect("json");
+    let out = format!(
+        "{{\"event\":\"step_update\",\"step_update\":{{}}}}\n\
+         {{\"event\":\"result\",\"result\":{{\"status\":\"SUCCESS\",\"response\":{response}}}}}\n"
+    );
+    let Some(dir) = write("ok-agy", "agy", &ok(&out)) else {
+        return;
+    };
+    let got = go(&dir, &input("agy"));
+    let [argv, stdin] = ["argv.log", "stdin.log"].map(|f| record(&dir, f));
+    std::fs::remove_dir_all(&dir).expect("cleanup");
+    assert_eq!(got, Ok(DESIGNS.to_owned()));
+    let want = [
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+    ];
+    assert_eq!(argv.lines().collect::<Vec<_>>(), want);
+    let line = serde_json::json!({ "event": "user", "message": { "content": PROMPT } });
+    assert_eq!(stdin, format!("{line}\n"));
+}
+
 #[test]
 fn payload_copies_attachments_into_work_dir() {
     let src = std::env::temp_dir().join(format!("popeditor-run-{}-src", std::process::id()));

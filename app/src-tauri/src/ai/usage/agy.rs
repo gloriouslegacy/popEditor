@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 type Version = (u32, u32, u32);
 
-/// 이 버전부터 `agy usage`.
+/// 이 버전부터 `agy usage`. 기본 출력은 표라서 JSON 을 요청한다(1.5.32 실측, 1.5.22 의 옵션 지원은 [모름]).
 const USAGE_SINCE: Version = (1, 5, 22);
 /// 이 버전부터 `agy -p /usage`. 더 옛 버전은 조회하지 않는다.
 const PROMPT_SINCE: Version = (1, 1, 11);
@@ -89,7 +89,7 @@ fn run_once(
 /// 버전별 고정 인자. 모르는 버전·옛 버전이면 None(조회하지 않음).
 fn usage_args(version: Option<Version>) -> Option<&'static [&'static str]> {
     match version? {
-        v if v >= USAGE_SINCE => Some(&["usage"]),
+        v if v >= USAGE_SINCE => Some(&["usage", "--output-format", "json"]),
         v if v >= PROMPT_SINCE => Some(&["-p", "/usage"]),
         _ => None,
     }

@@ -112,13 +112,13 @@ fn ops(_: &str) -> String {
     json!({ "ops": [set] }).to_string()
 }
 
-/// CLI 3종의 성공 출력 모양(claude 봉투·codex JSONL·agy JSON).
+/// CLI 3종의 성공 출력 모양(claude 봉투·codex JSONL·agy stream-json result 줄).
 fn envelope(id: &str, payload: &str) -> String {
     let out = match id {
         "claude" => json!({ "type": "result", "result": payload }),
         "codex" => json!({ "type": "item.completed",
             "item": { "type": "agent_message", "text": payload } }),
-        _ => json!({ "response": payload }),
+        _ => json!({ "event": "result", "result": { "status": "SUCCESS", "response": payload } }),
     };
     out.to_string()
 }

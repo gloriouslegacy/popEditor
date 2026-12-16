@@ -64,6 +64,10 @@ pub(crate) trait Provider: Send + Sync {
     fn parse_status(&self, out: &CliOutput, now: DateTime<Utc>) -> (Login, Plan);
     /// 앱이 만든 값만 argv 에 넣는다(사용자 문자열 금지, 프롬프트는 stdin). 권한 우회 플래그 금지.
     fn run_args(&self, req: &RunRequest) -> Vec<OsString>;
+    /// stdin 으로 보낼 바이트. 기본은 프롬프트 문서 그대로.
+    fn stdin(&self, prompt: &str) -> Vec<u8> {
+        prompt.as_bytes().to_vec()
+    }
     /// 종료 0 일 때 stdout 봉투에서 시안 JSON 문자열을 꺼낸다. Err(로그용 이유)면 호출자는 `classify` 로 원인을 정한다.
     fn extract_payload(&self, stdout: &str) -> Result<String, &'static str>;
     /// 페이로드를 못 얻은 실행의 원인(s4-structure §3 판정 순서 5~8). 취소·마감·미설치는 호출자가 먼저 정한다.

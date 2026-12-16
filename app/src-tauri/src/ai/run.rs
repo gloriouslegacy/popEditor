@@ -184,7 +184,7 @@ fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String,
     let exec_spec = ExecSpec {
         program,
         args,
-        stdin: Some(input.stdin.as_bytes().to_vec()),
+        stdin: Some(p.stdin(&input.stdin)),
         env_set: Vec::new(),
         env_remove: Vec::new(),
         cwd: req.workdir,
