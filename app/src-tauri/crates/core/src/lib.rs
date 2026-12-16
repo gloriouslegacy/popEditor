@@ -8,6 +8,7 @@ mod conform;
 mod design;
 mod diff;
 mod edit_wire;
+mod export_names;
 pub mod filename;
 mod from_ai;
 mod history;
@@ -31,6 +32,7 @@ pub use design::{
 };
 pub use diff::{summarize_diff, BoxPos, BoxSize, DesignChange, DesignChangeKind};
 pub use edit_wire::{parse_ops, EditWireError, WireOps};
+pub use export_names::{export_names, ExportFile};
 pub use from_ai::{from_ai, AiFixes};
 pub use history::{
     normalize_chat_entry, push_entry, undo_canvas_differs, validate_chat_entry, ChatEntry,

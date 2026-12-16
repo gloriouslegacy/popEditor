@@ -22,6 +22,12 @@ pub struct Limits {
     pub outputs_min: usize,
     pub dpi_min: u32,
     pub dpi_max: u32,
+    /// JPG 품질 [최소, 최대]·기본(F9). 최대는 100 이하.
+    pub jpg_quality_min: u8,
+    pub jpg_quality_max: u8,
+    pub jpg_quality_default: u8,
+    /// 인쇄 그림의 긴 변 상한 px(F9 인쇄).
+    pub print_image_max_px: u32,
     pub file_name_pattern_min_chars: usize,
     pub file_name_pattern_max_chars: usize,
     /// 확장자 뺀 파일 이름 상한(확장자·타일 번호 여유 포함). 경로 전체 길이는 export 몫.
@@ -195,6 +201,14 @@ fn parse(json: &str) -> Result<Limits, LimitsError> {
     if limits.skill_body_max_bytes > limits.skills_request_max_bytes {
         return relation("skillBodyMaxBytes must not exceed skillsRequestMaxBytes");
     }
+    let q = (
+        limits.jpg_quality_min,
+        limits.jpg_quality_default,
+        limits.jpg_quality_max,
+    );
+    if !(q.0 <= q.1 && q.1 <= q.2 && q.2 <= 100) {
+        return relation("jpgQualityMin <= jpgQualityDefault <= jpgQualityMax <= 100 must hold");
+    }
     Ok(limits)
 }
 
@@ -276,6 +290,24 @@ mod tests {
         assert_eq!(get().skill_paste_max_bytes, 2 << 20);
         assert_eq!(get().skill_download_max_bytes, 1 << 20);
         assert_eq!(get().skill_download_deadline_secs, 30);
+        assert_eq!(get().jpg_quality_min, 50);
+        assert_eq!(get().jpg_quality_max, 100);
+        assert_eq!(get().jpg_quality_default, 90);
+        assert_eq!(get().print_image_max_px, 8192);
+    }
+
+    #[test]
+    fn jpg_quality_order_is_checked() {
+        for (key, value) in [
+            ("jpgQualityMin", 91),
+            ("jpgQualityDefault", 49),
+            ("jpgQualityMax", 101),
+        ] {
+            let mut m = keys();
+            m.insert(key.into(), Value::from(value));
+            let err = parse(&Value::Object(m).to_string()).expect_err(key);
+            assert!(err.to_string().contains("jpgQuality"), "{key}: {err}");
+        }
     }
 
     #[test]

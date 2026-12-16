@@ -31,8 +31,10 @@ pub enum InvalidKind {
     Format,
     /// E_TOKEN — 알 수 없는 파일명 토큰(중괄호 뺀 이름).
     Token { name: String },
-    /// E_FILENAME — 파일명에 쓸 수 없음(금지·제어 문자, 예약 이름, 끝 점/공백, 빈 결과·길이 초과).
+    /// E_FILENAME — 파일명에 쓸 수 없음(금지·제어 문자, 예약 이름, 끝 점/공백, 빈 결과).
     Filename,
+    /// E_NAME_TOO_LONG — 치환한 파일 이름이 `fileNameMaxChars` 초과(F9).
+    NameTooLong,
     /// E_DUP_NAME — 같은 이름이 이미 있음.
     DupName,
 }

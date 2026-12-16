@@ -264,7 +264,9 @@ fn to_app_error(invalid: &Invalid, p: &Preset) -> AppError {
             let token = format!("{{{}}}", input::clean_token(name));
             AppError::new(ErrorCode::Token, &[f, ("token", &token)])
         }
-        InvalidKind::Filename => AppError::new(ErrorCode::Filename, &[f]),
+        InvalidKind::Filename | InvalidKind::NameTooLong => {
+            AppError::new(ErrorCode::Filename, &[f])
+        }
         InvalidKind::DupName => AppError::new(ErrorCode::DupName, &[f]),
     }
 }
