@@ -99,11 +99,16 @@ pub(crate) async fn install<R: Runtime>(
     let ms = start.elapsed().as_millis();
     log::info!(target: "update", "install start version={} elapsed_ms={ms}", update.version);
     on_installing();
-    // Windows 는 install 이 NSIS(passive)를 띄우고 프로세스를 끝낸다(설치 프로그램이 재시작).
-    update.install(bytes).map_err(fail)?;
+    install_after_flush(log::logger(), || update.install(bytes)).map_err(fail)?;
     log::info!(target: "update", "install done, restarting");
     log::logger().flush();
     app.restart()
+}
+
+/// Windows 는 install 이 NSIS(passive)를 띄우고 프로세스를 끝내 그 뒤 줄이 돌지 않는다 — 로그를 먼저 디스크로 내린다.
+fn install_after_flush<T>(logger: &dyn log::Log, install: impl FnOnce() -> T) -> T {
+    logger.flush();
+    install()
 }
 
 async fn download<R: Runtime>(
@@ -250,6 +255,25 @@ mod tests {
             override_url("not a url"),
             Err(UpdaterError::UrlParse(_))
         ));
+    }
+
+    #[test]
+    fn install_runs_after_log_flush() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        struct Recorder(AtomicBool);
+        impl log::Log for Recorder {
+            fn enabled(&self, _: &log::Metadata) -> bool {
+                false
+            }
+            fn log(&self, _: &log::Record) {}
+            fn flush(&self) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+        }
+        let logger = Recorder(AtomicBool::new(false));
+        assert!(install_after_flush(&logger, || logger
+            .0
+            .load(Ordering::SeqCst)));
     }
 
     #[test]
