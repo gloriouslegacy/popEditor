@@ -214,7 +214,6 @@ impl Prep<'_> {
             }
             Self::Svg { clip, tree, place } => {
                 let mut layer = new_pixmap(pix.width(), pix.height())?;
-                // shortcut: SVG 안 data PNG·JPEG 는 그리지 않음(resvg raster-images 를 켜면 gif·webp 크레이트가 새로 듦), krilla raster-images 가 들어오는 PDF 발주(B6) 때 켬.
                 resvg::render(tree, ts.pre_concat(*place), &mut layer.as_mut());
                 let mut mask = new_mask(pix.width(), pix.height())?;
                 mask.fill_path(clip, FillRule::Winding, true, ts);

@@ -10,6 +10,8 @@ pub mod image_src;
 mod layout;
 mod layout_chars;
 mod path_d;
+pub mod pdf;
+mod pdf_text;
 pub mod raster;
 pub mod scene;
 mod scene_types;
