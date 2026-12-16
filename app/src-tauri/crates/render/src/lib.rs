@@ -1,6 +1,7 @@
 //! popEditor 폰트·SVG 처리와 (단계 4~6) 레이아웃·그리기(render.md R1~R5).
 //! 입력은 바이트·구조체만 — tauri·파일·시스템 폰트·시계에 의존하지 않는다.
 
+pub mod encode;
 mod exif;
 mod font_info;
 mod glyph;

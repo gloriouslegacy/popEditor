@@ -24,12 +24,13 @@ unicode-linebreak = "0.1.5"
 unicode-segmentation = "1.13.3"
 # TextLayout 직렬화(fonts_layout 명령·골든). MIT OR Apache-2.0
 serde = { version = "1", features = ["derive"] }
-# AI 첨부 사본 축소(image_fit) PNG 디코드·인코드. MIT OR Apache-2.0
-png = "0.18.1"
+# AI 첨부 사본 축소(image_fit) PNG 디코드·인코드, 출력 PNG 흘려 쓰기(encode). 판 고정(s6-precheck P0b). MIT OR Apache-2.0
+png = "=0.18.1"
 # AI 첨부 사본 축소(image_fit) JPEG 디코드. MIT OR Apache-2.0 OR Zlib
 zune-jpeg = "0.5.15"
-# AI 첨부 사본 축소(image_fit) JPEG 인코드. (MIT OR Apache-2.0) AND IJG
-jpeg-encoder = { version = "0.7.1", default-features = false }
+# AI 첨부 사본 축소(image_fit) JPEG 인코드, 출력 JPG 띠 인코딩(encode, baseline 만). 판 고정(s6-precheck P0b).
+# (MIT OR Apache-2.0) AND IJG
+jpeg-encoder = { version = "=0.7.1", default-features = false }
 # 출력용 SVG 트리(image_src)·svg_clean 시험. krilla-svg 와 같은 판(s6-precheck 메인 결정).
 # text 만 켬 — 시스템 폰트 조회(system-fonts)·memmap 은 끔. Apache-2.0 OR MIT
 usvg = { version = "=0.47.0", default-features = false, features = ["text"] }
