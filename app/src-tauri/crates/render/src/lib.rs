@@ -9,6 +9,7 @@ mod layout;
 mod layout_chars;
 mod path_d;
 pub mod scene;
+mod scene_types;
 mod svg_clean;
 mod svg_css;
 mod svg_limits;
