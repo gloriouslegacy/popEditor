@@ -1,16 +1,15 @@
-# 세션 메모 (갱신 2026-12-16 · 단계 5.6 정리 끝 · F16 명세 기준)
-## 끝낸 것
-- 단계 5.6 스킬(F15) 완료(ec31c8a) · 끝 점검 s56-review.md(§11 사용자 답: field 키화·화면 정리 전부·× 그대로·KiB)
-- 단계 6 전 정리 모두 커밋: C1b 그림자 토큰(ec38f93)·K1(a2115f0)·C1a 아이콘 17(5c87d2d)·K2(4914a8d)·C2a focusTrap·Modal wide(f4e1fa9)·D4 E_FILE_SIZE_KIB(1bd3e92)·C2b useMenuButton 위로 열기(ff8ae1f)·C3 useSkillField·SkillOverAlert(649c0e0)·C2c 죽은 코드·info 아이콘(61df407)
-- 안내 파일 갱신: ui·settings·settings/skills·skillPick·generate·editor
-- F16 실사용자 가이드 명세 `docs/spec/guide.md`(2026-12-16 사용자 확정 7문항, spec-reviewer 2회 반영) — 작성은 단계 7(F9 뒤), 로드맵 7 행 연결
-## 다음
-- 단계 6 F9 출력: 구조안(architect) → 사전 확인 → 발주 분할. F9 명령 등록은 handlers.rs
-- (선택) S3 `useEditJob` 55줄 → `applyEdited` 로 뗌(고칠 때)
+# 세션 메모 (갱신 2026-12-16 · 단계 6 F9 진행 중 · render·export 뼈대 커밋)
+## 끝낸 것 (단계 6, 모두 푸시)
+- 구조·사전 확인 docs/nav-drafts/s6-structure.md·s6-precheck.md · F9 결정 줄(충돌 번호 묶음·폴더 되돌림·실제 크기 잘림·래스터 인쇄·SVG 글자 앱 내장 폰트 + 내보낼 때 W_SVG_TEXT_FONT 경고 — 2026-12-16 사용자 확정)
+- 백엔드: M1 오류·문구(af332a9) · B1 · B8 lastDir(8dca58f) · B2 open_folder·check_output_path(2e2e235) · B7 write_new(8dcb089) · B3 파일 이름·export_names(3bae982) · B9 read·layout_bundle(404a4dc) · B10 export 뼈대 prepare·pick_folder·open_folder·is_local_absolute(2bc1504)
+- render: B4 scene(d3c331f)·scene_types 분리(1b2eb7c) · B5a image_src(fbb9b10) · B5c SVG 글자 폰트·글자 예산(d08508a) · B5b-1 raster·glyph·필터 상한(762e0b8)
+- 화면: H1 ipc exporter(48169fd) · H3 FormatPicker·OutputFields·exportRules·WarnConfirm(cefa29d)
+## 다음 (s6-structure §9 순서)
+- B5b-2 encode(진행 중) → B6 pdf·pdf_text(krilla, 이때 resvg raster-images 로 SVG 안 PNG·JPG 켤지 라이선스 확인) → B11 export_run → B12 인쇄 백엔드 → H2 ExportScreen·useExport → H4 shell·편집기 출력 버튼 → H5 인쇄 UI → D1 문서 → 단계 끝 점검
+- B11 에 넣을 것: Raster::new max_side·폰트 합계 상한(fontsTotalMaxBytes)·W_SVG_TEXT_FONT 경고·decode 에 내장 폰트 넘기기·기본 폴더 만들기·`read::asset` expect 제거·OutputFormat 확장자 두 벌 합치기·error_tests 키 목록에 W_SVG_TEXT_FONT
+- 안내 파일 갱신(단계 끝에 묶어서): src-tauri 루트(export 명령·platform is_local_absolute·write_new)·settings·projects·fonts·render(image_src·raster·glyph·svg_limits_tests·usvg 본 의존)·core(export_names·NameTooLong)·ipc(exporter)·features/export(새)
 ## 열린 것
-- 사용자 확인(실측): codex `-s read-only` 작업 폴더 밖 읽기 · Linux xdg-portal 대화상자 · 웹뷰 팝업·메뉴 위치(설정 창 스크롤 상자 끝 행) · 실제 깃허브 API 1회 · 128KiB 스킬을 작은 모델로 · 라이트 그림자 0.16 · Claude 사용량 ±1%p · 클립보드 실기 · English 최소 창 · 웹뷰 날짜 · Windows 치명 대화상자(단계 7)
-- K2 남은 원문 field: projects/commands.rs·create.rs·presets/mod.rs·jobs/commands_edit.rs(그 파일 고칠 때 `L_FIELD_*`, 2026-12-16 사용자 규칙)
-- 레포 루트 `node_modules/`(에이전트가 잘못된 폴더에서 npm 실행) — 커밋 금지, 삭제는 사용자 승인 필요
-- 낮음 묶음: storage write_atomic WARN tmp 경로 · 256KiB 상한 core·jobs 두 곳 · tauri-plugin-fs 2.7.1 lock 고정(cargo update 주의) · 가져오는 중 창 닫으면 결과 표시만 버림 · conform.rs 386 · `{p}` 두 곳 · 기본 템플릿 판정 두 곳
-- 시험 가끔 실패: `ai::usage::claude::tests::deadline_and_cancel_leave_no_process`(동시 실행) · FontList FontFace
-- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · vitest 는 `app/` 에서 · 동시 발주 땐 바꾼 파일만 rustfmt · 안내 파일은 Write 전체 재작성
+- 사용자 확인(실측): codex 작업 폴더 밖 읽기 · xdg-portal 대화상자 · 팝업·메뉴 위치 · 실제 깃허브 API · 128KiB 스킬 · 라이트 그림자 · Claude 사용량 · 클립보드 · English 최소 창 · 웹뷰 날짜 · Windows 치명 대화상자·Windows 경로 시험(cfg windows)·실제 프린터(단계 7)
+- 부채: raster.rs 350 꽉 참 · svg_clean.rs 467 · limits.rs 345 · TempDir 시험 도우미 4벌 · blocking 도우미 3벌 · K2 남은 원문 field(projects·presets·jobs)
+- 스크래치 target 3.9G(/tmp) — 단계 6 끝나면 사용자에게 삭제 요청
+- 주의: 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · vitest 는 `app/` 에서 · 동시 발주 땐 바꾼 파일만 rustfmt · 진행 로그 시각은 `date` 실측(어림값 STALL 오탐)
