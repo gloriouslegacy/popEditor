@@ -1,9 +1,12 @@
-// export: 출력(F9) 명령 경계 — 준비 정보·출력 폴더 고르기·폴더 열기(s6-structure §3). 폴더는 화면이 경로로 넘기지 않고
+// export: 출력(F9) 명령 경계 — 준비 정보·출력 폴더 고르기·폴더 열기·내보내기(s6-structure §3). 폴더는 화면이 경로로 넘기지 않고
 // 대화상자·설정·기본 폴더로만 정한다(§7). 명령은 async + spawn_blocking, 종단 로그 한 줄(D6-1). 폴더 경로는 로그에 싣지 않는다.
+mod exporter;
 mod folder;
-#[cfg_attr(not(test), expect(dead_code, reason = "export_run(B11b)"))]
 mod inputs;
+mod run;
 
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
 use popeditor_core::{design_warnings, DesignWarning, OutputFormat};
@@ -11,6 +14,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use self::folder::Folder;
+use self::run::Request;
 use crate::error::{AppError, ErrorCode};
 use crate::platform;
 use crate::projects::{read, ProjectStore};
@@ -27,6 +31,48 @@ pub(crate) struct ExportPrep {
     jpg_quality: u8,
     folder: Folder,
     warnings: Vec<DesignWarning>,
+}
+
+/// export_run 은 앱 전체에서 한 번에 하나 — 뒤에 온 호출은 블로킹 스레드에서 앞 것이 끝날 때까지 기다린다
+/// (같은 폴더·같은 번호를 두고 다투지 않고, 큰 출력 여러 개가 메모리를 동시에 잡지 않게).
+static RUN_TURN: Mutex<()> = Mutex::new(());
+
+/// 내보내기 결과. 실패한 형식이 있어도 이미 쓴 파일은 `files` 에 남는다(F9 쓰기 실패 → 만든 파일 목록).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ExportDone {
+    files: Vec<SavedFile>,
+    failures: Vec<Failure>,
+    design_warnings: Vec<DesignWarning>,
+    warnings: Vec<Notice>,
+}
+
+#[derive(Debug, Serialize)]
+struct SavedFile {
+    name: String,
+    bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+struct Failure {
+    format: OutputFormat,
+    error: AppError,
+}
+
+/// 경고 하나: 문구 키 + 자리표시 값.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct Notice {
+    code: &'static str,
+    params: BTreeMap<&'static str, String>,
+}
+
+impl ExportDone {
+    /// 측정 줄 조각(경로·파일 이름 없음).
+    fn summary(&self) -> String {
+        let bytes: u64 = self.files.iter().map(|f| f.bytes).sum();
+        let (files, failed) = (self.files.len(), self.failures.len());
+        format!("files={files} failed={failed} bytes={bytes}")
+    }
 }
 
 /// 저장된 시안으로 출력 준비 정보. 없는 id·형식 밖 id = null, 손상 = E_FILE_BROKEN(projects 규칙).
@@ -70,6 +116,35 @@ pub(crate) async fn export_open_folder(app: AppHandle) -> Result<(), AppError> {
         .map(drop)
 }
 
+/// 지금 출력 폴더(없으면 만듦)에 고른 형식으로 새 파일을 쓴다. 없는 id = null. 종단 줄이 측정 줄(형식·파일 수·바이트·ms).
+#[tauri::command]
+pub(crate) async fn export_run(
+    app: AppHandle,
+    project_id: String,
+    formats: Vec<OutputFormat>,
+    dpi: u32,
+    jpg_quality: u32,
+) -> Result<Option<ExportDone>, AppError> {
+    let n = formats.len();
+    let req = Request {
+        project_id,
+        formats,
+        dpi,
+        jpg_quality,
+    };
+    let work = move |app: &AppHandle| {
+        let _turn = RUN_TURN.lock().unwrap_or_else(PoisonError::into_inner);
+        let dir = folder::current(app)?.path;
+        let today = chrono::Local::now().format("%Y%m%d").to_string();
+        run::run(&app.state(), &app.state(), &dir, &req, &today)
+    };
+    blocking(app, "run", work, move |done| match done {
+        Some(d) => format!("formats={n} {}", d.summary()),
+        None => format!("formats={n} found=false"),
+    })
+    .await
+}
+
 fn prepare(store: &ProjectStore, id: &str, folder: Folder) -> Result<Option<ExportPrep>, AppError> {
     let Some(opened) = read::open_for_export(store, id)? else {
         return Ok(None);
@@ -87,7 +162,7 @@ fn prepare(store: &ProjectStore, id: &str, folder: Folder) -> Result<Option<Expo
     }))
 }
 
-/// 블로킹 스레드에서 실행하고 종단 한 줄: 성공 INFO, 실패 `e.level()`·원인 포함(D6-1). 패닉 = E_IPC.
+/// 블로킹 스레드에서 실행하고 종단 한 줄: 성공 INFO, 실패 `e.level()`·코드·원인(D6-1, params 의 폴더·파일 이름은 싣지 않음). 패닉 = E_IPC.
 async fn blocking<T, F>(
     app: AppHandle,
     op: &'static str,
@@ -111,7 +186,7 @@ where
     match &result {
         Ok(v) => log::info!(target: "export", "{op} result=ok {} ms={ms}", ok(v)),
         Err(e) => {
-            log::log!(target: "export", e.level(), "{op} result=rejected {} ms={ms}", e.for_log())
+            log::log!(target: "export", e.level(), "{op} result=rejected {} ms={ms}", e.for_log_code())
         }
     }
     result

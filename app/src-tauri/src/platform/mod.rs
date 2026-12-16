@@ -132,7 +132,6 @@ const WINDOWS_MAX: (usize, usize) = (255, 259);
 
 /// 쓰기 전에 출력 파일 `path`(폴더 + 확장자·타일 접미사까지 붙인 최종 이름)를 OS 한도와 견준다. 자르지 않는다(F9).
 /// 이름(마지막 조각)을 먼저 본다. Unix 는 바이트(한글 한 글자 3바이트), Windows 는 UTF-16 단위로 센다.
-#[cfg_attr(not(test), expect(dead_code, reason = "export 명령(B11)이 쓴다"))]
 pub(crate) fn check_output_path(path: &Path) -> Result<(), PathLimit> {
     imp::check_output_path(path)
 }

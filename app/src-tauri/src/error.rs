@@ -125,9 +125,7 @@ error_codes! {
     SkillDownload => "E_SKILL_DOWNLOAD" [] Fault,
     SkillNotFound => "E_SKILL_NOT_FOUND" [] Rejected,
     SkillTotal => "E_SKILL_TOTAL" ["limit"] Rejected,
-    #[cfg_attr(not(test), expect(dead_code, reason = "export 경로 길이 검사(F9)가 만든다"))]
     PathTooLong => "E_PATH_TOO_LONG" [] Rejected,
-    #[cfg_attr(not(test), expect(dead_code, reason = "export 파일 이름 길이 검사(F9)가 만든다"))]
     NameTooLong => "E_NAME_TOO_LONG" [] Rejected,
 }
 
@@ -180,6 +178,13 @@ impl AppError {
     pub(crate) fn for_log(&self) -> impl std::fmt::Display {
         let cause = self.cause().unwrap_or("-");
         format!("err={:?} cause={cause:?}", self.to_string())
+    }
+
+    /// params(문구)를 싣지 않는 로그 조각 `code=<CODE> cause="<원인|->"` — params 에 출력 파일·폴더 이름처럼
+    /// 데이터 폴더 밖 이름이 드는 오류용.
+    pub(crate) fn for_log_code(&self) -> impl std::fmt::Display {
+        let cause = self.cause().unwrap_or("-");
+        format!("code={} cause={cause:?}", self.code.as_str())
     }
 }
 

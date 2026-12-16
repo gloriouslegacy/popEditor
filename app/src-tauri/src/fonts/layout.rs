@@ -48,14 +48,12 @@ pub(crate) async fn fonts_layout(
 
 /// 출력(F9)이 쓰는 묶음: 레이아웃은 `design.elements` 와 같은 순서(텍스트 아닌 요소는 None), `fonts` 는 런이 쓴 폰트(중복 없음).
 #[derive(Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "export 출력(F9)이 읽는다"))]
 pub(crate) struct LayoutBundle {
     pub(crate) layouts: Vec<Option<TextLayout>>,
     pub(crate) fonts: Vec<UsedFont>,
 }
 
 #[derive(Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "export 출력(F9)이 읽는다"))]
 pub(crate) struct UsedFont {
     pub(crate) key: FontKey,
     pub(crate) bytes: FontBytes,
@@ -65,7 +63,6 @@ pub(crate) struct UsedFont {
 
 /// 저장된 시안의 텍스트 요소를 `fonts_layout` 과 같은 검사·폰트 목록·render::layout 으로 줄을 나눈다(T9.8).
 /// 없는 패밀리는 대체 순서(Pretendard → Noto Sans KR)로 그리고 그 레이아웃의 `fallback` 이 true.
-#[cfg_attr(not(test), expect(dead_code, reason = "export 출력(F9)이 부른다"))]
 pub(crate) fn layout_bundle(store: &FontStore, design: &Design) -> Result<LayoutBundle, AppError> {
     let inputs: Vec<TextInput> = design
         .elements
