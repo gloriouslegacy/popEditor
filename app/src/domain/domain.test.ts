@@ -94,6 +94,7 @@ const RUST_LIMIT_KEYS = [
   "modelListMaxItems",
   "openRouterModelListMaxBytes",
   "openRouterModelListMaxItems",
+  "codexModelListMaxBytes",
   "modelsCacheMaxBytes",
   "authExchangeDeadlineSecs",
   "authExchangeMaxBytes",

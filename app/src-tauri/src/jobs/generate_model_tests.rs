@@ -7,10 +7,10 @@ use crate::ai::model::Effort;
 use crate::ai::Login;
 use std::cell::RefCell;
 
-/// 설정값: claude 는 sonnet·높음, codex 는 기본값(인자 없음).
+/// 설정값: claude 는 sonnet·높음, codex 는 읽기 정규화 기본값.
 fn settings() -> BTreeMap<String, ModelChoice> {
     let claude = model::validate("claude", Some("claude-sonnet-5-5"), Some("high")).unwrap();
-    let codex = model::validate("codex", None, None).unwrap();
+    let codex = model::normalize("codex", None, None);
     [("claude".to_owned(), claude), ("codex".to_owned(), codex)].into()
 }
 
@@ -119,15 +119,12 @@ fn auto_uses_the_values_of_the_provider_that_actually_runs() {
     };
     let (result, seen) = go(&env, auto(None));
     assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
-    let none = ModelChoice {
-        model: None,
-        effort: None,
-    };
-    assert_eq!(seen, [("codex".to_owned(), none)]);
+    let codex = settings()["codex"];
+    assert_eq!(seen, [("codex".to_owned(), codex)]);
     let shown_claude = pick("claude", Some("claude-sonnet-5-5"), Some("max"));
     let (result, seen) = go(&env, auto(Some(&shown_claude)));
     assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
-    assert_eq!(seen, [("codex".to_owned(), none)]);
+    assert_eq!(seen, [("codex".to_owned(), codex)]);
 }
 
 /// 자동이 화면 표시 제공자(claude)로 판정되면 choice 를 적용하고, 그 카탈로그 밖이면 E_FORMAT.

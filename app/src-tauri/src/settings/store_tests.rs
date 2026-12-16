@@ -295,7 +295,7 @@ fn saved_model_survives_reload() {
     assert!(text.starts_with(r#"{"formatVersion":2,"ai":{"#), "{text}");
     let claude = r#""claude":{"model":"claude-sonnet-5-5","effort":"high"}"#;
     assert!(text.contains(claude), "{text}");
-    for id in ["codex", "openrouter"] {
+    for id in ["agy", "openrouter"] {
         let null = format!(r#""{id}":{{"model":null,"effort":null}}"#);
         assert!(text.contains(&null), "{text}");
     }
@@ -303,7 +303,7 @@ fn saved_model_survives_reload() {
     assert!(text.contains(anthropic), "{text}");
 }
 
-/// T2.9: 옛 파일(models 칸 없음)은 CLI 기본값·낮음(강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.
+/// T2.9: 옛 파일(models 칸 없음)은 CLI 기본값·낮음(codex 는 Luna·보통, 강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.
 #[test]
 fn old_file_without_models_reads_defaults() {
     let tmp = TempDir::new("model-old");
@@ -313,7 +313,8 @@ fn old_file_without_models_reads_defaults() {
     let want = prefs(&["codex", "claude", "agy"], &[]);
     assert_eq!(got, want);
     assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
-    assert_eq!(got.choice("codex"), choice(None, None));
+    let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
+    assert_eq!(got.choice("codex"), codex);
     assert_eq!(got.choice("agy"), choice(None, None));
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
@@ -323,14 +324,15 @@ fn old_file_without_models_reads_defaults() {
 #[test]
 fn outside_catalog_values_normalize_to_defaults() {
     let tmp = TempDir::new("model-outside");
-    let models = r#"{"claude":{"model":"claude-retired","effort":"ultra"},"codex":{"model":"gpt-x","effort":"high"},"zz":{"model":"m"}}"#;
+    let models = r#"{"claude":{"model":"claude-retired","effort":"ultra"},"codex":{"model":"gpt-x","effort":"ultra"},"zz":{"model":"m"}}"#;
     let raw = format!(r#"{{"formatVersion":2,"ai":{{"order":["agy"],"models":{models}}}}}"#);
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let got = SettingsStore::load(&tmp.0).get();
     let want = prefs(&["agy", "claude", "codex"], &[]);
     assert_eq!(got, want);
     assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
-    assert_eq!(got.choice("codex"), choice(None, None));
+    let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
+    assert_eq!(got.choice("codex"), codex);
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
 }
 

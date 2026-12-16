@@ -70,7 +70,7 @@ mod tests {
         }
     }
 
-    /// CLI 구독은 F2 그대로: claude 만 3개·강도 5단계, codex·agy 는 `CLI 기본값` 만.
+    /// CLI 구독은 F2 그대로: claude 4개·codex 예비 3개(Luna·Astra·6.3 Astra 순)·강도 5단계, agy 는 빈 목록.
     #[test]
     fn cli_lists_match_f2() {
         let ids: Vec<_> = models("claude").iter().map(|m| (m.id, m.short)).collect();
@@ -78,10 +78,19 @@ mod tests {
             ("claude-opus-5-5", "Opus"),
             ("claude-sonnet-5-5", "Sonnet"),
             ("claude-haiku-5-5", "Haiku"),
+            ("claude-fable-5-2", "Fable"),
         ];
         assert_eq!(ids, want);
-        assert!(models("claude").iter().all(|m| m.efforts.len() == 5));
-        assert!(models("codex").is_empty() && models("agy").is_empty());
+        let codex: Vec<_> = models("codex").iter().map(|m| (m.id, m.short)).collect();
+        let want = [
+            ("gpt-6-luna", "Luna"),
+            ("gpt-6.2-astra", "Astra"),
+            ("gpt-6.3-astra", "6.3 Astra"),
+        ];
+        assert_eq!(codex, want);
+        let five = |id| models(id).iter().all(|m| m.efforts.len() == 5);
+        assert!(five("claude") && five("codex"));
+        assert!(models("agy").is_empty());
         assert!(models("auto").is_empty());
         assert!(models("openrouter").iter().all(|m| m.id.ends_with(":free")));
     }

@@ -55,7 +55,7 @@ struct ConnList {
 }
 
 // 연결 7종 모두 catalog.json 고정 목록(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
-// 있음), codex·agy 는 빈 목록. HTTP 연결과 agy 는 조회 등록부(`fetched`)도 허용(V-9, agy 는 F2 2026-12-16).
+// 있음), codex 는 예비 목록, agy 는 빈 목록. HTTP 연결과 agy 는 조회 등록부(`fetched`)도 허용(V-9, agy 는 F2 2026-12-16).
 // 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
 // shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.
 static LISTS: LazyLock<Vec<ConnList>> = LazyLock::new(|| {
@@ -87,7 +87,7 @@ pub(crate) struct ModelChoice {
 }
 
 /// 저장 경계 검사: 목록 밖 모델, 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
-/// 모델 null 은 `CLI 기본값`, 목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
+/// 모델 null 은 `CLI 기본값`, codex·목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
 pub(crate) fn validate(
     id: &str,
     model: Option<&str>,
@@ -120,27 +120,33 @@ pub(crate) fn validate(
     Ok(ModelChoice { model, effort })
 }
 
-/// 목록을 CLI 에서 읽는 연결과 그 기본 모델(spec F2, 2026-12-16 사용자 확정).
-const LISTED_DEFAULTS: [(&str, &str); 1] = [("agy", "gemini-4-hydrogen-medium")];
+/// 기본 모델·강도가 정해진 연결(spec F2: agy 2026-12-16·codex 2026-12-17 사용자 확정). 그 밖은 `CLI 기본값`·낮음.
+const LISTED_DEFAULTS: [(&str, &str, Effort); 2] = [
+    ("codex", "gpt-6-luna", Effort::Medium),
+    ("agy", "gemini-4-hydrogen-medium", Effort::Low),
+];
 
-/// 목록을 읽은 연결이면 기본 모델(목록에 없으면 목록 첫 모델), 아니면 None(`CLI 기본값`).
+/// 표의 연결이면 기본 모델(고정 목록·등록부에 없으면 그 첫 모델, 둘 다 비면 None), 아니면 None(`CLI 기본값`).
 fn default_model(id: &str) -> Option<&'static str> {
-    let (_, want) = LISTED_DEFAULTS.iter().find(|(c, _)| *c == id)?;
-    let listed = fetched::ids(id);
+    let (_, want, _) = LISTED_DEFAULTS.iter().find(|(c, ..)| *c == id)?;
+    let listed: Vec<_> = (catalog(id).models.iter().copied())
+        .chain(fetched::ids(id))
+        .collect();
     let found = listed.iter().copied().find(|m| m == want);
     found.or_else(|| listed.first().copied())
 }
 
-/// 모델 선택지에 `CLI 기본값`(모델 인자 없음)이 있는가. 목록을 읽은 agy 는 없다.
+/// 모델 선택지에 `CLI 기본값`(모델 인자 없음)이 있는가. codex·목록을 읽은 agy 는 없다.
 pub(crate) fn cli_default(id: &str) -> bool {
     default_model(id).is_none()
 }
 
 /// 읽기 정규화(오류 없음): 비었거나 목록 밖 모델은 `default_model`(대개 CLI 기본값).
-/// 비었거나 지원하지 않는 강도는 기본(지원하면 낮음, 아니면 None).
+/// 비었거나 지원하지 않는 강도는 기본(표의 값, 없으면 낮음 — 그 연결이 지원할 때만, 아니면 None).
 pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> ModelChoice {
     let cat = catalog(id);
-    let default = cat.efforts.contains(&Effort::Low).then_some(Effort::Low);
+    let want = (LISTED_DEFAULTS.iter().find(|(c, ..)| *c == id)).map_or(Effort::Low, |d| d.2);
+    let default = cat.efforts.contains(&want).then_some(want);
     ModelChoice {
         model: (model.and_then(|m| find_model(id, cat, m))).or_else(|| default_model(id)),
         effort: effort.and_then(|e| find_effort(cat, e)).or(default),
@@ -165,6 +171,7 @@ fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
 pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
     match id {
         "claude" => super::claude::model_args(choice),
+        "codex" => super::codex::model_args(choice),
         "agy" => super::agy::model_args(choice),
         _ => Vec::new(),
     }
@@ -192,10 +199,16 @@ mod tests {
         let opus = pick(Some("claude-opus-5-5"), None);
         assert_eq!(strs(args("claude", &opus)), ["--model", "claude-opus-5-5"]);
         assert!(args("claude", &pick(None, None)).is_empty());
-        for id in ["codex", "agy"] {
-            assert!(args(id, &normalize(id, None, None)).is_empty(), "{id}");
-        }
-        assert!(args("codex", &sonnet_high).is_empty());
+        assert!(args("agy", &normalize("agy", None, None)).is_empty());
+        let luna = ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=medium"];
+        assert_eq!(strs(args("codex", &normalize("codex", None, None))), luna);
+        let codex = [
+            "-m",
+            "claude-sonnet-5-5",
+            "-c",
+            "model_reasoning_effort=high",
+        ];
+        assert_eq!(strs(args("codex", &sonnet_high)), codex);
         let agy = ["--model", "claude-sonnet-5-5"];
         assert_eq!(strs(args("agy", &sonnet_high)), agy);
     }
@@ -208,7 +221,7 @@ mod tests {
         assert_eq!(json, r#"["low","medium","high","xhigh","max"]"#);
     }
 
-    /// 목록 밖·미지원 값은 기본으로(오류 없음). 빈 값도 기본: claude 는 낮음, codex·agy 는 지정 안 함.
+    /// 목록 밖·미지원 값은 기본으로(오류 없음). 빈 값도 기본: claude 는 낮음, codex 는 Luna·보통, agy 는 지정 안 함.
     #[test]
     fn normalize_falls_back_to_defaults() {
         let low = Some(Effort::Low);
@@ -237,8 +250,20 @@ mod tests {
             model: None,
             effort: None,
         };
-        assert_eq!(n("codex", Some("claude-sonnet-5-5"), Some("high")), none);
         assert_eq!(n("agy", None, Some("low")), none);
+        let luna = |effort| ModelChoice {
+            model: Some("gpt-6-luna"),
+            effort,
+        };
+        assert_eq!(n("codex", None, None), luna(Some(Effort::Medium)));
+        let odd = n("codex", Some("gpt-6.2-sol"), Some("ultra"));
+        assert_eq!(odd, luna(Some(Effort::Medium)));
+        let kept = n("codex", Some("gpt-6.3-astra"), Some("max"));
+        assert_eq!(
+            (kept.model, kept.effort),
+            (Some("gpt-6.3-astra"), Some(Effort::Max))
+        );
+        assert_eq!(n("codex", Some("gpt-6-luna"), Some("low")), luna(low));
     }
 
     #[test]
@@ -249,10 +274,8 @@ mod tests {
             (Some("claude-sonnet-5-5"), Some(Effort::Xhigh))
         );
         assert_eq!(validate("claude", None, Some("low")).unwrap().model, None);
-        assert_eq!(
-            validate("codex", None, None).unwrap(),
-            normalize("codex", None, None)
-        );
+        let codex = validate("codex", None, Some("medium")).unwrap();
+        assert_eq!(codex, normalize("codex", None, None));
         let err = |field, example| {
             Err(AppError::new(
                 ErrorCode::Format,
@@ -269,8 +292,9 @@ mod tests {
         );
         assert_eq!(validate("claude", None, Some("LOW")), err("effort", "low"));
         assert_eq!(validate("claude", None, None), err("effort", "low"));
-        let codex_model = validate("codex", Some("claude-sonnet-5-5"), None);
+        let codex_model = validate("codex", Some("claude-sonnet-5-5"), Some("low"));
         assert_eq!(codex_model, model_err);
+        assert_eq!(validate("codex", None, None), err("effort", "low"));
         assert_eq!(validate("agy", None, Some("low")), err("effort", "null"));
     }
 
@@ -292,14 +316,24 @@ mod tests {
     #[test]
     fn catalogs_per_provider() {
         let claude = catalog("claude");
-        let models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+        let models = [
+            "claude-opus-5-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+            "claude-fable-5-2",
+        ];
         assert_eq!(
             (claude.models, claude.efforts),
             (&models[..], &ALL_EFFORTS[..])
         );
-        for id in ["codex", "agy"] {
-            let c = catalog(id);
-            assert!(c.models.is_empty() && c.efforts.is_empty(), "{id}");
-        }
+        let codex = catalog("codex");
+        let models = ["gpt-6-luna", "gpt-6.2-astra", "gpt-6.3-astra"];
+        assert_eq!(
+            (codex.models, codex.efforts),
+            (&models[..], &ALL_EFFORTS[..])
+        );
+        let agy = catalog("agy");
+        assert!(agy.models.is_empty() && agy.efforts.is_empty());
+        assert!(!cli_default("codex") && cli_default("claude"));
     }
 }

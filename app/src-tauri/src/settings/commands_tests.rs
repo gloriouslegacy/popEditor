@@ -326,9 +326,12 @@ fn before_first_check_conn_badge_and_conns_are_checking() {
         "auto": false, "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": null, "cliDefault": true, "effort": "low",
-            "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+            "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
             "efforts": ["low", "medium", "high", "xhigh", "max"],
-            "shorts": {"claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet", "claude-haiku-5-5": "Haiku"},
+            "shorts": {
+                "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet",
+                "claude-haiku-5-5": "Haiku", "claude-fable-5-2": "Fable",
+            },
         },
     });
     assert_eq!(ov["conns"][0], first);
@@ -385,10 +388,10 @@ fn t2_9_set_model_outside_catalog_is_e_format() {
         effort_err
     );
     assert_eq!(set_model(&c, "claude", None, None).unwrap_err(), effort_err);
-    let codex_effort = set_model(&c, "codex", None, Some("low")).unwrap_err();
-    assert_eq!(codex_effort, format_error("effort", "null"));
-    let codex_model = set_model(&c, "codex", Some("claude-sonnet-5-5"), None).unwrap_err();
-    assert_eq!(codex_model, model_err);
+    let no_effort = set_model(&c, "openrouter", None, Some("low")).unwrap_err();
+    assert_eq!(no_effort, format_error("effort", "null"));
+    let outside = set_model(&c, "openrouter", Some("claude-sonnet-5-5"), None).unwrap_err();
+    assert_eq!(outside, model_err);
     let unknown = set_model(&c, "gemini", None, None).unwrap_err();
     assert_eq!(unknown, format_error("id", "claude"));
     assert_eq!(f.file(), "", "nothing written");
@@ -405,10 +408,10 @@ fn t2_9_overview_conns_carry_choice_and_catalog() {
     use serde_json::json;
     let f = Fixture::new("model-overview");
     let ov = current(&f.ctx()).expect("overview");
-    let codex = serde_json::to_value(&conn(&ov, "codex").choice).unwrap();
+    let agy = serde_json::to_value(&conn(&ov, "agy").choice).unwrap();
     let none =
         json!({"model":null,"cliDefault":true,"effort":null,"models":[],"efforts":[],"shorts":{}});
-    assert_eq!(codex, none);
+    assert_eq!(agy, none);
     let sonnet = Some("claude-sonnet-5-5");
     let ov = model_commands::set_model(&f.ctx(), "claude", sonnet, Some("high")).expect("saved");
     let saved = serde_json::to_value(&conn(&ov, "claude").choice).unwrap();

@@ -396,13 +396,13 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
         assert_eq!(accept_edit(&store, &req).map(|j| j.slot.id), Err(want));
     }
     let mut req = edit_request();
-    req.provider = "codex".to_owned();
-    req.choice = pick("codex", None, Some("high"));
+    req.provider = "agy".to_owned();
+    req.choice = pick("agy", None, Some("high"));
     let got = accept_edit(&store, &req).map(|j| j.slot.id);
     assert_eq!(got, Err(format("effort", "null")));
-    req.choice = pick("codex", None, None);
-    let job = accept_edit(&store, &req).expect("codex default accepted, no slot taken before");
-    let default = crate::ai::model::normalize("codex", None, None);
+    req.choice = pick("agy", None, None);
+    let job = accept_edit(&store, &req).expect("agy default accepted, no slot taken before");
+    let default = crate::ai::model::normalize("agy", None, None);
     assert_eq!(job.choice, Some(default));
 }
 

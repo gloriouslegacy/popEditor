@@ -71,7 +71,7 @@ pub(crate) struct RunInput {
     /// 와이어 JSON Schema 문자열. 작업 폴더 `SCHEMA_FILE` 에도 쓴다(codex `--output-schema`).
     pub schema: String,
     pub attachments: Vec<Attachment>,
-    /// 모델·추론 강도(`model::validate`·`normalize` 결과). 인자는 run_args 앞에 붙는다.
+    /// 모델·추론 강도(`model::validate`·`normalize` 결과). 인자 자리는 `Provider::cli_args`.
     pub choice: ModelChoice,
     /// 보통 `DEADLINE`.
     pub deadline: Duration,
@@ -178,9 +178,7 @@ fn attempt(p: &dyn Provider, input: &RunInput, locate: Locate) -> Result<String,
     let program = locate(spec.command).ok_or((Cause::Missing, None))?;
     let work = WorkDir::create().map_err(|e| io_failure("work dir create", &e))?;
     let req = prepare(&work, input).map_err(|e| io_failure("work dir prepare", &e))?;
-    // 모델·강도는 앞에: claude `--add-dir` 는 가변 인자라 맨 끝이어야 한다.
-    let mut args = model::args(spec.id, &input.choice);
-    args.extend(p.run_args(&req));
+    let args = p.cli_args(model::args(spec.id, &input.choice), &req);
     let exec_spec = ExecSpec {
         program,
         args,

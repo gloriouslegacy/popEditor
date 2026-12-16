@@ -2,9 +2,14 @@
   "claude": [
     { "id": "claude-opus-5-5", "short": "Opus", "efforts": ["low", "medium", "high", "xhigh", "max"] },
     { "id": "claude-sonnet-5-5", "short": "Sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"] },
-    { "id": "claude-haiku-5-5", "short": "Haiku", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+    { "id": "claude-haiku-5-5", "short": "Haiku", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "claude-fable-5-2", "short": "Fable", "efforts": ["low", "medium", "high", "xhigh", "max"] }
   ],
-  "codex": [],
+  "codex": [
+    { "id": "gpt-6-luna", "short": "Luna", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6.2-astra", "short": "Astra", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6.3-astra", "short": "6.3 Astra", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+  ],
   "agy": [],
   "anthropic": [
     { "id": "claude-opus-5-5", "short": "Opus", "efforts": ["low", "medium", "high", "xhigh", "max"] },
@@ -16,7 +21,8 @@
     { "id": "gpt-6.2-astra", "short": "Astra", "efforts": ["low", "medium", "high", "xhigh", "max"] },
     { "id": "gpt-6.2-sol", "short": "Sol", "efforts": ["low", "medium", "high", "xhigh", "max"] },
     { "id": "gpt-6.1-terra", "short": "Terra", "efforts": ["low", "medium", "high", "xhigh", "max"] },
-    { "id": "gpt-6-luna", "short": "Luna", "efforts": ["low", "medium", "high", "xhigh", "max"] }
+    { "id": "gpt-6-luna", "short": "Luna", "efforts": ["low", "medium", "high", "xhigh", "max"] },
+    { "id": "gpt-6.3-astra", "short": "6.3 Astra", "efforts": ["low", "medium", "high", "xhigh", "max"] }
   ],
   "google": [
     { "id": "gemini-4-carbon", "short": "Carbon", "efforts": ["low", "medium", "high"] },

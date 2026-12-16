@@ -29,8 +29,10 @@ fn input(provider: &str) -> RunInput {
         stdin: PROMPT.to_owned(),
         schema: SCHEMA.to_owned(),
         attachments: Vec::new(),
-        // 모델·강도 인자 없음(codex 기본값).
-        choice: model::normalize("codex", None, None),
+        choice: ModelChoice {
+            model: None,
+            effort: None,
+        },
         deadline: DEADLINE,
         cancel: Arc::new(AtomicBool::new(false)),
     }
@@ -247,8 +249,8 @@ fn payload_copies_attachments_into_work_dir() {
     assert!(argv.lines().any(|a| a.ends_with("a1.png")), "{argv}");
 }
 
-/// T2.9: 모델·강도 인자는 run_args 앞, claude `--add-dir` 는 맨 끝. CLI 기본값이면 모델 인자 없음,
-/// 강도를 지원하지 않는 CLI(codex)면 강도 인자 없음.
+/// T2.9: 모델·강도 인자는 run_args 앞, claude `--add-dir` 는 맨 끝, codex 는 `exec` 바로 뒤.
+/// CLI 기본값이면 모델 인자 없음.
 #[test]
 fn model_and_effort_args_go_before_run_args() {
     let src = std::env::temp_dir().join(format!("popeditor-run-{}-msrc", std::process::id()));
@@ -277,7 +279,10 @@ fn model_and_effort_args_go_before_run_args() {
     let full = argv(&dir, "claude", sonnet, true);
     let low = model::validate("claude", None, Some("low")).unwrap();
     let default_low = argv(&dir, "claude", low, false);
-    let codex_choice = model::normalize("codex", Some("claude-sonnet-5-5"), Some("high"));
+    let codex_choice = ModelChoice {
+        model: Some("gpt-6-luna"),
+        effort: Some(model::Effort::Medium),
+    };
     let codex = argv(&codex_dir, "codex", codex_choice, false);
     for d in [&dir, &codex_dir, &src] {
         std::fs::remove_dir_all(d).expect("cleanup");
@@ -287,11 +292,15 @@ fn model_and_effort_args_go_before_run_args() {
     assert_eq!(full[full.len() - 2], "--add-dir", "{full:?}");
     assert_eq!(default_low[..2], ["--effort", "low"]);
     assert_eq!(default_low[2..], CLAUDE_ARGS);
-    assert!(
-        !codex.iter().any(|a| a == "--model" || a == "--effort"),
-        "{codex:?}"
-    );
-    assert_eq!(codex.first().map(String::as_str), Some("exec"), "{codex:?}");
+    let codex_head = [
+        "exec",
+        "-m",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=medium",
+        "--json",
+    ];
+    assert_eq!(codex[..6], codex_head, "{codex:?}");
 }
 
 #[test]

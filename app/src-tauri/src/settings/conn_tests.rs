@@ -125,7 +125,7 @@ fn t12_26_set_model_seven_connections() {
     let c = f.ctx();
     let ok = [
         ("claude", Some("claude-haiku-5-5"), Some("low")),
-        ("codex", None, None),
+        ("codex", Some("gpt-6.3-astra"), Some("max")),
         ("agy", None, None),
         ("anthropic", Some("claude-fable-5-2"), Some("xhigh")),
         ("openai", None, Some("high")),
@@ -144,6 +144,8 @@ fn t12_26_set_model_seven_connections() {
         ("openrouter", Some("meta/muse-ember-1.1"), None, &model_err),
         ("google", Some("gemini-4-neon"), Some("max"), &effort_err),
         ("anthropic", None, None, &effort_err),
+        ("codex", None, None, &effort_err),
+        ("codex", Some("gpt-6.2-sol"), Some("low"), &model_err),
         ("openrouter", None, Some("low"), &no_effort),
     ];
     let before = f.file();
@@ -226,7 +228,12 @@ fn board_states_and_badge_in_dto() {
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
         "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
-        "choice": {"model": null, "cliDefault": true, "effort": null, "models": [], "efforts": [], "shorts": {}},
+        "choice": {
+            "model": "gpt-6-luna", "cliDefault": false, "effort": "medium",
+            "models": ["gpt-6-luna", "gpt-6.2-astra", "gpt-6.3-astra"],
+            "efforts": ["low", "medium", "high", "xhigh", "max"],
+            "shorts": {"gpt-6-luna": "Luna", "gpt-6.2-astra": "Astra", "gpt-6.3-astra": "6.3 Astra"},
+        },
     });
     assert_eq!(wire["conns"][1], codex);
     assert_eq!(wire["conns"][6]["group"], "free");

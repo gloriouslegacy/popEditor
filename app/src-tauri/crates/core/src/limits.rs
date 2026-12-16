@@ -145,6 +145,8 @@ pub struct Limits {
     pub open_router_model_list_max_bytes: usize,
     /// OpenRouter 모델 목록 항목 수 상한.
     pub open_router_model_list_max_items: usize,
+    /// `codex debug models` stdout 바이트 상한(모델마다 긴 지침 글이 들어 있다). 넘으면 예비 목록.
+    pub codex_model_list_max_bytes: usize,
     /// `models-cache.json` 바이트 상한.
     pub models_cache_max_bytes: usize,
     /// 로그인 토큰/키 교환 한 번의 마감(connect.md V-5).
@@ -279,6 +281,7 @@ mod tests {
         assert_eq!(get().model_list_max_items, 500);
         assert_eq!(get().open_router_model_list_max_bytes, 4 << 20);
         assert_eq!(get().open_router_model_list_max_items, 2000);
+        assert_eq!(get().codex_model_list_max_bytes, 4 << 20);
         assert_eq!(get().models_cache_max_bytes, 1 << 20);
         assert_eq!(get().auth_exchange_deadline_secs, 15);
         assert_eq!(get().auth_exchange_max_bytes, 64 << 10);

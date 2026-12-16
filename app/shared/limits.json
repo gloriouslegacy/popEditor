@@ -88,6 +88,7 @@
   "modelListMaxItems": 500,
   "openRouterModelListMaxBytes": 4194304,
   "openRouterModelListMaxItems": 2000,
+  "codexModelListMaxBytes": 4194304,
   "modelsCacheMaxBytes": 1048576,
   "authExchangeDeadlineSecs": 15,
   "authExchangeMaxBytes": 65536,
