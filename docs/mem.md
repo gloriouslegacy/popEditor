@@ -1,16 +1,16 @@
-# 세션 메모 (갱신 2026-12-16 · 단계 6 F9 완료 · 다음 단계 7)
-## 끝낸 것 (모두 푸시)
-- 단계 6 F9 출력 완료: 백엔드 export(prepare·pick_folder·open_folder·run·print_image, RUN_TURN 직렬화, 로그 for_log_code) · render(scene·image_src·raster·encode·pdf) · 화면 features/export(ExportScreen·인쇄) · shell 등록·편집기 출력 버튼(useAutosave saveNow)
-- 끝 점검 docs/nav-drafts/s6-review.md(높음 0) · 로컬 검사 화면 1878·Rust 1391 통과 · 안내 파일 12개 갱신(export 2개 새로) · 설계 문서 정정(D1·D2)
-- 메인 결정(2026-12-16): 확인창 경고 = 카드 배지 3종 · toast 대신 결과 상태 줄 · 번호 소진 E_SAVE · R4 측정 로그는 문서만 구현에 맞춤 · 인쇄 그림 간선(assets·DataDir)은 부채 · 인쇄 배율 0.9375 모든 OS(Windows 다르면 print_image 가 배율 반환) · storage·platform 안내 파일 안 만듦
-## 사용자 확인 대기
-- docs/guides/s6-real-check.md (실제 앱 출력·인쇄·.ai 열기) · docs/guides/p30-real-check.md 남은 것
-- 스크래치 target 3.9G(/tmp/claude-1000/s/195640782678/scratchpad) 삭제 여부
-## 다음
-- 단계 7 (docs/roadmap.md): F16 실사용자 가이드(docs/spec/guide.md) · release.yml 가이드 zip · Windows 실측(인쇄 배율·경로 한도·폴더 열기·대화상자) · tauri build·CI 수동 1~2회 · v0.1.0 태그는 사용자 승인 뒤
-## 부채 (트리거 때)
-- 350 가득: render raster.rs 349(→raster_image.rs)·pdf.rs 344(→pdf_image.rs)·export run.rs 340(→names.rs) · fonts store.rs 492(전체) · svg_clean.rs 467 · limits.rs 359
-- 중복: PDF 최소 DPI 식 4곳 · 형식→확장자 2벌 · 대체 폰트 판정 2곳 · formatBytes 2곳 · TempDir 시험 도우미 4벌 · blocking 도우미 3벌 · tests/spike_output.rs 겹침 후보
-- export → assets·boot DataDir 간선(TmpAssets 메서드로 옮기면 없어짐) · 폰트 합계 상한 없음 · 이미지 전체 디코드(합계 2억 픽셀로 막음)
+# 세션 메모 (갱신 2026-12-16 12:05 · 단계 7 진행 중)
+## 끝낸 것 (푸시됨)
+- 단계 6 F9 완료(6c82e22) · 단계 7 구조안 + 사용자 결정 U1~U7 (adfc5d7, docs/nav-drafts/s7-structure.md 맨 위 "결정" 절이 원천)
+- B6 updater flush(ba74a63) · A1 캡처 시험판(3502668) · B1 smoke.sh + 피드 linux 키(f5ad8db) · A2 가짜 데이터·시계 11장(2217896) · B5 s7-real-check.md
+- P1: 앱 크레이트 Windows 교차 clippy 로컬 불가 → CI 첫 실행에서 확인(사용자 확정). AppImage 는 type2 정적, libfuse2 불필요
+## 미커밋 (검토 대기)
+- B2: tauri.conf.json(targets nsis+appimage), .github/workflows/ci.yml(linux job·workflow_call), smoke.ps1 주석 — 로컬 AppImage 스모크 통과(FUSE·추출). 다음 턴: reviewer + security-reviewer(CI secrets) 발주
+## 다음 (s7-structure §7 순서)
+- A3(jobs·layout·그린 사진/로고, e2~e5·09) — Note: A2 낮음(backend.ts fonts_list·skills_list·update_check 반환 타입 주석) → A4 → A5(en) → A6(check·pack)
+- B2 검토·커밋 → B3(release.yml 바로 공개 U1, latest-json, ci concurrency 그룹 겹침 확인) → B4(release.md·노트) → ★C1 CI 첫 실행은 사용자 승인
+- 안내 파일 갱신 묶음: app/CLAUDE.md(scripts/guide·smoke.sh), .github/CLAUDE.md(linux job), docs/structure.md app/scripts 줄
+- ★가이드 완성되면 태그 전에 사용자에게 먼저 보여 줌(사용자 요청)
+## 사용자 할 일
+- s6-real-check.md · 스크래치 target 3.9G 삭제 · /tmp/guide-chrome-* 8개·/tmp/netcheck-YyTD3p 삭제 명령 안내함
 ## 주의
-- 커밋 전 외부 앱 이름 0건 · `app/.vitest/` 커밋 금지 · vitest 는 `app/` 에서 · 동시 발주 땐 바꾼 파일만 rustfmt · 진행 로그 시각은 `date` 실측 · 감시 FAIL 이 "0 failed" 에 오탐
+- 사용량 한도 근접(12:00 5h 95%) — 12:50 재개 뒤 이어감 · 커밋 전 외부 앱 이름 0건 · app/.vitest/ 커밋 금지 · 진행 로그 시각 date 실측 · B2 산출물 bundle/appimage 469M(git 무시)
