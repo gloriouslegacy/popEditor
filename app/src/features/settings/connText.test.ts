@@ -5,7 +5,7 @@ import { connName, effortKey, modelLabel, modelShort, shortName, statusKey, subS
 
 const key = (over: Partial<settings.ConnRow> = {}): settings.ConnRow =>
   subConn("claude", { id: "openai", group: "key", transport: "http", state: null, lamp: null, auto: false, ...over });
-const choice = (model: string | null, models: string[]) => ({ model, effort: null, models, efforts: [] });
+const choice = (model: string | null, models: string[]) => ({ model, cliDefault: true, effort: null, models, efforts: [] });
 
 describe("connText", () => {
   it("연결 이름·칩 이름: 키 연결만 짧은 이름표", () => {

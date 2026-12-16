@@ -31,7 +31,7 @@ export function subConn(id: SubId, over: Partial<ConnRow> = {}): ConnRow {
     keyLast4: null,
     keyLocked: false,
     imageInput: true,
-    choice: { model: null, effort: null, models: [], efforts: [], shorts: {} },
+    choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [], shorts: {} },
     ...over,
   };
 }

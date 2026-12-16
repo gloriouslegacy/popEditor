@@ -47,6 +47,7 @@ const choice = (id: keyof typeof catalog, model: string | null, effort: settings
   const list: { id: string; short: string; efforts: string[] }[] = catalog[id];
   return {
     model,
+    cliDefault: true,
     effort,
     models: list.map((m) => m.id),
     efforts: EFFORTS.filter((e) => list.length > 0 && list.every((m) => m.efforts.includes(e))),
@@ -182,6 +183,7 @@ const find = (args: unknown) => {
 /** 명령 이름 → 처리 함수. 백엔드 serde 모양 그대로(원천은 src/ipc 묶음 파일의 타입). */
 const handlers: Record<string, (args: unknown) => unknown> = {
   settings_get: (): AiOverview => overview,
+  settings_refresh_models: (): AiOverview => overview,
   settings_usage: (args): settings.UsageRow => {
     const provider = (args as { provider: settings.UsageProvider }).provider;
     return { provider, windows: [], plan: null, fetchedAt: null, ...data.usage[provider], error: null, deferred: false, hidden: false };

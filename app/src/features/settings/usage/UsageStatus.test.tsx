@@ -24,7 +24,7 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 const ANTHROPIC_KEY = conn("anthropic", { group: "key", transport: "http", state: null, lamp: null, direct: false, keyLast4: "1234" });

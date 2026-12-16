@@ -28,7 +28,7 @@ type OnEvent = (e: settings.LoginEvent) => void;
 
 const SUBS: settings.SubId[] = ["claude", "codex", "agy"];
 type Choices = Partial<Record<settings.SubId, settings.ModelChoice>>;
-const NO_CHOICE: settings.ModelChoice = { model: null, effort: null, models: [], efforts: [] };
+const NO_CHOICE: settings.ModelChoice = { model: null, cliDefault: true, effort: null, models: [], efforts: [] };
 const sub = (id: settings.SubId, [state, lamp]: [State, Lamp], choice = NO_CHOICE): settings.ConnRow => ({
   id,
   group: "sub",
@@ -303,7 +303,7 @@ describe("T12.15 CLI 로그아웃·다른 계정 확인창", () => {
 });
 
 describe("T2.9 구독 카드 모델·추론 강도(화면)", () => {
-  const CLAUDE: settings.ModelChoice = { model: null, effort: "low", models: ["claude-opus-5-5", "claude-sonnet-5-5"], efforts: ["low", "high"] };
+  const CLAUDE: settings.ModelChoice = { model: null, cliDefault: true, effort: "low", models: ["claude-opus-5-5", "claude-sonnet-5-5"], efforts: ["low", "high"] };
   const pick = (id: string, what: "모델" | "추론 강도") => card(id).getByRole("combobox", { name: `${id === "claude" ? "Claude" : "Codex"} ${what}` });
 
   it("직접 고를 수 있는 카드에만 칸: 모델 null → CLI 기본값, 강도 미지원 → 지원 안 함 비활성", async () => {

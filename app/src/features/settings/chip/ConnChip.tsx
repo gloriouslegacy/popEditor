@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { settings } from "../../../ipc";
 import { Icon } from "../../../ui/Icon";
 import { format } from "../../../ui/messages";
-import { useAiOverview } from "../aiStore";
+import { refreshModels, useAiOverview } from "../aiStore";
 import { autoTarget, defaultPick } from "./connChoice";
 import { ConnPopover, type ConnValue } from "./ConnPopover";
 import { modelShort, shortName } from "../connText";
@@ -85,6 +85,7 @@ export function ConnChip({ value, onChange, lastProvider, onManage, disabled = f
     if (open) return close();
     setMaxHeight((chip.current?.getBoundingClientRect().top ?? 0) - 12);
     setOpen(true);
+    void refreshModels();
   };
 
   return (

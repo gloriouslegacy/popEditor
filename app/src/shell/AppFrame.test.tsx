@@ -233,7 +233,7 @@ const sub = ([id, state, lamp]: SubRow): Conn => ({
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
 });
 
 /** 구독 3개(우선순위 순) 연결 행과 같은 점을 가진 배지. */

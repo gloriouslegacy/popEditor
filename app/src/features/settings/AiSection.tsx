@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import type { settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
-import { clearError, recheck, useAiOverview } from "./aiStore";
+import { clearError, recheck, refreshModels, useAiOverview } from "./aiStore";
 import { FreeCard } from "./FreeCard";
 import { KeyCard } from "./KeyCard";
 import styles from "./Settings.module.css";
@@ -30,9 +30,11 @@ const Group = ({ title, intro, foot, children }: GroupProps) => (
 export function AiSection() {
   const { overview, busy, error } = useAiOverview();
 
-  // 절이 열릴 때마다 지난 오류를 지운다(창을 닫았다 다시 열면 오류가 보이지 않음).
+  // 절이 열릴 때마다 지난 오류를 지우고(창을 닫았다 다시 열면 오류가 보이지 않음) 모델 목록을 새로 고친다(F2).
+  // shortcut: 개요를 받기 전·구독 확인 중에 열면 그때 direct 인 연결만 새로 고침, 그 연결들은 칩 팝업을 열 때 다시 부름.
   useEffect(() => {
     clearError();
+    void refreshModels();
   }, []);
 
   const subs = overview ? overview.order.flatMap((id) => overview.conns.filter((c) => c.id === id).map((conn) => ({ id, conn }))) : [];

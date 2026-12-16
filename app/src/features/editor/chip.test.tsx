@@ -20,7 +20,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
 }));
 
 // Claude: 설정 모델·강도 있음. Codex: 모델·강도 목록 없음(강도 미지원). Gemini: 로그인 안 됨.
-const CLAUDE = subConn("claude", { choice: { model: "sonnet", effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } });
+const CLAUDE = subConn("claude", { choice: { model: "sonnet", cliDefault: true, effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } });
 const OV = makeOverview(subConns(CLAUDE, subConn("codex"), subConn("agy", { state: "loginNeeded" })));
 const NONE: AiOverview = { ...OV, ...subConns(...OV.conns.map((c): settings.ConnRow => ({ ...c, state: "notInstalled", lamp: "gray", auto: false, direct: false }))) };
 const CODEX_EXPIRED: AiOverview = { ...OV, ...subConns(CLAUDE, subConn("codex", { state: "loginNeeded" }), subConn("agy", { state: "loginNeeded" })) };

@@ -4,9 +4,11 @@ import { call } from "./invoke";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** 백엔드 `ChoiceDto`(모델·추론 강도 칸). model null = `CLI 기본값`(models 에는 없음, 화면이 맨 위에 붙임).
- * efforts 가 비면 그 제공자는 강도를 지원하지 않고 effort 는 null. shorts = 카탈로그 모델 ID → 짧은 이름(조회 모델은 없음). */
+ * cliDefault false = `CLI 기본값` 선택지 없음(목록을 읽은 agy — model 은 늘 목록 안 값, F2 2026-12-16).
+ * efforts 가 비면 그 제공자는 강도를 지원하지 않고 effort 는 null. shorts = 모델 ID → 짧은 이름·CLI 가 준 표시 이름(없으면 ID). */
 export type ModelChoice = {
   model: string | null;
+  cliDefault: boolean;
   effort: Effort | null;
   models: string[];
   efforts: Effort[];

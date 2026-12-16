@@ -7,6 +7,13 @@ import { makeOverview } from "../../../ipc/overview.testkit";
 import { replaceOverview } from "../aiStore";
 import { ConnChip, type ConnValue } from "../index";
 
+// 모델 목록 새로 고침은 끝나지 않게 둔다(다시 읽기 없음 — 다른 시험의 개요를 바꾸지 않음).
+const refreshModels = vi.hoisted(() => vi.fn<(id: string) => Promise<settings.AiOverview>>(() => new Promise(() => {})));
+vi.mock("../../../ipc", async (importOriginal) => {
+  const ipc = await importOriginal<typeof import("../../../ipc")>();
+  return { ...ipc, settings: { ...ipc.settings, refreshModels } };
+});
+
 type Row = settings.ConnRow;
 
 const conn = (id: settings.ConnId, group: Row["group"], over: Partial<Row> = {}): Row => ({
@@ -20,7 +27,7 @@ const conn = (id: settings.ConnId, group: Row["group"], over: Partial<Row> = {})
   keyLast4: group === "key" ? "abcd" : null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 
@@ -28,10 +35,10 @@ const off = { auto: false, direct: false };
 
 // 우선순위 codex → claude → agy. 못 씀: agy(쓰지 않음)·google(키 없음).
 const CONNS: Row[] = [
-  conn("claude", "sub", { choice: { model: null, effort: "high", models: ["claude-opus-5-5", "claude-sonnet-5-5"], efforts: ["high", "max"] } }),
+  conn("claude", "sub", { choice: { model: null, cliDefault: true, effort: "high", models: ["claude-opus-5-5", "claude-sonnet-5-5"], efforts: ["high", "max"] } }),
   conn("codex", "sub"),
   conn("agy", "sub", { ...off, state: "disabled", lamp: "gray" }),
-  conn("anthropic", "key", { choice: { model: "claude-sonnet-5-5", effort: null, models: ["claude-sonnet-5-5"], efforts: [] } }),
+  conn("anthropic", "key", { choice: { model: "claude-sonnet-5-5", cliDefault: true, effort: null, models: ["claude-sonnet-5-5"], efforts: [] } }),
   conn("openai", "key"),
   conn("google", "key", { ...off, keyLast4: null }),
   conn("openrouter", "free"),
@@ -203,7 +210,7 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
   it("개요가 바뀌어 고른 모델·강도가 그 연결 목록에 없으면 기본(null)으로 한 번만 되돌린다", () => {
     const { chip, onChange } = setup(OV, { value: { pick: "claude", model: "claude-opus-5-5", effort: "max" } });
     expect(onChange).not.toHaveBeenCalled();
-    const choice = { model: null, effort: null, models: ["claude-sonnet-5-5"], efforts: ["high" as const] };
+    const choice = { model: null, cliDefault: true, effort: null, models: ["claude-sonnet-5-5"], efforts: ["high" as const] };
     act(() => replaceOverview(makeOverview({ ...OV, conns: CONNS.map((c) => (c.id === "claude" ? { ...c, choice } : c)) })));
     expect(onChange).toHaveBeenCalledOnce();
     expect(onChange).toHaveBeenLastCalledWith({ pick: "claude", model: null, effort: null });
@@ -248,6 +255,23 @@ describe("ConnChip·ConnPopover (T12.12 화면)", () => {
     outside.focus();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(outside).toHaveFocus();
+  });
+
+  it("팝업을 열면 목록을 읽는 direct 연결(HTTP)만 새로 고침 한 번·claude·codex 0회, 진행 중이면 다시 열어도 부르지 않음 (F2 2026-12-16)", async () => {
+    vi.resetModules();
+    const store = await import("../aiStore");
+    const { ConnChip: Chip } = await import("../index");
+    act(() => store.replaceOverview(OV));
+    render(<Chip value={null} lastProvider={null} onManage={vi.fn()} onChange={vi.fn()} />);
+    const user = userEvent.setup();
+    const chip = screen.getByTestId("connChip");
+    expect(refreshModels).not.toHaveBeenCalled();
+    await user.click(chip);
+    expect(refreshModels.mock.calls.map(([id]) => id)).toEqual(["anthropic", "openai", "openrouter"]);
+    await user.click(chip);
+    await user.click(chip);
+    expect(pop()).toBeInTheDocument();
+    expect(refreshModels).toHaveBeenCalledTimes(3);
   });
 
   it("강도 버튼에 포커스가 있으면 위·아래 화살표로 줄을 옮기지 않는다", async () => {

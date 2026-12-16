@@ -70,6 +70,38 @@ export const replaceOverview = (overview: settings.AiOverview): void => set({ ov
 /** 백엔드가 이미 재확인한 상태를 다시 읽는다(CLI 재확인 없음). busy 중이면 그 요청의 응답이 대신한다. */
 export const reload = (): Promise<boolean> => run(settings.get);
 
+const MODELS_FRESH_MS = 60_000;
+/** 연결별 모델 목록 새로 고침이 끝난 시각. 진행 중은 Infinity(늘 새것으로 보여 다시 부르지 않음). */
+const modelsRefreshed = new Map<string, number>();
+
+/** 목록을 읽을 수 있는 연결: HTTP 연결 + agy(`agy models`). claude·codex 는 백엔드가 E_FORMAT 이라 부르지 않는다(메인 결정 2026-12-16). */
+const listable = (c: settings.ConnRow): boolean => c.transport === "http" || c.id === "agy";
+
+/**
+ * 모델 목록 새로 고침(F2 2026-12-16 — 설정 AI 절·연결 칩 팝업을 열 때): 목록을 읽을 수 있고 직접 고를 수 있는(direct) 연결만,
+ * 진행 중이거나 60초 안에 끝난 연결은 건너뛴다. 실패는 알림 없이 백엔드 표시(modelsFailed)로만 — 다 끝나면 개요를 다시 읽는다.
+ */
+export async function refreshModels(): Promise<void> {
+  const now = Date.now();
+  const ids = (state.overview?.conns ?? [])
+    .filter((c) => c.direct && listable(c) && now - (modelsRefreshed.get(c.id) ?? -Infinity) >= MODELS_FRESH_MS)
+    .map((c) => c.id);
+  if (ids.length === 0) return;
+  ids.forEach((id) => modelsRefreshed.set(id, Infinity));
+  const one = async (id: string) => {
+    try {
+      await settings.refreshModels(id);
+    } catch (e) {
+      // 백엔드 오류는 백엔드가 남기고 modelsFailed 로 보인다 — 여기서는 E_IPC(버그)만 남긴다.
+      asAppError(e);
+    } finally {
+      modelsRefreshed.set(id, Date.now());
+    }
+  };
+  await Promise.all(ids.map(one));
+  await reload();
+}
+
 /** 우선순위를 한 칸 위(-1)·아래(1)로. 끝이면 아무것도 안 한다. */
 export async function move(id: settings.SubId, dir: -1 | 1): Promise<void> {
   const ov = state.overview;

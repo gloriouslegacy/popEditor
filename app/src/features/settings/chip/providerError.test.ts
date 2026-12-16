@@ -14,7 +14,7 @@ const conn = (id: settings.ConnId, over: Partial<settings.ConnRow> = {}): settin
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 const key = (id: settings.KeyConnId, over: Partial<settings.ConnRow>) =>

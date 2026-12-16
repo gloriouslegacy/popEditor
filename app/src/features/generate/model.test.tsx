@@ -24,9 +24,9 @@ vi.mock("../../ipc", async (importOriginal) => ({
 const ALL: settings.Effort[] = ["low", "medium", "high", "xhigh", "max"];
 // Claude 설정 = Sonnet·높음, Codex = 강도 미지원, Gemini = CLI 기본값·보통. 자동 = Claude.
 const CLAUDE_CONN = subConn("claude", {
-  choice: { model: "claude-sonnet-5-5", effort: "high", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], efforts: ALL },
+  choice: { model: "claude-sonnet-5-5", cliDefault: true, effort: "high", models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], efforts: ALL },
 });
-const AGY_CONN = subConn("agy", { choice: { model: null, effort: "medium", models: ["gemini-pro"], efforts: ["low", "medium"] } });
+const AGY_CONN = subConn("agy", { choice: { model: null, cliDefault: true, effort: "medium", models: ["gemini-pro"], efforts: ["low", "medium"] } });
 const OV = makeOverview(subConns(CLAUDE_CONN, subConn("codex"), AGY_CONN));
 const AGY_FIRST: AiOverview = { ...OV, order: ["agy", "claude", "codex"], auto: "agy" };
 const CODEX_EXPIRED = makeOverview(subConns(CLAUDE_CONN, subConn("codex", { state: "loginNeeded" }), AGY_CONN));

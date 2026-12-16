@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   saveKey: vi.fn(),
   removeKey: vi.fn(),
   setModel: vi.fn(),
+  refreshModels: vi.fn(),
 }));
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -38,7 +39,7 @@ const conn = (id: settings.ConnId, over: Partial<Conn> = {}): Conn => {
     keyLast4: null,
     keyLocked: false,
     imageInput: true,
-    choice: { model: null, effort: "low", models: [`${id}-1`, `${id}-2`], efforts: ["low", "high"] },
+    choice: { model: null, cliDefault: true, effort: "low", models: [`${id}-1`, `${id}-2`], efforts: ["low", "high"] },
     ...over,
   };
 };
@@ -166,5 +167,58 @@ describe("AiSection 조작", () => {
     await act(async () => done(ov({ openai: { keyLast4: "7f3a", choice: { ...conn("openai").choice, model: "openai-2" } } })));
     expect(model()).toHaveValue("openai-2");
     expect(model()).toBeEnabled();
+  });
+
+  it("CLI 모델 칸: cliDefault true 면 맨 위 CLI 기본값, false(목록을 읽은 agy)면 없이 읽은 모델만, 글자는 표시 이름·값은 ID (F2 2026-12-16)", async () => {
+    const agy = { model: "agy-2", cliDefault: false, effort: null, models: ["agy-1", "agy-2"], efforts: [], shorts: { "agy-1": "Agy One", "agy-2": "Agy Two" } };
+    await open(ov({ agy: { choice: agy } }));
+    const options = (id: string) => [...(screen.getByTestId(`model_${id}`) as HTMLSelectElement).options].map((o) => [o.value, o.text]);
+    expect(options("claude")).toEqual([["", "CLI 기본값"], ["claude-1", "claude-1"], ["claude-2", "claude-2"]]);
+    expect(options("agy")).toEqual([["agy-1", "Agy One"], ["agy-2", "Agy Two"]]);
+    expect(screen.getByTestId("model_agy")).toHaveValue("agy-2");
+  });
+});
+
+describe("모델 목록 새로 고침(F2 2026-12-16)", () => {
+  /** 개요를 받은 뒤 절을 여는 함수를 돌려준다. get 은 같은 개요를 계속 돌려준다(새로 고침 뒤 다시 읽기). */
+  async function loaded(overview: AiOverview) {
+    vi.resetModules();
+    const { loadAiOverview } = await import("./index");
+    const { AiSection } = await import("./AiSection");
+    m.get.mockResolvedValue(overview);
+    await act(() => loadAiOverview());
+    return () => render(<AiSection />);
+  }
+  const refreshed = () => m.refreshModels.mock.calls.map(([id]) => id);
+
+  it("절을 열면 목록을 읽는 direct 연결(HTTP·agy)만 한 번, claude·codex 0회 → 진행 중·끝난 뒤 60초 안에는 다시 열어도 부르지 않음 → 끝나면 개요를 다시 읽음", async () => {
+    const show = await loaded(ov({ openai: { direct: true, keyLast4: "7f3a" } }));
+    let done!: () => void;
+    m.refreshModels.mockReturnValue(new Promise<void>((r) => (done = r)));
+    show().unmount();
+    expect(refreshed()).toEqual(["agy", "openai"]);
+    show().unmount();
+    expect(m.refreshModels).toHaveBeenCalledTimes(2);
+    expect(m.get).toHaveBeenCalledOnce();
+    await act(async () => done());
+    expect(m.get).toHaveBeenCalledTimes(2);
+    const t = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(t + 59_000);
+    show().unmount();
+    expect(m.refreshModels).toHaveBeenCalledTimes(2);
+    clock.mockReturnValue(t + 61_000);
+    show();
+    clock.mockRestore();
+    expect(m.refreshModels).toHaveBeenCalledTimes(4);
+  });
+
+  it("새로 고침이 실패해도 알림 없이 다시 읽은 개요의 조회 실패 안내만 그 카드에", async () => {
+    const show = await loaded(ov({ openai: { direct: true, keyLast4: "7f3a" } }));
+    const { AppError } = await import("../../ipc");
+    m.refreshModels.mockRejectedValue(new AppError("E_NETWORK", "settings_refresh_models E_NETWORK"));
+    m.get.mockResolvedValue(ov({ openai: { direct: true, keyLast4: "7f3a" } }, { modelsFailed: ["openai"] }));
+    show();
+    expect(await keyCard("openai").findByText(format("L_AI_MODELS_FAILED"))).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

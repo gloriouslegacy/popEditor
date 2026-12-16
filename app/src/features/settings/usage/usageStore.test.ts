@@ -28,7 +28,7 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 const CLAUDE = conn("claude");

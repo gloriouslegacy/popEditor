@@ -37,8 +37,8 @@ const conn = (id: settings.ConnId, over: Partial<Conn> = {}): Conn => ({
   imageInput: id !== "openrouter",
   choice:
     id === "openrouter"
-      ? { model: null, effort: null, models: ["or/a:free", "or/b:free"], efforts: [] }
-      : { model: null, effort: "low", models: [`${id}-1`, `${id}-2`], efforts: ["low", "high"] },
+      ? { model: null, cliDefault: true, effort: null, models: ["or/a:free", "or/b:free"], efforts: [] }
+      : { model: null, cliDefault: true, effort: "low", models: [`${id}-1`, `${id}-2`], efforts: ["low", "high"] },
   ...over,
 });
 /** 키 연결 3개 + OpenRouter. 덮어쓰지 않은 연결은 키 없음. */
@@ -91,7 +91,7 @@ describe("T2.6 대체 키 카드 상태(끝 4자리만)", () => {
   });
 
   it("강도를 지원하지 않는 키 연결이면 강도 칸은 지원 안 함·비활성", async () => {
-    await open(ov({ google: { keyLast4: "g000", choice: { model: null, effort: null, models: ["google-1"], efforts: [] } } }));
+    await open(ov({ google: { keyLast4: "g000", choice: { model: null, cliDefault: true, effort: null, models: ["google-1"], efforts: [] } } }));
     const effort = card("google").getByRole("combobox", { name: "Google 추론 강도" });
     expect(effort).toHaveDisplayValue("지원 안 함");
     expect(effort).toBeDisabled();

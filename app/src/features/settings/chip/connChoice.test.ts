@@ -16,7 +16,7 @@ const conn = (id: settings.ConnId, group: Row["group"], over: Partial<Row> = {})
   keyLast4: group === "key" ? "abcd" : null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 
@@ -27,8 +27,8 @@ const off = { auto: false, direct: false };
 const CONNS: Row[] = [
   conn("openrouter", "free", { keyLast4: null }),
   conn("google", "key", { ...off, keyLast4: null }),
-  conn("claude", "sub", { choice: { model: "claude-opus-5-5", effort: "high", models: [], efforts: ["high"] } }),
-  conn("anthropic", "key", { choice: { model: "claude-sonnet-5-5", effort: null, models: [], efforts: [] } }),
+  conn("claude", "sub", { choice: { model: "claude-opus-5-5", cliDefault: true, effort: "high", models: [], efforts: ["high"] } }),
+  conn("anthropic", "key", { choice: { model: "claude-sonnet-5-5", cliDefault: true, effort: null, models: [], efforts: [] } }),
   conn("agy", "sub", { ...off, state: "disabled", lamp: "gray" }),
   conn("codex", "sub"),
   conn("openai", "key"),

@@ -2,12 +2,12 @@ import { useId, useState } from "react";
 import type { AppError, settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { setModel } from "./aiStore";
-import { connName, effortKey, modelLabel } from "./connText";
+import { connName, effortKey, modelLabel, modelShort } from "./connText";
 import { actName, takeError, type CardProps } from "./cardKit";
 import styles from "./SubCard.module.css";
 
 /**
- * 연결별 모델·추론 강도(F2·F12). CLI 연결은 맨 위 `CLI 기본값`(= null, 모델 인자 없음) + 앱 카탈로그,
+ * 연결별 모델·추론 강도(F2·F12). CLI 연결은 맨 위 `CLI 기본값`(= null, 모델 인자 없음, 목록을 읽은 agy 는 없음) + 목록(표시 이름),
  * HTTP 연결의 null 은 첫 모델로 실행되므로 그 모델로 보인다. 바로 저장, 실패하면 aiStore 가 되돌리고 오류는 이 칸 아래.
  */
 export function ModelPick({ conn, busy, listFailed }: Omit<CardProps, "locked">) {
@@ -15,7 +15,7 @@ export function ModelPick({ conn, busy, listFailed }: Omit<CardProps, "locked">)
   const errId = `${useId()}-err`;
   const name = connName(conn.id);
   const cli = conn.transport === "cli";
-  const { model, effort, models, efforts } = conn.choice;
+  const { model, cliDefault, effort, models, efforts } = conn.choice;
   const save = async (m: string | null, e: settings.Effort | null) => {
     setFailed(null);
     if (!(await setModel(conn.id, m, e))) setFailed(takeError());
@@ -34,9 +34,11 @@ export function ModelPick({ conn, busy, listFailed }: Omit<CardProps, "locked">)
             disabled={busy}
             onChange={(e) => void save(e.target.value || null, effort)}
           >
-            {cli && <option value="">{format("L_AI_MODEL_DEFAULT")}</option>}
+            {cli && cliDefault && <option value="">{format("L_AI_MODEL_DEFAULT")}</option>}
             {models.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>
+                {modelShort(conn, m)}
+              </option>
             ))}
           </select>
         </label>

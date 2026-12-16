@@ -26,7 +26,7 @@ const conn = (id: Provider, over: Partial<Conn> = {}): Conn => ({
   keyLast4: null,
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: null, models: [], efforts: [] },
+  choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
   ...over,
 });
 const CONNS = [conn("claude"), conn("codex"), conn("agy"), conn("openrouter", { group: "free", transport: "http", state: null })];

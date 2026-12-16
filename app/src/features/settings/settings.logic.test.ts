@@ -33,7 +33,7 @@ const conn = (id: settings.ConnId, over: Partial<settings.ConnRow> = {}): settin
   keyLast4: "7f3a",
   keyLocked: false,
   imageInput: true,
-  choice: { model: null, effort: "low", models: ["m-1", "m-2"], efforts: ["low", "high"] },
+  choice: { model: null, cliDefault: true, effort: "low", models: ["m-1", "m-2"], efforts: ["low", "high"] },
   ...over,
 });
 
