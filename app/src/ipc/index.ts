@@ -18,6 +18,8 @@ export * as projects from "./projects";
 export type { CreateRequest, ListItem, Opened, ProjectAttachment } from "./projects";
 export * as skills from "./skills";
 export type { ImportResult, SaveOutcome, SkillDoc, SkillInput, SkillRow } from "./skills";
+export * as exporter from "./export";
+export type { ExportFolder, ExportPrep } from "./export";
 
 export const app = {
   version: (): Promise<string> => call<string>("app_version"),
