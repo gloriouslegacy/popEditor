@@ -17,6 +17,7 @@
 - 정적 검사기 표식(`data-guide-section`·`data-guide-example`·`data-guide-step`·`data-guide-prompt`·`data-guide-prompt-text`·`data-guide-copy`)을 지킨다
 - 클래스·식별자 31자 이하, `[FST]`+숫자 꼴·설치 명령 꼴·실제 키·이메일·개인 경로·명세 번호 금지
 - 링크는 `index.html` 까지 적은 상대 경로, 그림은 webp·svg
+- 시뮬레이터 누를 곳 판정 영역은 24px 이상(guide.css `::before`)
 - 줄 수: JS 350 · CSS 300 · 함수 50
 
-검사: `npm --prefix app run guide:check`(정적) · 브라우저 검사는 A6b 이후 `app/scripts/guide/` 에서
+검사: `npm --prefix app run guide:check`(정적, CI 릴리스는 푼 zip 에도) · `npm --prefix app run guide:browser`(헤드리스 Chrome, file·http × 폭 360·768·1280 · 시뮬레이터·복사·스크립트 끔·외부 요청 0 — 태그 전 로컬, T16.7 브라우저 판정 갈음 M4) · 스크립트 `app/scripts/guide/`

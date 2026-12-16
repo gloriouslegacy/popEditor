@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { check } from "./check.mjs";
@@ -189,10 +189,20 @@ test("--lang ko 는 en 페이지 없이 통과하고 두 언어 비교를 건너
 });
 
 test("CLI: 모르는 인자(--zip 포함)는 종료 2", () => {
-  for (const args of [["--zip", "a.zip"], ["--lang", "xx"], ["--names"]]) {
+  for (const args of [["--zip", "a.zip"], ["--lang", "xx"], ["--names"], ["--dir"]]) {
     const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
     assert.equal(r.status, 2, args.join(" "));
     assert.match(r.stderr, /usage/);
+  }
+});
+
+test("CLI: --dir 은 그 폴더를 검사(풀린 zip) — 빈 폴더면 두 페이지 파일 없음, 종료 1", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "guide-check-dir-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const r = spawnSync(process.execPath, [SCRIPT, "--dir", dir, "--names", "no-such-list.txt"], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  for (const page of ["index.html", "en/index.html"]) {
+    assert.ok(r.stdout.includes(`${basename(dir)}/${page}:0 T16.1 파일 없음`), r.stdout);
   }
 });
 

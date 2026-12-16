@@ -90,13 +90,19 @@ jobs:
           node app/scripts/latest-json.mjs --repo "$GITHUB_REPOSITORY" --tag "$TAG" --dir "$RUNNER_TEMP/dist" \
             --notes "docs/release-notes/$TAG.md" --conf app/src-tauri/tauri.conf.json --out "$RUNNER_TEMP/dist/latest.json"
 
+      # 안내 파일(CLAUDE.md)은 빼고 묶고, 그 zip 을 풀어 정적 검사를 통과해야 공개로 간다(T16.7).
+      # 브라우저 검사(guide:browser)는 Chrome 설치 부담으로 여기서 하지 않고 태그 전 로컬에서 한다.
       - name: guide zip
         run: |
           name="popeditor-guide-$VERSION"
           stage="$RUNNER_TEMP/guide"
-          mkdir -p "$stage"
+          unpacked="$RUNNER_TEMP/guide-unzip"
+          mkdir -p "$stage" "$unpacked"
           cp -R docs/guide "$stage/$name"
-          (cd "$stage" && zip -r -X -q "$RUNNER_TEMP/dist/$name.zip" "$name")
+          (cd "$stage" && zip -r -X -q "$RUNNER_TEMP/dist/$name.zip" "$name" -x "$name/CLAUDE.md")
+          unzip -q "$RUNNER_TEMP/dist/$name.zip" -d "$unpacked"
+          [ ! -e "$unpacked/$name/CLAUDE.md" ] || { echo "guide zip contains CLAUDE.md file=$name.zip"; exit 1; }
+          node app/scripts/guide/check.mjs --dir "$unpacked/$name"
           ls -l "$RUNNER_TEMP/dist/$name.zip"
 
       # 초안으로 자산을 모두 올린 뒤 이름을 대조하고 공개한다(반쯤 올라간 릴리스가 latest 가 되지 않게).

@@ -1,4 +1,4 @@
-// 실사용자 가이드 정적 검사(F16): `npm run guide:check [-- --lang <ko|en>] [-- --names <목록 파일>]`(app/ 에서).
+// 실사용자 가이드 정적 검사(F16): `npm run guide:check [-- --lang <ko|en>] [-- --names <목록 파일>] [-- --dir <가이드 폴더>]`(app/ 에서).
 // 브라우저가 필요한 검사(폭·복사·스크립트 끔·시뮬레이터·zip)는 여기서 하지 않는다. 새 패키지 0 — HTML 은 정규식 태그 훑기로 읽는다.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
@@ -288,8 +288,9 @@ function main(argv) {
     const [flag, value] = argv.slice(i, i + 2);
     if (flag === "--lang" && Object.hasOwn(PAGES, value ?? "")) options.lang = value;
     else if (flag === "--names" && value) options.namesFile = resolve(process.env.INIT_CWD ?? process.cwd(), value);
+    else if (flag === "--dir" && value) options.guideDir = resolve(process.env.INIT_CWD ?? process.cwd(), value);
     else {
-      process.stderr.write("usage: npm run guide:check [-- --lang <ko|en>] [-- --names <list file>]\n");
+      process.stderr.write("usage: npm run guide:check [-- --lang <ko|en>] [-- --names <list file>] [-- --dir <guide folder>]\n");
       return 2;
     }
   }
