@@ -21,12 +21,14 @@ describe("exporter", () => {
     designWarnings: [{ kind: "safeMargin", id: "e1" }],
     warnings: [{ code: "W_FONT_FALLBACK", params: { font: "Noto Sans KR" } }, { code: "W_SVG_TEXT_FONT", params: {} }],
   };
+  const image: exporter.PrintImage = { key: `${"a".repeat(64)}.png`, widthMm: 210, heightMm: 297 };
   const run = () => exporter.run(ID, ["png", "pdf"], 300, 90);
   const calls: [string, () => Promise<unknown>, string, unknown, unknown][] = [
     ["prepare", () => exporter.prepare(ID), "export_prepare", { projectId: ID }, prep],
     ["pickFolder", () => exporter.pickFolder(), "export_pick_folder", undefined, folder],
     ["openFolder", () => exporter.openFolder(), "export_open_folder", undefined, null],
     ["run", run, "export_run", { projectId: ID, formats: ["png", "pdf"], dpi: 300, jpgQuality: 90 }, done],
+    ["printImage", () => exporter.printImage(ID), "export_print_image", { projectId: ID }, image],
   ];
 
   it.each(calls)("%s 는 %s 명령에 인자를 그대로 넘기고 결과를 돌려준다", async (_name, fn, cmd, args, result) => {
@@ -36,7 +38,7 @@ describe("exporter", () => {
     expect(logMock).not.toHaveBeenCalled();
   });
 
-  it.each([calls[0], calls[1], calls[3]])("%s 의 null(없는 id·취소)을 그대로 돌려준다", async (_name, fn) => {
+  it.each([calls[0], calls[1], calls[3], calls[4]])("%s 의 null(없는 id·취소)을 그대로 돌려준다", async (_name, fn) => {
     invokeMock.mockResolvedValueOnce(null);
     await expect(fn()).resolves.toBeNull();
   });
@@ -45,6 +47,7 @@ describe("exporter", () => {
     ["prepare", () => exporter.prepare(ID), "E_FILE_BROKEN", { file: "x" }],
     ["pickFolder", () => exporter.pickFolder(), "E_FORMAT", { field: "L_FIELD_EXPORT_FOLDER", example: "/home" }],
     ["run", run, "E_RANGE", { field: "L_FIELD_DPI", min: "72", max: "600" }],
+    ["printImage", () => exporter.printImage(ID), "E_SAVE", {}],
   ])("%s 백엔드 거부 %s 를 AppError 로 전달하고 다시 로그하지 않는다", async (_name, fn, code, params) => {
     invokeMock.mockRejectedValueOnce({ code, message: "x", params });
     const err = await fn().catch((e: unknown) => e);

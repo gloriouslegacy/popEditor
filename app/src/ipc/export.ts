@@ -36,3 +36,9 @@ export const openFolder = (): Promise<void> => call<void>("export_open_folder");
 /** 지금 출력 폴더에 고른 형식으로 쓴다. 없는 id 는 null, 인자 검사는 백엔드. */
 export const run = (projectId: string, formats: OutputFormat[], dpi: number, jpgQuality: number): Promise<ExportDone | null> =>
   call<ExportDone | null>("export_run", { projectId, formats, dpi, jpgQuality });
+
+/** 인쇄 그림(백엔드 `PrintImage`). 화면 주소는 `assetUrl("tmp", key)`, 크기는 프리셋 DPI 기준 실제 mm. */
+export type PrintImage = { key: string; widthMm: number; heightMm: number };
+
+/** 저장된 시안을 출력과 같은 그림으로 tmp 에 쓴다(F9 인쇄). 없는 id 는 null. */
+export const printImage = (projectId: string): Promise<PrintImage | null> => call<PrintImage | null>("export_print_image", { projectId });
