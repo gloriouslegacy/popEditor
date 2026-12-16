@@ -185,7 +185,7 @@ describe("AppFrame 화면·상태줄", () => {
     await userEvent.click(screen.getByTestId("close"));
     await userEvent.click(screen.getByRole("button", { name: "스킬 열기" }));
     await userEvent.click(screen.getByTestId("close"));
-    await userEvent.click(screen.getByRole("button", { name: /^AI:/ }));
+    await userEvent.click(within(screen.getByTestId("connBadge")).getByRole("button"));
     expect(current()).toHaveTextContent("AI");
   });
 });
@@ -257,6 +257,22 @@ const NONE_INSTALLED = board(null, "none", SUBS.map((id) => [id, "notInstalled",
 
 const CLAUDE_CONN = sub(["claude", "connected", "green"]);
 
+/** 키·OpenRouter 행. direct = 읽을 수 있는 키가 있음. */
+const http = (id: settings.ConnId, group: "key" | "free", direct: boolean): Conn => ({
+  ...sub(["claude", "checking", "gray"]),
+  id,
+  group,
+  transport: "http",
+  state: null,
+  lamp: null,
+  auto: false,
+  direct,
+  keyLast4: group === "key" && direct ? "1234" : null,
+});
+
+// Anthropic 키 잠김·OpenAI·Google 키 없음 → 셋 다 배지에서 빠진다.
+const KEYS = [{ ...http("anthropic", "key", false), keyLast4: "1234", keyLocked: true }, http("openai", "key", false), http("google", "key", false)];
+
 /** 끝나지 않는 사용량 조회와 jsdom 에 없는 ResizeObserver. */
 function stubUsage() {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -287,56 +303,75 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
     expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
   });
 
-  it("응답이 checking → 연결 이름 없이 AI: 확인 중, 구독 3개 점은 확인 중… (T12.13)", async () => {
+  it("응답이 checking → 연결 이름 없이 AI: 확인 중, 회색 점 하나", async () => {
     const reply = Promise.resolve<AiOverview>(board(null, "checking", SUBS.map((id) => [id, "checking", "gray"])));
     m.settings.get.mockReturnValueOnce(reply);
     const Frame = await freshFrame();
     render(<Frame />);
     await act(() => reply);
-    expect(screen.getByText("AI: 확인 중")).toBeInTheDocument();
-    expect(dots()).toEqual(["Claude", "Codex", "Antigravity"].map((name) => [`${name} 확인 중…`, "gray"]));
+    expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
   });
 
-  it("명세 예시(자동 agy) → AI: Antigravity, 구독 3개의 점·연결 이름·상태 글자 (T12.13)", async () => {
-    m.settings.get.mockResolvedValueOnce(EXAMPLE);
+  it("명세 예시: agy 연결됨·Claude 로그인 필요·Codex 미설치·OpenRouter 키 → 기본 AI: Antigravity + 연결된 점 둘 (T12.27)", async () => {
+    m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, conns: [...EXAMPLE.conns, ...KEYS, http("openrouter", "free", true)] });
     const Frame = await freshFrame();
     render(<Frame />);
-    expect(await screen.findByText("AI: Antigravity")).toBeInTheDocument();
+    const lead = await screen.findByText("기본 AI: Antigravity");
+    expect(lead).toHaveAttribute("title", "연결 칩이 자동일 때 먼저 쓰는 AI");
     expect(dots()).toEqual([
-      ["Claude 로그인 필요", "gray"],
-      ["Codex 설치되지 않음", "gray"],
-      ["Antigravity 연결됨", "green"],
+      ["Antigravity", "green"],
+      ["OpenRouter", "green"],
     ]);
   });
 
-  it("셋 다 미설치 → AI: 없음, 셋 다 회색 점·설치되지 않음 (T12.13)", async () => {
-    m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
+  it("구독 없이 키만 → 기본 AI 글자 없이 잠기지 않은 키 점만, 우선순위 순 구독이 키보다 앞 (T12.27)", async () => {
+    const anthropic = http("anthropic", "key", true);
+    m.settings.get.mockResolvedValueOnce({ ...NONE_INSTALLED, conns: [...NONE_INSTALLED.conns, anthropic, ...KEYS.slice(1)] });
+    const Plain = await freshFrame();
+    const { unmount } = render(<Plain />);
+    expect(await screen.findByText("Anthropic 키")).toBeInTheDocument();
+    expect(screen.queryByText(/기본 AI/)).not.toBeInTheDocument();
+    expect(dots()).toEqual([["Anthropic 키", "green"]]);
+    unmount();
+
+    const order: SubId[] = ["agy", "claude", "codex"];
+    const allSubs = board("agy", "conn", order.map((id) => [id, "connected", "green"]));
+    m.settings.get.mockResolvedValueOnce({ ...allSubs, conns: [anthropic, ...SUBS.map((id) => sub([id, "connected", "green"]))] });
     const Frame = await freshFrame();
     render(<Frame />);
-    expect(await screen.findByText("AI: 없음")).toBeInTheDocument();
-    expect(dots()).toEqual(["Claude", "Codex", "Antigravity"].map((name) => [`${name} 설치되지 않음`, "gray"]));
+    await screen.findByText("기본 AI: Antigravity");
+    expect(dots().map(([name]) => name)).toEqual(["Antigravity", "Claude", "Codex", "Anthropic 키"]);
   });
 
-  it.each([
-    ["loggingIn", "blue", "로그인하는 중…"],
-    ["notSubscription", "yellow", "구독이 아닌 방식으로 로그인됨"],
-    ["checkFailed", "red", "연결을 확인하지 못했습니다"],
-    ["freeBlocked", "red", "무료 계정 사용 불가"],
-    ["disabled", "gray", "이 앱에서 쓰지 않음"],
-  ] as const)("구독 상태 %s → %s 점·%s (T12.13)", async (state, lamp, text) => {
-    m.settings.get.mockResolvedValueOnce(board("agy", "conn", [["claude", state, lamp], ...SUBS.slice(1).map((id): SubRow => [id, "connected", "green"])]));
+  it("연결된 것이 없으면 회색 점 + AI 연결 안 됨, 누르면 설정 창 AI 절 (T12.27)", async () => {
+    m.settings.get.mockResolvedValueOnce({ ...NONE_INSTALLED, conns: [...NONE_INSTALLED.conns, ...KEYS, http("openrouter", "free", false)] });
     const Frame = await freshFrame();
     render(<Frame />);
-    expect(await screen.findByText(`Claude ${text}`)).toBeInTheDocument();
-    expect(dots()[0]).toEqual([`Claude ${text}`, lamp]);
+    const badge = await screen.findByRole("button", { name: "AI 연결 안 됨" });
+    expect(dots()).toEqual([["AI 연결 안 됨", "gray"]]);
+    badge.focus();
+    await userEvent.keyboard("{Enter}");
+    const nav = screen.getByRole("navigation", { name: "설정 절" });
+    expect(within(nav).getByRole("button", { current: "page" })).toHaveTextContent("AI");
   });
+
+  it.each(["loggingIn", "notSubscription", "checkFailed", "freeBlocked", "disabled"] as const)(
+    "구독 상태 %s → 배지에서 뺀다 (T12.27)",
+    async (state) => {
+      m.settings.get.mockResolvedValueOnce(board("codex", "conn", [["claude", state, "gray"], ...SUBS.slice(1).map((id): SubRow => [id, "connected", "green"])]));
+      const Frame = await freshFrame();
+      render(<Frame />);
+      await screen.findByText("기본 AI: Codex");
+      expect(dots().map(([name]) => name)).toEqual(["Codex", "Antigravity"]);
+    },
+  );
 
   it("배지 클릭 → 설정 모달 열림, 닫기 → 닫힘", async () => {
     m.settings.get.mockResolvedValueOnce(EXAMPLE);
     const Frame = await freshFrame();
     render(<Frame />);
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /^AI: Antigravity/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^기본 AI: Antigravity/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("close"));
     expect(screen.queryByTestId("settings")).not.toBeInTheDocument();
@@ -355,7 +390,7 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
     m.settings.get.mockResolvedValueOnce(NONE_INSTALLED);
     const Plain = await freshFrame();
     const { unmount } = render(<Plain />);
-    await screen.findByText("AI: 없음");
+    await screen.findByText("AI 연결 안 됨");
     expect(document.getElementById("usage")).toBeNull();
     unmount();
 
@@ -386,7 +421,7 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
         <Frame />
       </StrictMode>,
     );
-    expect(await screen.findByText("AI: Antigravity")).toBeInTheDocument();
+    expect(await screen.findByText("기본 AI: Antigravity")).toBeInTheDocument();
     expect(m.settings.get).toHaveBeenCalledOnce();
   });
 });
