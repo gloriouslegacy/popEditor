@@ -99,9 +99,9 @@ jobs:
           unpacked="$RUNNER_TEMP/guide-unzip"
           mkdir -p "$stage" "$unpacked"
           cp -R docs/guide "$stage/$name"
-          (cd "$stage" && zip -r -X -q "$RUNNER_TEMP/dist/$name.zip" "$name" -x "$name/CLAUDE.md")
+          (cd "$stage" && zip -r -X -q "$RUNNER_TEMP/dist/$name.zip" "$name" -x "*/CLAUDE.md")
           unzip -q "$RUNNER_TEMP/dist/$name.zip" -d "$unpacked"
-          [ ! -e "$unpacked/$name/CLAUDE.md" ] || { echo "guide zip contains CLAUDE.md file=$name.zip"; exit 1; }
+          [ -z "$(find "$unpacked" -name CLAUDE.md)" ] || { echo "guide zip contains CLAUDE.md file=$name.zip"; exit 1; }
           node app/scripts/guide/check.mjs --dir "$unpacked/$name"
           ls -l "$RUNNER_TEMP/dist/$name.zip"
 
