@@ -439,7 +439,7 @@ fn t5_14_second_concurrent_paste_is_rejected() {
         let tmp = d.tmp();
         let wait = Duration::from_secs(5);
         let first = s.spawn(move || paste_with(&tmp, read, 10, 1, "ko", busy, wait));
-        while !busy.load(Ordering::Acquire) {
+        while !busy.load(Ordering::Acquire) && !first.is_finished() {
             thread::sleep(Duration::from_millis(1));
         }
         let second = run_on(&d.tmp(), busy);

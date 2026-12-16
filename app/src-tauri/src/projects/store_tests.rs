@@ -1,7 +1,9 @@
 // projects::store 테스트(store.rs 의 `mod tests`). 명세 F10 T10.1(저장 경로)·T10.3·T10.4·T10.5, F3 T3.6.
+use std::cell::Cell;
+
 use serde_json::{json, Value};
 
-use super::super::store_fs::rel;
+use super::super::store_fs::{rel, RENAME_TRIES};
 use super::*;
 
 const MINIMAL: &str = include_str!("../../../shared/fixtures/project/v1/minimal.json");
@@ -205,6 +207,58 @@ fn t10_5_delete_removes_only_that_project_folder() {
     assert_eq!(fs::read(&exported).unwrap(), b"png");
     assert!(open(&store, &a.id).is_none());
     assert!(open(&store, &b.id).is_some());
+}
+
+/// 처음 `denied` 번은 PermissionDenied, 그 뒤는 진짜 rename. `calls` 에 부른 횟수.
+fn flaky_rename(denied: u32, calls: &Cell<u32>) -> impl FnMut(&Path, &Path) -> io::Result<()> + '_ {
+    move |from, to| {
+        calls.set(calls.get() + 1);
+        if calls.get() <= denied {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        fs::rename(from, to)
+    }
+}
+
+#[test]
+fn delete_retries_permission_denied_then_succeeds() {
+    let tmp = TempDir::new("delete_retry_ok");
+    let store = ProjectStore::new(&tmp.0);
+    let id = create(&store, "잠김").id;
+    let calls = Cell::new(0);
+    assert!(store
+        .delete_with(&id, flaky_rename(RENAME_TRIES - 1, &calls))
+        .unwrap());
+    assert_eq!(calls.get(), RENAME_TRIES);
+    assert!(open(&store, &id).is_none());
+    assert!(names(&tmp.0.join(DIR)).is_empty());
+}
+
+#[test]
+fn delete_denied_on_every_try_is_e_save_and_keeps_folder() {
+    let tmp = TempDir::new("delete_retry_fail");
+    let store = ProjectStore::new(&tmp.0);
+    let id = create(&store, "계속 잠김").id;
+    let calls = Cell::new(0);
+    let err = store
+        .delete_with(&id, flaky_rename(u32::MAX, &calls))
+        .unwrap_err();
+    let expected = AppError::new(ErrorCode::Save, &[("path", &format!("{DIR}/{id}"))]);
+    assert_eq!(err, expected);
+    let cause = err.cause().unwrap();
+    assert!(cause.contains("kind=PermissionDenied"), "{cause}");
+    assert!(cause.contains(&format!("tries={RENAME_TRIES}")), "{cause}");
+    assert_eq!(calls.get(), RENAME_TRIES);
+    assert!(open(&store, &id).is_some());
+}
+
+#[test]
+fn delete_missing_folder_is_not_retried() {
+    let tmp = TempDir::new("delete_retry_missing");
+    let store = ProjectStore::new(&tmp.0);
+    let calls = Cell::new(0);
+    assert!(!store.delete_with(MISSING, flaky_rename(0, &calls)).unwrap());
+    assert_eq!(calls.get(), 1);
 }
 
 #[test]

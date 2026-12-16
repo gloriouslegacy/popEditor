@@ -4,6 +4,8 @@
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
 use popeditor_core::migrate::{self, Format, MigrateError};
 use serde::Serialize;
@@ -16,6 +18,9 @@ const ID_HEX_LEN: usize = 16;
 /// 손상 목록 로그: 항목마다 이 글자 수까지, 이 개수까지(나머지는 "+N more").
 const LOGGED_CHARS: usize = 200;
 const LOGGED_ITEMS: usize = 20;
+/// 폴더 rename 이 PermissionDenied 면 이 횟수까지 이 간격으로 다시 시도(Windows 에서 락 없는 읽기가 안 파일을 잠깐 열고 있을 때).
+pub(super) const RENAME_TRIES: u32 = 5;
+const RENAME_RETRY_DELAY: Duration = Duration::from_millis(20);
 
 /// 데이터 폴더 기준 상대 이름(절대 경로는 오류 params 에 넣지 않음).
 pub(super) fn rel(id: &str, file: &str) -> String {
@@ -128,6 +133,25 @@ pub(super) fn remove_path(path: &Path) -> io::Result<()> {
         fs::remove_dir_all(path)
     } else {
         fs::remove_file(path)
+    }
+}
+
+/// `rename` 을 PermissionDenied 일 때만 [`RENAME_TRIES`] 번까지 부른다. 성공 = 시도 횟수, 실패 = 같은 kind + 문구에 횟수.
+pub(super) fn rename_retrying(
+    from: &Path,
+    to: &Path,
+    mut rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+) -> io::Result<u32> {
+    let mut tries = 1;
+    loop {
+        match rename(from, to) {
+            Ok(()) => return Ok(tries),
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && tries < RENAME_TRIES => {
+                tries += 1;
+                thread::sleep(RENAME_RETRY_DELAY);
+            }
+            Err(e) => return Err(io::Error::new(e.kind(), format!("{e} tries={tries}"))),
+        }
     }
 }
 

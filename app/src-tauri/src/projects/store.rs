@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::store_fs::{
     broken, design_max, io_error, is_real_dir, is_valid_id, read_file, rel_dir, remove_path,
-    summarize, write_json,
+    rename_retrying, summarize, write_json,
 };
 use crate::error::{AppError, ErrorCode};
 use crate::storage::{id, tmp, AssetKey};
@@ -246,16 +246,25 @@ impl ProjectStore {
         Ok(Some(meta))
     }
 
-    /// 그 폴더만(broken 도) `.del-<id>` 로 rename(실패 = 그대로·E_SAVE) → 지움(실패 WARN, 시작 때 정리). 없거나 형식 밖 id = false.
+    /// 그 폴더만(broken 도) `.del-<id>` 로 rename(PermissionDenied 는 짧게 재시도, 실패 = 그대로·E_SAVE) → 지움(실패 WARN, 시작 때 정리). 없거나 형식 밖 id = false.
     pub(crate) fn delete(&self, id: &str) -> Result<bool, AppError> {
+        self.delete_with(id, |from, to| fs::rename(from, to))
+    }
+
+    fn delete_with(
+        &self,
+        id: &str,
+        rename: impl FnMut(&Path, &Path) -> io::Result<()>,
+    ) -> Result<bool, AppError> {
         if !is_valid_id(id) {
             log::debug!(target: "projects", "delete ignored, id not in format");
             return Ok(false);
         }
         let _guard = self.lock();
         let trash = self.dir.join(format!("{TRASH_PREFIX}{id}"));
-        match fs::rename(self.path(id), &trash) {
-            Ok(()) => {}
+        match rename_retrying(&self.path(id), &trash, rename) {
+            Ok(1) => {}
+            Ok(n) => log::warn!(target: "projects", "delete rename retried id={id} tries={n}"),
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(io_error("project delete failed", &rel_dir(id), &e)),
         }

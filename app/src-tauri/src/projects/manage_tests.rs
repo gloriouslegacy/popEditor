@@ -178,24 +178,26 @@ fn list_dir_unreadable_is_fault_with_cause() {
 }
 
 /// 열기·목록이 락 없이 도는 사이 삭제가 끼어도 손상(Err·broken)이 아니라 없음·건너뜀이어야 한다.
+/// 쓰기 스레드가 패닉하면 읽기 루프도 멈추고 그 패닉으로 실패한다(끝없이 돌지 않음).
 #[test]
 fn open_and_list_during_delete_are_none_not_broken() {
     let tmp = TempDir::new("open_delete_race");
     let store = ProjectStore::new(&tmp.0);
-    let stop = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|s| {
-        s.spawn(|| {
+        let writer = s.spawn(|| {
             for _ in 0..100 {
                 let id = create(&store, "잠깐", "2026-12-09T10:00:00+09:00");
                 assert!(store.delete(&id).unwrap());
             }
-            stop.store(true, std::sync::atomic::Ordering::Relaxed);
         });
-        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+        while !writer.is_finished() {
             for item in list(&store).unwrap() {
                 assert!(item.meta.is_some(), "deleted folder listed as broken");
                 open(&store, &item.id).expect("deleted while open = None, not broken");
             }
+        }
+        if let Err(panic) = writer.join() {
+            std::panic::resume_unwind(panic);
         }
     });
 }

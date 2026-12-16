@@ -71,6 +71,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo test
         working-directory: app/src-tauri
+        timeout-minutes: 15
         run: cargo test --workspace
 
       # 4. 설치 파일 빌드
