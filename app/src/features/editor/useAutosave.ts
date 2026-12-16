@@ -65,6 +65,8 @@ class Saver {
   private disposed = false;
   /** 진행 중인 run 수. 0 보다 크면 새 저장을 시작하지 않는다. */
   private held = 0;
+  /** 마지막 저장의 실패. 성공하면 지운다(saveNow 가 결과로 돌려준다). */
+  private failure: AppError | undefined;
   /** 마지막 저장의 결과 처리까지 끝나면 풀리는 약속(거부되지 않음). */
   private inflight: Promise<void> | undefined;
   private debounce: ReturnType<typeof setTimeout> | undefined;
@@ -90,13 +92,15 @@ class Saver {
     this.inflight = saveOnce(this.id, design).then(
       () => {
         this.saving = false;
+        this.failure = undefined;
         this.show({ status: "saved", savedAt: new Date() });
         if (this.pending !== undefined) this.flush();
       },
       (e: unknown) => {
         this.saving = false;
         this.pending ??= design;
-        this.show({ status: "error", error: asAppError(e) });
+        this.failure = asAppError(e);
+        this.show({ status: "error", error: this.failure });
         if (this.disposed) log.error("editor autosave E_SAVE unsaved=true");
         else this.retry = setTimeout(this.flush, RETRY_MS);
       },
@@ -116,6 +120,19 @@ class Saver {
   dispose(): void {
     this.disposed = true;
     this.flush();
+  }
+
+  /**
+   * 대기 변경(실패분 포함)을 지금 저장하고, 이어지는 저장까지 끝나기를 기다린다. 대기분·진행 중 저장이 없으면 저장 없이 끝난다.
+   * 실패하면 그 오류로 거부하고 재시도는 평소대로. run 중(held)이면 run 이 끝나며 저장하므로 기다리지 않는다 — 부르는 쪽이 run 과 줄 세운다(useProject).
+   */
+  async saveNow(): Promise<void> {
+    for (;;) {
+      if (!this.saving) this.flush();
+      if (!this.saving) return;
+      await this.inflight;
+      if (this.failure) throw this.failure;
+    }
   }
 
   /**
@@ -140,8 +157,11 @@ class Saver {
   }
 }
 
-/** useAutosave 반환: 바뀐 시안을 넘기는 함수 + `run(action)`(F7 결과 적용·되돌리기를 자동 저장과 엇갈리지 않게, 성공하면 action 중 변경은 버림). */
-export type Autosave = ((design: Design) => void) & { run<T>(action: () => T | Promise<T>): Promise<T> };
+/**
+ * useAutosave 반환: 바뀐 시안을 넘기는 함수 + `run(action)`(F7 결과 적용·되돌리기를 자동 저장과 엇갈리지 않게, 성공하면 action 중 변경은 버림)
+ * + `saveNow()`(F9 출력으로 가기 전 대기 변경을 저장하고 기다림, 대기분 없으면 저장 안 함).
+ */
+export type Autosave = ((design: Design) => void) & { run<T>(action: () => T | Promise<T>): Promise<T>; saveNow(): Promise<void> };
 
 /**
  * 열린 프로젝트의 자동 저장(F10). 돌려준 함수에 바뀐 시안을 넘긴다 — 편집 내용은 부르는 쪽 state 에 그대로 남는다.
@@ -164,6 +184,7 @@ function createHandle() {
   const autosave: Autosave = Object.assign((design: Design) => saver?.change(design), {
     // saver 는 첫 effect 에서 생긴다 — run 은 이벤트 처리에서만 부른다.
     run: <T>(action: () => T | Promise<T>) => saver!.run(action),
+    saveNow: () => saver!.saveNow(),
   });
   return { autosave, attach: (s: Saver) => void (saver = s) };
 }

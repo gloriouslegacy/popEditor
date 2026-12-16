@@ -6,8 +6,9 @@ import type { Design, DesignChange, Preset, ProjectMeta } from "../../domain";
 import { fonts, jobs, presets, projects, settings, type Opened } from "../../ipc";
 import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import { loadAiOverview } from "../settings";
-import { EditorScreen } from "./index";
+import { EditorScreen, SaveStatus } from "./index";
 import { MAX_WAIT_MS } from "./useAutosave";
+import styles from "./Editor.module.css";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
@@ -45,6 +46,7 @@ const canvasText = (name: string) => within(screen.getByTestId("canvas")).queryB
 const undoBtn = () => screen.getByRole("button", { name: "되돌리기" });
 const reapplyBtn = () => screen.getByTestId("reapplyPreset");
 const sendBtn = () => screen.getByRole("button", { name: "보내기" });
+const exportBtn = () => screen.getByRole("button", { name: "출력" });
 const emit = (ev: jobs.EditEvent) => act(() => editMock.mock.lastCall![1](ev));
 const started = () => emit({ type: "started", jobId: "j1", provider: CLAUDE, stepped: false });
 const edited = (skipped = 0) => emit({ type: "edited", provider: CLAUDE, design: AFTER, changes: CHANGES, skipped });
@@ -193,19 +195,22 @@ describe("T7.5 수정 중 직접 편집 → 덮어쓰기 확인", () => {
 });
 
 describe("T7.12 작업 중 비활성·이탈 취소·재적용 뒤 되돌리기 꺼짐", () => {
-  it("작업 중 되돌리기·재적용·보내기 비활성, 끝나면 다시 켬", async () => {
+  it("작업 중 되돌리기·재적용·보내기·출력 비활성, 끝나면 다시 켬", async () => {
     historyMock.mockResolvedValue({ chat: [], canUndo: true });
     renderEditor();
     await loaded();
     await waitFor(() => expect(undoBtn()).toBeEnabled());
     await waitFor(() => expect(reapplyBtn()).toBeEnabled());
+    expect(exportBtn()).toBeEnabled();
     await send();
     expect(undoBtn()).toBeDisabled();
     expect(reapplyBtn()).toBeDisabled();
     expect(sendBtn()).toBeDisabled();
+    expect(exportBtn()).toBeDisabled();
     await emit({ type: "cancelled" });
     await waitFor(() => expect(reapplyBtn()).toBeEnabled());
     expect(undoBtn()).toBeEnabled();
+    expect(exportBtn()).toBeEnabled();
   });
 
   it("편집기를 떠나면 진행 중 작업을 취소한다", async () => {
@@ -277,5 +282,88 @@ describe("결과 적용과 자동 저장·안내", () => {
     await emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: { provider: "Claude", sec: "180" } }, retryOther: null });
     const alerts = await screen.findAllByRole("alert");
     expect(alerts.some((a) => a.textContent?.startsWith("E_SAVE:"))).toBe(true);
+  });
+});
+
+describe("F9 상단 막대 출력 버튼", () => {
+  const navigate = vi.fn();
+  const renderWithNav = () => render(<EditorScreen title="편집" projectId={ID} navigate={navigate} />);
+
+  it("상단 막대의 주 버튼은 출력 하나, 되돌리기·재적용·템플릿 저장은 보조 모양", async () => {
+    renderWithNav();
+    const bar = (await loaded()).parentElement!;
+    expect([...bar.querySelectorAll(`.${styles.primary}`)]).toEqual(within(bar).getAllByRole("button", { name: "출력" }));
+    for (const name of ["되돌리기", "최신 프리셋 다시 적용", "내 템플릿으로 저장"]) {
+      expect(within(bar).getByRole("button", { name })).toHaveClass(styles.btn);
+    }
+  });
+
+  it("진행 중 저장을 기다린 뒤 저장 대기 편집까지 저장하고 출력 화면으로 이동", async () => {
+    let finish!: (m: ProjectMeta) => void;
+    saveMock.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    renderWithNav();
+    await loaded();
+    await editTitle("첫 편집");
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    await editTitle("저장 대기 편집", "첫 편집");
+    await user.click(exportBtn());
+    expect(navigate).not.toHaveBeenCalled();
+    await act(async () => finish(META));
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith("export"));
+    expect(saveMock).toHaveBeenCalledTimes(2);
+    expect(saveMock).toHaveBeenLastCalledWith(ID, withTitle("저장 대기 편집"));
+    expect(saveMock.mock.invocationCallOrder[1]).toBeLessThan(navigate.mock.invocationCallOrder[0]);
+  });
+
+  it("바뀐 것이 없으면 saveDesign 을 부르지 않고 이동", async () => {
+    renderWithNav();
+    await loaded();
+    await user.click(exportBtn());
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith("export"));
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it("저장 실패면 이동하지 않고 상태줄에 오류·버튼 다시 켬(편집 화면 alert 없음), 그 시안은 대기로 남아 다시 누르면 같은 값을 저장", async () => {
+    saveMock.mockRejectedValueOnce({ code: "E_SAVE", message: "projects_save_design E_SAVE", params: { path: "design.json" } });
+    render(<SaveStatus />);
+    renderWithNav();
+    await loaded();
+    await editTitle("고친 제목");
+    await user.click(exportBtn());
+    expect(await screen.findByText(/^E_SAVE: /)).toBeInTheDocument();
+    await waitFor(() => expect(exportBtn()).toBeEnabled());
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(exportBtn());
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith("export"));
+    expect(saveMock).toHaveBeenCalledTimes(2);
+    expect(saveMock).toHaveBeenLastCalledWith(ID, withTitle("고친 제목"));
+  });
+
+  it("이동 처리 중에는 버튼이 꺼져 두 번 눌러도 저장·이동은 한 번", async () => {
+    let finish!: (m: ProjectMeta) => void;
+    saveMock.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    renderWithNav();
+    await loaded();
+    await editTitle("고친 제목");
+    await user.dblClick(exportBtn());
+    expect(exportBtn()).toBeDisabled();
+    await act(async () => finish(META));
+    await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    expect(saveMock).toHaveBeenCalledOnce();
+  });
+
+  it("저장이 끝나기 전에 편집기를 떠나면, 저장이 성공해도 이동하지 않는다", async () => {
+    let finish!: (m: ProjectMeta) => void;
+    saveMock.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    const { unmount } = renderWithNav();
+    await loaded();
+    await editTitle("고친 제목");
+    await user.click(exportBtn());
+    await waitFor(() => expect(saveMock).toHaveBeenCalledOnce());
+    unmount();
+    await act(async () => finish(META));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

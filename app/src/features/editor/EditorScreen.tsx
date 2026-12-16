@@ -130,13 +130,28 @@ type BodyProps = {
 
 /** 작업 중(AI 수정)에는 되돌리기·재적용을 끈다(F7, 보내기는 ChatPane 이 끈다). 되돌리기는 기록의 canUndo 일 때만. */
 function EditorBody({ opened, projectId, deps, families, project, navigate, openSettings }: BodyProps) {
-  const { autosave, run, gone, history, historyError, setCanUndo, reloadHistory } = project;
+  const { autosave, run, saveNow, gone, history, historyError, setCanUndo, reloadHistory } = project;
   const editor = useEditor(opened.design, deps, autosave);
   const { meta } = opened;
   const ai = useAiEdit({ projectId, meta, editor, run, setCanUndo, reloadHistory });
   const { dialog, open, notice, handlers } = useEditorDialogs(editor, project, ai.partial);
   const hintId = useId();
+  const [leaving, setLeaving] = useState(false);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => void (live.current = false);
+  }, []);
   const { design } = editor.state;
+  // 대기 저장을 끝낸 뒤 이동(출력 화면이 옛 시안을 읽지 않게). 저장 중 다른 화면으로 갔으면 아무것도 하지 않는다.
+  // 실패는 자동 저장이 상태줄에 보이고 재시도한다 — 여기서는 머물고 버튼만 다시 켠다.
+  const toExport = () => {
+    setLeaving(true);
+    saveNow().then(
+      () => live.current && navigate("export"),
+      () => live.current && setLeaving(false),
+    );
+  };
   const button = (id: NonNullable<Dialog>, testId: string, label: string, disabled = false, describedBy?: string) => (
     <button type="button" className={styles.btn} onClick={() => open(id)} disabled={disabled} aria-describedby={describedBy} data-testid={testId}>
       {format(label)}
@@ -160,6 +175,9 @@ function EditorBody({ opened, projectId, deps, families, project, navigate, open
         {button("undo", "undo", "L_EDIT_UNDO", !history?.canUndo || ai.busy)}
         {button("reapply", "reapplyPreset", "L_EDITOR_REAPPLY", gone !== false || ai.busy, gone ? hintId : undefined)}
         {button("template", "saveTpl", "L_EDITOR_SAVE_TEMPLATE")}
+        <button type="button" className={styles.primary} onClick={toExport} disabled={ai.busy || leaving} data-testid="toExport">
+          {format("L_SCREEN_EXPORT")}
+        </button>
       </div>
       <div className={styles.messages}>
         {gone && (

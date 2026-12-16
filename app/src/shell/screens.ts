@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { EditorScreen } from "../features/editor";
+import { ExportScreen } from "../features/export";
 import { GenerateScreen } from "../features/generate";
 import { HomeScreen } from "../features/home";
 import { PresetsScreen } from "../features/presets";
@@ -31,7 +32,7 @@ export const SCREENS: readonly Screen[] = (
     { id: "presets", labelKey: "L_SCREEN_PRESETS", group: "main", component: PresetsScreen },
     { id: "generate", labelKey: "L_SCREEN_GENERATE", group: "main", component: GenerateScreen },
     { id: "editor", labelKey: "L_SCREEN_EDITOR", group: "main", needsProject: true, component: EditorScreen },
-    { id: "export", labelKey: "L_SCREEN_EXPORT", group: "main", needsProject: true, component: Placeholder },
+    { id: "export", labelKey: "L_SCREEN_EXPORT", group: "main", needsProject: true, component: ExportScreen },
     { id: "settings", labelKey: "L_SCREEN_SETTINGS", group: "bottom", component: Placeholder },
   ] as const
 ).map((s) => ({

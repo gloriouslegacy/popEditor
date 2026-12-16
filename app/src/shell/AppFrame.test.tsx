@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ExportScreen } from "../features/export";
 import { AppError, app, smoke, update, type AiOverview, type settings } from "../ipc";
 import { makeOverview } from "../ipc/overview.testkit";
 import { AppFrame } from "./AppFrame";
@@ -158,6 +159,18 @@ describe("AppFrame 화면·상태줄", () => {
     expect(screen.getByText("편집 중 p1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "출력" }));
     expect(screen.getByText("출력할 것 p1")).toBeInTheDocument();
+  });
+
+  it("열린 프로젝트가 있으면 탭 줄 출력 → 출력 화면, 편집으로 돌아가기 → 편집 화면 (F9)", async () => {
+    expect(SCREENS.find((s) => s.id === "export")!.component).toBe(ExportScreen);
+    swapScreen("home", ({ navigate }) => <button onClick={() => navigate("editor", "p1")}>열기</button>);
+    swapScreen("editor", ({ projectId }) => <p>편집 중 {projectId}</p>);
+    render(<AppFrame />);
+    await userEvent.click(screen.getByRole("button", { name: "열기" }));
+    await userEvent.click(screen.getByRole("button", { name: "출력" }));
+    expect(screen.queryByText("프로젝트를 먼저 여세요.")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "편집으로 돌아가기" }));
+    expect(screen.getByText("편집 중 p1")).toBeInTheDocument();
   });
 
   it("화면이 openSettings(skills) → 설정 창 스킬 절, 닫고 탭 줄 설정으로 다시 열면 AI 절 (F15)", async () => {
