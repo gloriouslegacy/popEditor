@@ -190,7 +190,7 @@ const handlers: Record<string, (args: unknown) => unknown> = {
   },
   update_check: (): update.UpdateCheck => ({ status: "none" }),
   smoke_ready: () => null,
-  app_version: () => "0.1.0",
+  app_version: () => "0.1.1",
   projects_list: (): ListItem[] => projectList.map(({ meta }) => ({ id: meta.id, meta })),
   projects_open: (args): Opened | null => find(args) ?? null,
   projects_history: (args): projects.History | null => {
