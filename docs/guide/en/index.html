@@ -214,27 +214,47 @@ My computer: Windows / Linux</pre>
 <h2>⑨ Common problems</h2>
 <p>When something goes wrong, the screen shows a message like the ones below. In the message, the AI name (for example, Claude), the file name, and the numbers change with the situation.</p>
 <img src="../img/en/09-error.webp" alt="The screen with the Couldn't generate designs message. The Try again and Open Settings buttons are shown." width="1280" height="800">
-<dl>
-<dt>Claude login required. Log in from Settings, then try again.</dt>
-<dd>(E_LOGIN) In Settings, under AI, click "Log in" for that AI. Finish logging in, then try again.</dd>
-<dt>Anthropic API key was rejected. Check the key in Settings.</dt>
-<dd>(E_KEY) The key was pasted wrongly, or it has expired. In Settings, delete the key and add a new one.</dd>
-<dt>Claude usage limit reached (free account limits included).</dt>
-<dd>(E_LIMIT) You used up that AI's usage. Wait until the limit is lifted, or switch to another AI and make the designs again.</dd>
-<dt>Couldn't connect to the AI server. Check the internet connection.</dt>
-<dd>(E_NETWORK) Check that your internet is connected. Then click "Try again".</dd>
-<dt>Claude AI server is busy. Try again in a moment.</dt>
-<dd>(E_AI_BUSY) The AI company is busy. Try again in a few minutes, or choose another AI.</dd>
-<dt>Couldn't turn the Claude response into a design.</dt>
-<dd>(E_BAD_RESPONSE) The AI gave an answer that could not be read. Trying again usually works. If it keeps happening, make your prompt shorter and clearer.</dd>
-<dt>Claude error: Unknown error</dt>
-<dd>(E_CLI) This error came from the AI tool (CLI). If a reason is written after the error, show that text to an AI and ask about it. In Settings, try "Check again" for the login status.</dd>
-<dt>photo.jpg: Larger than 20MB.</dt>
-<dd>(E_FILE_SIZE) The attached file is too big. Make the photo smaller, or use a smaller file, and attach it again.</dd>
-<dt>skill.md: Larger than 64KiB.</dt>
-<dd>(E_FILE_SIZE_KIB) The file is too big. Make its content shorter and try again.</dd>
-<dt>Skills exceed 128KB in total. Turn off skills or remove selected ones.</dt>
-<dd>(E_SKILL_TOTAL) The skills that are on have too much text. Turn off the skills you do not use.</dd>
+<dl class="guide-errs">
+<div>
+<dt><span>On screen</span> <strong>Claude login required. Log in from Settings, then try again.</strong> <code>E_LOGIN</code></dt>
+<dd><span>How to fix</span> In Settings, under AI, click "Log in" for that AI. Finish logging in, then try again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Anthropic API key was rejected. Check the key in Settings.</strong> <code>E_KEY</code></dt>
+<dd><span>How to fix</span> The key was pasted wrongly, or it has expired. In Settings, delete the key and add a new one.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude usage limit reached (free account limits included).</strong> <code>E_LIMIT</code></dt>
+<dd><span>How to fix</span> You used up that AI's usage. Wait until the limit is lifted, or switch to another AI and make the designs again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Couldn't connect to the AI server. Check the internet connection.</strong> <code>E_NETWORK</code></dt>
+<dd><span>How to fix</span> Check that your internet is connected. Then click "Try again".</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude AI server is busy. Try again in a moment.</strong> <code>E_AI_BUSY</code></dt>
+<dd><span>How to fix</span> The AI company is busy. Try again in a few minutes, or choose another AI.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Couldn't turn the Claude response into a design.</strong> <code>E_BAD_RESPONSE</code></dt>
+<dd><span>How to fix</span> The AI gave an answer that could not be read. Trying again usually works. If it keeps happening, make your prompt shorter and clearer.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude error: Unknown error</strong> <code>E_CLI</code></dt>
+<dd><span>How to fix</span> This error came from the AI tool (CLI). If a reason is written after the error, show that text to an AI and ask about it. In Settings, try "Check again" for the login status.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>photo.jpg: Larger than 20MB.</strong> <code>E_FILE_SIZE</code></dt>
+<dd><span>How to fix</span> The attached file is too big. Make the photo smaller, or use a smaller file, and attach it again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>skill.md: Larger than 64KiB.</strong> <code>E_FILE_SIZE_KIB</code></dt>
+<dd><span>How to fix</span> The file is too big. Make its content shorter and try again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Skills exceed 128KB in total. Turn off skills or remove selected ones.</strong> <code>E_SKILL_TOTAL</code></dt>
+<dd><span>How to fix</span> The skills that are on have too much text. Turn off the skills you do not use.</dd>
+</div>
 </dl>
 </section>
 </main>
