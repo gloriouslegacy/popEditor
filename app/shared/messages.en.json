@@ -88,6 +88,7 @@
   "L_FIELD_OUTPUTS": "Output formats",
   "L_FIELD_DPI": "DPI",
   "L_FIELD_JPG_QUALITY": "JPG quality",
+  "L_FIELD_EXPORT_FOLDER": "Output folder",
   "L_FIELD_FILE_NAME_PATTERN": "File name pattern",
   "L_FIELD_SAFE_TOP": "Safe margin top",
   "L_FIELD_SAFE_BOTTOM": "Safe margin bottom",

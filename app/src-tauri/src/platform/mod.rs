@@ -3,7 +3,7 @@
 // Linux 치명 대화상자·AppImage 환경 정리 → linux.rs, Linux 자격 증명 → linux_cred.rs. 테스트의 자격 증명은 Windows 밖이면 other.rs 메모리 대역).
 
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::{Child, Command};
 
 #[cfg(target_os = "linux")]
@@ -84,7 +84,6 @@ pub(crate) fn open_url(url: &str) -> std::io::Result<()> {
 
 /// OS 파일 관리자로 폴더 `path` 를 연다(Windows `ShellExecuteW`, 그 밖 `xdg-open` — 셸 해석 없이 인자는 경로 하나).
 /// 파일을 기본 앱으로 열거나 실행하지 않게 절대 경로의 있는 폴더가 아니면 InvalidInput. 창이 뜨기를 기다리지 않는다.
-#[cfg_attr(not(test), expect(dead_code, reason = "export 명령(B10)이 쓴다"))]
 pub(crate) fn open_folder(path: &Path) -> std::io::Result<()> {
     if !path.is_absolute() || !path.is_dir() {
         return Err(std::io::Error::new(
@@ -94,6 +93,22 @@ pub(crate) fn open_folder(path: &Path) -> std::io::Result<()> {
     }
     imp::open_folder(path)
 }
+
+/// 이 컴퓨터의 절대 경로인지(출력 폴더 저장·사용 판정). Windows 는 드라이브 문자 경로(`C:\…`)만 —
+/// UNC(`\\server\share`·`//server/share`)·`\\?\`·`\\.\` 장치 경로는 아님. Unix 에는 접두사가 없어 절대 경로면 된다.
+pub(crate) fn is_local_absolute(path: &Path) -> bool {
+    path.is_absolute()
+        && match path.components().next() {
+            Some(Component::Prefix(p)) => matches!(p.kind(), Prefix::Disk(_)),
+            _ => true,
+        }
+}
+
+/// `is_local_absolute` 에 걸린 폴더의 E_FORMAT `example`.
+#[cfg(windows)]
+pub(crate) const LOCAL_DIR_EXAMPLE: &str = r"C:\Users";
+#[cfg(not(windows))]
+pub(crate) const LOCAL_DIR_EXAMPLE: &str = "/home";
 
 /// 출력 파일 경로가 넘은 OS 한도(F9 예외). `Name` → E_NAME_TOO_LONG, `Path` → E_PATH_TOO_LONG.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

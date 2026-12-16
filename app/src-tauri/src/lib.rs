@@ -2,6 +2,7 @@
 mod ai;
 mod assets;
 mod error;
+mod export;
 mod fonts;
 mod handlers;
 mod jobs;

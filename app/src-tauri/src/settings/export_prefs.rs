@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::{store, SettingsStore};
 use crate::error::AppError;
+use crate::platform;
 
 /// 외부 입력 사전 검사 상한: 경로 바이트(Unix PATH_MAX).
 const MAX_DIR_BYTES: usize = 4096;
@@ -17,7 +18,6 @@ pub(crate) struct ExportPrefs {
     last_dir: Option<String>,
 }
 
-#[cfg_attr(not(test), expect(dead_code, reason = "export 출력 폴더(F9)가 부른다"))]
 impl SettingsStore {
     /// 저장된 마지막 출력 폴더(절대 경로). 없으면 None.
     pub(crate) fn get_last_dir(&self) -> Option<PathBuf> {
@@ -34,9 +34,9 @@ impl SettingsStore {
     }
 }
 
-/// 빈 값은 절대 경로가 아니라 여기서 걸린다.
+/// 빈 값은 절대 경로가 아니라 여기서 걸린다. 네트워크·장치 경로도 거부(`platform::is_local_absolute`).
 fn valid(dir: &str) -> bool {
-    dir.len() <= MAX_DIR_BYTES && Path::new(dir).is_absolute()
+    dir.len() <= MAX_DIR_BYTES && platform::is_local_absolute(Path::new(dir))
 }
 
 /// 파일의 `export` 값. 칸 없음 → 없음. 모양이 다르거나 절대 경로·상한 안이 아니면 없음 + WARN 한 줄(값은 남기지 않음).

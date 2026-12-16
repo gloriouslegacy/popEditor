@@ -1,5 +1,7 @@
 // Tauri 명령 등록 목록(boot 가 `invoke_handler` 로 붙인다). 명령을 더하거나 뺄 때만 바뀐다.
-use crate::{assets, fonts, jobs, presets, projects, settings, skills, smoke, templates, update};
+use crate::{
+    assets, export, fonts, jobs, presets, projects, settings, skills, smoke, templates, update,
+};
 
 pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
@@ -7,6 +9,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         assets::assets_import,
         assets::assets_paste,
         assets::assets_clear_tmp,
+        export::export_prepare,
+        export::export_pick_folder,
+        export::export_open_folder,
         fonts::fonts_list,
         fonts::fonts_upload,
         fonts::fonts_delete,

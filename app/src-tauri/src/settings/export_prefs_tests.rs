@@ -112,6 +112,7 @@ fn bad_values_read_as_none() {
         json!({"lastDir": "out/posters"}),
         json!({"lastDir": ""}),
         json!({"lastDir": long.to_str().unwrap()}),
+        json!({"lastDir": r"\\server\share"}),
         json!({"lastDir": 42}),
         json!("/tmp"),
     ];
@@ -130,7 +131,11 @@ fn set_rejects_relative_empty_and_long() {
     let store = SettingsStore::load(&tmp.0);
     let long = std::env::temp_dir().join("a".repeat(MAX_DIR_BYTES));
     let want = AppError::new(ErrorCode::Save, &[("path", "settings.json")]);
-    for path in [Path::new("posters"), Path::new(""), long.as_path()] {
+    let network = [r"\\server\share", r"\\?\C:\x", r"\\.\COM1"].map(Path::new);
+    for path in [Path::new("posters"), Path::new(""), long.as_path()]
+        .into_iter()
+        .chain(network)
+    {
         assert_eq!(store.set_last_dir(path).unwrap_err(), want, "{path:?}");
     }
     assert!(!tmp.file().exists());

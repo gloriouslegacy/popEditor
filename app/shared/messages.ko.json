@@ -88,6 +88,7 @@
   "L_FIELD_OUTPUTS": "출력 형식",
   "L_FIELD_DPI": "DPI",
   "L_FIELD_JPG_QUALITY": "JPG 품질",
+  "L_FIELD_EXPORT_FOLDER": "출력 폴더",
   "L_FIELD_FILE_NAME_PATTERN": "파일명 규칙",
   "L_FIELD_SAFE_TOP": "안전 여백 위",
   "L_FIELD_SAFE_BOTTOM": "안전 여백 아래",

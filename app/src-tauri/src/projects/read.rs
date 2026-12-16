@@ -21,6 +21,7 @@ pub(crate) fn open_for_export(store: &ProjectStore, id: &str) -> Result<Option<O
 
 /// 그 프로젝트 `assets/<key>` 바이트. 일반 파일만, limits `attachmentImageMaxBytes` 까지(첨부·로고 상한 중 큰 값).
 /// id·키 형식 밖(png·jpg·svg 키만) · 프로젝트·자산 폴더가 링크 · 없음 · 링크 · 상한 초과 = E_FILE_BROKEN(fault).
+#[cfg_attr(not(test), expect(dead_code, reason = "export 출력(F9)이 부른다"))]
 pub(crate) fn asset(store: &ProjectStore, id: &str, key: &str) -> Result<Vec<u8>, AppError> {
     let parsed = AssetKey::parse(key).filter(|_| is_valid_id(id) && allowed_ext("project", key));
     let Some(key) = parsed else {
