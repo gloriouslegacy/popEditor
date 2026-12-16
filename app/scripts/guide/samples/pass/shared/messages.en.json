@@ -1,0 +1,12 @@
+{
+  "E_FILE_SIZE": "{file}: Larger than {limit}MB.",
+  "E_FILE_SIZE_KIB": "{file}: Larger than {limit}KiB.",
+  "E_LOGIN": "{provider} login required.",
+  "E_LIMIT": "{provider} usage limit reached.",
+  "E_BAD_RESPONSE": "Couldn't turn the {provider} response into a design.",
+  "E_KEY": "{provider} API key was rejected.",
+  "E_CLI": "{provider} error: {detail}",
+  "E_NETWORK": "Couldn't connect to the AI server.",
+  "E_AI_BUSY": "{provider} AI server is busy.",
+  "E_SKILL_TOTAL": "Skills exceed {limit}KB in total."
+}

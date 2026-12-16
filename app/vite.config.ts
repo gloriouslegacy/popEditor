@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
-    // scripts/ 바로 아래 시험은 node 내장 시험(node --test)이라 vitest 가 모으지 않는다.
-    exclude: [...configDefaults.exclude, "scripts/*.test.mjs"],
+    // scripts/ 아래 시험은 node 내장 시험(node --test)이라 vitest 가 모으지 않는다.
+    exclude: [...configDefaults.exclude, "scripts/**/*.test.mjs"],
   },
 });

@@ -1,0 +1,2 @@
+img { max-width: 100%; height: auto; }
+@media (max-width: 767px) { body { margin: 8px; } }

@@ -9,8 +9,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:scripts": "node --test scripts/latest-json.test.mjs",
+    "test:scripts": "node --test scripts/latest-json.test.mjs scripts/guide/check.test.mjs",
     "guide:shots": "node scripts/guide/capture.mjs",
+    "guide:check": "node scripts/guide/check.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

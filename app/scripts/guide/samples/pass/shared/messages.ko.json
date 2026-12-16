@@ -1,0 +1,12 @@
+{
+  "E_FILE_SIZE": "{file}: {limit}MB 를 넘습니다",
+  "E_FILE_SIZE_KIB": "{file}: {limit}KiB 를 넘습니다",
+  "E_LOGIN": "{provider} 로그인이 필요합니다",
+  "E_LIMIT": "{provider} 사용 한도에 도달했습니다",
+  "E_BAD_RESPONSE": "{provider} 응답을 시안으로 바꾸지 못했습니다",
+  "E_KEY": "{provider} API 키가 거부되었습니다",
+  "E_CLI": "{provider} 오류: {detail}",
+  "E_NETWORK": "AI 서버에 연결할 수 없습니다",
+  "E_AI_BUSY": "{provider} AI 서버가 바쁩니다",
+  "E_SKILL_TOTAL": "스킬 본문 합계가 {limit}KB 를 넘습니다"
+}
