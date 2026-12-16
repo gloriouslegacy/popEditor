@@ -6,9 +6,10 @@
 ## 레포
 - ★`app/` — Tauri 앱 전체(화면+백엔드+스크립트) · 의존: 없음
 - ★`app/shared/` — 오류·안내 문구 카탈로그 `messages.ko.json`·`messages.en.json` 두 파일(키 집합·순서 같음, Rust·TS 공용 데이터)(2026-12-15, 단계 5.5b) · 의존: 없음
-- ★`app/scripts/` — Windows 스모크 `smoke.ps1`·Linux 스모크 `smoke.sh`(단계 7 직전)·피드 고정본 · 의존: 설치 파일
+- ★`app/scripts/` — Windows 스모크 `smoke.ps1`·Linux 스모크 `smoke.sh`(단계 7 직전)·피드 고정본 · 릴리스 `latest-json.mjs` · 가이드 `guide/`(캡처 capture·cdp·shots, 정적 검사 check, 브라우저 검사 browser — F16, 대상 `docs/guide`) · 의존: 설치 파일·헤드리스 Chrome(가이드만)
 - ★`.github/workflows/` — ci.yml(검사·빌드·스모크·artifact), release.yml(마지막 단계) · 의존: app
 - `prototype/` — 버리는 목업, 제품 코드가 import 금지 · 의존: 없음
+- `docs/guide/` — 실사용자 가이드 정적 페이지 ko·en(F16, 단계 7) — GitHub Pages(main `/docs`)·릴리스 zip(CLAUDE.md 제외) · 의존: 없음(그림·targets.js 는 `app/scripts/guide` 생성물)
 
 ## 화면 `app/src`
 - ★`shell` — 앱 창 껍데기(사이드바·상태줄·업데이트 알림줄)·화면 전환 등록표·스모크 신호(F1, 공통 앱 창) · 의존: features, ipc, ui
