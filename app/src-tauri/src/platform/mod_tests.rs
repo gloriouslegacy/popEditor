@@ -3,6 +3,7 @@ use super::{
     CredStatus, PathLimit, UNIX_MAX, WINDOWS_MAX,
 };
 use std::io::ErrorKind::{InvalidInput, PermissionDenied};
+use std::path::PathBuf;
 
 fn assert_rejected(target: &str) {
     let kinds = [
@@ -109,6 +110,56 @@ fn unix_limits_name_255_bytes_and_path_4095_bytes() {
     assert_eq!(check_lengths(256, 300, UNIX_MAX), Err(PathLimit::Name));
     assert_eq!(check_lengths(10, 4096, UNIX_MAX), Err(PathLimit::Path));
     assert_eq!(check_lengths(256, 4096, UNIX_MAX), Err(PathLimit::Name));
+}
+
+/// T20.5(폴더): 같은 경로는 처음 자리에 한 번만, 없는 폴더도 거르지 않는다.
+#[test]
+fn font_dirs_drop_duplicates_keep_order() {
+    let p = PathBuf::from;
+    let dirs = vec![p("/a"), p("/no/such/dir"), p("/a"), p("/b")];
+    assert_eq!(
+        super::unique(dirs),
+        vec![p("/a"), p("/no/such/dir"), p("/b")]
+    );
+    let real = super::font_dirs();
+    assert_eq!(super::unique(real.clone()), real);
+}
+
+/// T20.5(폴더, Linux): fontconfig 기본 4곳, HOME 이 없거나 비었거나 상대 경로면 시스템 쪽 둘만.
+#[cfg(target_os = "linux")]
+#[test]
+fn linux_font_dirs_are_fixed_four() {
+    use super::linux::font_dirs_from;
+    let system = ["/usr/share/fonts", "/usr/local/share/fonts"].map(PathBuf::from);
+    let with_home = font_dirs_from(Some("/home/u".into()));
+    let home = ["/home/u/.local/share/fonts", "/home/u/.fonts"].map(PathBuf::from);
+    assert_eq!(with_home, [system.clone(), home].concat());
+    for home in [None, Some(""), Some("rel/home")] {
+        assert_eq!(font_dirs_from(home.map(Into::into)), system, "{home:?}");
+    }
+}
+
+/// T20.5(폴더, Windows): 알려진 폴더가 먼저, 못 구하면 `%WINDIR%\Fonts`, 사용자 폴더는 `%LOCALAPPDATA%` 아래.
+#[cfg(windows)]
+#[test]
+fn windows_font_dirs_known_then_windir_then_local() {
+    use super::windows::font_dirs_from;
+    let p = PathBuf::from;
+    let env = |var: &str| match var {
+        "WINDIR" => Some(r"C:\Windows".into()),
+        "LOCALAPPDATA" => Some(r"C:\Users\u\AppData\Local".into()),
+        _ => None,
+    };
+    let local = p(r"C:\Users\u\AppData\Local\Microsoft\Windows\Fonts");
+    assert_eq!(
+        font_dirs_from(Some(p(r"D:\Fonts")), env),
+        vec![p(r"D:\Fonts"), local.clone()]
+    );
+    assert_eq!(
+        font_dirs_from(None, env),
+        vec![p(r"C:\Windows\Fonts"), local]
+    );
+    assert!(font_dirs_from(None, |_| Some(r"rel\dir".into())).is_empty());
 }
 
 #[test]

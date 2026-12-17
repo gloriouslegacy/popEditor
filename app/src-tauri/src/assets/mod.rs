@@ -7,7 +7,7 @@ mod pdf;
 mod pdf_child;
 mod pdfium;
 
-pub(crate) use commands::*; // assets_import·assets_paste·assets_clear_tmp(+ tauri 명령 매크로)
+pub(crate) use commands::*; // assets_import·assets_paste·assets_clear_tmp·assets_retain_tmp(+ tauri 명령 매크로)
 pub use pdf_child::child_main as pdf_child_main;
 
 use std::borrow::Cow;
@@ -22,7 +22,7 @@ use tauri::http::HeaderMap;
 use tauri::ipc::InvokeBody;
 
 use crate::error::{AppError, ErrorCode};
-use crate::storage::{self, tmp};
+use crate::storage::{self, tmp, AssetKey};
 
 /// 업로드 헤더: 원래 파일 이름(퍼센트 인코딩 UTF-8).
 const NAME_HEADER: &str = "x-file-name";
@@ -108,6 +108,34 @@ impl TmpAssets {
         let mut map = self.lock();
         map.clear();
         tmp::clear_tmp(&self.data_dir)
+    }
+
+    /// keep 밖 키의 메타와 tmp 파일만 지운다(F19 — 시안 목록이 쓰는 첨부는 남김). 메타에 없는 tmp 파일(인쇄 그림)은
+    /// 그대로. keep 이 상한 초과·키 형식 밖이면 E_FORMAT(field `keep`)이고 아무것도 지우지 않는다.
+    /// `clear` 처럼 메타 락을 쥔 채 파일까지 지운다 — 락 밖에서 지우면 그 틈에 같은 키를 다시 가져온 메타가
+    /// 파일 없이 남는다. 이 락 안에서 convert 락을 잡지 않으니(import 는 convert → 메타 순) 교착은 없다.
+    /// 돌려주는 값 = 지운 키 수.
+    pub(crate) fn retain(&self, keep: &[String]) -> Result<usize, AppError> {
+        if keep.len() > TMP_MAX {
+            let err = format_error("keep", &format!("0~{TMP_MAX}"));
+            return Err(err.with_cause(format!("keep count={}", keep.len())));
+        }
+        if let Some(i) = keep.iter().position(|k| AssetKey::parse(k).is_none()) {
+            let err = format_error("keep", "<sha256>.png");
+            return Err(err.with_cause(format!("keep[{i}] not an asset key")));
+        }
+        let mut map = self.lock();
+        let removed: Vec<String> = map
+            .extract_if(|k, _| !keep.contains(k))
+            .map(|(k, _)| k)
+            .collect();
+        let mut first_err = None;
+        for key in removed.iter().filter_map(|k| AssetKey::parse(k)) {
+            if let Err(e) = tmp::remove_tmp_asset(&self.data_dir, &key) {
+                first_err.get_or_insert(e);
+            }
+        }
+        first_err.map_or(Ok(removed.len()), Err)
     }
 
     /// 다른 모듈 테스트가 tmp 를 채울 때: 가져오기 한 번, 키를 돌려준다.
@@ -260,3 +288,7 @@ fn format_error(field: &str, example: &str) -> AppError {
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "retain_tests.rs"]
+mod retain_tests;

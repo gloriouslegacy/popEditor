@@ -365,10 +365,10 @@ fn edit_request_choice_reaches_cli_argv_for_that_request_only() {
     assert_eq!(plain, want("claude-opus-5-5", "xhigh"));
     let body = json!({ "projectId": "abcdef0123456789", "preset": preset(),
         "design": serde_json::from_str::<Value>(NOTE).unwrap(), "message": "x", "provider": "claude",
-        "choice": { "provider": "claude", "model": null, "effort": "low" } });
+        "choice": { "provider": "claude", "model": "claude-sonnet-5-5", "effort": "low" } });
     let parsed: EditJobRequest = serde_json::from_str(&body.to_string()).unwrap();
     let job = accept_edit(&store, &parsed).expect("accepted");
-    let low = crate::ai::model::validate("claude", None, Some("low")).unwrap();
+    let low = crate::ai::model::validate("claude", Some("claude-sonnet-5-5"), Some("low")).unwrap();
     assert_eq!(job.choice, Some(low));
 }
 
@@ -379,13 +379,17 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
     let format = |field, example| {
         AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
     };
+    let sonnet = Some("claude-sonnet-5-5");
     let rows = [
         (
             pick("claude", Some("gpt-9"), Some("low")),
             format("model", "L_AI_MODEL_DEFAULT"),
         ),
-        (pick("claude", None, Some("ultra")), format("effort", "low")),
-        (pick("claude", None, None), format("effort", "low")),
+        (
+            pick("claude", sonnet, Some("ultra")),
+            format("effort", "low"),
+        ),
+        (pick("claude", sonnet, None), format("effort", "low")),
         (pick("codex", None, None), format("provider", "claude")),
         (pick("nope", None, None), format("provider", "claude")),
     ];

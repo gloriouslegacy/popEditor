@@ -155,7 +155,7 @@ fn upload_args<'a>(
     let declared = headers
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
-    if declared.is_some_and(|n| n > check::MAX_UPLOAD_BYTES as u64) {
+    if declared.is_some_and(|n| n > check::max_upload_bytes() as u64) {
         return Err(check::size_error(name.as_deref().unwrap_or("?")));
     }
     let overwrite = headers.get(OVERWRITE_HEADER).is_some_and(|v| v == "1");
@@ -300,7 +300,7 @@ mod tests {
         let (name, _, _) = upload_args(&headers, &body).expect("long name");
         assert_eq!(name.chars().count(), 255);
         headers.insert(NAME_HEADER, "big.otf".parse().unwrap());
-        let limit = check::MAX_UPLOAD_BYTES;
+        let limit = check::max_upload_bytes();
         headers.insert(header::CONTENT_LENGTH, limit.into());
         assert!(upload_args(&headers, &body).is_ok());
         headers.insert(header::CONTENT_LENGTH, (limit + 1).into());

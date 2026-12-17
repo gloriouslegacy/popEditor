@@ -1,6 +1,7 @@
 //! 폰트 바이트 → 패밀리·굵기·기울임·포함 허용 여부(render.md R3, 명세 F11).
 
 use std::fmt;
+use ttf_parser::name::Names;
 use ttf_parser::{name_id, Face, FaceParsingError, Language, Permissions};
 
 /// PDF 포함 방식(OS/2 fsType 해석).
@@ -53,10 +54,7 @@ impl std::error::Error for FontError {
 /// 컬렉션(TTC)이면 첫 번째 face 를 읽는다.
 pub fn font_info(bytes: &[u8]) -> Result<FontInfo, FontError> {
     let face = Face::parse(bytes, 0).map_err(FontError::Parse)?;
-    let family = [name_id::TYPOGRAPHIC_FAMILY, name_id::FAMILY]
-        .into_iter()
-        .find_map(|id| family_name(&face, id))
-        .ok_or(FontError::NoFamily)?;
+    let family = family(face.names()).ok_or(FontError::NoFamily)?;
     let allowed = face
         .permissions()
         .is_some_and(|p| p != Permissions::Restricted)
@@ -74,12 +72,15 @@ pub fn font_info(bytes: &[u8]) -> Result<FontInfo, FontError> {
     })
 }
 
-fn family_name(face: &Face, id: u16) -> Option<String> {
-    let names: Vec<_> = face
-        .names()
+/// 업로드 폰트(F11)와 PC 폰트(F20 font_scan)가 같은 패밀리 이름 규칙을 쓴다.
+pub(crate) fn family(names: Names<'_>) -> Option<String> {
+    [name_id::TYPOGRAPHIC_FAMILY, name_id::FAMILY]
         .into_iter()
-        .filter(|n| n.name_id == id)
-        .collect();
+        .find_map(|id| family_name(names, id))
+}
+
+fn family_name(names: Names<'_>, id: u16) -> Option<String> {
+    let names: Vec<_> = names.into_iter().filter(|n| n.name_id == id).collect();
     let decoded = |english: bool| {
         names
             .iter()

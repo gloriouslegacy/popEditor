@@ -89,6 +89,7 @@ pub(crate) struct ModelChoice {
 
 /// 저장 경계 검사: 목록 밖 모델, 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
 /// 모델 null 은 `CLI 기본값`, codex·목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
+/// claude 는 `CLI 기본값` 이 없고 null 도 E_FORMAT(spec F18 무결성).
 pub(crate) fn validate(
     id: &str,
     model: Option<&str>,
@@ -99,6 +100,7 @@ pub(crate) fn validate(
         AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
     };
     let model = match model {
+        None if id == "claude" => return Err(format("model", "claude-sonnet-5-5")),
         None => default_model(id),
         Some(m) => Some(find_model(id, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?),
     };
@@ -119,8 +121,10 @@ pub(crate) fn validate(
     Ok(ModelChoice { model, effort })
 }
 
-/// 기본 모델·강도가 정해진 연결(spec F2: agy 2026-12-16·codex 2026-12-17 사용자 확정). 그 밖은 `CLI 기본값`·낮음.
-const LISTED_DEFAULTS: [(&str, &str, Effort); 2] = [
+/// 기본 모델·강도가 정해진 연결(spec F2: agy 2026-12-16·codex 2026-12-17, F18: claude 2026-12-17 사용자 확정).
+/// 그 밖은 `CLI 기본값`·낮음.
+const LISTED_DEFAULTS: [(&str, &str, Effort); 3] = [
+    ("claude", "claude-sonnet-5-5", Effort::High),
     ("codex", "gpt-6-luna", Effort::Medium),
     ("agy", "gemini-4-hydrogen-medium", Effort::Low),
 ];
@@ -133,7 +137,7 @@ fn default_model(id: &str) -> Option<&'static str> {
     found.or_else(|| listed.first().copied())
 }
 
-/// 모델 선택지에 `CLI 기본값`(모델 인자 없음)이 있는가. codex·목록을 읽은 agy 는 없다.
+/// 모델 선택지에 `CLI 기본값`(모델 인자 없음)이 있는가. claude·codex·목록을 읽은 agy 는 없다.
 pub(crate) fn cli_default(id: &str) -> bool {
     default_model(id).is_none()
 }

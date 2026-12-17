@@ -1,4 +1,4 @@
-// storage::tmp: 첨부 임시 영역 `tmp/` 경로·비우기·자산 복사(명세 F5·F10, s4 §6). 비우기 호출(시작·종료·화면 이탈)은 boot·assets 가 붙인다.
+// storage::tmp: 첨부 임시 영역 `tmp/` 경로·비우기·키 하나 지우기·자산 복사(명세 F5·F10, s4 §6). 비우기 호출(시작·종료·화면 이탈)은 boot·assets 가 붙인다.
 
 use std::fs;
 use std::io;
@@ -31,6 +31,23 @@ pub(crate) fn clear_tmp(data_dir: &Path) -> Result<(), AppError> {
     })?;
     log::debug!(target: "storage", "tmp cleared path={}", dir.display());
     Ok(())
+}
+
+/// `<데이터>/tmp/assets/<키>` 하나를 지운다(없으면 성공). 일반 파일만 — 링크면 링크 자체만, 폴더는 실패.
+/// 실패 = E_SAVE(path `tmp/assets/<키>`).
+pub(crate) fn remove_tmp_asset(data_dir: &Path, key: &AssetKey) -> Result<(), AppError> {
+    let path = tmp_assets_dir(data_dir).join(key.as_str());
+    let result = match fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+        Ok(m) if m.is_dir() => Err(io::Error::new(io::ErrorKind::InvalidInput, "not a file")),
+        Ok(_) => fs::remove_file(&path),
+    };
+    result.map_err(|e| {
+        let rel = format!("{TMP_DIR}/assets/{}", key.as_str());
+        AppError::new(ErrorCode::Save, &[("path", &rel)])
+            .with_cause(format_args!("tmp asset remove kind={:?} err={e}", e.kind()))
+    })
 }
 
 /// `from_dir/<키>` 를 `to_dir/<키>` 로 원자적으로 복사한다. 원본은 일반 파일만(링크·폴더·없음 = 실패),
@@ -123,6 +140,37 @@ mod tests {
         assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", TMP_DIR)]));
         assert_eq!(err.level(), log::Level::Error);
         assert!(err.cause().unwrap().starts_with("tmp clear kind="));
+    }
+
+    #[test]
+    fn remove_tmp_asset_removes_file_missing_is_ok_dir_fails() {
+        let tmp = TempDir::new("tmp-remove");
+        let dir = tmp_assets_dir(&tmp.0);
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (key('a'), key('b'));
+        fs::write(dir.join(a.as_str()), b"a").unwrap();
+        remove_tmp_asset(&tmp.0, &a).expect("remove ok");
+        assert!(!dir.join(a.as_str()).exists());
+        remove_tmp_asset(&tmp.0, &a).expect("missing ok");
+        fs::create_dir(dir.join(b.as_str())).unwrap();
+        let err = remove_tmp_asset(&tmp.0, &b).expect_err("dir refused");
+        let rel = format!("tmp/assets/{}", b.as_str());
+        assert_eq!(err, AppError::new(ErrorCode::Save, &[("path", &rel)]));
+        assert!(dir.join(b.as_str()).is_dir());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn remove_tmp_asset_removes_only_the_link() {
+        let tmp = TempDir::new("tmp-remove-link");
+        let dir = tmp_assets_dir(&tmp.0);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(tmp.0.join("outside"), b"o").unwrap();
+        let k = key('c');
+        std::os::unix::fs::symlink(tmp.0.join("outside"), dir.join(k.as_str())).unwrap();
+        remove_tmp_asset(&tmp.0, &k).expect("link removed");
+        assert!(fs::symlink_metadata(dir.join(k.as_str())).is_err());
+        assert_eq!(fs::read(tmp.0.join("outside")).unwrap(), b"o");
     }
 
     #[test]

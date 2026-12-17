@@ -9,6 +9,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         assets::assets_import,
         assets::assets_paste,
         assets::assets_clear_tmp,
+        assets::assets_retain_tmp,
         export::export_prepare,
         export::export_pick_folder,
         export::export_open_folder,

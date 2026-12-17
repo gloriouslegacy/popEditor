@@ -1,5 +1,6 @@
-// platform(Linux 전용): AppImage 환경변수 정리(linux-release L2), 치명 대화상자(L3).
+// platform(Linux 전용): AppImage 환경변수 정리(linux-release L2), 치명 대화상자(L3), PC 폰트 폴더(F20).
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -57,6 +58,23 @@ pub(super) fn clean_appimage_env(cmd: &mut Command) {
             _ => cmd.env_remove(name),
         };
     }
+}
+
+pub(super) fn font_dirs() -> Vec<PathBuf> {
+    font_dirs_from(std::env::var_os("HOME"))
+}
+
+/// fontconfig 기본 폴더 4곳 고정(설정 파일·`fc-list` 안 씀). HOME 이 비었거나 상대 경로면(작업 폴더 기준이 되므로)
+/// 홈 쪽 둘은 뺀다.
+pub(super) fn font_dirs_from(home: Option<OsString>) -> Vec<PathBuf> {
+    let mut dirs = vec![
+        PathBuf::from("/usr/share/fonts"),
+        PathBuf::from("/usr/local/share/fonts"),
+    ];
+    if let Some(home) = home.map(PathBuf::from).filter(|h| h.is_absolute()) {
+        dirs.extend([home.join(".local/share/fonts"), home.join(".fonts")]);
+    }
+    dirs
 }
 
 /// 테스트 프로세스의 환경을 바꾸지 않게, 테스트 실행 파일이 가짜 환경으로 자기 자신을 다시 실행하고(`appimage_role`)

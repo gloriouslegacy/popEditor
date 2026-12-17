@@ -274,6 +274,29 @@ fn agy_shown_choice_matches_run_args() {
     });
 }
 
+/// T18.1(백엔드): claude 는 `CLI 기본값` 없음 — 새 설정 Sonnet·높음, 옛 저장값 null 은 Sonnet(강도는 옛 값),
+/// 저장 명령의 모델 null 은 E_FORMAT(쓰지 않음).
+#[test]
+fn t18_1_claude_choice_is_sonnet_high_and_null_rejected() {
+    let sonnet = json!("claude-sonnet-5-5");
+    let got = choice(&overview(), "claude");
+    assert_eq!(
+        (&got["model"], &got["effort"], &got["cliDefault"]),
+        (&sonnet, &json!("high"), &json!(false))
+    );
+    let dir = TempDir::new("claude-null");
+    let old = json!({"formatVersion": 2, "ai": {"models": {"claude": {"model": null, "effort": "medium"}}}});
+    fs::write(dir.path.join("settings.json"), old.to_string()).expect("write");
+    with_ctx(&dir.path, |c| {
+        let got = choice(&current(c).expect("overview"), "claude");
+        assert_eq!((&got["model"], &got["effort"]), (&sonnet, &json!("medium")));
+        let null = set_model(c, "claude", None, Some("high")).err();
+        assert_eq!(null, Some(format_error("model", "claude-sonnet-5-5")));
+    });
+    let saved = fs::read_to_string(dir.path.join("settings.json")).expect("read");
+    assert_eq!(saved, old.to_string());
+}
+
 #[test]
 fn refresh_without_request_is_not_a_failure() {
     let dir = TempDir::new("skipped");

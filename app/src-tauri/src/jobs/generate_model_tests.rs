@@ -81,6 +81,7 @@ fn request_choice_overrides_settings_for_that_request_only() {
 #[test]
 fn request_choice_outside_catalog_is_format_error_without_running() {
     let (p, env) = (preset(), Env::new(Login::LoggedIn));
+    let sonnet = Some("claude-sonnet-5-5");
     let cases = [
         (
             Some("claude-x"),
@@ -92,8 +93,8 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
             Some("low"),
             format_error("model", "L_AI_MODEL_DEFAULT"),
         ),
-        (None, Some("ultra"), format_error("effort", "low")),
-        (None, None, format_error("effort", "low")),
+        (sonnet, Some("ultra"), format_error("effort", "low")),
+        (sonnet, None, format_error("effort", "low")),
     ];
     for (model, effort, want) in cases {
         let pick = pick("claude", model, effort);

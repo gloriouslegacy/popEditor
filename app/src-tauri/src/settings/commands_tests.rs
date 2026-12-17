@@ -325,7 +325,7 @@ fn before_first_check_conn_badge_and_conns_are_checking() {
         "id": "claude", "group": "sub", "transport": "cli", "state": "checking", "lamp": "gray",
         "auto": false, "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
-            "model": null, "cliDefault": true, "effort": "low",
+            "model": "claude-sonnet-5-5", "cliDefault": false, "effort": "high",
             "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
             "efforts": ["low", "medium", "high", "xhigh", "max"],
             "shorts": {
@@ -383,11 +383,15 @@ fn t2_9_set_model_outside_catalog_is_e_format() {
         set_model(&c, "claude", Some("opus"), Some("low")).unwrap_err(),
         model_err
     );
+    let sonnet = Some("claude-sonnet-5-5");
     assert_eq!(
-        set_model(&c, "claude", None, Some("ultra")).unwrap_err(),
+        set_model(&c, "claude", sonnet, Some("ultra")).unwrap_err(),
         effort_err
     );
-    assert_eq!(set_model(&c, "claude", None, None).unwrap_err(), effort_err);
+    assert_eq!(
+        set_model(&c, "claude", sonnet, None).unwrap_err(),
+        effort_err
+    );
     let no_effort = set_model(&c, "openrouter", None, Some("low")).unwrap_err();
     assert_eq!(no_effort, format_error("effort", "null"));
     let outside = set_model(&c, "openrouter", Some("claude-sonnet-5-5"), None).unwrap_err();
@@ -396,7 +400,7 @@ fn t2_9_set_model_outside_catalog_is_e_format() {
     assert_eq!(unknown, format_error("id", "claude"));
     assert_eq!(f.file(), "", "nothing written");
     f.break_dir();
-    let err = set_model(&c, "claude", None, Some("max")).unwrap_err();
+    let err = set_model(&c, "claude", Some("claude-opus-5-5"), Some("max")).unwrap_err();
     assert_eq!(err, save_failed());
 }
 

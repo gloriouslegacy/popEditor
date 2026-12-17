@@ -1,7 +1,7 @@
 // platform(Windows): mod.rs 가 `#[cfg(windows)]` 로 고르는 구현. 시그니처·설명은 mod.rs.
 
 use std::ffi::{OsStr, OsString};
-use std::os::windows::ffi::OsStrExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -162,6 +162,55 @@ pub(super) fn open_url(url: &str) -> std::io::Result<()> {
 
 pub(super) fn open_folder(path: &Path) -> std::io::Result<()> {
     shell_open(path.as_os_str())
+}
+
+pub(super) fn font_dirs() -> Vec<PathBuf> {
+    font_dirs_from(known_fonts_dir(), |var| std::env::var_os(var))
+}
+
+/// 시스템 폰트 폴더(알려진 폴더, 못 구하면 `%WINDIR%\Fonts`)와 사용자 폰트 폴더. 환경변수 값이 비었거나 상대 경로인
+/// 항목은(작업 폴더 기준이 되므로) 뺀다.
+pub(super) fn font_dirs_from(
+    known: Option<PathBuf>,
+    env: impl Fn(&str) -> Option<OsString>,
+) -> Vec<PathBuf> {
+    let under = |var: &str, rel: &str| {
+        let base = PathBuf::from(env(var)?);
+        base.is_absolute().then(|| base.join(rel))
+    };
+    known
+        .or_else(|| under("WINDIR", "Fonts"))
+        .into_iter()
+        .chain(under("LOCALAPPDATA", r"Microsoft\Windows\Fonts"))
+        .collect()
+}
+
+/// 경로 버퍼 글자 수(MAX_PATH, NUL 포함). windows-sys 기능 추가 대신 값만 둔다.
+const MAX_PATH: usize = 260;
+
+/// CSIDL_FONTS 는 알려진 폴더 FOLDERID_Fonts 와 같은 폴더다. SHGetKnownFolderPath 는 돌려준 버퍼를 CoTaskMemFree 로
+/// 풀어야 해 windows-sys 기능(Win32_System_Com)을 더 켜야 하므로, 호출자 버퍼에 쓰는 SHGetFolderPathW 를 쓴다.
+fn known_fonts_dir() -> Option<PathBuf> {
+    use windows_sys::Win32::UI::Shell::{SHGetFolderPathW, CSIDL_FONTS};
+
+    let mut buf = [0u16; MAX_PATH];
+    // SAFETY: SHGetFolderPathW 는 MAX_PATH 글자 버퍼에 NUL 로 끝나는 경로를 쓴다. 창·토큰 없음(null), 플래그 0 = 현재 경로.
+    let hr = unsafe {
+        SHGetFolderPathW(
+            std::ptr::null_mut(),
+            CSIDL_FONTS as i32,
+            std::ptr::null_mut(),
+            0,
+            buf.as_mut_ptr(),
+        )
+    };
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(MAX_PATH);
+    let path = PathBuf::from(OsString::from_wide(&buf[..len]));
+    if hr != 0 || !path.is_absolute() {
+        log::warn!(target: "platform", "fonts known folder not read, falling back to WINDIR hr={hr:#x}");
+        return None;
+    }
+    Some(path)
 }
 
 pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {

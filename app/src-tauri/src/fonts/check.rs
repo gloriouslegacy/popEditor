@@ -5,9 +5,6 @@ use popeditor_render::{font_info, FontInfo};
 use super::builtin;
 use crate::error::{AppError, ErrorCode};
 
-/// 업로드 폰트 크기 상한(명세 F11 30MB).
-// shortcut: limits.json 에 `fontUploadMaxBytes` 가 없어 fonts 안 상수, core 가 그 키를 넣으면 거기서 읽는다.
-pub(super) const MAX_UPLOAD_BYTES: usize = 30 * 1024 * 1024;
 const MIB: usize = 1024 * 1024;
 /// sfnt 매직: TrueType 1.0 · CFF OpenType · Apple TrueType.
 const MAGICS: [&[u8]; 3] = [b"\x00\x01\x00\x00", b"OTTO", b"true"];
@@ -15,14 +12,19 @@ pub(super) const ALLOWED: &str = "ttf, otf";
 const MAX_FAMILY_CHARS: usize = 64;
 const MAX_NAME_CHARS: usize = 255;
 
+/// 업로드 폰트 크기 상한(명세 F11 30MB).
+pub(super) fn max_upload_bytes() -> usize {
+    popeditor_core::limits::get().font_file_max_bytes
+}
+
 pub(super) fn size_error(name: &str) -> AppError {
-    let limit = (MAX_UPLOAD_BYTES / MIB).to_string();
+    let limit = (max_upload_bytes() / MIB).to_string();
     AppError::new(ErrorCode::FileSize, &[("file", name), ("limit", &limit)])
 }
 
 /// 크기 → 확장자(ttf·otf)와 sfnt 매직. 통과하면 소문자 확장자.
 fn check_file(name: &str, bytes: &[u8]) -> Result<String, AppError> {
-    if bytes.len() > MAX_UPLOAD_BYTES {
+    if bytes.len() > max_upload_bytes() {
         return Err(size_error(name));
     }
     let ext = name
@@ -138,7 +140,7 @@ pub(super) mod tests {
 
     #[test]
     fn t11_3_over_30mb_is_e_file_size_before_type_check() {
-        let big = vec![0u8; MAX_UPLOAD_BYTES + 1];
+        let big = vec![0u8; max_upload_bytes() + 1];
         let err = AppError::new(ErrorCode::FileSize, &[("file", "big.otf"), ("limit", "30")]);
         assert_eq!(font("big.otf", &big).map(|_| ()), Err(err));
     }

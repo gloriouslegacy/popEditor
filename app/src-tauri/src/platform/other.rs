@@ -140,6 +140,16 @@ pub(super) fn open_command(program: &Path, target: impl AsRef<OsStr>) -> Command
     cmd
 }
 
+#[cfg(target_os = "linux")]
+pub(super) use super::linux::font_dirs;
+
+// shortcut: Linux 밖 Unix(Mac 은 가능성만)는 읽을 PC 폰트 폴더를 두지 않는다, Mac 지원 때
+// `/System/Library/Fonts`·`/Library/Fonts`·`~/Library/Fonts` 를 넣는다.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn font_dirs() -> Vec<PathBuf> {
+    Vec::new()
+}
+
 pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {
     let name = path.file_name().unwrap_or_default();
     super::check_lengths(

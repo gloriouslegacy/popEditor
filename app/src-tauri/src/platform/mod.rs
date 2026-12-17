@@ -150,6 +150,23 @@ fn check_lengths(
     }
 }
 
+/// PC 폰트를 훑을 OS 폰트 폴더(F20). Linux 는 fontconfig 기본 4곳 고정(홈을 못 구하면 홈 쪽 둘은 뺌), Windows 는
+/// 시스템 폰트 폴더·`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, 그 밖 OS 는 빈 목록. 없거나 못 읽는 폴더는 거르지
+/// 않는다(훑는 쪽이 건너뜀). 같은 경로는 처음 한 번만.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "PC 폰트 훑기(F20)가 아직 부르지 않는다")
+)]
+pub(crate) fn font_dirs() -> Vec<PathBuf> {
+    unique(imp::font_dirs())
+}
+
+fn unique(mut dirs: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen = std::collections::HashSet::new();
+    dirs.retain(|d| seen.insert(d.clone()));
+    dirs
+}
+
 /// PDF 대비책으로 실행 중 불러오는 pdfium 라이브러리 파일 이름(Windows `pdfium.dll`, 그 밖 `libpdfium.so`).
 pub(crate) fn pdfium_library_name() -> &'static str {
     imp::pdfium_library_name()

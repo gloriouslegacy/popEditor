@@ -104,5 +104,9 @@
   "skillZipMaxEntries": 20000,
   "skillPasteMaxBytes": 2097152,
   "skillDownloadMaxBytes": 1048576,
-  "skillDownloadDeadlineSecs": 30
+  "skillDownloadDeadlineSecs": 30,
+  "pcFontFilesMax": 10000,
+  "ttcFacesMax": 64,
+  "pcFontDirDepthMax": 8,
+  "fontFileMaxBytes": 31457280
 }

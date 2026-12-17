@@ -112,7 +112,7 @@ fn cli_validate_ignores_registry() {
     assert!(model::validate("claude", Some("claude-new-9"), effort("claude")).is_err());
     assert_eq!(
         model::normalize("claude", Some("claude-new-9"), None).model,
-        None
+        Some("claude-sonnet-5-5")
     );
 }
 

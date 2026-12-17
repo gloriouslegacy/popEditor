@@ -277,7 +277,7 @@ fn model_and_effort_args_go_before_run_args() {
     };
     let sonnet = model::validate("claude", Some("claude-sonnet-5-5"), Some("high")).unwrap();
     let full = argv(&dir, "claude", sonnet, true);
-    let low = model::validate("claude", None, Some("low")).unwrap();
+    let low = model::normalize("claude", None, Some("low"));
     let default_low = argv(&dir, "claude", low, false);
     let codex_choice = ModelChoice {
         model: Some("gpt-6-luna"),
@@ -290,8 +290,9 @@ fn model_and_effort_args_go_before_run_args() {
     let head = ["--model", "claude-sonnet-5-5", "--effort", "high", "-p"];
     assert_eq!(full[..5], head, "{full:?}");
     assert_eq!(full[full.len() - 2], "--add-dir", "{full:?}");
-    assert_eq!(default_low[..2], ["--effort", "low"]);
-    assert_eq!(default_low[2..], CLAUDE_ARGS);
+    let low_head = ["--model", "claude-sonnet-5-5", "--effort", "low"];
+    assert_eq!(default_low[..4], low_head);
+    assert_eq!(default_low[4..], CLAUDE_ARGS);
     let codex_head = [
         "exec",
         "-m",

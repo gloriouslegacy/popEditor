@@ -111,6 +111,10 @@ const RUST_LIMIT_KEYS = [
   "skillPasteMaxBytes",
   "skillDownloadMaxBytes",
   "skillDownloadDeadlineSecs",
+  "pcFontFilesMax",
+  "ttcFacesMax",
+  "pcFontDirDepthMax",
+  "fontFileMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

@@ -285,15 +285,15 @@ fn choice(model: Option<&'static str>, effort: Option<Effort>) -> ModelChoice {
 fn saved_model_survives_reload() {
     let tmp = TempDir::new("model-reload");
     let store = SettingsStore::load(&tmp.0);
-    let sonnet = Some("claude-sonnet-5-5");
-    store.set_model("claude", sonnet, Some("high")).unwrap();
-    let want = choice(sonnet, Some(Effort::High));
+    let opus = Some("claude-opus-5-5");
+    store.set_model("claude", opus, Some("xhigh")).unwrap();
+    let want = choice(opus, Some(Effort::Xhigh));
     assert_eq!(store.get().choice("claude"), want);
     let reloaded = SettingsStore::load(&tmp.0).get();
     assert_eq!((reloaded.choice("claude"), &reloaded), (want, &store.get()));
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
     assert!(text.starts_with(r#"{"formatVersion":2,"ai":{"#), "{text}");
-    let claude = r#""claude":{"model":"claude-sonnet-5-5","effort":"high"}"#;
+    let claude = r#""claude":{"model":"claude-opus-5-5","effort":"xhigh"}"#;
     assert!(text.contains(claude), "{text}");
     for id in ["agy", "openrouter"] {
         let null = format!(r#""{id}":{{"model":null,"effort":null}}"#);
@@ -303,7 +303,7 @@ fn saved_model_survives_reload() {
     assert!(text.contains(anthropic), "{text}");
 }
 
-/// T2.9: 옛 파일(models 칸 없음)은 CLI 기본값·낮음(codex 는 Luna·보통, 강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.
+/// T2.9·T18.1: 옛 파일(models 칸 없음)은 기본값(claude 는 Sonnet·높음, codex 는 Luna·보통, 강도 미지원은 지정 안 함). 손상 아님, 읽기만으로 다시 쓰지 않음.
 #[test]
 fn old_file_without_models_reads_defaults() {
     let tmp = TempDir::new("model-old");
@@ -312,7 +312,8 @@ fn old_file_without_models_reads_defaults() {
     let got = SettingsStore::load(&tmp.0).get();
     let want = prefs(&["codex", "claude", "agy"], &[]);
     assert_eq!(got, want);
-    assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
+    let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
+    assert_eq!(got.choice("claude"), sonnet);
     let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
     assert_eq!(got.choice("codex"), codex);
     assert_eq!(got.choice("agy"), choice(None, None));
@@ -330,7 +331,8 @@ fn outside_catalog_values_normalize_to_defaults() {
     let got = SettingsStore::load(&tmp.0).get();
     let want = prefs(&["agy", "claude", "codex"], &[]);
     assert_eq!(got, want);
-    assert_eq!(got.choice("claude"), choice(None, Some(Effort::Low)));
+    let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
+    assert_eq!(got.choice("claude"), sonnet);
     let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
     assert_eq!(got.choice("codex"), codex);
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
@@ -350,7 +352,9 @@ fn set_model_rejects_and_keeps_memory_on_write_failure() {
     assert_eq!(store.set_model("zz", None, None), Err(id_err));
     assert!(!dir.join(FILE).exists());
     fs::remove_dir_all(&dir).unwrap();
-    let err = store.set_model("claude", None, Some("max")).unwrap_err();
+    let err = store
+        .set_model("claude", Some("claude-opus-5-5"), Some("max"))
+        .unwrap_err();
     assert_eq!(err, save_error());
     assert_eq!(store.get(), defaults());
 }

@@ -11,13 +11,8 @@ fn args_only_for_set_values() {
     let sonnet_high = pick(Some("claude-sonnet-5-5"), Some(Effort::High));
     let want = ["--model", "claude-sonnet-5-5", "--effort", "high"];
     assert_eq!(strs(args("claude", &sonnet_high)), want);
-    assert_eq!(
-        strs(args("claude", &pick(None, Some(Effort::Low)))),
-        ["--effort", "low"]
-    );
     let opus = pick(Some("claude-opus-5-5"), None);
     assert_eq!(strs(args("claude", &opus)), ["--model", "claude-opus-5-5"]);
-    assert!(args("claude", &pick(None, None)).is_empty());
     assert!(args("agy", &normalize("agy", None, None)).is_empty());
     let luna = ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=medium"];
     assert_eq!(strs(args("codex", &normalize("codex", None, None))), luna);
@@ -40,31 +35,11 @@ fn efforts_map_to_cli_values() {
     assert_eq!(json, r#"["low","medium","high","xhigh","max"]"#);
 }
 
-/// 목록 밖·미지원 값은 기본으로(오류 없음). 빈 값도 기본: claude 는 낮음, codex 는 Luna·보통, agy 는 지정 안 함.
+/// 목록 밖·미지원 값은 기본으로(오류 없음). 빈 값도 기본: codex 는 Luna·보통, agy 는 지정 안 함(claude 는 T18.1).
 #[test]
 fn normalize_falls_back_to_defaults() {
     let low = Some(Effort::Low);
     let n = normalize;
-    assert_eq!(
-        n("claude", None, None),
-        ModelChoice {
-            model: None,
-            effort: low
-        }
-    );
-    let kept = n("claude", Some("claude-haiku-5-5"), Some("max"));
-    assert_eq!(
-        (kept.model, kept.effort),
-        (Some("claude-haiku-5-5"), Some(Effort::Max))
-    );
-    let odd = n("claude", Some("claude-x"), Some("ultra"));
-    assert_eq!(
-        odd,
-        ModelChoice {
-            model: None,
-            effort: low
-        }
-    );
     let none = ModelChoice {
         model: None,
         effort: None,
@@ -92,7 +67,6 @@ fn validate_rejects_outside_catalog() {
         (ok.model, ok.effort),
         (Some("claude-sonnet-5-5"), Some(Effort::Xhigh))
     );
-    assert_eq!(validate("claude", None, Some("low")).unwrap().model, None);
     let codex = validate("codex", None, Some("medium")).unwrap();
     assert_eq!(codex, normalize("codex", None, None));
     let err = |field, example| {
@@ -105,12 +79,16 @@ fn validate_rejects_outside_catalog() {
     assert_eq!(validate("claude", Some("claude-x"), Some("low")), model_err);
     assert_eq!(validate("claude", Some("sonnet"), Some("low")), model_err);
     assert_eq!(validate("claude", Some("-p"), Some("low")), model_err);
+    let sonnet = Some("claude-sonnet-5-5");
     assert_eq!(
-        validate("claude", None, Some("ultra")),
+        validate("claude", sonnet, Some("ultra")),
         err("effort", "low")
     );
-    assert_eq!(validate("claude", None, Some("LOW")), err("effort", "low"));
-    assert_eq!(validate("claude", None, None), err("effort", "low"));
+    assert_eq!(
+        validate("claude", sonnet, Some("LOW")),
+        err("effort", "low")
+    );
+    assert_eq!(validate("claude", sonnet, None), err("effort", "low"));
     let codex_model = validate("codex", Some("claude-sonnet-5-5"), Some("low"));
     assert_eq!(codex_model, model_err);
     assert_eq!(validate("codex", None, None), err("effort", "low"));
@@ -224,5 +202,32 @@ fn catalogs_per_provider() {
     );
     let agy = catalog("agy");
     assert!(agy.models.is_empty() && agy.efforts.is_empty());
-    assert!(!cli_default("codex") && cli_default("claude"));
+    assert!(!cli_default("codex"));
+}
+
+/// T18.1: claude 는 `CLI 기본값` 없음 — 빈 값·목록 밖 모델은 Sonnet(강도는 맞는 옛 값, 아니면 높음),
+/// 저장·요청 경계의 모델 null 은 E_FORMAT, 실행 인자는 늘 `--model`·`--effort`.
+#[test]
+fn t18_1_claude_defaults_to_sonnet_high_without_cli_default() {
+    let sonnet = |effort| ModelChoice {
+        model: Some("claude-sonnet-5-5"),
+        effort: Some(effort),
+    };
+    assert_eq!(normalize("claude", None, None), sonnet(Effort::High));
+    let old = normalize("claude", None, Some("medium"));
+    assert_eq!(old, sonnet(Effort::Medium));
+    let odd = normalize("claude", Some("claude-x"), Some("ultra"));
+    assert_eq!(odd, sonnet(Effort::High));
+    let kept = normalize("claude", Some("claude-haiku-5-5"), Some("max"));
+    assert_eq!(
+        (kept.model, kept.effort),
+        (Some("claude-haiku-5-5"), Some(Effort::Max))
+    );
+    let null = [("field", "model"), ("example", "claude-sonnet-5-5")];
+    let err = Err(AppError::new(ErrorCode::Format, &null));
+    assert_eq!(validate("claude", None, Some("high")), err);
+    assert_eq!(validate("claude", None, None), err);
+    assert!(!cli_default("claude"));
+    let want = ["--model", "claude-sonnet-5-5", "--effort", "high"];
+    assert_eq!(strs(args("claude", &normalize("claude", None, None))), want);
 }

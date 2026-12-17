@@ -4,6 +4,7 @@
 pub mod encode;
 mod exif;
 mod font_info;
+pub mod font_scan;
 mod glyph;
 mod image_fit;
 pub mod image_src;

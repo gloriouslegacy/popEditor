@@ -1,4 +1,4 @@
-// assets 명령: `assets_import`·`assets_paste`·`assets_clear_tmp` 와 블로킹 실행·종단 로그 한 줄.
+// assets 명령: `assets_import`·`assets_paste`·`assets_clear_tmp`·`assets_retain_tmp` 와 블로킹 실행·종단 로그 한 줄.
 use std::time::Instant;
 
 use tauri::ipc::Request;
@@ -48,6 +48,15 @@ pub(crate) async fn assets_paste(
 pub(crate) async fn assets_clear_tmp(app: AppHandle) -> Result<(), AppError> {
     let none = |_: &()| String::new();
     blocking(app, "clear_tmp", String::new(), TmpAssets::clear, none).await
+}
+
+/// tmp 첨부 중 keep 밖 키만 지우기(F19 — 시안 목록이 쓰는 첨부는 남김).
+#[tauri::command]
+pub(crate) async fn assets_retain_tmp(app: AppHandle, keep: Vec<String>) -> Result<(), AppError> {
+    let ctx = format!("keep={}", keep.len());
+    let ok = |n: &usize| format!("removed={n}");
+    let retain = move |t: &TmpAssets| t.retain(&keep);
+    blocking(app, "retain_tmp", ctx, retain, ok).await.map(drop)
 }
 
 /// 블로킹 스레드에서 실행하고 종단 한 줄(성공 INFO, 실패 `e.level()`·원인, baseline D6-1). 패닉 = E_IPC.
