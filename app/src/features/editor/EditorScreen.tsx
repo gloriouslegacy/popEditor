@@ -1,14 +1,16 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFontDeps, type FontSource, type LayoutDeps } from "../../canvas";
-import type { Canvas, Design, ProjectMeta } from "../../domain";
+import type { Design, ProjectMeta } from "../../domain";
 import { AppError, asAppError, assetUrl, fonts, log, type Opened } from "../../ipc";
 import { format } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
+import { StatusSlot } from "../../ui/statusSlot";
 import { ChatColumn, OverwriteConfirm, useAiEdit } from "./ChatColumn";
 import { UndoDialog } from "./EditConfirm";
 import { EditorToolbar } from "./EditorToolbar";
+import type { FontLock } from "./FontFields";
 import { LayersList } from "./LayersList";
-import { PropsPanel, type FontLock } from "./PropsPanel";
+import { PropsPanel } from "./PropsPanel";
 import { NotOpen, ReapplyDialog } from "./ReapplyDialog";
 import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { Stage } from "./Stage";
@@ -16,26 +18,9 @@ import type { Autosave } from "./useAutosave";
 import { useEditor } from "./useEditor";
 import { useEditorDialogs, type Dialog } from "./useEditorDialogs";
 import { toError, useProject } from "./useProject";
+import { useZoom } from "./useZoom";
+import { ZoomBar } from "./ZoomBar";
 import styles from "./Editor.module.css";
-
-/** 가운데 칸 안쪽 여백 합(CSS .stage padding 24 × 2). */
-const STAGE_PAD = 48;
-
-/** 가운데 칸에 시안 전체가 보이는 배율. ResizeObserver 첫 알림이 그리기 전에 온다. 칸 크기가 0 이면(숨김) 이전 값. */
-function useFitScale({ w, h }: Pick<Canvas, "w" | "h">) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useLayoutEffect(() => {
-    const box = ref.current!;
-    const ro = new ResizeObserver(() => {
-      const s = Math.min((box.clientWidth - STAGE_PAD) / w, (box.clientHeight - STAGE_PAD) / h);
-      if (s > 0) setScale(s);
-    });
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [w, h]);
-  return [ref, scale] as const;
-}
 
 type WorkProps = {
   editor: ReturnType<typeof useEditor>;
@@ -51,11 +36,11 @@ type WorkProps = {
 
 /**
  * 3단 배치(F7·F8·F21): 왼쪽 AI 대화, 가운데 캔버스, 오른쪽 `편집` 패널(요소 목록 위·속성 아래).
- * 편집 패널을 접으면 그 열이 0 이 되고, 넓어진 캔버스 칸을 ResizeObserver 가 알려 맞춤 배율을 다시 잰다.
+ * 편집 패널을 접으면 그 열이 0 이 되고, 넓어진 캔버스 칸을 ResizeObserver 가 알려 맞춤 배율을 다시 잰다(F23 맞춤일 때만).
  */
 function Workspace({ editor: { state, dispatch, layouts, error }, families, reloadFonts, projectId, meta, chat, side, sideId, fontLock }: WorkProps) {
   const { design, selected } = state;
-  const [stageRef, scale] = useFitScale(design.canvas);
+  const { ref: stageRef, scale, setPercent, fit } = useZoom(design.canvas);
   // AppError 는 백엔드·ipc 가 이미 남겼다(D6-1). 글꼴 로드 실패처럼 그 밖의 값만 여기서 한 줄.
   useEffect(() => {
     if (error && !(error instanceof AppError)) log.warn("editor canvas E_FONT_LOAD");
@@ -65,6 +50,10 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, relo
   return (
     <div className={side ? styles.work : `${styles.work} ${styles.noside}`}>
       <div className={styles.left}>{chat}</div>
+      <StatusSlot side="left">{format("L_EDITOR_ELEMENTS", { n: design.elements.length })}</StatusSlot>
+      <StatusSlot side="right">
+        <ZoomBar scale={scale} onPercent={setPercent} onFit={fit} />
+      </StatusSlot>
       <div ref={stageRef} className={styles.stage} data-testid="canvas">
         <Stage
           design={design}

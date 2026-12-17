@@ -3,17 +3,21 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, Preset, ProjectMeta } from "../../domain";
-import { fonts, presets, projects, type Opened } from "../../ipc";
+import { fonts, jobs, presets, projects, settings, type Opened } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import { format, setLanguage } from "../../ui/messages";
+import { loadAiOverview } from "../settings";
 import { EditorScreen } from "./index";
 import styles from "./Editor.module.css";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
-  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn(), history: vi.fn() },
+  projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn(), history: vi.fn(), recordEdit: vi.fn() },
   presets: { list: vi.fn(), get: vi.fn() },
   templates: { save: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn(), listPc: vi.fn(), copyPc: vi.fn() },
+  jobs: { edit: vi.fn(), cancel: vi.fn() },
+  settings: { get: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
@@ -273,6 +277,112 @@ describe("빠른 서식 (T21.13)", () => {
       await waitFor(() => expectLocked(bar, side, false));
       expect(bold()).toBeEnabled();
       expect(fonts.copyPc).toHaveBeenCalledExactlyOnceWith("b1");
+    });
+
+    it("T24.4 복사 중에는 정렬 단추도 꺼지고 끝나면 켜진다", async () => {
+      const { bar, side, pick, font } = await setup();
+      await pick("29,900원");
+      const aligns = () => within(within(bar).getByRole("group", { name: "글자 정렬" })).getAllByRole("button");
+      await user.click(font(side));
+      await user.click(await screen.findByRole("button", { name: PC_ROW }));
+      for (const b of aligns()) expect(b).toBeDisabled();
+      resolve({ family: "Arial MT", weight: 400 });
+      await waitFor(() => expect(font(bar)).toHaveTextContent("Arial MT"));
+      for (const b of aligns()) expect(b).toBeEnabled();
+    });
+  });
+});
+
+describe("글자 정렬 (F24)", () => {
+  const group = (bar: HTMLElement) => within(bar).queryByRole("group", { name: "글자 정렬" });
+  const pressed = (bar: HTMLElement) =>
+    within(group(bar)!)
+      .getAllByRole("button", { pressed: true })
+      .map((b) => b.getAttribute("aria-label"));
+
+  async function setup() {
+    const bar = await renderToolbar();
+    const side = document.getElementById(within(bar).getByRole("button", { name: "편집" }).getAttribute("aria-controls")!)!;
+    return { bar, pick: (name: string) => user.click(within(side).getAllByRole("button", { name })[0]) };
+  }
+
+  it("T24.1 세 단추는 이름 있는 묶음이고 지금 정렬 값인 단추만 눌려 있다, 누르면 그 값으로 바뀐다", async () => {
+    const { bar, pick } = await setup();
+    await pick("봄 시즌 세일");
+    expect(within(group(bar)!).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["왼쪽 정렬", "가운데 정렬", "오른쪽 정렬"]);
+    expect(pressed(bar)).toEqual(["가운데 정렬"]);
+    await pick("29,900원");
+    expect(pressed(bar)).toEqual(["왼쪽 정렬"]);
+    await user.click(within(group(bar)!).getByRole("button", { name: "오른쪽 정렬" }));
+    expect(pressed(bar)).toEqual(["오른쪽 정렬"]);
+    await pick("봄 시즌 세일");
+    expect(pressed(bar)).toEqual(["가운데 정렬"]);
+  });
+
+  it("T24.3 글자 요소가 아니거나 고른 것이 없으면 정렬 단추가 없다", async () => {
+    const { bar, pick } = await setup();
+    expect(group(bar)).toBeNull();
+    await pick("이미지");
+    expect(group(bar)).toBeNull();
+    await pick("도형");
+    expect(group(bar)).toBeNull();
+  });
+
+  it("T24.2 누른 정렬 값이 그 글자 요소 align 으로 자동 저장되고 캔버스 줄 위치도 그 값을 따른다", async () => {
+    const LINE_X = { left: 0, center: 50, right: 100 };
+    vi.mocked(fonts.layout).mockImplementation(async (texts) =>
+      texts.map(({ content, family, weight, align }) => {
+        const range = { start: 0, end: new TextEncoder().encode(content).length };
+        const run = { font: { family, weight }, textRange: range, width: 10, glyphs: [] };
+        return { lines: [{ textRange: range, x: LINE_X[align], baselineY: 20, width: 10, runs: [run] }], contentHeight: 0, fallback: false };
+      }),
+    );
+    // jsdom 에는 FontFace 가 없어 캔버스가 글자를 그리지 않는다 — 로드만 성공시킨다(afterAll 이 되돌림).
+    vi.stubGlobal("FontFace", class {
+      load() {
+        return Promise.resolve(this);
+      }
+    });
+    Object.defineProperty(document, "fonts", { value: { add: vi.fn() }, configurable: true });
+    vi.mocked(fonts.list).mockResolvedValue([
+      { family: "Pretendard", weights: [400, 700], source: "builtin", files: [400, 700].map((weight) => ({ weight, asset: `builtin-fonts/P-${weight}.otf` })) },
+    ]);
+    vi.mocked(projects.saveDesign).mockResolvedValue(META);
+    const line = () => within(screen.getByTestId("canvas")).getByText("29,900원", { selector: "tspan" }).parentElement;
+    const { bar, pick } = await setup();
+    await pick("29,900원");
+    await waitFor(() => expect(line()).toHaveAttribute("x", "-20"));
+    await user.click(within(group(bar)!).getByRole("button", { name: "오른쪽 정렬" }));
+    await waitFor(() => expect(line()).toHaveAttribute("x", "80"));
+    expect(fonts.layout).toHaveBeenLastCalledWith([expect.objectContaining({ content: "29,900원", align: "right" })]);
+    const expected = structuredClone(DESIGN);
+    Object.assign(expected.elements[3], { align: "right" });
+    await waitFor(() => expect(vi.mocked(projects.saveDesign).mock.lastCall).toEqual([ID, expected]));
+  });
+
+  describe("AI 작업 중", () => {
+    beforeAll(async () => {
+      vi.mocked(settings.get).mockResolvedValue(makeOverview({ ...subConns(subConn("claude")), default: "claude" }));
+      await loadAiOverview();
+    });
+
+    it("T24.4 AI 작업 중에도 정렬 단추는 빠른 서식처럼 켜져 있다", async () => {
+      vi.mocked(jobs.edit).mockResolvedValue({ jobId: "j1", unsubscribe: vi.fn() });
+      vi.mocked(projects.recordEdit).mockResolvedValue(META);
+      const emit = (ev: jobs.EditEvent) => act(() => vi.mocked(jobs.edit).mock.lastCall![1](ev));
+      const { bar, pick } = await setup();
+      await pick("봄 시즌 세일");
+      const aligns = () => within(group(bar)!).getAllByRole("button");
+      await user.type(screen.getByLabelText("수정 요청"), "제목 바꿔 줘");
+      const send = screen.getByRole("button", { name: "보내기" });
+      await waitFor(() => expect(send).toBeEnabled());
+      await user.click(send);
+      await waitFor(() => expect(jobs.edit).toHaveBeenCalled());
+      emit({ type: "started", jobId: "j1", provider: { id: "claude", name: "Claude" }, stepped: false });
+      expect(within(bar).getByTestId("toExport")).toBeDisabled();
+      expect(within(bar).getByRole("textbox", { name: "글자 크기" })).toBeEnabled();
+      for (const b of aligns()) expect(b).toBeEnabled();
+      emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: { provider: "Claude", sec: "180" } }, retryOther: null });
     });
   });
 });

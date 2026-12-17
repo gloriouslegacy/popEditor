@@ -15,13 +15,6 @@
   border-bottom: 1px solid var(--line);
 }
 
-.head small {
-  flex: 1;
-  margin-left: var(--space-1);
-  color: var(--dim);
-  font-size: var(--font-size-sm);
-}
-
 /* 위 막대 아래만 스크롤. */
 .body {
   display: grid;

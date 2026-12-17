@@ -222,6 +222,25 @@
   cursor: pointer;
 }
 
+/* 고지 본문: 창 제목·닫기 단추가 늘 보이게 높이를 잡고 이 안에서만 스크롤, 긴 줄은 접어 가로 스크롤 없음 */
+.notices {
+  max-height: calc(100vh - 200px);
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: var(--font-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 :is(.sw, .seg input, .btn, .select)[aria-disabled="true"] {
   cursor: default;
 }

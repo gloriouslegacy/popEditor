@@ -2,15 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import noted from "../../../shared/fixtures/design/v1/image-note.json";
-import { AppError, fonts, log, projects, type ListItem, type Opened } from "../../ipc";
+import en from "../../../shared/messages.en.json";
+import type { Language } from "../../ui/messages";
+import { AppError, fonts, log, projects, type AiOverview, type ListItem, type Opened } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import type { Design, Preset, ProjectMeta } from "../../domain";
 import { HomeScreen } from "./index";
 
-vi.mock("../../ipc", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../ipc")>()),
+// AI 개요 저장소는 모듈 단위라 띠 시험은 resetModules 로 새로 불러온다. 그 뒤에도 같은 모의 함수를 쓰도록 hoisted.
+const m = vi.hoisted(() => ({
   projects: { list: vi.fn(), open: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  settings: { get: vi.fn(), setDefault: vi.fn() },
+}));
+
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  ...m,
 }));
 
 const listMock = vi.mocked(projects.list);
@@ -179,5 +188,73 @@ describe("T10.8 홈 최근 썸네일", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(openMock).toHaveBeenCalledOnce();
     expect(fonts.layout).not.toHaveBeenCalled();
+  });
+});
+
+describe("T26 홈 기본 AI 안내 띠", () => {
+  const CONN = subConns(subConn("claude"), subConn("codex"));
+  const notice = () => screen.queryByTestId("notice");
+
+  /** 개요를 불러온 새 저장소로 홈을 그린다. withDialog 면 설정 창(AI 절)도 함께. lang 은 새로 불러온 카탈로그 모듈에 건다. */
+  async function renderBand(ov: AiOverview, withDialog = false, lang: Language = "ko") {
+    m.settings.get.mockResolvedValue(ov);
+    vi.resetModules();
+    (await import("../../ui/messages")).setLanguage(lang);
+    const { loadAiOverview, SettingsWindow } = await import("../settings");
+    const home = await import("./index");
+    await loadAiOverview();
+    const navigate = vi.fn();
+    render(
+      <>
+        <home.HomeScreen title="홈" navigate={navigate} />
+        {withDialog && <SettingsWindow open onClose={vi.fn()} onUpdateFound={vi.fn()} />}
+      </>,
+    );
+    return navigate;
+  }
+
+  it.each([
+    ["연결 0개", makeOverview(subConns())],
+    ["기본 AI 있음", makeOverview({ ...CONN, default: "claude" })],
+  ])("T26.1 %s → 띠 없음", async (_, ov) => {
+    await renderBand(ov);
+    await screen.findByRole("heading", { level: 1, name: "홈" });
+    expect(notice()).not.toBeInTheDocument();
+  });
+
+  it("T26.1 연결은 있고 기본 AI 가 없으면 맨 위 띠(status), 기본 AI 를 고르면 바로 사라진다", async () => {
+    await renderBand(makeOverview(CONN), true);
+    const band = notice()!;
+    expect(band).toHaveAttribute("role", "status");
+    expect(band).toHaveTextContent("설정에서 기본 AI 를 고르세요설정 열기");
+    expect(band.parentElement!.firstElementChild).toBe(band);
+    m.settings.setDefault.mockResolvedValueOnce(makeOverview({ ...CONN, default: "codex" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "기본 AI" }), "codex");
+    expect(m.settings.setDefault).toHaveBeenCalledExactlyOnceWith("codex");
+    await waitFor(() => expect(notice()).not.toBeInTheDocument());
+  });
+
+  it("T26.2 설정 열기 → 설정(AI 절이 기본)", async () => {
+    const navigate = await renderBand(makeOverview(CONN));
+    await userEvent.click(within(notice()!).getByRole("button", { name: "설정 열기" }));
+    expect(navigate.mock.calls).toEqual([["settings"]]);
+  });
+
+  it("T26.4 영어면 띠 문구·단추가 en 카탈로그 값", async () => {
+    await renderBand(makeOverview(CONN), false, "en");
+    const { format } = await import("../../ui/messages");
+    const band = notice()!;
+    expect(band).toHaveTextContent(format("I_AI_PICK_DEFAULT"));
+    expect(within(band).getByRole("button", { name: format("L_GEN_OPEN_SETTINGS") })).toBeInTheDocument();
+    expect(format("L_GEN_OPEN_SETTINGS")).toBe(en.L_GEN_OPEN_SETTINGS);
+    expect(format("I_AI_PICK_DEFAULT")).toBe(en.I_AI_PICK_DEFAULT);
+  });
+
+  it("T26.4 Tab 으로 설정 열기에 닿아 Enter → 설정 1회", async () => {
+    const navigate = await renderBand(makeOverview(CONN));
+    await userEvent.tab();
+    expect(within(notice()!).getByRole("button", { name: "설정 열기" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(navigate.mock.calls).toEqual([["settings"]]);
   });
 });

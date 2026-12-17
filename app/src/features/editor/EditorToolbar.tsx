@@ -4,8 +4,9 @@ import type { fonts } from "../../ipc";
 import { Icon, type IconName } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import { FontPicker } from "../fontPick";
+import { AlignButtons } from "./AlignButtons";
 import { checkField, type FieldError, type FieldValue } from "./fieldRules";
-import { useFontApply, type FontLock } from "./PropsPanel";
+import { useFontApply, type FontLock } from "./FontFields";
 import type { Dialog } from "./useEditorDialogs";
 import styles from "./Editor.module.css";
 
@@ -26,7 +27,7 @@ type QuickProps = {
 };
 
 /**
- * 빠른 서식(F21 A안, T21.13): 폰트·글자 크기·굵게. 검사·PC 폰트 복사는 속성 패널과 같은 함수(checkField·useFontApply).
+ * 빠른 서식(F21 A안, T21.13): 폰트·글자 크기·굵게·정렬(F24). 검사·PC 폰트 복사는 속성 패널과 같은 함수(checkField·useFontApply).
  * 크기는 떠날 때·Enter 에 검사하고 거부면 지금 값으로 돌린다. `굵게` 는 그 패밀리에 400 과 700 이 둘 다 있을 때만 켤 수 있다
  * (하나만 있으면 끄거나 켠 쪽이 "(없음)" 이 된다, 메인 결정 2026-12-17).
  */
@@ -81,6 +82,7 @@ function QuickFormat({ el, families, onProp, onFontsChanged, fontLock }: QuickPr
       >
         <Icon name="bold" />
       </button>
+      <AlignButtons value={el.align} disabled={font.copying} onAlign={(value) => onProp({ field: "align", value })} />
       <div className={styles.quickErr}>
         {sizeErr && (
           <p id={errId} role="alert">

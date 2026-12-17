@@ -3,6 +3,7 @@ import { SettingsWindow, loadAiOverview, useAiOverview } from "../features/setti
 import { app, smoke, update } from "../ipc";
 import { useLanguage } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
+import { StatusSlots } from "../ui/statusSlot";
 import { FrameStatus } from "./FrameStatus";
 import { SCREENS, type ScreenId } from "./screens";
 import { TopNav } from "./TopNav";
@@ -119,19 +120,23 @@ export function AppFrame() {
       <div className={styles.notice}>
         {updateCheck?.status === "available" && <UpdateBar key={noticeKey} version={updateCheck.version} />}
       </div>
-      <main className={styles.main}>
-        <Screen title={current.label} projectId={projectId} navigate={navigate} openSettings={openSettings} />
-      </main>
-      <div className={styles.status}>
-        <FrameStatus
-          updateFailed={updateCheck?.status === "failed"}
-          version={version}
-          onBadgeClick={() => openSettings()}
-        />
-      </div>
+      <StatusSlots>
+        <main className={styles.main}>
+          <Screen title={current.label} projectId={projectId} navigate={navigate} openSettings={openSettings} />
+        </main>
+        <div className={styles.status}>
+          <FrameStatus
+            updateFailed={updateCheck?.status === "failed"}
+            version={version}
+            onBadgeClick={() => openSettings()}
+            onUsageSettings={() => openSettings("usage")}
+          />
+        </div>
+      </StatusSlots>
       <SettingsWindow
         open={settingsWin.open}
         section={settingsWin.section}
+        focus={settingsWin.focus}
         onClose={settingsWin.close}
         onUpdateFound={(info) => {
           setUpdateCheck(info);

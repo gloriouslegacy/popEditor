@@ -60,12 +60,12 @@ beforeEach(() => {
 });
 
 /** 저장소는 모듈 단위 상태라 테스트마다 새로 불러온다. */
-async function show(reply: Promise<AiOverview>) {
+async function show(reply: Promise<AiOverview>, onOpenSettings?: () => void) {
   vi.resetModules();
   m.get.mockReturnValueOnce(reply);
   const ai = await import("../aiStore");
   const { UsageStatus } = await import("./UsageStatus");
-  const view = render(<UsageStatus />);
+  const view = render(<UsageStatus onOpenSettings={onOpenSettings} />);
   await act(async () => void ai.load());
   return view;
 }
@@ -119,5 +119,39 @@ describe("T13.1 상태줄 사용량", () => {
     m.usage.mockClear();
     window.dispatchEvent(new Event("focus"));
     expect(m.usage).not.toHaveBeenCalled();
+  });
+});
+
+describe("T26.3 팝업 표시 설정 링크", () => {
+  const dialog = () => screen.queryByRole("dialog", { name: "AI 사용량" });
+  const settingsLink = () => screen.queryByRole("button", { name: "표시 설정" });
+  const chip = () => screen.getByRole("button", { name: "Claude 92% 사용" });
+
+  it("누르면 팝업을 닫고 콜백을 한 번 부른다", async () => {
+    const onOpenSettings = vi.fn();
+    await show(Promise.resolve(overview([conn("claude")])), onOpenSettings);
+    await userEvent.click(chip());
+    await userEvent.click(settingsLink()!);
+    expect(dialog()).toBeNull();
+    expect(onOpenSettings).toHaveBeenCalledOnce();
+  });
+
+  it("콜백이 없으면 링크를 그리지 않는다", async () => {
+    await show(Promise.resolve(overview([conn("claude")])));
+    await userEvent.click(chip());
+    expect(dialog()).toBeInTheDocument();
+    expect(settingsLink()).toBeNull();
+  });
+
+  it("키보드 Enter 로도 열고, 포커스는 연 칩으로 돌아간다", async () => {
+    const onOpenSettings = vi.fn();
+    await show(Promise.resolve(overview([conn("claude")])), onOpenSettings);
+    chip().focus();
+    await userEvent.keyboard("{Enter}");
+    settingsLink()!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(dialog()).toBeNull();
+    expect(onOpenSettings).toHaveBeenCalledOnce();
+    expect(chip()).toHaveFocus();
   });
 });

@@ -8,7 +8,7 @@ import { refreshUsage, startUsage, stopUsage, useUsage } from "./usageStore";
 const openLink = (link: UsageLink): void => void settings.openLink(link).catch(() => undefined);
 
 /** 상태줄 사용량 묶음(F13). 붙어 있는 동안 자동 조회를 돌리고, 첫 AI 상태 확인 전에는 아무것도 그리지 않는다. */
-export function UsageStatus() {
+export function UsageStatus({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const { prefs, providers, rows, links, refreshing, now } = useUsage();
   useEffect(() => {
     startUsage();
@@ -25,6 +25,7 @@ export function UsageStatus() {
       now={now}
       onRefresh={refreshUsage}
       onOpenLink={openLink}
+      onOpenSettings={onOpenSettings}
     />
   );
 }

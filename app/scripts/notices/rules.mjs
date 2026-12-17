@@ -1,8 +1,20 @@
 // 오픈 소스 고지 판정 규칙(F27, 구조안 s9 §4-1). 파일·명령을 직접 읽지 않는 순수 함수만 둔다 — 읽기는 generate.mjs.
-import { dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 const LICENSE_NAME = /^(licen[cs]e|copying|notice|unlicense)/i;
 const NODE_MODULES = "node_modules/";
+const TEXTS = "texts/";
+
+const under = (prefix, path) => path.startsWith(prefix) && !path.split(/[\\/]/).includes("..");
+
+// root 안이면 resolve 한 경로, 밖(`..`·절대 경로)이면 실패. 경로는 오류에 남기지 않는다 — 절대 경로가 들어올 수 있다.
+export function inside(root, path, what) {
+  const full = resolve(root, path);
+  const rel = relative(root, full);
+  if (!rel || isAbsolute(rel) || rel.split(sep)[0] === "..") throw new Error(`${what} is outside its folder`);
+  return full;
+}
 
 const byNameVersion = (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version);
 
@@ -12,6 +24,7 @@ export function npmProduction(lock) {
   const seen = new Map();
   for (const [dir, entry] of Object.entries(lock.packages)) {
     if (dir === "" || entry.dev || entry.devOptional) continue;
+    if (!under(NODE_MODULES, dir)) throw new Error("package-lock has a production entry outside node_modules/");
     const name = entry.name ?? dir.slice(dir.lastIndexOf(NODE_MODULES) + NODE_MODULES.length);
     const key = `${name}@${entry.version}`;
     if (!seen.has(key)) seen.set(key, { kind: "npm", name, version: entry.version, dir });
@@ -98,9 +111,35 @@ export function applyOverrides(pkgs, overrides, readText) {
 }
 
 function overrideFiles(o, byKey, readText) {
+  if (o.text && !under(TEXTS, o.text)) throw new Error("overrides.json: `text` must be a path under texts/");
   if (o.text) return [{ name: o.text, text: readText(o.text) }];
   const files = byKey.get(o.from)?.files ?? [];
   return o.file ? files.filter((f) => f.name === o.file) : files;
+}
+
+const digest = (items) => createHash("sha256").update(items.sort().join("\n")).digest("hex").slice(0, 16);
+
+function cargoFields(block) {
+  const out = {};
+  for (const line of block.split(/\r?\n/)) {
+    const m = /^(name|version|source) = "(.*)"\s*$/.exec(line);
+    if (m) out[m[1]] = m[2];
+  }
+  return out;
+}
+
+// 고지 머리 줄(T27.3, 구조안 s9 §4-3). npm = 운영 의존 `이름@버전`, cargo = Cargo.lock 의 source 있는 [[package]] `이름@버전`
+// — 레포 크레이트는 source 가 없어 빠진다(버전 올림마다 다시 만들지 않게). 글이 아니라 항목을 해시해 줄바꿈 차이에 흔들리지 않는다.
+export function lockFingerprint(npmLockText, cargoLockText) {
+  const npm = npmProduction(JSON.parse(npmLockText)).map((p) => `${p.name}@${p.version}`);
+  const cargo = cargoLockText
+    .split("[[package]]")
+    .slice(1)
+    .map(cargoFields)
+    .filter((f) => f.source)
+    .map((f) => `${f.name}@${f.version}`);
+  if (!cargo.length) throw new Error("Cargo.lock has no [[package]] with source");
+  return `lock-fingerprint npm=${digest(npm)} cargo=${digest(cargo)}`;
 }
 
 // 줄바꿈 CRLF→LF·줄 끝 공백·끝 빈 줄을 지운 뒤 같은 원문은 한 번만. 순서는 처음 나온 순서(pkgs 를 이름·버전 순으로 넘김).

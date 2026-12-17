@@ -153,12 +153,13 @@ pub(super) fn accept_edit(
     });
     let choice = choice.transpose()?;
     let preset: Preset = parse("preset", "Preset", &req.preset)?;
-    let design: Design = parse("design", "Design", &req.design)?;
+    let design: Design = parse("L_FIELD_DESIGN", "Design", &req.design)?;
     if let Some(bad) = validate_preset(&preset).first() {
         return Err(format_error("preset", "Preset").with_cause(format!("input {bad:?}")));
     }
     if let Some(bad) = validate_design(&design, &preset).first() {
-        return Err(format_error("design", "Design").with_cause(format!("input {bad:?}")));
+        let e = format_error("L_FIELD_DESIGN", "Design");
+        return Err(e.with_cause(format!("input {bad:?}")));
     }
     let elements = &design.elements;
     if let Some(sel) = &req.selected {

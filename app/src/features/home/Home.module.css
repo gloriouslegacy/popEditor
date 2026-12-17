@@ -9,6 +9,36 @@
   word-break: keep-all;
 }
 
+/* 화면 여백을 넘어 맨 위 가장자리까지 붙는 한 줄(목업 #notice). */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--hover);
+}
+
+.notice > svg {
+  flex: none;
+  color: var(--acc-text);
+}
+
+.notice > span {
+  flex: 1;
+  font-weight: var(--font-weight-bold);
+}
+
+.notice .btn {
+  flex: none;
+  background: var(--panel);
+}
+
+.notice .btn:hover {
+  background: var(--bg);
+}
+
 .head {
   display: flex;
   align-items: center;

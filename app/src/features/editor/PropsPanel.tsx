@@ -8,8 +8,6 @@ import { checkField, type FieldError, type FieldValue, type InputField } from ".
 import { FontFields, type FontLock } from "./FontFields";
 import css from "./Panels.module.css";
 
-export { useFontApply, type FontLock } from "./FontFields";
-
 const LABEL: Record<InputField, string> = {
   x: "L_FIELD_X",
   y: "L_FIELD_Y",
@@ -49,12 +47,17 @@ interface FieldProps {
   /** 라벨이 묶음 제목(h3)이 되고 칸은 그 아래 한 줄 전체. 아니면 라벨이 칸 왼쪽. */
   heading?: boolean;
   disabled?: boolean;
+  /** 빈 칸 자리표시 문구 키. */
+  hint?: string;
+  /** 칸 아래 보조 글 문구 키(aria-describedby 로 이음). */
+  help?: string;
   children?: ReactNode;
 }
 
 /** 라벨 + 입력칸. 칸을 떠날 때(입력칸은 Enter 도) 검사, 요소 값이 바뀌면 입력 중 글자를 새 값으로 맞춘다. */
-function Field({ el, field, errId, invalid, commit, multiline, heading, disabled, children }: FieldProps) {
+function Field({ el, field, errId, invalid, commit, multiline, heading, disabled, hint, help, children }: FieldProps) {
   const id = useId();
+  const helpId = `${id}-help`;
   const value = valueOf(el, field);
   const [draft, setDraft] = useState(value);
   const [prev, setPrev] = useState(value);
@@ -70,7 +73,8 @@ function Field({ el, field, errId, invalid, commit, multiline, heading, disabled
     className: css.input,
     value: draft,
     "aria-invalid": invalid,
-    "aria-describedby": invalid ? errId : undefined,
+    "aria-describedby": [help && helpId, invalid && errId].filter(Boolean).join(" ") || undefined,
+    placeholder: hint && format(hint),
     disabled,
     onBlur: done,
   };
@@ -107,6 +111,11 @@ function Field({ el, field, errId, invalid, commit, multiline, heading, disabled
         </div>
       ) : (
         input
+      )}
+      {help && (
+        <p id={helpId} className={css.label}>
+          {format(help)}
+        </p>
       )}
     </>
   );
@@ -220,7 +229,7 @@ function Fields({ el, families, layouts, onChange, onFontsChanged, lock }: Field
       )}
       {el.kind === "image" && (
         <Group>
-          {field("aiNote", { multiline: true, heading: true })}
+          {field("aiNote", { multiline: true, heading: true, hint: "L_FIELD_AI_NOTE_HINT", help: "I_FIELD_AI_NOTE_HELP" })}
           {errs("aiNote")}
         </Group>
       )}

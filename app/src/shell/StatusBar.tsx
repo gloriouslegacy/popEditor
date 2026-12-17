@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useStatusTarget } from "../ui/statusSlot";
 import styles from "./StatusBar.module.css";
 
 interface StatusBarProps {
@@ -11,18 +12,22 @@ interface StatusBarProps {
   connBadge: ReactNode;
 }
 
-/** 아래 상태줄: 왼쪽 상태 문구, 오른쪽 사용량·#connBadge·버전. */
+/** 아래 상태줄: 왼쪽 상태 문구·화면 자리, 오른쪽 사용량·#connBadge·버전·화면 자리. */
 export function StatusBar({ left, version, usage, connBadge }: StatusBarProps) {
+  const leftSlot = useStatusTarget("left");
+  const rightSlot = useStatusTarget("right");
   return (
     <footer className={styles.statusBar}>
       <span className={styles.left} role="status" aria-live="polite">
         {left}
+        <span ref={leftSlot} className={styles.slot} />
       </span>
       {usage}
       <span id="connBadge" data-testid="connBadge" className={styles.badge}>
         {connBadge}
       </span>
       <span>{version}</span>
+      <span ref={rightSlot} className={`${styles.slot} ${styles.right}`} />
     </footer>
   );
 }

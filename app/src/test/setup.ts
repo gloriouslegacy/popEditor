@@ -11,6 +11,9 @@ beforeEach(async () => (await import("../ui/messages")).setLanguage("ko"));
 // 설정 언어 system 은 OS 언어를 따르므로(shell useGeneralAttrs) OS 언어도 ko 로 둔다. jsdom 값은 en-US.
 beforeEach(() => vi.spyOn(navigator, "language", "get").mockReturnValue("ko-KR"));
 
+// jsdom 에 없는 scrollIntoView(설정 창이 묶음 제목으로 스크롤, F26). 호출을 보는 시험은 spyOn 으로 덮는다.
+Element.prototype.scrollIntoView = () => undefined;
+
 // jsdom 에 없는 matchMedia(AppFrame 의 테마 훅이 부름). OS 밝기를 바꾸는 테스트는 직접 모의를 덮어쓴다.
 window.matchMedia = (media: string) =>
   ({ media, matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList;

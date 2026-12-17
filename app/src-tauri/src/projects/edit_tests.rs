@@ -314,7 +314,7 @@ fn direct_calls_are_validated_and_write_nothing() {
     for r in [ok(&bad, &design(), "claude"), ok(&design(), &bad, "claude")] {
         assert_eq!(
             rec(&store, &id, r, T1).unwrap_err(),
-            format_error("design", "Design")
+            format_error("L_FIELD_DESIGN", "Design")
         );
     }
     assert!(!dir.join("chat.json").exists());

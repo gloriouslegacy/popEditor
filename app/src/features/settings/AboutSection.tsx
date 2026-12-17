@@ -3,6 +3,7 @@ import { app, asAppError, settings, update, type AppError } from "../../ipc";
 import { Icon, type IconName } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import { Group, Switch, useGeneralSave } from "./GeneralSection";
+import { NoticesRow } from "./NoticesDialog";
 import styles from "./Sections.module.css";
 
 type Found = Extract<update.UpdateCheck, { status: "available" }>;
@@ -95,6 +96,7 @@ export function AboutSection({ onUpdateFound }: { onUpdateFound: (info: Found) =
         )}
       </Group>
       <Group title="L_ABOUT_SOURCE">
+        <NoticesRow />
         <li>
           <span>{format("L_ABOUT_SOURCE_CODE")}</span>
           <button type="button" className={styles.link} onClick={openSource}>

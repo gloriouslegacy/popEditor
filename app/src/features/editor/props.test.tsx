@@ -6,7 +6,7 @@ import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Layouts } from "../../canvas";
 import type { Design, Element, ProjectMeta } from "../../domain";
 import { AppError, fonts, presets, projects } from "../../ipc";
-import { format, formatError } from "../../ui/messages";
+import { format, formatError, setLanguage } from "../../ui/messages";
 import { editorReducer, initEditor } from "./editorState";
 import type { FieldValue } from "./fieldRules";
 import { EditorScreen } from "./EditorScreen";
@@ -53,6 +53,7 @@ function renderPanel(element: Element | null, layouts: Layouts = {}) {
 }
 
 const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const NOTE = format("L_FIELD_AI_NOTE");
 const fontBox = () => screen.getByRole("button", { name: "폰트" });
 async function pickFont(row: string) {
   await user.click(fontBox());
@@ -171,13 +172,13 @@ describe("PropsPanel", () => {
     const onChange = renderPanel(PHOTO);
     expect(screen.queryByLabelText("텍스트")).toBeNull();
     expect(screen.queryByLabelText("색")).toBeNull();
-    await user.click(box("AI에 전할 설명"));
+    await user.click(box(NOTE));
     await user.paste("나".repeat(301));
     await user.tab();
-    expect(screen.getByRole("alert")).toHaveTextContent("E_RANGE: AI에 전할 설명은(는) 0~300 사이여야 합니다");
-    expect(box("AI에 전할 설명").value).toBe("");
+    expect(screen.getByRole("alert")).toHaveTextContent(`E_RANGE: ${NOTE}은(는) 0~300 사이여야 합니다`);
+    expect(box(NOTE).value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
-    await user.click(box("AI에 전할 설명"));
+    await user.click(box(NOTE));
     await user.paste("나".repeat(300));
     await user.tab();
     expect(onChange).toHaveBeenCalledWith({ field: "aiNote", value: "나".repeat(300) });
@@ -185,13 +186,13 @@ describe("PropsPanel", () => {
 
   it("텍스트·도형엔 설명 칸 없음", () => {
     renderPanel(TITLE);
-    expect(screen.queryByLabelText("AI에 전할 설명")).toBeNull();
+    expect(screen.queryByLabelText(NOTE)).toBeNull();
   });
 
   it("도형 색은 fill, 빈 칸 = 채움 없음", async () => {
     const onChange = renderPanel(RECT);
     expect(box("색").value).toBe("#E60012");
-    expect(screen.queryByLabelText("AI에 전할 설명")).toBeNull();
+    expect(screen.queryByLabelText(NOTE)).toBeNull();
     await retype("색", "");
     expect(onChange).toHaveBeenCalledWith({ field: "color", value: null });
   });
@@ -297,6 +298,28 @@ describe("폰트 칸 — 요소에 적용할 때 PC 폰트 복사 (T20.3)", () =
   });
 });
 
+describe("이미지 설명 칸 (T29.1·T29.2)", () => {
+  const help = () => format("I_FIELD_AI_NOTE_HELP");
+
+  it.each(["ko", "en"] as const)("%s: 이름·자리표시·보조 글", (lang) => {
+    setLanguage(lang);
+    renderPanel(PHOTO);
+    const note = box(format("L_FIELD_AI_NOTE"));
+    expect(note).toHaveAttribute("placeholder", format("L_FIELD_AI_NOTE_HINT"));
+    expect(screen.getByText(help())).toBeInTheDocument();
+  });
+
+  it("보조 글이 칸 설명으로 읽히고, 오류가 나면 오류와 함께", async () => {
+    renderPanel(PHOTO);
+    expect(box(NOTE)).toHaveAccessibleDescription(help());
+    await user.click(box(NOTE));
+    await user.paste("나".repeat(301));
+    await user.tab();
+    const alert = screen.getByRole("alert");
+    expect(box(NOTE)).toHaveAccessibleDescription(`${help()} ${alert.textContent}`);
+  });
+});
+
 describe("편집 패널 모양 (T21.2)", () => {
   const groups = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
 
@@ -328,7 +351,7 @@ describe("편집 패널 모양 (T21.2)", () => {
 
   it.each([
     ["도형", RECT, ["위치·크기", "색"]],
-    ["이미지", PHOTO, ["위치·크기", "AI에 전할 설명"]],
+    ["이미지", PHOTO, ["위치·크기", NOTE]],
   ])("%s 요소엔 글자 묶음 없음", (_, el, want) => {
     renderPanel(el);
     expect(groups()).toEqual(want);

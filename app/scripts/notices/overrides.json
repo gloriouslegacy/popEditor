@@ -1,0 +1,28 @@
+{
+  "cargo:alloc-stdlib": { "from": "cargo:alloc-no-stdlib" },
+  "cargo:clipboard-win": {
+    "text": "texts/clipboard-win-LICENSE.txt",
+    "source": "https://github.com/DoumanAsh/clipboard-win/blob/ed27008ae5d1f10cfbb266de039f0fb35fd05a56/LICENSE",
+    "commit": "ed27008ae5d1f10cfbb266de039f0fb35fd05a56"
+  },
+  "cargo:dlopen2": {
+    "text": "texts/dlopen2-LICENSE.txt",
+    "source": "https://github.com/OpenByteDev/dlopen2/blob/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE",
+    "commit": "cc80e4a0a90d499b677fdf7743699b4b3a43a989"
+  },
+  "cargo:krilla": { "from": "cargo:serde", "file": "LICENSE-APACHE" },
+  "cargo:krilla-svg": { "from": "cargo:serde", "file": "LICENSE-APACHE" },
+  "cargo:libappindicator-sys": { "from": "cargo:serde", "file": "LICENSE-APACHE" },
+  "cargo:selectors": { "from": "cargo:cssparser" },
+  "cargo:webview2-com": {
+    "text": "texts/webview2-rs-LICENSE.txt",
+    "source": "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "commit": "edc2caf886175ccaebe86078c9cfe1ae2a187328"
+  },
+  "cargo:webview2-com-sys": {
+    "text": "texts/webview2-rs-LICENSE.txt",
+    "source": "https://github.com/wravery/webview2-rs/blob/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "commit": "edc2caf886175ccaebe86078c9cfe1ae2a187328"
+  },
+  "npm:@tauri-apps/plugin-log": { "from": "cargo:tauri-plugin-log" }
+}

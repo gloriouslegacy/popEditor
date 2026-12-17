@@ -26,6 +26,7 @@ function setField(el: Element, { field, value }: FieldValue): Element {
     case "text":
     case "size":
     case "font":
+    case "align":
       return el.kind === "text" ? { ...el, [field]: value } : el;
     case "color":
       if (el.kind === "shape") return { ...el, fill: value };

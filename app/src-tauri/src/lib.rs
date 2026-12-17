@@ -7,6 +7,7 @@ mod fonts;
 mod handlers;
 mod jobs;
 mod logging;
+mod notices;
 mod platform;
 mod presets;
 mod projects;

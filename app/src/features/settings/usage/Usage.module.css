@@ -241,3 +241,9 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* 페이지 링크 수와 상관없이 오른쪽 칸 끝(목업 바닥 줄 오른쪽). */
+.links .settings {
+  grid-column: 2;
+  justify-self: end;
+}

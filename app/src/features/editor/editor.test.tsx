@@ -235,7 +235,7 @@ describe("F8 편집기 조립(T8.1·T8.4·T8.6 저장·T10.1)", () => {
     await retype("텍스트", "봄맞이 세일");
     await retype("X", "120");
     await pickLayer("이미지", 1);
-    await retype("AI에 전할 설명", "매장 정면 사진");
+    await retype(format("L_FIELD_AI_NOTE"), "매장 정면 사진");
     const t0 = Date.now();
     const hit = within(screen.getByTestId("canvas")).getByRole("button", { name: "봄맞이 세일" });
     expect(hit.style.left).toBe("120px");

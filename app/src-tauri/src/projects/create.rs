@@ -129,7 +129,7 @@ fn logo_keys(req: &CreateRequest, attachments: &[AssetKey]) -> Result<Vec<AssetK
                 "image src is neither attachment nor preset logo key={}",
                 &src[..12]
             );
-            return Err(format_error("design", "Design").with_cause(cause));
+            return Err(format_error("L_FIELD_DESIGN", "Design").with_cause(cause));
         }
         keys.push(AssetKey::parse(src).expect("validate_design checked src key format"));
     }

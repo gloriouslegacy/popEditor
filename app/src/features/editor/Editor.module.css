@@ -72,6 +72,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.align {
+  display: flex;
+  gap: var(--space-1);
+}
+
 .quickErr {
   position: absolute;
   top: calc(100% + var(--space-1));
@@ -215,15 +220,19 @@
   border-top: 1px solid var(--line);
 }
 
-/* 안쪽 여백은 useFitScale 의 STAGE_PAD(24 × 2)와 같아야 한다. */
+/* 안쪽 여백은 useZoom 의 STAGE_PAD(24 × 2)와 같아야 한다. 캔버스가 칸보다 크면 스크롤(F23). */
 .stage {
   display: grid;
-  place-items: center;
   min-width: 0;
   min-height: 0;
   padding: var(--space-5);
-  overflow: hidden;
+  overflow: auto;
   background: var(--well);
+}
+
+/* 가운데 정렬을 margin:auto 로: 넘치면 0 이 되어 앞쪽부터 스크롤된다(place-items:center 는 앞쪽을 잘라 못 닿음). */
+.stage > * {
+  margin: auto;
 }
 
 .fail {

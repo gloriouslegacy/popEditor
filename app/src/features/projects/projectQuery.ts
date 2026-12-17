@@ -4,6 +4,13 @@ import type { Language } from "../../ui/messages";
 
 export type SortKey = "recent" | "name";
 
+/** F25: 정렬은 앱을 켜 둔 동안만 유지(화면을 오가도) — 설정에 저장하지 않으니 모듈 값. */
+let keptSort: SortKey = "recent";
+export const keptSortKey = (): SortKey => keptSort;
+export const keepSort = (key: SortKey) => {
+  keptSort = key;
+};
+
 type Readable = ListItem & { meta: ProjectMeta };
 
 const readable = (item: ListItem): item is Readable => item.meta !== null;

@@ -258,3 +258,17 @@ describe("app.version", () => {
     expect(invokeMock).toHaveBeenCalledWith("app_version", undefined, undefined);
   });
 });
+
+describe("app.notices", () => {
+  it("app_notices 결과를 돌려준다", async () => {
+    invokeMock.mockResolvedValueOnce("MIT License");
+    await expect(app.notices()).resolves.toBe("MIT License");
+    expect(invokeMock).toHaveBeenCalledWith("app_notices", undefined, undefined);
+  });
+
+  it("백엔드 오류를 AppError 로 그대로 던진다", async () => {
+    const err = { code: "E_FILE_BROKEN", message: "m", params: { file: "THIRD-PARTY-NOTICES.txt" } };
+    invokeMock.mockRejectedValueOnce(err);
+    await expect(app.notices()).rejects.toMatchObject({ code: "E_FILE_BROKEN", params: err.params });
+  });
+});

@@ -145,7 +145,7 @@ fonts/index.json · fonts/<sha256>.<ttf|otf>   업로드 폰트(fonts). 내장 �
 - Design 을 품으므로 Design `v` 가 오르면 undo `v` 도 함께 올린다(F6 품은 형식 규칙). 옛 v 의 `.v<n>.bak` 은 **남기지 않는다**(F6 예외 — 일회성 상태, 다음 적용 때 덮어씀)
 - 도입 조건: 2단계 S7 전체 히스토리가 들어오면 undo.json 은 스냅샷 1개로 옮기거나 버린다(그때 이 절 갱신)
 
-#### F7-3 이미지 요소 `aiNote`(편집기 칸 이름 `AI에 전할 설명`)
+#### F7-3 이미지 요소 `aiNote`(편집기 칸 이름 `이미지 내용 (AI 참고용)` — 2026-12-17 v030 F29 로 이름 바꿈)
 - `ImageProps` 의 선택 필드 `aiNote`(문자열). JSON 에서는 `kind` flatten 때문에 요소 객체 바로 아래에 놓인다: `{ "id":"…", "kind":"image", "role":"product", …, "src":"<키>", "fit":"cover", "aiNote":"빨간 운동화 정면, 흰 배경" }`
 - 길이 0~limits `imageNoteMaxChars`(300, 메인 결정) 글자. 글자 = 유니코드 코드 포인트(Rust `chars().count()`, TS `[...s].length` — `textMaxChars` 와 같은 단위, UTF-16 `length` 금지). 화면이 앞뒤 공백을 지우고 비면 필드를 없앤다(`skip_serializing_if`, ts-rs `#[ts(optional)]` → `aiNote?: string`)
 - 검증: 넘으면 화면 즉시 E_RANGE + 이전 값(F8), 저장 때 `validate_design` 이 E_RANGE(권위)

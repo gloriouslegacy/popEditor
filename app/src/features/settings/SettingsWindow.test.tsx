@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { makeOverview } from "../../ipc/overview.testkit";
@@ -26,11 +26,18 @@ beforeEach(() => {
   m.skills.list.mockReset().mockResolvedValue([]);
 });
 
-/** 창을 연 버튼과 함께 그린다. loaded=false 면 상태를 받기 전(확인 중)에 머문다. */
-async function show({ section, loaded = true }: { section?: Section; loaded?: boolean } = {}) {
+type ShowOptions = { section?: Section; focus?: "usage"; usage?: boolean; loaded?: boolean };
+
+/** 창을 연 버튼과 함께 그린다. loaded=false 면 상태를 받기 전(확인 중)에 머문다. usage 면 사용량 묶음이 그려지게 조회를 켠다. */
+async function show({ section, focus, usage = false, loaded = true }: ShowOptions = {}) {
   vi.resetModules();
   const { SettingsWindow, loadAiOverview } = await import("./index");
   const { AppError } = await import("../../ipc");
+  if (usage) {
+    const { startUsage, stopUsage } = await import("./usage/usageStore");
+    startUsage();
+    onTestFinished(stopUsage);
+  }
   if (!loaded) m.settings.get.mockReturnValueOnce(new Promise(() => {}));
   const onClose = vi.fn();
   function Host() {
@@ -41,6 +48,7 @@ async function show({ section, loaded = true }: { section?: Section; loaded?: bo
         <SettingsWindow
           open={open}
           section={section}
+          focus={focus}
           onUpdateFound={vi.fn()}
           onClose={() => {
             onClose();
@@ -140,6 +148,35 @@ describe("SettingsWindow 틀", () => {
     await userEvent.click(opener);
     expect(screen.getByTestId("settings")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("사용량 묶음으로 열기(T26.3)", () => {
+  const spyScroll = () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scroll.mockRestore());
+    return scroll;
+  };
+
+  it("focus=usage 면 AI 절 사용량 묶음 제목을 보이게 스크롤하고 포커스, 닫으면 연 버튼으로", async () => {
+    const scroll = spyScroll();
+    const { opener } = await show({ section: "ai", focus: "usage", usage: true });
+    const title = within(screen.getByTestId("usagePrefs")).getByRole("heading", { name: "사용량" });
+    expect(win().getByRole("button", { current: "page" })).toHaveTextContent("AI");
+    expect(title).toHaveFocus();
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: "start" });
+    expect(scroll.mock.contexts[0]).toBe(title);
+
+    await userEvent.keyboard("{Escape}");
+    expect(opener).toHaveFocus();
+  });
+
+  it("focus 없이 열면 사용량 묶음이 있어도 창에 포커스, 스크롤하지 않는다", async () => {
+    const scroll = spyScroll();
+    await show({ usage: true });
+    expect(screen.getByTestId("usagePrefs")).toBeInTheDocument();
+    expect(screen.getByTestId("settings")).toHaveFocus();
+    expect(scroll).not.toHaveBeenCalled();
   });
 });
 

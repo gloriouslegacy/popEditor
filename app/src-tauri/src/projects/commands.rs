@@ -112,11 +112,11 @@ fn parse_design(raw: &RawValue) -> Result<Design, AppError> {
     let max = popeditor_core::limits::get().design_file_max_bytes;
     if len > max {
         let max = max.to_string();
-        let params = [("field", "design"), ("min", "1"), ("max", &*max)];
+        let params = [("field", "L_FIELD_DESIGN"), ("min", "1"), ("max", &*max)];
         return Err(AppError::new(ErrorCode::Range, &params).with_cause(format!("bytes={len}")));
     }
     serde_json::from_str(raw.get())
-        .map_err(|e| format_error("design", "Design").with_cause(format!("input {e:?}")))
+        .map_err(|e| format_error("L_FIELD_DESIGN", "Design").with_cause(format!("input {e:?}")))
 }
 
 /// trim 뒤 빈칸 E_REQUIRED · 60자 초과 E_RANGE · 파일명 규칙 E_FILENAME. 어긋나면 쓰지 않는다.
@@ -185,11 +185,11 @@ pub(super) fn check_preset(p: &Preset) -> Result<(), AppError> {
     }
 }
 
-/// 시안 범위·canvas == 프리셋. 첫 오류를 원인으로 E_FORMAT(field design).
+/// 시안 범위·canvas == 프리셋. 첫 오류를 원인으로 E_FORMAT(field L_FIELD_DESIGN).
 pub(super) fn check_design(d: &Design, p: &Preset) -> Result<(), AppError> {
     match validate_design(d, p).first() {
         Some(invalid) => {
-            Err(format_error("design", "Design").with_cause(format_args!("{invalid:?}")))
+            Err(format_error("L_FIELD_DESIGN", "Design").with_cause(format_args!("{invalid:?}")))
         }
         None => Ok(()),
     }

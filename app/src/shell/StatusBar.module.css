@@ -24,6 +24,22 @@
   text-overflow: ellipsis;
 }
 
+/* 화면이 StatusSlot 으로 채우는 자리. 비면 간격도 차지하지 않는다. */
+.slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.slot:empty {
+  display: none;
+}
+
+/* 1024px 에서 오른쪽 자리는 줄지 않고, 사용량 묶음·왼쪽 문구가 먼저 접힌다(s9 §1-2). */
+.right {
+  flex: none;
+}
+
 .badge {
   flex: none;
   margin-left: auto;

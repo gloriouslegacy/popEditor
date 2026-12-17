@@ -1,4 +1,4 @@
-import { limits, type Element, type FontRef } from "../../domain";
+import { limits, type Align, type Element, type FontRef } from "../../domain";
 import type { MessageParams } from "../../ui/messages";
 
 /** 속성 칸 한 개의 값(F8). 색 = 텍스트 color 또는 도형 fill(null = 채움 없음), aiNote undefined = 필드 삭제. */
@@ -7,10 +7,11 @@ export type FieldValue =
   | { field: "text"; value: string }
   | { field: "color"; value: string | null }
   | { field: "font"; value: FontRef }
+  | { field: "align"; value: Align }
   | { field: "aiNote"; value: string | undefined };
 
-/** 글자로 입력받는 칸(폰트·굵기는 목록에서 고르므로 검사 없음). */
-export type InputField = Exclude<FieldValue["field"], "font">;
+/** 글자로 입력받는 칸(폰트·굵기·정렬은 고르는 값이라 검사 없음). */
+export type InputField = Exclude<FieldValue["field"], "font" | "align">;
 
 /** 칸 옆에 보일 오류. params.field 는 칸 이름 키(InputField) — 화면 라벨은 부르는 쪽이 바꾼다. */
 export type FieldError = { code: "E_RANGE" | "E_FORMAT"; params: MessageParams };

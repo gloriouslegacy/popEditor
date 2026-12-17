@@ -62,7 +62,9 @@ export function UsageSettings() {
   };
   return (
     <section className={styles.usage} aria-labelledby={`${id}t`} data-testid="usagePrefs">
-      <h3 id={`${id}t`}>{format("L_AI_USAGE_PREFS")}</h3>
+      <h3 id={`${id}t`} tabIndex={-1} data-focus="usage">
+        {format("L_AI_USAGE_PREFS")}
+      </h3>
       <ul>
         <li>
           <div>

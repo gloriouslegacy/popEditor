@@ -74,12 +74,12 @@ function usePopup() {
       if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
     },
   };
-  return [group, open, toggle, handlers] as const;
+  return [group, open, toggle, handlers, close] as const;
 }
 
-function UsageGroup({ chips, label, ...data }: UsageData & { chips: readonly Chip[]; label: string }) {
+function UsageGroup({ chips, label, onOpenSettings, ...data }: UsageData & { chips: readonly Chip[]; label: string }) {
   const [area, kept, areaStyle] = useFold(chips);
-  const [group, open, toggle, handlers] = usePopup();
+  const [group, open, toggle, handlers, close] = usePopup();
   const folded = chips.slice(kept);
   const more = format("L_AI_USAGE_MORE", { n: folded.length });
   const trigger = { type: "button", className: styles.flat, "aria-haspopup": "dialog", "aria-expanded": open, onClick: toggle } as const;
@@ -104,7 +104,20 @@ function UsageGroup({ chips, label, ...data }: UsageData & { chips: readonly Chi
           {more}
         </button>
         {chips.length > 0 && <RefreshButton className={styles.flat} data-fit="refresh" refreshing={data.refreshing} onRefresh={data.onRefresh} />}
-        {open && <UsagePopup {...data} providers={chips.map((c) => c.provider)} />}
+        {/* 먼저 닫아 포커스를 연 칩으로 돌린다 — 설정 창이 닫힐 때 돌아올 곳. */}
+        {open && (
+          <UsagePopup
+            {...data}
+            providers={chips.map((c) => c.provider)}
+            onOpenSettings={
+              onOpenSettings &&
+              (() => {
+                close();
+                onOpenSettings();
+              })
+            }
+          />
+        )}
       </div>
     </div>
   );

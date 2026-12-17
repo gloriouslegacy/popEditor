@@ -7,10 +7,12 @@ interface Props {
   updateFailed: boolean;
   version: string;
   onBadgeClick: () => void;
+  /** 사용량 팝업 `표시 설정` — 설정 창 사용량 묶음(F26). */
+  onUsageSettings: () => void;
 }
 
 /** 앱 창 상태줄 조립: 왼쪽 저장·업데이트 실패, 오른쪽 사용량·AI 배지·버전. */
-export function FrameStatus({ updateFailed, version, onBadgeClick }: Props) {
+export function FrameStatus({ updateFailed, version, onBadgeClick, onUsageSettings }: Props) {
   return (
     <StatusBar
       left={
@@ -20,7 +22,7 @@ export function FrameStatus({ updateFailed, version, onBadgeClick }: Props) {
         </>
       }
       version={version}
-      usage={<UsageStatus />}
+      usage={<UsageStatus onOpenSettings={onUsageSettings} />}
       connBadge={<ConnBadge onClick={onBadgeClick} />}
     />
   );

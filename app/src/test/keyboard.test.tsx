@@ -202,14 +202,30 @@ describe("T21.3 홈", () => {
 });
 
 describe("T21.3 프로젝트", () => {
-  it("Tab 으로 새 시안·카드·⋯ 에 닿고, ⋯ 메뉴는 Enter·↑↓·Esc, Enter 로 이름 바꾸기", async () => {
+  const search = () => screen.getByRole("searchbox", { name: format("L_PROJECTS_SEARCH") });
+
+  it("Tab 으로 검색 칸·정렬 상자·새 시안·카드·⋯ 에 닿고, ⋯ 메뉴는 Enter·↑↓·Esc, Enter 로 이름 바꾸기", async () => {
     render(<ProjectsScreen title={format("L_SCREEN_PROJECTS")} navigate={navigate} />);
     const card = await screen.findByTestId(`proj-${ID}`);
     const more = within(card).getByRole("button", { name: format("L_ITEM_MORE", { name: META.name }) });
-    await expectTabAll(screen.getByTestId("newProj"), within(card).getByTestId("open"), more);
+    const sort = screen.getByRole("combobox", { name: format("L_PROJECTS_SORT") });
+    await expectTabAll(search(), sort, screen.getByTestId("newProj"), within(card).getByTestId("open"), more);
     await expectMenuKeys(more);
     await pickWithKeys(more, "L_RENAME");
     expect(screen.getByTestId("renameDlg")).toBeInTheDocument();
+  });
+
+  it("T25.5 검색 결과 0개면 Tab 으로 검색 지우기에 닿고, Enter 로 칸을 비우고 칸으로 돌아간다", async () => {
+    render(<ProjectsScreen title={format("L_SCREEN_PROJECTS")} navigate={navigate} />);
+    await screen.findByTestId(`proj-${ID}`);
+    await tabTo(search());
+    await user.keyboard("zzz");
+    const clear = byKey("L_PROJECTS_SEARCH_CLEAR");
+    await tabTo(clear);
+    await user.keyboard("{Enter}");
+    expect(search()).toHaveValue("");
+    expect(search()).toHaveFocus();
+    expect(screen.getByTestId(`proj-${ID}`)).toBeInTheDocument();
   });
 });
 

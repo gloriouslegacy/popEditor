@@ -23,4 +23,5 @@ export type { ExportDone, ExportFolder, ExportPrep, PrintImage } from "./export"
 
 export const app = {
   version: (): Promise<string> => call<string>("app_version"),
+  notices: (): Promise<string> => call<string>("app_notices"),
 };

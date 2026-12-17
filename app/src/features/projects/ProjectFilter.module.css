@@ -1,0 +1,41 @@
+/* 모양은 prototype/v2-projects.html #bar .f·#q·#sort·#noHit 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  margin-right: var(--space-2);
+  min-width: 0;
+}
+
+.filter label {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.field {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.field:disabled {
+  opacity: 0.5;
+}
+
+.search {
+  width: 224px;
+  min-width: 0;
+}
+
+/* 폭은 가장 긴 선택지에 맞춤(en 이 더 김). */
+.sort {
+  min-width: 136px;
+}
+
+.clear {
+  margin-top: var(--space-3);
+}

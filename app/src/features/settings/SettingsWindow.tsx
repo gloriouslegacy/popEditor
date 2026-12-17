@@ -11,7 +11,7 @@ import { SkillsSection } from "./skills/SkillsSection";
 
 type Section = "ai" | "skills" | "general" | "about";
 type Found = Extract<update.UpdateCheck, { status: "available" }>;
-type Props = { onClose: () => void; section?: Section; onUpdateFound: (info: Found) => void };
+type Props = { onClose: () => void; section?: Section; focus?: "usage"; onUpdateFound: (info: Found) => void };
 
 const SECTIONS: [Section, string][] = [
   ["ai", "L_SETTINGS_AI"],
@@ -20,23 +20,33 @@ const SECTIONS: [Section, string][] = [
   ["about", "L_SETTINGS_ABOUT"],
 ];
 
-/** 큰 설정 창(F12): 왼쪽 절 목록 + 오른쪽 절 본문. 닫기 버튼·Esc 로 onClose, 열 때마다 `section`(기본 ai)부터 보인다. */
+/**
+ * 큰 설정 창(F12): 왼쪽 절 목록 + 오른쪽 절 본문. 닫기 버튼·Esc 로 onClose, 열 때마다 `section`(기본 ai)부터 보인다.
+ * `focus` 가 있으면 그 절 안 `data-focus` 묶음 제목을 보이게 스크롤하고 포커스한다(F26).
+ */
 export function SettingsWindow({ open, ...props }: Props & { open: boolean }) {
   return open ? <Window {...props} /> : null;
 }
 
-function Window({ onClose, section = "ai", onUpdateFound }: Props) {
+function Window({ onClose, section = "ai", focus, onUpdateFound }: Props) {
   const [current, setCurrent] = useState(section);
+  const [focusAt] = useState(focus);
   const titleId = useId();
   const win = useRef<HTMLDivElement>(null);
   const onKeyDown = useFocusTrap(win, onClose);
 
-  // 열리면 포커스를 창으로 옮기고, 닫히면 연 버튼으로 돌려준다.
+  // 열리면 포커스를 창(또는 focus 묶음 제목)으로 옮기고, 닫히면 연 버튼으로 돌려준다.
+  // 자식 effect 가 먼저 돌아 자식이 포커스를 잡아도 여기서 빼앗기므로 묶음 제목 포커스도 여기서 한다.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     win.current?.focus();
+    const target = focusAt && win.current?.querySelector<HTMLElement>(`[data-focus="${focusAt}"]`);
+    if (target) {
+      target.scrollIntoView({ block: "start" });
+      target.focus();
+    }
     return () => opener?.focus();
-  }, []);
+  }, [focusAt]);
 
   const label = SECTIONS.find(([id]) => id === current)![1];
   return (

@@ -142,15 +142,15 @@ fn create_rejects_bad_input_without_leaving_a_folder() {
         // canvas ≠ 프리셋 · 첨부도 로고도 아닌 이미지 src
         (
             request(|v| v["preset"]["w"] = json!(1000)),
-            format("design", "Design"),
+            format("L_FIELD_DESIGN", "Design"),
         ),
         (
             request(|v| v["attachments"] = json!([])),
-            format("design", "Design"),
+            format("L_FIELD_DESIGN", "Design"),
         ),
         (
             request(|v| v["preset"]["brand"]["logos"] = json!([])),
-            format("design", "Design"),
+            format("L_FIELD_DESIGN", "Design"),
         ),
     ];
     for (i, (req, want)) in rows.into_iter().enumerate() {
@@ -280,7 +280,7 @@ fn save_design_checks_against_project_preset() {
     wrong["canvas"]["w"] = json!(1000);
     let wrong: Design = serde_json::from_value(wrong).unwrap();
     let err = save_design(&store, &meta.id, &wrong, NOW).unwrap_err();
-    assert_eq!(err, format("design", "Design"));
+    assert_eq!(err, format("L_FIELD_DESIGN", "Design"));
     assert_eq!(
         design_json(&dir.0, &meta.id),
         changed,
@@ -292,7 +292,7 @@ fn save_design_checks_against_project_preset() {
 }
 
 /// T8.8·T8.6(301) 백엔드: 화면 검사를 건너뛴 값도 저장 경계(validate_design)에서 거부, design.json 그대로.
-/// 응답은 기존 매핑대로 E_FORMAT(design), 어긴 칸·종류는 원인에.
+/// 응답은 E_FORMAT(L_FIELD_DESIGN), 어긴 칸·종류는 원인에.
 #[test]
 fn save_design_rejects_values_that_skipped_screen_checks() {
     let (dir, store) = setup("save-direct");
@@ -315,7 +315,7 @@ fn save_design_rejects_values_that_skipped_screen_checks() {
         bad["elements"][i][key] = value;
         let bad: Design = serde_json::from_value(bad).unwrap();
         let err = save_design(&store, &meta.id, &bad, LATER).unwrap_err();
-        assert_eq!(err, format("design", "Design"), "{key}");
+        assert_eq!(err, format("L_FIELD_DESIGN", "Design"), "{key}");
         let cause = format!("field: \"elements.{key}\", kind: {kind}");
         assert!(
             err.cause().is_some_and(|c| c.contains(&cause)),
@@ -326,7 +326,7 @@ fn save_design_rejects_values_that_skipped_screen_checks() {
     assert_eq!(design_json(&dir.0, &meta.id), original, "nothing written");
 }
 
-/// T24.5: 저장 경계가 받은 JSON — 목록 밖 정렬 `justify` 는 E_FORMAT(design), 상한+1 바이트는 파싱 전 E_RANGE,
+/// T24.5: 저장 경계가 받은 JSON — 목록 밖 정렬 `justify` 는 E_FORMAT(L_FIELD_DESIGN), 상한+1 바이트는 파싱 전 E_RANGE,
 /// 정확히 상한·정상 시안은 통과하고 정상 시안은 그대로 저장된다.
 #[test]
 fn t24_5_save_boundary_rejects_out_of_format_and_oversized_json() {
@@ -337,7 +337,7 @@ fn t24_5_save_boundary_rejects_out_of_format_and_oversized_json() {
     let mut bad = original.clone();
     bad["elements"][2]["align"] = json!("justify");
     let err = parse_design(&raw(&bad)).unwrap_err();
-    assert_eq!(err, format("design", "Design"));
+    assert_eq!(err, format("L_FIELD_DESIGN", "Design"));
     assert!(err.cause().is_some_and(|c| c.contains("justify")));
     // 객체 안 공백으로 길이를 맞춘다(끝 공백은 RawValue 가 잘라낸다).
     let text = serde_json::to_string(&original).unwrap();
@@ -348,7 +348,11 @@ fn t24_5_save_boundary_rejects_out_of_format_and_oversized_json() {
     let max = popeditor_core::limits::get().design_file_max_bytes;
     let range = AppError::new(
         ErrorCode::Range,
-        &[("field", "design"), ("min", "1"), ("max", &max.to_string())],
+        &[
+            ("field", "L_FIELD_DESIGN"),
+            ("min", "1"),
+            ("max", &max.to_string()),
+        ],
     );
     assert_eq!(parse_design(&padded(max + 1)).unwrap_err(), range);
     assert!(parse_design(&padded(max)).is_ok(), "exactly max accepted");

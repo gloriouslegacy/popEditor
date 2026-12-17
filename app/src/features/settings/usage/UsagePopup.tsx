@@ -71,11 +71,13 @@ export type UsageData = RefreshProps & {
   prefs: settings.UsagePrefs;
   links: readonly UsageLink[];
   onOpenLink: (link: UsageLink) => void;
+  /** 바닥 `표시 설정` 링크. 없으면 링크를 그리지 않는다. */
+  onOpenSettings?: () => void;
   now: number;
 };
 
 /** 상태줄 위로 열리는 `AI 사용량` 팝업. 열고 닫기는 UsageBar 가 한다. */
-export function UsagePopup({ providers, rows, prefs, links, now, refreshing, onRefresh, onOpenLink }: UsageData) {
+export function UsagePopup({ providers, rows, prefs, links, now, refreshing, onRefresh, onOpenLink, onOpenSettings }: UsageData) {
   const pop = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = pop.current!;
@@ -113,13 +115,18 @@ export function UsagePopup({ providers, rows, prefs, links, now, refreshing, onR
           })}
         </ul>
       )}
-      {links.length > 0 && (
+      {(links.length > 0 || onOpenSettings) && (
         <div id="usageLinks" className={styles.links}>
           {links.map((link) => (
             <button key={link} type="button" onClick={() => onOpenLink(link)}>
               {format("L_AI_USAGE_LINK", { name: format(LINK_NAME[link]) })}
             </button>
           ))}
+          {onOpenSettings && (
+            <button type="button" className={styles.settings} onClick={onOpenSettings}>
+              {format("L_AI_USAGE_SETTINGS")}
+            </button>
+          )}
         </div>
       )}
     </div>

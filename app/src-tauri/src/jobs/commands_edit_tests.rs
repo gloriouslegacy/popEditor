@@ -76,7 +76,7 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
         ),
         (
             with(&|r| r.design = to_raw_value(&wide).unwrap()),
-            format("design", "Design"),
+            format("L_FIELD_DESIGN", "Design"),
         ),
         (
             with(&|r| r.provider = "chatgpt".into()),
@@ -155,7 +155,7 @@ fn edit_rejects_oversized_json_before_parsing() {
     assert_eq!(req.design.get().len(), max + 1);
     assert_eq!(
         accept_edit(&store, &req).map(|j| j.slot.id),
-        Err(range("design"))
+        Err(range("L_FIELD_DESIGN"))
     );
     let mut req = edit_request();
     req.preset = padded(&preset_json, max + 1);
@@ -167,7 +167,7 @@ fn edit_rejects_oversized_json_before_parsing() {
     req.design = RawValue::from_string(r#"{"v":1}"#.to_owned()).unwrap();
     let format = AppError::new(
         ErrorCode::Format,
-        &[("field", "design"), ("example", "Design")],
+        &[("field", "L_FIELD_DESIGN"), ("example", "Design")],
     );
     assert_eq!(accept_edit(&store, &req).map(|j| j.slot.id), Err(format));
     let mut req = edit_request();

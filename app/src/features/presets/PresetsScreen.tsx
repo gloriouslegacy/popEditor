@@ -3,6 +3,7 @@ import { log, presets, toAppError } from "../../ipc";
 import { formatError, getLanguage } from "../../ui/messages";
 import { PresetForm } from "./PresetForm";
 import { PresetActions, PresetHeading, PresetList } from "./PresetList";
+import { PresetStatus } from "./PresetStatus";
 import styles from "./PresetList.module.css";
 import bar from "./PresetTabs.module.css";
 
@@ -13,6 +14,7 @@ function usePresets() {
   const [error, setError] = useState<string | null>(null);
   // 요청(목록 읽기·복제·삭제) 중 true: 버튼을 막아 같은 요청이 겹치지 않게 한다.
   const [busy, setBusy] = useState(true);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
 
   const reload = useCallback(
     () =>
@@ -58,14 +60,21 @@ function usePresets() {
         .then(() => setSelected(null))
         .then(reload),
     );
-  const saved = (id: string) => run(() => reload().then(() => setSelected(id)));
+  // 저장 알림은 다시 읽은 목록과 함께 띄워 개수가 새 값이게 한다(F28).
+  const saved = (id: string) =>
+    run(() =>
+      reload().then(() => {
+        setSavedAt(new Date());
+        setSelected(id);
+      }),
+    );
 
-  return { items, selected, setSelected, error, busy, fail, duplicate, remove, saved };
+  return { items, selected, setSelected, error, busy, fail, duplicate, remove, saved, savedAt };
 }
 
 /** 프리셋 관리 화면(F3): 왼쪽 목록, 오른쪽 늘 보이는 위 막대(이름·크기·삭제·복제·저장)와 편집 폼. */
 export function PresetsScreen({ title }: { title: string }) {
-  const { items, selected, setSelected, error, busy, fail, duplicate, remove, saved } = usePresets();
+  const { items, selected, setSelected, error, busy, fail, duplicate, remove, saved, savedAt } = usePresets();
   // 폼 저장 중 true: 목록 조작(선택·추가·복제·삭제)을 막아 저장과 겹치지 않게 한다.
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -103,6 +112,7 @@ export function PresetsScreen({ title }: { title: string }) {
       <section className={styles.panel}>
         {selected === null ? (items?.length === 0 ? alert : top(null)) :<PresetForm id={selected} onSaved={saved} onError={fail} onSaving={setSaving} disabled={busy} top={top} />}
       </section>
+      {items && <PresetStatus count={items.length} savedAt={savedAt} />}
     </div>
   );
 }

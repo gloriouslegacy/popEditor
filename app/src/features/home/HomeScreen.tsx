@@ -1,6 +1,7 @@
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
+import { aiLead, useAiOverview } from "../settings";
 import styles from "./Home.module.css";
 import { RecentProjects } from "./RecentProjects";
 
@@ -14,8 +15,18 @@ const STEPS = [
 
 /** 홈 화면(명세 공통 "홈"): 새 시안 만들기 · 작업 흐름 · 최근 프로젝트. */
 export function HomeScreen({ title, navigate }: ScreenProps) {
+  const { overview } = useAiOverview();
   return (
     <div className={styles.screen}>
+      {aiLead(overview) === "noDefault" && (
+        <div className={styles.notice} role="status" data-testid="notice">
+          <Icon name="info" />
+          <span>{format("I_AI_PICK_DEFAULT")}</span>
+          <button type="button" className={styles.btn} onClick={() => navigate("settings")}>
+            {format("L_GEN_OPEN_SETTINGS")}
+          </button>
+        </div>
+      )}
       <div className={styles.head}>
         <h1>{title}</h1>
         <button type="button" className={styles.primary} onClick={() => navigate("generate")}>

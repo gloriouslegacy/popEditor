@@ -115,7 +115,7 @@
 ### F24 정렬 단추
 - 새 `editor/AlignButtons.tsx`: 아이콘 단추 3개(`aria-pressed` = 지금 값, 이름 L_ALIGN_*), `role=group aria-label=L_ALIGN`. `EditorToolbar` 의 `QuickFormat`(33~115행, 지금 약 80줄 [실측]) 에서 `굵게` 다음에 놓음 — 함수 80줄 상한 때문에 따로 파일. 꺼짐 조건은 QuickFormat 과 같은 값(글자 요소·AI 작업·폰트 복사 잠금)을 prop 으로.
 - 바꾸는 길: `onProp({align})` → `setProp` → 자동 저장(속성 칸과 같은 길). 렌더·core `Align` enum(left·center·right, lowercase) 은 불변 [실측 design.rs 98행].
-- 저장 경계: `projects/commands.rs` `projects_save_design(id, design: Box<RawValue>)` → 바이트 상한(`designFileMaxBytes`, 넘으면 E_RANGE — jobs parse 와 같은 규칙) → `serde_json::from_str::<Design>` 실패 E_FORMAT(field `design`, 원인에 serde 위치) → 지금 `save_design`. `serde_json` `raw_value` 기능은 이미 켬 [실측 Cargo.toml].
+- 저장 경계: `projects/commands.rs` `projects_save_design(id, design: Box<RawValue>)` → 바이트 상한(`designFileMaxBytes`, 넘으면 E_RANGE — jobs parse 와 같은 규칙) → `serde_json::from_str::<Design>` 실패 E_FORMAT(field `L_FIELD_DESIGN`, 원인에 serde 위치) → 지금 `save_design`. `serde_json` `raw_value` 기능은 이미 켬 [실측 Cargo.toml].
 
 ### F25 프로젝트 검색·정렬
 | 파일 | 역할 |

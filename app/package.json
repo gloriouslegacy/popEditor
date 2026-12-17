@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:scripts": "node --test scripts/latest-json.test.mjs scripts/guide/check.test.mjs scripts/notices/notices.test.mjs",
+    "notices": "node scripts/notices/generate.mjs",
+    "notices:check": "node scripts/notices/check.mjs",
     "guide:shots": "node scripts/guide/capture.mjs",
     "guide:check": "node scripts/guide/check.mjs",
     "guide:browser": "node scripts/guide/browser.mjs",

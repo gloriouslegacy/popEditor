@@ -1,0 +1,42 @@
+/* 상태줄 오른쪽 확대 묶음(F23). 단추는 상태줄 높이 안의 누르는 영역 28. */
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.flat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.flat:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.flat:focus-visible {
+  outline-offset: -2px;
+}
+
+.range {
+  width: 96px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--acc);
+}
+
+.value {
+  min-width: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

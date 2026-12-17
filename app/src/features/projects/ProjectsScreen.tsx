@@ -7,6 +7,7 @@ import { useThumbDeps } from "./ProjectThumb";
 import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
 import { RenameDialog } from "./RenameDialog";
+import { NoMatch, ProjectFilter, useProjectFilter } from "./ProjectFilter";
 import styles from "./Projects.module.css";
 
 const toError = (e: unknown) => asAppError(e, "projects");
@@ -74,6 +75,7 @@ type Dialog = { kind: "rename" | "delete"; item: ListItem } | null;
 /** 프로젝트 목록 화면(F10): 새 시안 만들기 → 생성 화면, 카드 → 편집 화면, 이름 변경·삭제 확인창. */
 export function ProjectsScreen({ title, navigate }: ScreenProps) {
   const { items, error, reload } = useProjectList();
+  const { shown, clear, bar } = useProjectFilter(items);
   const deps = useThumbDeps();
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
@@ -87,8 +89,8 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
   /** 삭제 뒤 다시 읽은 목록에서 포커스할 카드 id(null = 새 시안 만들기, undefined = 할 일 없음). */
   const focusAfter = useRef<string | null | undefined>(undefined);
   const removed = () => {
-    const i = items && open ? items.indexOf(open) : -1;
-    focusAfter.current = (items?.[i + 1] ?? items?.[i - 1])?.id ?? null;
+    const i = shown && open ? shown.indexOf(open) : -1;
+    focusAfter.current = (shown?.[i + 1] ?? shown?.[i - 1])?.id ?? null;
     done();
   };
   // 지운 카드 자리: 다음 카드(없으면 이전)의 첫 사용 가능 버튼(손상 카드는 더 보기), 카드가 없으면 새 시안 만들기.
@@ -104,7 +106,7 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
     <div className={styles.screen}>
       <div className={styles.head}>
         <h1>{title}</h1>
-        <small>{format("L_PROJECTS_ORDER")}</small>
+        <ProjectFilter {...bar} />
         <button type="button" className={styles.primary} onClick={() => navigate("generate")} data-testid="newProj" ref={newRef}>
           <Icon name="plus" />
           {format("L_HOME_NEW")}
@@ -128,9 +130,10 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
             <p>{format("I_PROJECTS_EMPTY_HINT")}</p>
           </div>
         )}
-        {items && items.length > 0 && (
+        {items && items.length > 0 && shown?.length === 0 && <NoMatch onClear={clear} />}
+        {shown && shown.length > 0 && (
           <ul className={styles.list} data-testid="projList" ref={listRef}>
-            {items.map((item) => (
+            {shown.map((item) => (
               <ProjectCard
                 key={item.id}
                 item={item}

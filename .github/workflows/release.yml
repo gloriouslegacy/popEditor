@@ -50,6 +50,10 @@ jobs:
         with:
           node-version: 22.x
 
+      # 고지 생성은 로컬만(레지스트리 원본 필요). 여기서는 lock 지문만 비교해 낡은 고지면 빌드 전에 멈춘다.
+      - name: notices check
+        run: node app/scripts/notices/check.mjs
+
       - name: latest-json test
         run: node --test app/scripts/latest-json.test.mjs
 
