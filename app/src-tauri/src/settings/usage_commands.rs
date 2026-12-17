@@ -123,7 +123,7 @@ fn allowed(prefs: &Prefs, rows: Option<&[StatusRow]>, conn: &Conn) -> bool {
         non_sub: &[],
         logging_in: None,
         disabled: &prefs.disabled,
-        order: &prefs.order,
+        order: crate::ai::conn::sub_order(),
     });
     prefs.usage.sub_usage && states.subs.contains(&(conn.id, SubState::Connected))
 }

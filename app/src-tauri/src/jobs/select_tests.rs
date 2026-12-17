@@ -1,4 +1,4 @@
-// jobs select 테스트: 연결 결정(T5.7·T5.11·T12.1)·다른 제공자 재시도 대상(T6.4·T6.5, D3).
+// jobs select 테스트: 연결 결정(T5.11·T22.3)·다른 제공자 재시도 대상(T6.4·T6.5, D3).
 use std::collections::BTreeMap;
 
 use super::*;
@@ -69,35 +69,36 @@ fn f6_example() -> Board {
     board_of(&rows, &[])
 }
 
+/// T22.3(경계, T5.7 대체): 자동 선택은 없다. 모든 연결을 쓸 수 있어도 `"auto"`·빈 값은 E_NO_PROVIDER(params 없음).
 #[test]
-fn t5_7_no_usable_subscription_is_no_provider() {
-    let rows = [
-        row("claude", true, Expired),
-        row("codex", false, LoggedOut),
-        row("agy", true, CheckFailed),
-    ];
-    assert_eq!(p(&board_of(&rows, &[])).resolve(AUTO), NO_PROVIDER);
+fn t22_3_auto_and_empty_are_no_provider() {
+    let keys = [("anthropic", Readable), ("openrouter", Readable)];
+    let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
+    let board = board_of(&rows, &keys);
+    for requested in ["auto", ""] {
+        assert_eq!(p(&board).resolve(requested), NO_PROVIDER, "{requested:?}");
+    }
     let none = Refused::NoProvider(NoProvider).app_error();
     assert_eq!(none, AppError::new(ErrorCode::NoProvider, &[]));
 }
 
-/// 자동 = 구독만. 키·OpenRouter 는 키가 있어도 직접 고를 때만 쓴다. 구독이 아닌 방식은 자동에서 빠진다(D4).
+/// T22.3(경계, T12.1 대체): 고른 연결을 그대로 실행 대상으로 한다 — 구독이 아닌 방식·키·OpenRouter 도.
+/// 고른 연결을 못 쓰면 쓸 수 있는 다른 연결이 있어도 바꾸지 않고 E_PROVIDER_UNUSABLE.
 #[test]
-fn t12_1_auto_is_subscription_only() {
+fn t22_3_named_connection_runs_as_is_and_unusable_is_not_switched() {
     let keys = [("anthropic", Readable), ("openrouter", Readable)];
-    let rows = [row("claude", true, Expired), row("codex", true, LoggedOut)];
-    let keyed = board_of(&rows, &keys);
-    assert_eq!(p(&keyed).resolve(AUTO), NO_PROVIDER);
-    assert_eq!(p(&keyed).resolve("anthropic"), Ok("anthropic"));
-    assert_eq!(p(&keyed).resolve("openrouter"), Ok("openrouter"));
     let rows = [row("claude", true, LoggedIn), row("codex", true, LoggedIn)];
-    assert_eq!(p(&board_of(&rows, &keys)).resolve(AUTO), Ok("claude"));
     let non_sub = board_with(&rows, &keys, &["claude"], None, &[]);
-    assert_eq!(p(&non_sub).resolve(AUTO), Ok("codex"));
-    assert_eq!(p(&non_sub).resolve("claude"), Ok("claude"));
+    for id in ["claude", "codex", "anthropic", "openrouter"] {
+        assert_eq!(p(&non_sub).resolve(id), Ok(id));
+    }
+    let rows = [row("claude", true, Expired), row("codex", true, LoggedIn)];
+    let board = board_of(&rows, &keys);
+    assert_refused(&board, "claude", "L_SUB_LOGIN_NEEDED");
+    assert_refused(&board, "openai", "L_AI_STATUS_KEY_MISSING");
 }
 
-/// 다른 연결(agy)을 쓸 수 있어도 직접 고른 구독만 보고 카드 상태 글자를 알린다. 자동은 agy 로 간다.
+/// 다른 연결(agy)을 쓸 수 있어도 직접 고른 구독만 보고 카드 상태 글자를 알린다.
 #[test]
 fn t5_11_named_unusable_subscription_shows_card_status() {
     let (codex, agy) = (row("codex", false, LoggedOut), row("agy", true, LoggedIn));
@@ -123,12 +124,10 @@ fn t5_11_named_unusable_subscription_shows_card_status() {
     ];
     for (board, status) in table {
         assert_refused(&board, "claude", status);
-        assert_eq!(p(&board).resolve(AUTO), Ok("agy"), "{status}");
+        assert_eq!(p(&board).resolve("agy"), Ok("agy"), "{status}");
     }
-    // 앞 순위 Claude 가 확인 중이면 자동도 정하지 않는다.
     let checking = board_of(&others, &[]);
     assert_refused(&checking, "claude", "L_SUB_CHECKING");
-    assert_eq!(p(&checking).resolve(AUTO), NO_PROVIDER);
     assert_refused(&checking, "codex", "L_SUB_NOT_INSTALLED");
 }
 

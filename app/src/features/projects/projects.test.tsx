@@ -30,6 +30,13 @@ const BROKEN_ITEM: ListItem = { id: BROKEN, meta: null };
 
 const renderScreen = () => render(<ProjectsScreen title="프로젝트" navigate={navigate} />);
 const card = (id: string) => screen.findByTestId(`proj-${id}`);
+/** 카드의 더 보기(⋯) 단추 — 이름 변경·삭제는 그 메뉴 안(F21). */
+const more = (el: HTMLElement) => within(el).getByRole("button", { name: /더 보기$/ });
+const pick = async (id: string, item: string) => {
+  const c = await card(id);
+  await userEvent.click(more(c));
+  await userEvent.click(within(c).getByRole("menuitem", { name: item }));
+};
 
 beforeEach(() => {
   listMock.mockReset();
@@ -146,8 +153,10 @@ describe("T10.3 손상 격리", () => {
     const broken = await card(BROKEN);
     expect(broken).toHaveTextContent("열 수 없음");
     expect(within(broken).getByTestId("open")).toBeDisabled();
-    expect(within(broken).queryByRole("button", { name: "이름 변경" })).not.toBeInTheDocument();
-    expect(within(broken).getByRole("button", { name: "삭제" })).toBeEnabled();
+    await userEvent.click(more(broken));
+    expect(within(broken).queryByRole("menuitem", { name: "이름 바꾸기" })).not.toBeInTheDocument();
+    expect(within(broken).getByRole("menuitem", { name: "삭제" })).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
 
     const ok = await card(A);
     await userEvent.click(within(ok).getByTestId("open"));
@@ -158,7 +167,7 @@ describe("T10.3 손상 격리", () => {
     listMock.mockResolvedValue([BROKEN_ITEM]);
     removeMock.mockResolvedValue(null);
     renderScreen();
-    await userEvent.click(within(await card(BROKEN)).getByRole("button", { name: "삭제" }));
+    await pick(BROKEN, "삭제");
     await userEvent.click(within(screen.getByTestId("delDlg")).getByRole("button", { name: "삭제" }));
     expect(removeMock).toHaveBeenCalledExactlyOnceWith(BROKEN);
   });
@@ -186,7 +195,7 @@ describe("T10.4 같은 이름 2개", () => {
     listMock.mockResolvedValueOnce(twins).mockResolvedValueOnce([twins[0], { id: B, meta: meta(B, "봄 세일 2관") }]);
     renameMock.mockResolvedValue(meta(B, "봄 세일 2관"));
     renderScreen();
-    await userEvent.click(within(await card(B)).getByRole("button", { name: "이름 변경" }));
+    await pick(B, "이름 바꾸기");
     const input = within(screen.getByTestId("renameDlg")).getByLabelText("프로젝트 이름");
     expect(input).toHaveValue("봄 세일");
     await userEvent.clear(input);
@@ -204,8 +213,8 @@ describe("T10.5 삭제 확인(화면)", () => {
     listMock.mockResolvedValueOnce([SALE]).mockResolvedValueOnce([]);
     removeMock.mockResolvedValue(null);
     renderScreen();
-    const del = within(await card(A)).getByRole("button", { name: "삭제" });
-    await userEvent.click(del);
+    const del = more(await card(A));
+    await pick(A, "삭제");
     const dlg = screen.getByTestId("delDlg");
     expect(dlg).toHaveTextContent("가을 정기세일");
     expect(dlg).toHaveTextContent("프로젝트를 삭제합니다.");
@@ -214,7 +223,7 @@ describe("T10.5 삭제 확인(화면)", () => {
     expect(removeMock).not.toHaveBeenCalled();
     expect(del).toHaveFocus();
 
-    await userEvent.click(del);
+    await pick(A, "삭제");
     await userEvent.click(within(screen.getByTestId("delDlg")).getByRole("button", { name: "삭제" }));
     expect(removeMock).toHaveBeenCalledExactlyOnceWith(A);
     expect(await screen.findByRole("heading", { name: "프로젝트가 없습니다." })).toBeInTheDocument();
@@ -223,17 +232,17 @@ describe("T10.5 삭제 확인(화면)", () => {
 
   const TWIN_B: ListItem = { id: B, meta: meta(B, "봄 세일") };
   const openOf = (id: string) => () => within(screen.getByTestId(`proj-${id}`)).getByTestId("open");
-  const delOf = (id: string) => () => within(screen.getByTestId(`proj-${id}`)).getByRole("button", { name: "삭제" });
+  const moreOf = (id: string) => () => more(screen.getByTestId(`proj-${id}`));
   it.each([
     ["다음 카드 열기", [SALE, TWIN_B], A, openOf(B)],
     ["이전 카드 열기(마지막을 지움)", [SALE, TWIN_B], B, openOf(A)],
-    ["다음 손상 카드의 삭제", [SALE, BROKEN_ITEM], A, delOf(BROKEN)],
+    ["다음 손상 카드의 더 보기", [SALE, BROKEN_ITEM], A, moreOf(BROKEN)],
     ["새 시안 만들기(카드 없음)", [SALE], A, () => screen.getByTestId("newProj")],
   ])("삭제 뒤 포커스 → %s", async (_, before, gone, target) => {
     listMock.mockResolvedValueOnce(before).mockResolvedValueOnce(before.filter((it) => it.id !== gone));
     removeMock.mockResolvedValue(null);
     renderScreen();
-    await userEvent.click(within(await card(gone)).getByRole("button", { name: "삭제" }));
+    await pick(gone, "삭제");
     await userEvent.click(within(screen.getByTestId("delDlg")).getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(screen.queryByTestId(`proj-${gone}`)).not.toBeInTheDocument());
     await waitFor(() => expect(target()).toHaveFocus());
@@ -243,7 +252,7 @@ describe("T10.5 삭제 확인(화면)", () => {
     listMock.mockResolvedValue([SALE]);
     removeMock.mockRejectedValue({ code: "E_FILE_WRITE", message: "", params: {} });
     renderScreen();
-    await userEvent.click(within(await card(A)).getByRole("button", { name: "삭제" }));
+    await pick(A, "삭제");
     const dlg = screen.getByTestId("delDlg");
     await userEvent.click(within(dlg).getByRole("button", { name: "삭제" }));
     expect(await within(dlg).findByRole("alert")).toHaveTextContent("E_FILE_WRITE");
@@ -255,7 +264,7 @@ describe("이름 변경 오류", () => {
   const openRename = async () => {
     listMock.mockResolvedValue([SALE]);
     renderScreen();
-    await userEvent.click(within(await card(A)).getByRole("button", { name: "이름 변경" }));
+    await pick(A, "이름 바꾸기");
     return within(screen.getByTestId("renameDlg")).getByLabelText("프로젝트 이름");
   };
 

@@ -49,9 +49,9 @@ const gen = () => within(screen.getByTestId("generalSection"));
 const about = () => within(screen.getByTestId("aboutSection"));
 const radio = (group: string, name: string) => within(gen().getByRole("radiogroup", { name: group })).getByRole("radio", { name });
 const theme = (name: string) => radio("테마", name);
-const font = (name: string) => radio("AI 창 글자 크기", name);
-const lang = (name: string) => radio("화면 언어", name);
-const spell = () => gen().getByRole("switch", { name: "AI 대화 맞춤법 검사" });
+const font = (name: string) => radio("글자 크기", name);
+const lang = () => gen().getByRole("combobox", { name: "화면 언어" });
+const spell = () => gen().getByRole("switch", { name: "맞춤법 검사" });
 const autoSw = () => about().getByRole("switch", { name: "자동으로 업데이트 확인" });
 const checkBtn = () => about().getByRole("button", { name: "지금 확인" });
 
@@ -94,8 +94,8 @@ describe("T12.24 일반 절 기본값·저장", () => {
     const user = userEvent.setup();
     theme("시스템 설정").focus();
     await user.keyboard("{ArrowRight}");
-    expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, theme: "dark" });
-    expect(theme("다크")).toBeChecked();
+    expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, theme: "light" });
+    expect(theme("라이트")).toBeChecked();
   });
 
   it("저장 중에는 바꾼 값을 보이고 모든 칸을 막아 다시 저장하지 않는다", async () => {
@@ -134,11 +134,11 @@ describe("T12.24 일반 절 기본값·저장", () => {
 describe("T14.7 일반 절 화면 언어", () => {
   it("테마 줄 바로 아래에 시스템 설정·한국어·English 로 보이고 저장된 값이 골라져 있다", async () => {
     await show({ ...DEFAULTS, language: "en" });
-    const group = (name: string) => gen().getByRole("radiogroup", { name });
-    expect(gen().getAllByRole("radiogroup").slice(0, 2)).toEqual([group("테마"), group("화면 언어")]);
-    expect(lang("시스템 설정")).not.toBeChecked();
-    expect(lang("한국어")).not.toBeChecked();
-    expect(lang("English")).toBeChecked();
+    const rows = gen().getAllByRole("listitem");
+    expect(within(rows[0]).getByRole("radiogroup", { name: "테마" })).toBeInTheDocument();
+    expect(within(rows[1]).getByRole("combobox")).toBe(lang());
+    expect(within(lang()).getAllByRole("option").map((o) => o.textContent)).toEqual(["시스템 설정", "한국어", "English"]);
+    expect(lang()).toHaveValue("en");
   });
 
   it.each([
@@ -146,19 +146,46 @@ describe("T14.7 일반 절 화면 언어", () => {
     ["English", "en"],
   ] as const)("%s 를 고르면 General 전체를 language %s 로 저장한다", async (name, language) => {
     await show();
-    await userEvent.setup().click(lang(name));
+    await userEvent.setup().selectOptions(lang(), name);
     expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, language });
-    expect(lang(name)).toBeChecked();
+    expect(lang()).toHaveValue(language);
   });
 
   it("저장이 E_SAVE 로 실패하면 이전 언어로 되돌리고 오류 문구를 보인다", async () => {
     await show({ ...DEFAULTS, language: "ko" });
     m.settings.setGeneral.mockRejectedValueOnce(SAVE_FAILED);
-    await userEvent.setup().click(lang("English"));
+    await userEvent.setup().selectOptions(lang(), "English");
     expect(m.settings.setGeneral).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, language: "en" });
-    expect(lang("한국어")).toBeChecked();
-    expect(lang("English")).not.toBeChecked();
+    expect(lang()).toHaveValue("ko");
     expect(gen().getByRole("alert")).toHaveTextContent(formatError(SAVE_FAILED));
+  });
+});
+
+describe("T21.2 일반·정보 절 묶음 제목·순서(v0.2.0 목업)", () => {
+  const titles = (part: ReturnType<typeof gen>) => part.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+  const group = (part: ReturnType<typeof gen>, name: string) => within(part.getByRole("region", { name }));
+
+  it("일반 절은 모양(테마 시스템 설정·라이트·다크 → 화면 언어) → AI 대화(글자 크기 → 맞춤법)", async () => {
+    await show();
+    expect(titles(gen())).toEqual(["모양", "AI 대화"]);
+    const look = group(gen(), "모양");
+    expect(look.getAllByRole("radio").map((r) => r.parentElement?.textContent)).toEqual(["시스템 설정", "라이트", "다크"]);
+    expect(look.getByRole("combobox", { name: "화면 언어" })).toBeInTheDocument();
+    const chat = group(gen(), "AI 대화");
+    expect(chat.getByRole("radiogroup", { name: "글자 크기" })).toBeInTheDocument();
+    expect(chat.getByRole("switch", { name: "맞춤법 검사" })).toBeInTheDocument();
+  });
+
+  it("정보 절은 버전 → 업데이트(지금 확인 → 자동 확인) → 오픈 소스(소스 코드 · GitHub에서 보기)", async () => {
+    await show();
+    expect(await about().findByText("버전 0.0.1")).toBeInTheDocument();
+    expect(titles(about())).toEqual(["업데이트", "오픈 소스"]);
+    const upd = group(about(), "업데이트");
+    expect(upd.getAllByRole("button").map((b) => b.textContent)).toEqual(["지금 확인"]);
+    expect(upd.getByRole("switch", { name: "자동으로 업데이트 확인" })).toBeInTheDocument();
+    const src = group(about(), "오픈 소스");
+    expect(src.getByText("소스 코드")).toBeInTheDocument();
+    expect(src.getByRole("button", { name: "GitHub에서 보기" })).toBeInTheDocument();
   });
 });
 
@@ -172,22 +199,23 @@ describe("T1.11 정보 절 지금 확인·자동 확인", () => {
     expect(onUpdateFound).not.toHaveBeenCalled();
   });
 
-  it("새 버전이면 부른 쪽으로 넘기고 절에는 문구를 남기지 않는다", async () => {
+  it("새 버전이면 부른 쪽으로 넘기고 절에는 `새 버전 … 이 있습니다.` 만 보인다", async () => {
     const onUpdateFound = await show();
     m.update.check.mockResolvedValueOnce({ status: "available", version: "0.2.0" });
     await userEvent.setup().click(checkBtn());
     expect(onUpdateFound).toHaveBeenCalledExactlyOnceWith({ status: "available", version: "0.2.0" });
-    expect(about().getByRole("status")).toHaveTextContent("");
+    expect(about().getByRole("status")).toHaveTextContent("새 버전 0.2.0 이 있습니다.");
   });
 
   it.each([
     ["failed 응답", () => m.update.check.mockResolvedValueOnce({ status: "failed" })],
     ["ipc 실패", () => m.update.check.mockRejectedValueOnce(new AppError("E_IPC", "update_check E_IPC", { cmd: "update_check" }))],
-  ])("%s → `업데이트를 확인하지 못했습니다`", async (_name, arrange) => {
+  ])("%s → `업데이트를 확인하지 못했습니다.`", async (_name, arrange) => {
     await show();
     arrange();
     await userEvent.setup().click(checkBtn());
-    expect(about().getByRole("status")).toHaveTextContent("업데이트를 확인하지 못했습니다");
+    expect(about().getByRole("status")).toHaveTextContent("업데이트를 확인하지 못했습니다.");
+    expect(about().getByText("인터넷 연결을 확인한 뒤 다시 확인하세요.")).toBeInTheDocument();
   });
 
   it("확인 중에는 버튼을 막고 다시 누르면 무시한다", async () => {

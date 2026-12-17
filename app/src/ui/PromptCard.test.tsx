@@ -73,6 +73,12 @@ describe("PromptCard", () => {
     expect(screen.getByRole("button", { name: "취소" })).toHaveFocus();
   });
 
+  it("actionRef 는 오른쪽 보내기·멈춤 단추를 가리킨다", () => {
+    const actionRef = createRef<HTMLButtonElement>();
+    setup({ actionRef, left: <button>첨부</button> });
+    expect(actionRef.current).toBe(screen.getByRole("button", { name: "보내기" }));
+  });
+
   it("canSend 가 거짓이면 단추가 꺼지고 Enter 는 보내지도 줄바꿈하지도 않는다", () => {
     const { onSend, box } = setup({ canSend: false });
     expect(screen.getByRole("button", { name: "보내기" })).toBeDisabled();

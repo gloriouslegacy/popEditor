@@ -15,7 +15,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
 }));
 
 const BEFORE = makeOverview();
-const AFTER = makeOverview({ auto: "codex" });
+const AFTER = makeOverview({ default: "codex" });
 
 type OnEvent = (e: settings.LoginEvent) => void;
 

@@ -62,17 +62,11 @@ describe("PresetsScreen 목록", () => {
     ]);
   });
 
-  it("빈 목록이면 안내 문구를 보인다", async () => {
-    listMock.mockResolvedValue([]);
-    renderScreen();
-    expect(await screen.findByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).toBeInTheDocument();
-  });
-
   it("목록 실패는 formatError 문구로 보이고 빈 목록 안내는 띄우지 않는다", async () => {
     listMock.mockRejectedValue(new AppError("E_IPC", "presets_list E_IPC", { cmd: "presets_list" }));
     renderScreen();
     expect(await screen.findByRole("alert")).toHaveTextContent("E_IPC: 내부 오류가 발생했습니다 (presets_list)");
-    expect(screen.queryByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).not.toBeInTheDocument();
+    expect(screen.queryByText("아직 프리셋이 없습니다.")).not.toBeInTheDocument();
   });
 
   it("AppError 가 아닌 예외도 E_IPC 문구로 보이고 앱 로그에 ERROR 한 줄 남긴다", async () => {
@@ -239,5 +233,38 @@ describe("PresetsScreen 삭제", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("E_SAVE: 저장하지 못했습니다: presets");
     expect(within(items()).getByRole("button", { name: PORTRAIT_ROW })).toBeInTheDocument();
     expect(listMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PresetsScreen 편집 묶음 (T21.2)", () => {
+  const titles = (pane: string) =>
+    within(screen.getByTestId(pane))
+      .getAllByRole("heading", { level: 3, hidden: true })
+      .map((h) => h.textContent);
+
+  it("탭마다 묶음 제목을 목업 순서로 보이고 로고 추가·문구 추가 단추가 있다", async () => {
+    listMock.mockResolvedValue([PORTRAIT]);
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId("pname")).toHaveValue(PORTRAIT.name));
+    expect(titles("res")).toEqual(["크기", "비디오월 분할"]);
+    expect(titles("out")).toEqual(["형식", "파일 이름"]);
+    expect(titles("brand")).toEqual(["로고", "색 팔레트", "폰트", "필수 문구"]);
+    expect(titles("safe")).toEqual(["안전 여백 (px)", "배치 규칙"]);
+    expect(screen.getByLabelText("로고 추가")).toBe(screen.getByTestId("logoFile"));
+    expect(screen.getByTestId("textAdd")).toHaveTextContent(/^문구 추가$/);
+  });
+
+  it("저장 중에는 저장 단추가 저장하는 중… 으로 바뀌어 막히고 끝나면 저장으로 돌아온다", async () => {
+    const pending = deferred<presets.SaveResult>();
+    listMock.mockResolvedValue([PORTRAIT]);
+    saveMock.mockReturnValue(pending.promise);
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId("save")).toBeEnabled());
+    expect(screen.getByTestId("save")).toHaveTextContent(/^저장$/);
+    await userEvent.click(screen.getByTestId("save"));
+    expect(screen.getByTestId("save")).toHaveTextContent(/^저장하는 중…$/);
+    expect(screen.getByTestId("save")).toBeDisabled();
+    pending.resolve({ preset: { ...newPreset(), id: "p1", name: PORTRAIT.name }, warnings: [] });
+    await waitFor(() => expect(screen.getByTestId("save")).toHaveTextContent(/^저장$/));
   });
 });

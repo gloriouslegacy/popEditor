@@ -1,4 +1,4 @@
-// assets 명령: `assets_import`·`assets_paste`·`assets_clear_tmp`·`assets_retain_tmp` 와 블로킹 실행·종단 로그 한 줄.
+// assets 명령: `assets_import`·`assets_paste`·`assets_retain_tmp` 와 블로킹 실행·종단 로그 한 줄.
 use std::time::Instant;
 
 use tauri::ipc::Request;
@@ -41,13 +41,6 @@ pub(crate) async fn assets_paste(
         clipboard::paste(t, clipboard::read_os, remaining, next_index, &language)
     };
     blocking(app, "paste", ctx, paste, clipboard::Pasted::summary).await
-}
-
-/// tmp 비우기(생성 화면 이탈).
-#[tauri::command]
-pub(crate) async fn assets_clear_tmp(app: AppHandle) -> Result<(), AppError> {
-    let none = |_: &()| String::new();
-    blocking(app, "clear_tmp", String::new(), TmpAssets::clear, none).await
 }
 
 /// tmp 첨부 중 keep 밖 키만 지우기(F19 — 시안 목록이 쓰는 첨부는 남김).

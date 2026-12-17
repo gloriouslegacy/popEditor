@@ -150,46 +150,44 @@ fn t18_6_agy_choice_effort_outside_base_is_format_error_without_running() {
     assert_eq!(runs.into_inner(), 0);
 }
 
-/// 자동: claude 로그인 만료로 codex 가 실행 대상이면 codex 의 설정값. 화면이 claude 값을 보여 준 choice 는 버린다.
+/// 고른 연결(codex)을 그대로 실행하고 codex 의 설정값을 쓴다. 화면이 claude 값을 보여 준 choice 는 버린다.
 #[test]
-fn auto_uses_the_values_of_the_provider_that_actually_runs() {
+fn named_provider_runs_with_its_settings_and_ignores_choice_for_another() {
     let (p, env) = (preset(), Env::new(Login::Expired));
-    let auto = |choice| Request {
+    let codex = |choice| Request {
+        provider: "codex",
         choices: settings(),
         choice,
         ..request(&p)
     };
-    let (result, seen) = go(&env, auto(None));
-    assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
-    let codex = settings()["codex"];
-    assert_eq!(seen, [("codex".to_owned(), codex)]);
+    let want = [("codex".to_owned(), settings()["codex"])];
     let shown_claude = pick("claude", Some("claude-sonnet-5-5"), Some("max"));
-    let (result, seen) = go(&env, auto(Some(&shown_claude)));
-    assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
-    assert_eq!(seen, [("codex".to_owned(), codex)]);
+    for choice in [None, Some(&shown_claude)] {
+        let (result, seen) = go(&env, codex(choice));
+        assert_eq!(result.ok().map(|g| g.provider), Some("codex"));
+        assert_eq!(seen, want);
+    }
 }
 
-/// 자동이 화면 표시 제공자(claude)로 판정되면 choice 를 적용하고, 그 카탈로그 밖이면 E_FORMAT.
+/// 자동 선택은 없다(F22 T22.3): 화면 choice 가 claude 여도 `"auto"`·빈 값은 E_NO_PROVIDER, 실행 0회.
 #[test]
-fn auto_applies_choice_when_runner_matches_the_shown_provider() {
+fn auto_or_empty_with_choice_is_no_provider_without_running() {
     let (p, env) = (preset(), Env::new(Login::LoggedIn));
-    let auto = |choice| Request {
-        choices: settings(),
-        choice,
-        ..request(&p)
-    };
     let shown = pick("claude", Some("claude-haiku-5-5"), Some("low"));
-    let (result, seen) = go(&env, auto(Some(&shown)));
-    assert_eq!(result.ok().map(|g| g.provider), Some("claude"));
-    let want = ModelChoice {
-        model: Some("claude-haiku-5-5"),
-        effort: Some(Effort::Low),
-    };
-    assert_eq!(seen, [("claude".to_owned(), want)]);
-    let outside = pick("claude", Some("claude-x"), Some("low"));
-    let (result, seen) = go(&env, auto(Some(&outside)));
-    assert_eq!(result.err(), format_error("model", "L_AI_MODEL_DEFAULT"));
-    assert!(seen.is_empty(), "CLI must not run");
+    for provider in ["auto", ""] {
+        let req = Request {
+            provider,
+            choices: settings(),
+            choice: Some(&shown),
+            ..request(&p)
+        };
+        let (result, seen) = go(&env, req);
+        let Some(Failure::Refused(e)) = result.err() else {
+            panic!("E_NO_PROVIDER")
+        };
+        assert_eq!(e, AppError::new(ErrorCode::NoProvider, &[]));
+        assert!(seen.is_empty(), "CLI must not run");
+    }
 }
 
 /// choice.provider 가 모르는 id 면 실행 대상과 상관없이 E_FORMAT(실행 안 함).
@@ -197,7 +195,7 @@ fn auto_applies_choice_when_runner_matches_the_shown_provider() {
 fn unknown_choice_provider_is_format_error() {
     let (p, env) = (preset(), Env::new(Login::LoggedIn));
     let unknown = pick("gemini", None, None);
-    for provider in [AUTO, "claude"] {
+    for provider in ["claude", "codex"] {
         let req = Request {
             provider,
             choice: Some(&unknown),

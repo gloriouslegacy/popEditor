@@ -9,7 +9,6 @@ import { validateKey } from "./keyInput";
 const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
-  setOrder: vi.fn(),
   setEnabled: vi.fn(),
   logout: vi.fn(),
   saveKey: vi.fn(),
@@ -28,7 +27,6 @@ const conn = (id: settings.ConnId, over: Partial<settings.ConnRow> = {}): settin
   transport: "http",
   state: null,
   lamp: null,
-  auto: false,
   direct: true,
   keyLast4: "7f3a",
   keyLocked: false,
@@ -118,43 +116,13 @@ describe("load", () => {
   });
 });
 
-describe("move", () => {
-  it("낙관 갱신으로 order 를 먼저 바꾸고 setOrder 응답으로 교체한다", async () => {
-    const s = await loaded();
-    const reply: AiOverview = { ...OVERVIEW, order: ["codex", "claude", "agy"], auto: "codex" };
-    let resolve!: (v: AiOverview) => void;
-    m.setOrder.mockReturnValueOnce(new Promise((r) => (resolve = r)));
-    const p = s.move("codex", -1);
-    expect(m.setOrder).toHaveBeenCalledWith(["codex", "claude", "agy"]);
-    expect(s.getAiState().overview?.order).toEqual(["codex", "claude", "agy"]);
-    expect(s.getAiState().busy).toBe(true);
-    resolve(reply);
-    await p;
-    expect(s.getAiState()).toEqual({ overview: reply, busy: false, error: null });
-  });
-
-  it("E_SAVE 실패면 이전 order 로 원복하고 error 코드를 남긴다", async () => {
-    const s = await loaded();
-    m.setOrder.mockRejectedValueOnce(new s.AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
-    await s.move("agy", -1);
-    expect(s.getAiState().overview).toBe(OVERVIEW);
-    expect(s.getAiState().error?.code).toBe("E_SAVE");
-    expect(s.getAiState().busy).toBe(false);
-  });
-
-  it("끝에서 더 못 가면 호출하지 않는다", async () => {
-    const s = await loaded();
-    await s.move("claude", -1);
-    await s.move("agy", 1);
-    expect(m.setOrder).not.toHaveBeenCalled();
-  });
-
+describe("요청 공통", () => {
   it("AppError 가 아닌 실패는 E_IPC 로 원복하고 앱 로그에 ERROR 한 줄 남긴다", async () => {
     const s = await loaded();
     const { log } = await import("../../ipc");
     const errSpy = vi.spyOn(log, "error").mockImplementation(() => {});
-    m.setOrder.mockRejectedValueOnce(new TypeError("boom"));
-    await s.move("codex", 1);
+    m.setEnabled.mockRejectedValueOnce(new TypeError("boom"));
+    await s.setEnabled("codex", false);
     expect(s.getAiState().overview).toBe(OVERVIEW);
     expect(s.getAiState().error?.code).toBe("E_IPC");
     expect(errSpy).toHaveBeenCalledExactlyOnceWith("settings E_IPC");
@@ -165,7 +133,7 @@ describe("move", () => {
 describe("setEnabled · logout", () => {
   it("쓰지 않음은 disabled 를 먼저 바꾸고 응답으로 교체한다(true)", async () => {
     const s = await loaded();
-    const reply = makeOverview({ ...OVERVIEW, disabled: ["codex"], auto: "claude" });
+    const reply = makeOverview({ ...OVERVIEW, disabled: ["codex"], default: "claude" });
     let resolve!: (v: AiOverview) => void;
     m.setEnabled.mockReturnValueOnce(new Promise((r) => (resolve = r)));
     const p = s.setEnabled("codex", false);
@@ -193,7 +161,7 @@ describe("setEnabled · logout", () => {
 
   it("로그아웃은 응답 개요로 교체한다(true)", async () => {
     const s = await loaded();
-    const reply = makeOverview({ ...OVERVIEW, auto: "codex" });
+    const reply = makeOverview({ ...OVERVIEW, default: "codex" });
     m.logout.mockResolvedValueOnce(reply);
     expect(await s.logout("claude")).toBe(true);
     expect(m.logout).toHaveBeenCalledExactlyOnceWith("claude");
@@ -292,7 +260,7 @@ describe("saveKey · removeKey", () => {
   it("removeKey·recheck 은 응답 overview 로 교체한다", async () => {
     const s = await loaded();
     const afterRemove = { ...OVERVIEW, conns: [conn("openai", { keyLast4: null })] };
-    const afterRecheck: AiOverview = { ...afterRemove, auto: null, connBadge: { ...afterRemove.connBadge, state: "none" } };
+    const afterRecheck: AiOverview = { ...afterRemove, connBadge: { ...afterRemove.connBadge, state: "none" } };
     m.removeKey.mockResolvedValueOnce(afterRemove);
     await s.removeKey("openai");
     expect(m.removeKey).toHaveBeenCalledWith("openai");

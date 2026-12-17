@@ -195,7 +195,7 @@ describe("설정 창 안 대화상자", () => {
     const mine = { name: "brand-tone", title: "우리 매장 말투", description: "", when: "manual", where: ["generate"], enabled: true, builtin: false, bodyBytes: 1 };
     m.skills.list.mockResolvedValue([mine]);
     const { onClose } = await show({ section: "skills" });
-    await userEvent.click(await win().findByRole("button", { name: "새로 만들기" }));
+    await userEvent.click(await win().findByRole("button", { name: "새 스킬" }));
     const form = within(screen.getByTestId("skillForm"));
     const save = form.getByRole("button", { name: "저장" });
     act(() => save.focus());

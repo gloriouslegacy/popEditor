@@ -89,6 +89,21 @@ describe("fonts.remove", () => {
   });
 });
 
+describe("fonts.listPc·copyPc (F20)", () => {
+  it("fonts_list_pc 를 인자 없이 부르고 목록을 그대로 돌려준다", async () => {
+    const rows = [{ id: "0123456789abcdef", family: "Malgun Gothic", weight: 400, hangul: true, variable: false }];
+    invokeMock.mockResolvedValueOnce(rows);
+    await expect(fonts.listPc()).resolves.toEqual(rows);
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("fonts_list_pc", undefined, undefined);
+  });
+
+  it("fonts_copy_pc 에 목록 id 만 넘긴다", async () => {
+    invokeMock.mockResolvedValueOnce({ family: "Malgun Gothic", weight: 400 });
+    await expect(fonts.copyPc("0123456789abcdef")).resolves.toEqual({ family: "Malgun Gothic", weight: 400 });
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("fonts_copy_pc", { id: "0123456789abcdef" }, undefined);
+  });
+});
+
 describe("presets", () => {
   const preset = { v: 1, id: "", name: "본관 1F 세로", w: 1080, h: 1920 } as unknown as Preset;
 
@@ -176,9 +191,9 @@ describe("assets", () => {
     expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_paste", { remaining: 7, nextIndex: 3, language: "en" }, undefined);
   });
 
-  it("clearTmp 는 assets_clear_tmp 를 인자 없이 부른다", async () => {
+  it("retainTmp 는 assets_retain_tmp 에 keep 을 넘기고 null 을 돌려준다", async () => {
     invokeMock.mockResolvedValueOnce(null);
-    await expect(assets.clearTmp()).resolves.toBeNull();
-    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_clear_tmp", undefined, undefined);
+    await expect(assets.retainTmp(["k1"])).resolves.toBeNull();
+    expect(invokeMock).toHaveBeenCalledExactlyOnceWith("assets_retain_tmp", { keep: ["k1"] }, undefined);
   });
 });

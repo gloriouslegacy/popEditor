@@ -7,7 +7,7 @@ type Provider = settings.UsageProvider;
 type Row = settings.UsageRow;
 type Conn = settings.ConnRow;
 
-const m = vi.hoisted(() => ({ get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), unlockKeys: vi.fn(), usage: vi.fn(), setUsage: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), recheck: vi.fn(), setEnabled: vi.fn(), unlockKeys: vi.fn(), usage: vi.fn(), setUsage: vi.fn() }));
 vi.mock("../../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../ipc")>()),
   settings: m,
@@ -23,7 +23,6 @@ const conn = (id: Conn["id"], over: Partial<Conn> = {}): Conn => ({
   transport: "cli",
   state: "connected",
   lamp: "green",
-  auto: true,
   direct: true,
   keyLast4: null,
   keyLocked: false,
@@ -318,8 +317,8 @@ describe("setUsage", () => {
     m.setUsage.mockResolvedValueOnce(next);
     await s.setUsage(next);
     expect(s.getUsageState()).toMatchObject({ prefs: next, providers: [], rows: {} });
-    m.setOrder.mockRejectedValueOnce({ code: "E_SAVE", message: "x" });
-    await s.ai.move("codex", -1);
+    m.setEnabled.mockRejectedValueOnce({ code: "E_SAVE", message: "x" });
+    await s.ai.setEnabled("codex", false);
     expect(s.getUsageState().prefs).toEqual(next);
     await advance(20 * MIN);
     expect(asked()).toEqual([]);

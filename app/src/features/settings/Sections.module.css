@@ -1,14 +1,72 @@
-/* 설정 창 일반·정보 절: 모양은 prototype/settings-general.html(.box·.seg·.sw)을 손으로 옮김 */
+/* 설정 창 일반·정보 절: 모양은 prototype/v2-settings-general.html(묶음·.box·.seg·.sw)을 손으로 옮김 */
 .section {
   word-break: keep-all;
 }
 
-.box {
+.group + .group {
+  margin-top: var(--space-5);
+}
+
+.group h4 {
   margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 24px;
+}
+
+.box {
+  max-width: 640px;
+  margin: 0;
   padding: 0;
   list-style: none;
   border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.version {
+  margin-bottom: var(--space-4);
+  color: var(--dim);
+}
+
+.box li > div:first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.msg {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.msg > span {
+  display: flex;
+}
+
+.msg + .sub {
+  padding-left: var(--space-5);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.acc {
+  color: var(--acc-text);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.select {
+  flex: none;
+  width: 200px;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
   border-radius: var(--radius);
+  background: var(--bg);
 }
 
 .box > li {
@@ -32,6 +90,7 @@
 }
 
 .err {
+  margin-top: var(--space-2);
   color: var(--bad);
   font-size: var(--font-size-sm);
   line-height: 16px;
@@ -65,7 +124,7 @@
 .seg span {
   display: flex;
   align-items: center;
-  min-width: 64px;
+  min-width: 72px;
   height: var(--control-height);
   justify-content: center;
   padding: 0 var(--space-3);
@@ -163,7 +222,7 @@
   cursor: pointer;
 }
 
-:is(.sw, .seg input, .btn)[aria-disabled="true"] {
+:is(.sw, .seg input, .btn, .select)[aria-disabled="true"] {
   cursor: default;
 }
 

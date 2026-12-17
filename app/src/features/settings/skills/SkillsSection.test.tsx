@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { skills } from "../../../ipc";
+import styles from "./Skills.module.css";
 
 const m = vi.hoisted(() => ({ list: vi.fn(), remove: vi.fn(), setEnabled: vi.fn(), export: vi.fn() }));
 vi.mock("../../../ipc", async (importOriginal) => ({
@@ -52,34 +53,50 @@ async function show(rows: skills.SkillRow[] | Promise<skills.SkillRow[]> = ALL, 
   return { fail: (code: string) => new AppError(code, `x ${code}`) };
 }
 
-const list = () => screen.getByRole("list", { name: "스킬 목록" });
 const line = (name: string) => within(screen.getByTestId(`skill_${name}`));
-const titles = () => within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent);
+const titles = () => screen.queryAllByTestId(/^skill_/).map((li) => li.querySelector("b")?.textContent);
+/** 묶음마다 [제목, 개수 글, 줄 수]. */
+const groups = () =>
+  screen.queryAllByRole("list").map((ul) => {
+    const head = document.getElementById(ul.getAttribute("aria-labelledby") ?? "")!;
+    return [head.textContent, head.nextElementSibling?.textContent, within(ul).getAllByRole("listitem").length];
+  });
 const openMenu = async (title: string) => userEvent.click(screen.getByRole("button", { name: `${title} 더 보기` }));
 
 beforeEach(() => Object.values(m).forEach((f) => f.mockReset()));
 
 describe("목록(T15.11 화면·F15 목록 줄)", () => {
-  it("기본 4종 → 내 스킬, 기본은 화면 언어 제목·설명, 줄마다 이름·출처·쓰는 곳·쓰는 때·켜기", async () => {
+  it("묶음 기본 스킬 4종 → 내 스킬(T21.2: 제목 + 개수), 줄은 제목·설명 한 줄·쓰는 때·켜기·더 보기만", async () => {
     await show();
     expect(m.list).toHaveBeenCalledTimes(1);
     expect(titles()).toEqual(["카피 다듬기", "세일/할인 문구", "행사 안내문", "영어 문구 다듬기", "우리 매장 말투"]);
-    const sale = line("sale-copy");
-    expect(sale.getByText("sale-copy")).toBeInTheDocument();
-    expect(sale.getByText("기본")).toBeInTheDocument();
-    expect(sale.getByText("할인율·기간·조건이 한눈에 보이는 세일 문구를 씁니다.")).toBeInTheDocument();
-    expect(sale.getByText("쓰는 곳: 시안 생성, 대화 수정")).toBeInTheDocument();
-    expect(sale.getByText("부를 때만")).toBeInTheDocument();
-    expect(sale.getByRole("switch", { name: "세일/할인 문구 켜기" })).toHaveAttribute("aria-checked", "true");
-    const mine = line("brand-tone");
-    expect(mine.getByText("내 스킬")).toBeInTheDocument();
-    expect(mine.getByText("쓰는 곳: 시안 생성")).toBeInTheDocument();
-    expect(mine.getByText("스스로 쓰기")).toBeInTheDocument();
+    expect(groups()).toEqual([
+      ["기본 스킬", "4개", 4],
+      ["내 스킬", "1개", 1],
+    ]);
+    expect(screen.getByRole("heading", { name: "기본 스킬" }).tagName).toBe("H4");
+    const sale = screen.getByTestId("skill_sale-copy");
+    expect(sale.querySelector("small")).toHaveTextContent("할인율·기간·조건이 한눈에 보이는 세일 문구를 씁니다.");
+    expect(within(sale).queryByText("sale-copy")).not.toBeInTheDocument();
+    expect(sale).not.toHaveTextContent("쓰는 곳");
+    expect(line("sale-copy").getByText("부를 때만")).toBeInTheDocument();
+    expect(line("sale-copy").getByRole("switch", { name: "세일/할인 문구 켜기" })).toHaveAttribute("aria-checked", "true");
+    expect(line("brand-tone").getByText("스스로 쓰기")).toBeInTheDocument();
   });
 
-  it("English 화면이면 기본 스킬 제목·설명·표지가 영어, 한글 없음", async () => {
+  it("위 줄 단추는 가져오기(메뉴) → 새 스킬, 주 버튼은 새 스킬 하나(T21.2)", async () => {
+    await show();
+    const section = screen.getByTestId("skillsSection");
+    const buttons = within(section).getAllByRole("button").slice(0, 2);
+    expect(buttons.map((b) => b.textContent)).toEqual(["가져오기", "새 스킬"]);
+    expect(buttons[0]).toHaveAttribute("aria-haspopup", "menu");
+    expect([...section.querySelectorAll(`.${styles.pri}`)]).toEqual([buttons[1]]);
+  });
+
+  it("English 화면이면 기본 스킬 제목·설명·묶음이 영어, 한글 없음", async () => {
     await show(BUILTINS, "en");
     expect(titles()).toEqual(["Polish copy", "Sale copy", "Event notice", "Polish English copy"]);
+    expect(groups()).toEqual([["Built-in skills", "4", 4]]);
     const text = screen.getByTestId("skillsSection").textContent ?? "";
     expect(text).not.toMatch(/[가-힣]/);
   });
@@ -90,7 +107,7 @@ describe("목록(T15.11 화면·F15 목록 줄)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("스킬 목록을 불러오고 있습니다.");
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
     await act(async () => pending.resolve(ALL));
-    expect(list()).toBeInTheDocument();
+    expect(screen.getAllByRole("list")).toHaveLength(2);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -117,9 +134,11 @@ describe("찾기(T15.4)", () => {
     expect(search).toHaveAttribute("placeholder", "제목, 이름, 설명");
     await userEvent.type(search, "  세일 ");
     expect(titles()).toEqual(["세일/할인 문구"]);
+    expect(groups()).toEqual([["기본 스킬", "1개", 1]]);
     await userEvent.clear(search);
     await userEvent.type(search, "BRAND");
     expect(titles()).toEqual(["우리 매장 말투"]);
+    expect(groups()).toEqual([["내 스킬", "1개", 1]]);
     await userEvent.clear(search);
     await userEvent.type(search, "말투를 지킵");
     expect(titles()).toEqual(["우리 매장 말투"]);
@@ -129,6 +148,18 @@ describe("찾기(T15.4)", () => {
     expect(screen.getByText("찾는 스킬이 없습니다.")).toBeInTheDocument();
     await userEvent.clear(search);
     expect(titles()).toHaveLength(5);
+  });
+
+  it("0건이면 `검색어 지우기`: 누르면 칸을 비우고 전부 보이며 포커스는 찾기 칸(T21.2)", async () => {
+    await show();
+    const search = screen.getByLabelText("찾기");
+    await userEvent.type(search, "없는 스킬");
+    expect(screen.queryAllByRole("heading")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(titles()).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "검색어 지우기" })).not.toBeInTheDocument();
   });
 });
 

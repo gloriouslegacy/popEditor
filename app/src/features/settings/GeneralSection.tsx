@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { asAppError, type AppError, type settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { setGeneral, useGeneral } from "./generalStore";
@@ -47,6 +47,17 @@ export function Switch({ on, labelledBy, describedBy, busy, onToggle }: { on: bo
   );
 }
 
+/** 일반·정보 절의 묶음: 제목 + 테두리 상자 하나(F21 목업). */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className={styles.group} aria-labelledby={id}>
+      <h4 id={id}>{format(title)}</h4>
+      <ul className={styles.box}>{children}</ul>
+    </section>
+  );
+}
+
 type ChoiceProps<V extends string> = { label: string; value: V; options: [V, string][]; busy: boolean; onPick: (v: V) => void };
 
 function Choice<V extends string>({ label, value, options, busy, onPick }: ChoiceProps<V>) {
@@ -66,28 +77,41 @@ function Choice<V extends string>({ label, value, options, busy, onPick }: Choic
   );
 }
 
-/** 설정 창 `일반` 절(F12·F14): 테마·화면 언어·AI 창 글자 크기·맞춤법 검사. 바꾸면 바로 저장한다. */
+const LANGUAGES: [General["language"], string][] = [["system", "L_LANG_SYSTEM"], ["ko", "L_LANG_KO"], ["en", "L_LANG_EN"]];
+
+/** 설정 창 `일반` 절(F12·F14·F21): 모양(테마·화면 언어) · AI 대화(글자 크기·맞춤법 검사). 바꾸면 바로 저장한다. */
 export function GeneralSection() {
   const { general, saving, error, save } = useGeneralSave();
   const id = useId();
   if (!general) return null;
   return (
     <div className={styles.section} data-testid="generalSection">
-      <ul className={styles.box}>
+      <Group title="L_GENERAL_GROUP_LOOK">
         <Choice
           label="L_GENERAL_THEME"
           value={general.theme}
-          options={[["system", "L_GENERAL_THEME_SYSTEM"], ["dark", "L_GENERAL_THEME_DARK"], ["light", "L_GENERAL_THEME_LIGHT"]]}
+          options={[["system", "L_GENERAL_THEME_SYSTEM"], ["light", "L_GENERAL_THEME_LIGHT"], ["dark", "L_GENERAL_THEME_DARK"]]}
           busy={saving}
           onPick={(theme) => save({ theme })}
         />
-        <Choice
-          label="L_GENERAL_LANGUAGE"
-          value={general.language}
-          options={[["system", "L_LANG_SYSTEM"], ["ko", "L_LANG_KO"], ["en", "L_LANG_EN"]]}
-          busy={saving}
-          onPick={(language) => save({ language })}
-        />
+        <li>
+          <label htmlFor={`${id}l`}>{format("L_GENERAL_LANGUAGE")}</label>
+          <select
+            id={`${id}l`}
+            className={styles.select}
+            value={general.language}
+            aria-disabled={saving}
+            onChange={(e) => save({ language: e.target.value as General["language"] })}
+          >
+            {LANGUAGES.map(([v, key]) => (
+              <option key={v} value={v}>
+                {format(key)}
+              </option>
+            ))}
+          </select>
+        </li>
+      </Group>
+      <Group title="L_GENERAL_GROUP_CHAT">
         <Choice
           label="L_GENERAL_CHAT_FONT"
           value={general.chatFont}
@@ -99,7 +123,7 @@ export function GeneralSection() {
           <span id={id}>{format("L_GENERAL_SPELLCHECK")}</span>
           <Switch on={general.spellcheck} labelledBy={id} busy={saving} onToggle={() => save({ spellcheck: !general.spellcheck })} />
         </li>
-      </ul>
+      </Group>
       {error && (
         <p className={styles.err} role="alert">
           {formatError(error)}

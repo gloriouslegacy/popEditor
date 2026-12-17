@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design } from "../../domain";
-import { AppError, fonts, jobs, log, presets, templates, type TemplateItem } from "../../ipc";
+import { AppError, fonts, jobs, log, presets, settings, templates, type TemplateItem } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
+import { loadAiOverview } from "../settings";
 import { GenerateScreen } from "./index";
 import { useFontDeps } from "../../canvas";
 import { fontSource } from "./GenerateScreen";
@@ -17,7 +19,14 @@ vi.mock("../../ipc", async (importOriginal) => ({
   fonts: { list: vi.fn(), layout: vi.fn() },
   jobs: { generate: vi.fn(), cancel: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  settings: { get: vi.fn() },
 }));
+
+// 만들기는 기본 AI 가 있어야 켜진다(F22).
+beforeAll(async () => {
+  vi.mocked(settings.get).mockResolvedValue(makeOverview({ ...subConns(subConn("claude")), default: "claude" }));
+  await loadAiOverview();
+});
 
 const PRESETS: presets.PresetSummary[] = [
   { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" },
@@ -55,7 +64,60 @@ async function renderScreen() {
   await screen.findByRole("option", { name: "본관 1F 세로 DID, 1080×1920" });
   await screen.findByTestId("tpls");
 }
-const headings = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+const headings = () => within(screen.getByTestId("tpls")).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+
+describe("T21.7 시안 생성 AI 패널", () => {
+  const fold = () => screen.getByRole("button", { name: /^AI 패널 (접기|펼치기)$/ });
+  const content = () => document.getElementById(fold().getAttribute("aria-controls") ?? "")!;
+  const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("머리 = 제목·접기, 접으면 내용을 숨기고 입력 글은 남는다", async () => {
+    await renderScreen();
+    expect(screen.getByRole("region", { name: "시안 생성" })).toContainElement(fold());
+    expect(screen.getByRole("heading", { level: 2, name: "시안 생성" })).toBeVisible();
+    await userEvent.type(screen.getByLabelText("프롬프트"), "봄 세일");
+    await userEvent.click(fold());
+    expect(fold()).toHaveAttribute("aria-expanded", "false");
+    expect(fold()).toHaveAccessibleName("AI 패널 펼치기");
+    expect(screen.getByLabelText("프롬프트")).not.toBeVisible();
+    await userEvent.click(fold());
+    expect(fold()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("프롬프트")).toHaveValue("봄 세일");
+  });
+
+  it("본문(소개·제안)만 스크롤 칸이고 옵션 줄·입력 카드·연결 줄은 그 뒤 맨 아래 칸", async () => {
+    await renderScreen();
+    const [body, footer] = [...content().children] as HTMLElement[];
+    expect(content().children).toHaveLength(2);
+    expect(within(body).getByRole("heading", { level: 3, name: "AI로 시안 만들기" })).toBeInTheDocument();
+    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "크리스마스 할인 포스터, 세로형",
+      "봄 신상품 입고 안내 포스터",
+      "주말 한정 특가, 가격을 크게",
+    ]);
+    expect(body).not.toContainElement(screen.getByLabelText("프롬프트"));
+    expect(before(body, footer)).toBe(true);
+    const order = [
+      screen.getByLabelText("프리셋"),
+      screen.getByRole("group", { name: "시안 수" }),
+      screen.getByTestId("attachments"),
+      screen.getByLabelText("프롬프트"),
+      screen.getByRole("button", { name: "시안 만들기" }),
+      screen.getByRole("button", { name: /^연결:/ }),
+    ];
+    order.forEach((el) => expect(footer).toContainElement(el));
+    order.slice(1).forEach((el, i) => expect(before(order[i], el)).toBe(true));
+    expect(within(screen.getByTestId("opts")).queryByLabelText("프롬프트")).toBeNull();
+  });
+
+  it("제안을 누르면 입력칸만 채우고 보내지 않는다", async () => {
+    await renderScreen();
+    await userEvent.click(screen.getByRole("button", { name: "봄 신상품 입고 안내 포스터" }));
+    expect(screen.getByLabelText("프롬프트")).toHaveValue("봄 신상품 입고 안내 포스터");
+    expect(screen.getByLabelText("프롬프트")).toHaveFocus();
+    expect(jobs.generate).not.toHaveBeenCalled();
+  });
+});
 
 describe("생성 화면 템플릿 갤러리", () => {
   it("오른쪽에 갤러리와 썸네일을 보이고 자동 선택이 기본이다(T4.1)", async () => {
@@ -81,12 +143,12 @@ describe("생성 화면 템플릿 갤러리", () => {
     const go = screen.getByRole("button", { name: "시안 만들기" });
     const sent = () => vi.mocked(jobs.generate).mock.lastCall!;
     await userEvent.click(go);
-    expect(sent()[0]).toEqual({ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], templateId: null, provider: "auto" });
+    expect(sent()[0]).toEqual({ presetId: "p1", prompt: "봄 세일", count: 3, attachments: [], templateId: null, provider: "claude", choice: { provider: "claude", model: null, effort: null } });
     act(() => sent()[1]({ type: "cancelled" }));
     await userEvent.click(screen.getByRole("button", { name: "신상품 가로" }));
     expect(screen.getByTestId("autoT")).not.toBeChecked();
     await userEvent.click(go);
-    expect(sent()[0]).toMatchObject({ templateId: "builtin-new-landscape", provider: "auto" });
+    expect(sent()[0]).toMatchObject({ templateId: "builtin-new-landscape", provider: "claude" });
   });
 
   it("템플릿 목록을 못 읽으면 안내하고 폼은 그대로 쓴다", async () => {

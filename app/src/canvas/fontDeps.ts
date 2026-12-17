@@ -1,5 +1,5 @@
 // canvas/fontDeps: 폰트 목록 → 레이아웃 의존(render.md R5). 목록·레이아웃·주소 함수는 부르는 쪽(features → ipc)이 넘긴다.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FontRef } from "../domain";
 import type { FontUrlOf } from "./fontFaces";
 import type { LayoutDeps, LayoutFetch } from "./layoutMemo";
@@ -42,10 +42,12 @@ const urlOfList =
 /**
  * 화면 공용 레이아웃 의존(`useLayouts` 인자). source 는 처음 값만 쓴다(렌더마다 새 객체여도 다시 읽지 않음).
  * 폰트 목록을 받기 전에는 null. 목록을 못 읽으면 fetch 가 그 오류로 거부해 글자 없이 도형만 그린다.
+ * `reload()` = 내 폰트가 바뀐 뒤(업로드·PC 복사) 목록을 다시 읽는다. 실패면 앞 목록을 두고 그 오류로 거부, 겹치면 마지막 호출만 반영.
  */
-export function useFontDeps(source: FontSource): LayoutDeps | null {
+export function useFontDeps(source: FontSource): (LayoutDeps & { reload: () => Promise<void> }) | null {
   const [{ list, layout, assetUrl }] = useState(source);
   const [loaded, setLoaded] = useState<{ fonts: FontList } | { error: unknown } | null>(null);
+  const seq = useRef(0);
 
   useEffect(() => {
     list().then(
@@ -56,10 +58,14 @@ export function useFontDeps(source: FontSource): LayoutDeps | null {
 
   return useMemo(() => {
     if (!loaded) return null;
+    const reload = () => {
+      const n = ++seq.current;
+      return list().then((fonts) => void (n === seq.current && setLoaded({ fonts })));
+    };
     if ("error" in loaded) {
       const { error } = loaded;
-      return { fetch: () => Promise.reject(error), fontUrlOf: urlOfList([], assetUrl), fontVersion: versionOf([]) };
+      return { fetch: () => Promise.reject(error), fontUrlOf: urlOfList([], assetUrl), fontVersion: versionOf([]), reload };
     }
-    return { fetch: layout, fontUrlOf: urlOfList(loaded.fonts, assetUrl), fontVersion: versionOf(loaded.fonts) };
-  }, [loaded, layout, assetUrl]);
+    return { fetch: layout, fontUrlOf: urlOfList(loaded.fonts, assetUrl), fontVersion: versionOf(loaded.fonts), reload };
+  }, [loaded, list, layout, assetUrl]);
 }

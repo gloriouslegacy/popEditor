@@ -118,7 +118,7 @@ describe("기본 템플릿 이름 = 문구 키(F14)", () => {
   const card = (templateId: string, templateName: string) => {
     const v: Variant = { design: PORTRAIT, templateId, templateName, warnings: [], imageAsText: false };
     const { container } = render(
-      <VariantCard variant={v} index={0} provider="Claude" urlOf={() => ""} layout={layout} locked={false} onPick={vi.fn()} />,
+      <VariantCard variant={v} index={0} provider="Claude" urlOf={() => ""} layout={layout} picked={false} onPick={vi.fn()} onEdit={vi.fn()} />,
     );
     return within(container).getByTestId("variant");
   };

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { settings } from "../../ipc";
 import { subConn } from "../../ipc/overview.testkit";
-import { connName, effortKey, modelLabel, modelShort, shortName, statusKey, subStateKey } from "./connText";
+import { connName, effortKey, fullName, modelLabel, modelShort, shortName, statusKey, subStateKey } from "./connText";
 
 const key = (over: Partial<settings.ConnRow> = {}): settings.ConnRow =>
-  subConn("claude", { id: "openai", group: "key", transport: "http", state: null, lamp: null, auto: false, ...over });
+  subConn("claude", { id: "openai", group: "key", transport: "http", state: null, lamp: null, ...over });
 const choice = (model: string | null, models: string[]) => ({ model, cliDefault: true, effort: null, models, efforts: [] });
 
 describe("connText", () => {
@@ -12,6 +12,10 @@ describe("connText", () => {
     expect(connName("claude")).toBe("Claude");
     expect(shortName(subConn("claude"))).toBe("Claude");
     expect(shortName(key())).toBe("OpenAI 키");
+  });
+
+  it("메뉴 긴 이름: 구독·API 키·무료", () => {
+    expect([fullName("claude"), fullName("openai"), fullName("openrouter")]).toEqual(["Claude 구독", "OpenAI API 키", "OpenRouter 무료"]);
   });
 
   it("구독 상태는 camelCase → L_SUB_ 키, 키 연결은 쓸 수 있음·잠김·없음", () => {

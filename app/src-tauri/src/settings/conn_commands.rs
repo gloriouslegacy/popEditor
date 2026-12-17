@@ -1,4 +1,4 @@
-// settings 연결 명령(spec F12, design/connect.md 공개 명령 표): `settings_set_enabled`·우선순위·키 명령 id 검사와
+// settings 연결 명령(spec F12, design/connect.md 공개 명령 표): `settings_set_enabled`·`settings_set_default`·키 명령 id 검사와
 // 연결 7종 화면 값(`ai::board` 상태 9종·자동 대상·배지). commands.rs 의 하위 모듈(`#[path]`), 같은 Ctx·종단 `finish`.
 use std::collections::BTreeMap;
 
@@ -14,8 +14,6 @@ use crate::ai::keys::KeyState;
 use crate::ai::{board, Board, Inputs, StatusRow, SubState};
 use crate::error::AppError;
 use crate::settings::{format_error, Prefs};
-
-const ORDER_EXAMPLE: &str = r#"["claude","codex","agy"]"#;
 
 /// provider = 구독 id, enabled false = '이 앱에서 쓰지 않음'. 구독이 아닌 id 는 E_FORMAT, 쓰기 실패 E_SAVE.
 #[tauri::command]
@@ -67,15 +65,6 @@ pub(super) fn subs() -> impl Iterator<Item = &'static str> {
     (CONNS.iter().filter(|c| c.group == Group::Sub)).map(|c| c.id)
 }
 
-/// 구독 3개가 정확히 한 번씩. 개수·모르는 id·키 연결 id·중복·빠진 id 는 모두 E_FORMAT(field=`order`).
-pub(super) fn check_order(order: &[String]) -> Result<(), AppError> {
-    let subs: Vec<_> = subs().collect();
-    if order.len() == subs.len() && subs.iter().all(|s| order.iter().any(|o| o == s)) {
-        return Ok(());
-    }
-    Err(format_error("order", ORDER_EXAMPLE))
-}
-
 /// 키 명령 id: API 키 연결만. 아니면 E_FORMAT(field=`id`).
 pub(super) fn check_key_id(id: &str) -> Result<(), AppError> {
     if CONNS.iter().any(|c| c.id == id && c.group == Group::Key) {
@@ -111,9 +100,9 @@ pub(super) fn board_dto(
         non_sub: &[],
         logging_in,
         disabled: &prefs.disabled,
-        order: &prefs.order,
+        order: crate::ai::conn::sub_order(),
     });
-    let (lead, lamps) = b.badge();
+    let (state, lamps) = b.badge();
     let dots = (b.subs.iter().zip(lamps))
         .map(|(&(id, _), l)| SubDotDto {
             id,
@@ -126,9 +115,8 @@ pub(super) fn board_dto(
     BoardDto {
         conns,
         disabled: prefs.disabled.clone(),
-        auto: b.auto,
         conn_badge: ConnBadgeDto {
-            state: badge_str(lead),
+            state: badge_str(state),
             dots,
         },
         key_locked: b.locked,
@@ -149,7 +137,6 @@ fn conn_row(
         transport: k.transport,
         state: sub.map(state_str),
         lamp: sub.map(|s| lamp_str(s.lamp())),
-        auto: sub.is_some_and(SubState::auto),
         direct: sub.map_or(key == Some(KeyState::Readable), SubState::direct),
         key_last4: shown.and_then(|s| s.1.clone()),
         key_locked: shown.is_some_and(|s| s.0 == KeyState::Locked),

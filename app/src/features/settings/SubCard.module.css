@@ -1,4 +1,4 @@
-/* 구독 연결 묶음: 모양은 prototype/settings-ai.html(.sw-title·.box·.st·.more)을 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 구독 연결 묶음: 모양은 prototype/v2-settings-ai.html(.box·.st·.wide)을 손으로 옮김(D2), 값은 tokens.css 변수. */
 .head {
   display: flex;
   align-items: flex-start;
@@ -25,9 +25,10 @@
   border-radius: var(--radius);
 }
 
+/* 구독 카드 한 줄: 로고 · 이름 · 상태 · 주 버튼 · `⋯`(없으면 빈 칸이라 줄이 맞는다) */
 .card {
   display: grid;
-  grid-template-columns: auto 160px minmax(144px, 1fr) auto;
+  grid-template-columns: 16px 136px minmax(0, 1fr) auto var(--control-height);
   align-items: center;
   gap: var(--space-2) var(--space-4);
   min-height: 56px;
@@ -38,18 +39,10 @@
   border-top: 1px solid var(--line);
 }
 
-.ord,
-.name,
-.acts,
 .row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.ord > span {
-  width: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .name b {
@@ -64,9 +57,14 @@
   line-height: 16px;
 }
 
-.acts {
+/* API 키 삭제 확인: 주 버튼·`⋯` 두 칸을 차지한다 */
+.ask {
+  grid-column: 4 / -1;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 /* 상태 글자: 점과 글자를 같은 색으로(회색만 글자는 보조 색). 색을 빼도 글자로 구분된다. */
@@ -160,12 +158,23 @@
   cursor: default;
 }
 
-.icon {
-  display: inline-flex;
+.btn.icon {
+  display: flex;
   align-items: center;
   justify-content: center;
   width: var(--control-height);
   padding: 0;
+  background: none;
+}
+
+.btn.icon:hover:not([aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+.icon[aria-disabled="true"],
+.item[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .pri,
@@ -187,9 +196,31 @@
   justify-content: flex-end;
 }
 
-/* API 키·OpenRouter 카드: 순서 칸 없이 이름·상태·버튼 */
-.key {
-  grid-template-columns: 160px minmax(0, 1fr) auto;
+/* 기본 AI 칸(DefaultAiPick): 왼쪽 이름·설명, 오른쪽 고르기와 그 아래 안내 줄 */
+.def {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+}
+
+.def .input {
+  width: 100%;
+}
+
+.def small {
+  margin-top: var(--space-1);
+}
+
+/* 아직 안 골랐으면 고르기 칸과 안내를 주의 색으로(글자·아이콘도 함께라 색만으로 알리지 않음) */
+.need {
+  border: 2px solid var(--warn);
+  font-weight: var(--font-weight-bold);
+}
+
+.def .warn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--warn);
 }
 
 .num {

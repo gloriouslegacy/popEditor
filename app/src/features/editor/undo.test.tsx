@@ -205,7 +205,7 @@ describe("T7.12 작업 중 비활성·이탈 취소·재적용 뒤 되돌리기 
     await send();
     expect(undoBtn()).toBeDisabled();
     expect(reapplyBtn()).toBeDisabled();
-    expect(sendBtn()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "보내기" })).toBeNull();
     expect(exportBtn()).toBeDisabled();
     await emit({ type: "cancelled" });
     await waitFor(() => expect(reapplyBtn()).toBeEnabled());

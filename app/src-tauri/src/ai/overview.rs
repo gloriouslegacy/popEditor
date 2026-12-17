@@ -1,17 +1,18 @@
-// ai overview: 연결 7종 상태·자동 대상·배지·재시도 대상(순수, spec F12 표·D3·D4).
+// ai overview: 연결 7종 상태·배지·재시도 대상(순수, spec F12 표·D3).
 // 설정 타입을 모른다: 호출자가 우선순위·쓰지 않음·키 상태를 이 입력으로 바꿔 넘긴다.
+// 우선순위는 운영에서 늘 고정 순서 `sub_order()`, 다른 목록은 시험만 넘긴다.
 use super::conn::{Conn, Group, CONNS};
 use super::keys::KeyState;
 use super::provider::{Login, Plan};
 use super::status::StatusRow;
 use std::collections::BTreeMap;
 
-/// `AI: 확인 중` · `AI: 없음` · `AI: <기본 제공자>`(id).
+/// 상태줄 배지(F22): 첫 확인 전 · 직접 쓸 수 있는 연결 0 · 그 밖. 기본 AI 글자는 화면 몫.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Badge {
     Checking,
     None,
-    Provider(&'static str),
+    Conn,
 }
 
 /// 사용 불가 이유(`usable` 이 보는 순서대로).
@@ -76,11 +77,6 @@ impl SubState {
         }
     }
 
-    /// 자동 선택 후보(`연결됨`만, D4).
-    pub(crate) fn auto(self) -> bool {
-        self == Self::Connected
-    }
-
     /// 생성·편집기에서 직접 고를 수 있음.
     pub(crate) fn direct(self) -> bool {
         matches!(self, Self::Connected | Self::NotSubscription)
@@ -99,7 +95,7 @@ pub(crate) struct Inputs<'a> {
     pub logging_in: Option<&'a str>,
     /// '이 앱에서 쓰지 않음' 연결 id.
     pub disabled: &'a [String],
-    /// 구독 우선순위(settings 가 정규화한 구독 id 목록, V-3).
+    /// 구독 우선순위. 운영은 늘 `conn::sub_order()`(claude → codex → agy 고정, F22), 시험만 다른 목록을 넣는다.
     pub order: &'a [String],
 }
 
@@ -109,8 +105,8 @@ pub(crate) struct Board {
     pub subs: Vec<(&'static str, SubState)>,
     /// API 키 3개·OpenRouter (id, 키 상태), 표 순서(Anthropic→OpenAI→Google→OpenRouter).
     pub keys: Vec<(&'static str, KeyState)>,
-    /// 자동 대상 = 우선순위 순 구독 중 `연결됨` 첫 번째(키·OpenRouter·구독이 아닌 방식 제외, `lead`).
-    pub auto: Option<&'static str>,
+    /// CLI 상태 첫 확인을 마침(`Inputs.rows` 있음).
+    pub checked: bool,
     /// 키링 잠김(잠금 풀기 대상). 그동안 키 연결·OpenRouter 는 못 쓴다(F12 예외).
     pub locked: bool,
 }
@@ -123,36 +119,26 @@ pub(crate) fn board(inp: &Inputs) -> Board {
     let keys = (CONNS.iter().filter(|c| c.group != Group::Sub))
         .map(|c| (c.id, key_state(inp.keys, c.id)))
         .collect();
-    let auto = match lead(&subs) {
-        Badge::Provider(id) => Some(id),
-        _ => None,
-    };
     Board {
-        auto,
         subs,
         keys,
+        checked: inp.rows.is_some(),
         locked: inp.keys.values().any(|k| *k == KeyState::Locked),
     }
 }
 
-/// 우선순위상 첫 `연결됨` 구독. 그보다 앞에 `확인 중` 구독이 있으면 정하지 않고 `Checking`
-/// (확인이 끝나며 자동 대상·배지가 바뀌어 보이는 것을 막음, 메인 결정 2026-12-10).
-fn lead(subs: &[(&'static str, SubState)]) -> Badge {
-    let first = subs
-        .iter()
-        .find(|(_, s)| s.auto() || *s == SubState::Checking);
-    match first {
-        Some(&(id, SubState::Connected)) => Badge::Provider(id),
-        Some(_) => Badge::Checking,
-        None => Badge::None,
-    }
-}
-
 impl Board {
-    /// 배지 `AI: <자동 대상>`·`AI: 확인 중`·`AI: 없음` + 구독 점(우선순위 순).
+    /// 배지 상태 + 구독 점(우선순위 순). 직접 쓸 수 있음 = 구독 `direct` 또는 키 `Readable`.
     pub(crate) fn badge(&self) -> (Badge, Vec<Lamp>) {
         let lamps = self.subs.iter().map(|(_, s)| s.lamp()).collect();
-        (lead(&self.subs), lamps)
+        let direct = self.subs.iter().any(|(_, s)| s.direct())
+            || (self.keys.iter()).any(|(_, k)| *k == KeyState::Readable);
+        let state = match (self.checked, direct) {
+            (false, _) => Badge::Checking,
+            (true, false) => Badge::None,
+            (true, true) => Badge::Conn,
+        };
+        (state, lamps)
     }
 
     /// `다른 제공자로 재시도` 대상(D3, F6): `current` 를 뺀 우선순위상 `연결됨` 구독 → `구독이 아닌 방식으로 로그인됨`

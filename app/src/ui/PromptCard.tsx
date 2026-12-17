@@ -1,4 +1,4 @@
-import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
+import type { ComponentProps, KeyboardEvent, ReactNode, Ref } from "react";
 import { Icon } from "./Icon";
 import styles from "./PromptCard.module.css";
 
@@ -12,6 +12,8 @@ type Props = Omit<ComponentProps<"textarea">, "children"> & {
   busy?: boolean;
   onStop: () => void;
   stopLabel: string;
+  /** 오른쪽 보내기·멈춤 단추. */
+  actionRef?: Ref<HTMLButtonElement>;
 };
 
 /** AI 입력 카드 틀(ui.md `AI 입력 카드`). textarea props·ref 는 그대로 넘기고, Enter = 보내기(보낼 수 없어도 줄바꿈 안 함)·Shift+Enter = 줄바꿈. */
@@ -25,6 +27,7 @@ export function PromptCard({
   busy = false,
   onStop,
   stopLabel,
+  actionRef,
   onKeyDown,
   ...field
 }: Props) {
@@ -50,6 +53,7 @@ export function PromptCard({
         )}
         {/* 보내기·멈춤을 한 요소로 두어 busy 가 바뀌어도 포커스가 남는다. */}
         <button
+          ref={actionRef}
           type="button"
           className={styles.send}
           aria-label={actionLabel}

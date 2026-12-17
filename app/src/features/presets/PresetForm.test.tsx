@@ -43,7 +43,7 @@ const deferred = <T,>() => {
   return { promise, resolve };
 };
 const byId = (id: string) => screen.getByTestId(id);
-const renderForm = (id = "p1") => render(<PresetForm id={id} onSaved={vi.fn()} onError={vi.fn()} onSaving={vi.fn()} disabled={false} />);
+const renderForm = (id = "p1") => render(<PresetForm id={id} onSaved={vi.fn()} onError={vi.fn()} onSaving={vi.fn()} disabled={false} top={(save) => save} />);
 /** 입력을 비우고 새 값을 친다. */
 const retype = async (id: string, value: string) => {
   await userEvent.clear(byId(id));
@@ -233,6 +233,24 @@ describe("PresetForm 탭", () => {
       expect(selected()).toHaveAccessibleName(name);
       expect(selected()).toHaveFocus();
     }
+  });
+
+  it("탭마다 접근성 이름·선택 표시·패널 연결이 있고, 고른 탭만 Tab 순서에 든다", async () => {
+    renderForm();
+    await userEvent.click(await screen.findByRole("tab", { name: "출력" }));
+    const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["해상도·방향", "출력", "브랜드 킷", "안전 여백·배치 규칙"]);
+    for (const t of tabs) {
+      const on = t === tabs[1];
+      expect(t).toHaveAttribute("aria-selected", String(on));
+      expect(t).toHaveAttribute("tabindex", on ? "0" : "-1");
+      const panel = document.getElementById(t.getAttribute("aria-controls") ?? "");
+      expect(panel).toHaveAttribute("role", "tabpanel");
+      expect(panel).toHaveAccessibleName(t.textContent ?? "");
+    }
+    byId("pname").focus();
+    await userEvent.tab();
+    expect(tabs[1]).toHaveFocus();
   });
 
   it("오류가 있는 탭만 아이콘과 접근성 이름으로 알리고, 고치면 사라진다", async () => {

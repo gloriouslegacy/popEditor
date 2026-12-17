@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import type { settings } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { clearError, recheck, refreshModels, useAiOverview } from "./aiStore";
+import { DefaultAiPick } from "./DefaultAiPick";
 import { FreeCard } from "./FreeCard";
 import { KeyCard } from "./KeyCard";
 import styles from "./Settings.module.css";
@@ -26,7 +27,7 @@ const Group = ({ title, intro, foot, children }: GroupProps) => (
   </section>
 );
 
-/** 설정 창 `AI` 절(F12): 구독 카드(우선순위 순)·API 키 카드·OpenRouter 카드·사용량 묶음. 상태는 aiStore(백엔드 AiOverview)를 표시만 한다. */
+/** 설정 창 `AI` 절(F12·F22): 기본 AI 칸·구독 카드(우선순위 순)·API 키 카드·OpenRouter 카드·사용량 묶음. 상태는 aiStore(백엔드 AiOverview)를 표시만 한다. */
 export function AiSection() {
   const { overview, busy, error } = useAiOverview();
 
@@ -62,10 +63,11 @@ export function AiSection() {
           {formatError(error)}
         </p>
       )}
+      {overview && <DefaultAiPick overview={overview} busy={busy} />}
       {subs.length > 0 && (
         <Group title="L_SUB_TITLE">
-          {subs.map(({ id, conn }, i) => (
-            <SubCard key={id} id={id} conn={conn} index={i} count={subs.length} busy={busy} />
+          {subs.map(({ id, conn }) => (
+            <SubCard key={id} id={id} conn={conn} busy={busy} />
           ))}
         </Group>
       )}

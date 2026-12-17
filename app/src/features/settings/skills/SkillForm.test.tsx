@@ -68,7 +68,7 @@ const fill = async (label: string, text: string) => {
   }
 };
 const saveBtn = () => form().getByRole("button", { name: "저장" });
-const openNew = async () => userEvent.click(screen.getByRole("button", { name: "새로 만들기" }));
+const openNew = async () => userEvent.click(screen.getByRole("button", { name: "새 스킬" }));
 const openFrom = async (title: string, item: string) => {
   await userEvent.click(screen.getByRole("button", { name: `${title} 더 보기` }));
   await userEvent.click(screen.getByRole("menuitem", { name: item }));
@@ -119,7 +119,7 @@ describe("새로 만들기(T15.4)", () => {
     expect(screen.queryByTestId("skillForm")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("메뉴판 문구 스킬을 저장했습니다.");
     expect(screen.getByTestId("skill_menu-board")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "새로 만들기" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "새 스킬" })).toHaveFocus();
   });
 
   it("저장 중에는 단추가 잠기고 다시 눌러도 한 번만 보낸다", async () => {
@@ -316,7 +316,7 @@ describe("닫기·키보드", () => {
     document.removeEventListener("keydown", onDoc);
     expect(onDoc).not.toHaveBeenCalledWith(expect.objectContaining({ key: "Escape" }));
     expect(screen.queryByTestId("skillForm")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "새로 만들기" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "새 스킬" })).toHaveFocus();
 
     await openNew();
     await userEvent.click(form().getByRole("button", { name: "취소" }));
@@ -339,7 +339,7 @@ describe("닫기·키보드", () => {
 
   it("English 화면이면 폼 글이 영어, 한글 없음", async () => {
     await show(ALL, "en");
-    await userEvent.click(screen.getByRole("button", { name: "New" }));
+    await userEvent.click(screen.getByRole("button", { name: "New skill" }));
     const dialog = screen.getByRole("dialog", { name: "New skill" });
     expect(dialog.textContent).not.toMatch(/[가-힣]/);
   });

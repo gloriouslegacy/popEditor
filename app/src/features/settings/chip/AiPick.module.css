@@ -1,0 +1,148 @@
+/* AI 입력 카드 밖 아래 줄의 연결·모델 메뉴. 모양은 prototype/v2-generate.html 의 연결 메뉴를 손으로 옮김 */
+/* 줄: 왼쪽 연결 단추, 오른쪽 모델 단추. 두 메뉴는 이 줄을 기준으로 위로 연다(연결은 왼쪽, 모델은 오른쪽 끝 맞춤) */
+.row {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.btn:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.val {
+  flex: none;
+  color: var(--dim);
+}
+
+.menu {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  padding: var(--space-1) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+}
+
+.head {
+  padding: var(--space-1) var(--space-3) 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--dim);
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.opt:hover {
+  background: var(--hover);
+}
+
+.opt:focus-visible {
+  outline-offset: -2px;
+}
+
+.opt[aria-checked="true"] {
+  font-weight: var(--font-weight-bold);
+}
+
+.opt[aria-disabled="true"] {
+  color: var(--dim);
+  cursor: default;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  flex: none;
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+}
+
+.check {
+  display: flex;
+  visibility: hidden;
+  color: var(--acc-text);
+}
+
+.opt[aria-checked="true"] .check {
+  visibility: visible;
+}
+
+/* 모델 메뉴: 오른쪽 끝 단추에 맞춰 오른쪽을 맞춘다. 하위 메뉴는 부모 메뉴 오른쪽, 아래 끝을 맞춘다 */
+.end {
+  right: 0;
+  left: auto;
+}
+
+.sub {
+  bottom: -1px;
+  left: calc(100% + var(--space-1));
+  width: 176px;
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--dim);
+}
+
+.rule {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}

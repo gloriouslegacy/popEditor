@@ -85,8 +85,16 @@ describe("T10.7 홈 최근 프로젝트", () => {
   it("보일 프로젝트가 0개(손상만)면 안내 한 줄", async () => {
     listMock.mockResolvedValue([broken(7)]);
     renderHome();
-    expect(await screen.findByText("새 시안을 만들면 여기에 최근 프로젝트가 표시됩니다.")).toBeInTheDocument();
+    expect(await screen.findByText("새 시안을 만들면 여기에 표시됩니다.")).toBeInTheDocument();
     expect(screen.queryByTestId("recent")).not.toBeInTheDocument();
+  });
+
+  it("T21.2 0개면 빈 상자에 제목 줄과 안내 줄 두 줄", async () => {
+    renderHome();
+    const hint = await screen.findByText("새 시안을 만들면 여기에 표시됩니다.");
+    const box = hint.parentElement!;
+    expect(box).toHaveAttribute("data-testid", "recent-empty");
+    expect([...box.children].map((el) => el.textContent).filter(Boolean)).toEqual(["아직 프로젝트가 없습니다.", "새 시안을 만들면 여기에 표시됩니다."]);
   });
 
   it("누르면 열어 확인한 뒤 편집 화면으로", async () => {

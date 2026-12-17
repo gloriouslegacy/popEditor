@@ -15,7 +15,7 @@ export const fontSource: FontSource = {
   assetUrl,
 };
 
-/** 시안 생성 화면(F5): 왼쪽 요청 폼, 오른쪽 상태(빈·진행·실패·결과)와 템플릿 갤러리. */
+/** 시안 생성 화면(F5·F21): 왼쪽 AI 패널, 오른쪽 상태(빈·진행·실패·결과)와 템플릿 갤러리. */
 export function GenerateScreen({ title, navigate, openSettings: openSection }: ScreenProps) {
   const [presetList, setPresetList] = useState<presets.PresetSummary[] | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
@@ -53,21 +53,20 @@ export function GenerateScreen({ title, navigate, openSettings: openSection }: S
 
   return (
     <div className={styles.wrap}>
-      {/* 진행 중에는 폼 전체를 잠근다(만들기 버튼 포함). 폼은 늘 붙어 있어 입력·첨부가 실패·취소 뒤에도 그대로다. */}
-      <fieldset className={styles.lock} disabled={busy}>
-        <GenerateForm
-          title={title}
-          presetList={presetList}
-          presetError={presetError}
-          onPresetChange={setPickedPreset}
-          onSubmit={run.submit}
-          onOpenSettings={openSettings}
-          onOpenSkills={() => openSection?.("skills")}
-          busy={busy}
-          done={run.job.state.phase === "done"}
-          goRef={run.goRef}
-        />
-      </fieldset>
+      <GenerateForm
+        title={title}
+        presetList={presetList}
+        presetError={presetError}
+        onPresetChange={setPickedPreset}
+        onSubmit={run.submit}
+        onOpenSettings={openSettings}
+        onOpenSkills={() => openSection?.("skills")}
+        busy={busy}
+        onStop={run.stop}
+        done={run.job.state.phase === "done"}
+        job={run.job.state}
+        goRef={run.goRef}
+      />
       <div className={styles.work}>
         <JobArea run={run} layout={layout} onOpenSettings={openSettings} onOpen={(id) => navigate("editor", id)} />
         {tplError ? (

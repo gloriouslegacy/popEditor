@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AiOverview, settings } from "../../ipc";
-import { makeOverview } from "../../ipc/overview.testkit";
+import { CLAUDE_CHOICE, makeOverview } from "../../ipc/overview.testkit";
 import { format } from "../../ui/messages";
 
 // 같은 모의 함수를 resetModules 뒤에도 쓰도록 hoisted 로 만든다.
 const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
-  setOrder: vi.fn(),
   saveKey: vi.fn(),
   removeKey: vi.fn(),
   setModel: vi.fn(),
   refreshModels: vi.fn(),
+  setDefault: vi.fn(),
 }));
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -34,7 +34,6 @@ const conn = (id: settings.ConnId, over: Partial<Conn> = {}): Conn => {
     transport: sub ? "cli" : "http",
     state: sub ? "connected" : null,
     lamp: sub ? "green" : null,
-    auto: false,
     direct: sub,
     keyLast4: null,
     keyLocked: false,
@@ -103,7 +102,7 @@ describe("AiSection 묶음(F12)", () => {
     );
     expect(screen.getByTestId("keyState_anthropic")).toHaveTextContent("잠김");
     expect(keyCard("openai").getByRole("button", { name: "OpenAI API 키 등록" })).toBeDisabled();
-    expect(keyCard("openai").getByRole("button", { name: "OpenAI 키 삭제" })).toBeDisabled();
+    expect(keyCard("openai").getByRole("button", { name: "OpenAI 더 보기" })).toHaveAttribute("aria-disabled", "true");
     expect(within(screen.getByTestId("freeCard")).queryAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["OpenRouter 잠금 풀기"]);
     expect(keyCard("google").getByText(format("L_AI_MODELS_FAILED"))).toBeInTheDocument();
     expect(keyCard("openai").queryByText(format("L_AI_MODELS_FAILED"))).not.toBeInTheDocument();
@@ -111,11 +110,11 @@ describe("AiSection 묶음(F12)", () => {
 });
 
 describe("AiSection 조작", () => {
-  it("구독 순서 저장 실패 E_SAVE → 순서 원복 + 절 위 오류", async () => {
+  it("다시 확인 실패 E_SAVE → 카드 그대로 + 절 위 오류", async () => {
     const { AppError } = await open(ov());
-    m.setOrder.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_order E_SAVE", { path: "settings.json" }));
-    await userEvent.click(within(screen.getByTestId("sub_claude")).getByRole("button", { name: "Claude 아래로" }));
-    expect(m.setOrder).toHaveBeenCalledWith(["codex", "claude", "agy"]);
+    m.recheck.mockRejectedValueOnce(new AppError("E_SAVE", "settings_recheck E_SAVE", { path: "settings.json" }));
+    await userEvent.click(screen.getByTestId("recheck"));
+    expect(m.recheck).toHaveBeenCalledTimes(1);
     expect(ids("[data-testid^=sub_]")).toEqual(["sub_claude", "sub_codex", "sub_agy"]);
     expect(screen.getByRole("alert")).toHaveTextContent(`E_SAVE: ${format("E_SAVE", { path: "settings.json" })}`);
   });
@@ -145,7 +144,8 @@ describe("AiSection 조작", () => {
     await open(ov({ openai: { keyLast4: "7f3a" } }));
     let done!: (v: AiOverview) => void;
     m.removeKey.mockReturnValueOnce(new Promise((r) => (done = r)));
-    await userEvent.click(keyCard("openai").getByRole("button", { name: "OpenAI 키 삭제" }));
+    await userEvent.click(keyCard("openai").getByRole("button", { name: "OpenAI 더 보기" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "키 삭제…" }));
     await userEvent.dblClick(screen.getByTestId("keyDelYes_openai"));
     expect(screen.getByTestId("keyDelYes_openai")).toBeDisabled();
     await act(async () => done(ov()));
@@ -178,6 +178,17 @@ describe("AiSection 조작", () => {
     expect(screen.getByTestId("model_agy")).toHaveValue("agy-2");
   });
 
+  it("claude 는 CLI 기본값 없이 Sonnet·높음, cliDefault false 인 codex 도 없음, 목록 없는 agy(cliDefault true)는 있음 (T18.1)", async () => {
+    const codex = { ...conn("codex").choice, cliDefault: false, model: "codex-1" };
+    await open(ov({ claude: { choice: CLAUDE_CHOICE }, codex: { choice: codex }, agy: { choice: { ...conn("agy").choice, models: [] } } }));
+    const texts = (id: string) => [...(screen.getByTestId(`model_${id}`) as HTMLSelectElement).options].map((o) => o.text);
+    expect(texts("claude")).toEqual(["Opus", "Sonnet", "Haiku", "Fable"]);
+    expect(screen.getByTestId("model_claude")).toHaveDisplayValue("Sonnet");
+    expect(screen.getByTestId("effort_claude")).toHaveDisplayValue("높음");
+    expect(texts("codex")).not.toContain("CLI 기본값");
+    expect(texts("agy")).toEqual(["CLI 기본값"]);
+  });
+
   it("강도 칸 = 고른 모델의 강도, 모델을 바꾸면 맞춘 강도를 함께 한 번 저장 — 강도 없는 바탕은 null (T18.3)", async () => {
     const byModel: Record<string, settings.Effort[]> = { hydrogen: ["low", "medium", "high", "xhigh"], carbon: ["low", "medium", "high"], plain: [] };
     const agy = (model: string, effort: settings.Effort | null) => ({
@@ -204,6 +215,69 @@ describe("AiSection 조작", () => {
     await userEvent.selectOptions(screen.getByTestId("model_agy"), "carbon");
     expect(m.setModel).toHaveBeenLastCalledWith("agy", "carbon", "medium");
     expect(m.setModel).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("기본 AI 칸(F22)", () => {
+  const pick = () => screen.getByRole("combobox", { name: "기본 AI" }) as HTMLSelectElement;
+  const box = () => within(screen.getByTestId("defaultAi"));
+  const options = () => [...pick().options].map((o) => o.text);
+
+  it("기본 AI 묶음은 소개 아래·구독 묶음 위, 이름·설명 줄과 고르기 칸 하나(T21.2)", async () => {
+    await open(ov());
+    const group = screen.getByRole("region", { name: "기본 AI" });
+    const subs = screen.getByRole("heading", { level: 3, name: "구독으로 연결" });
+    expect(group.compareDocumentPosition(subs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("구독 계정으로 연결하거나 API 키를 등록합니다.").compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(group).getByText("시안 생성과 편집기가 처음에 쓰는 AI 입니다.")).toBeInTheDocument();
+    expect(within(group).getAllByRole("combobox")).toEqual([pick()]);
+  });
+
+  it("안 골랐으면 기본 AI 없음 → 고르면 setDefault(id) 1회, 저장 중 막힘, 응답 개요로 값 표시(T22.1)", async () => {
+    await open(ov());
+    expect(box().getByRole("status")).toHaveTextContent("기본 AI 없음");
+    expect(options()).toEqual(["기본 AI 를 고르세요", "Claude 구독", "Codex 구독", "Antigravity 구독"]);
+    let done!: (v: AiOverview) => void;
+    m.setDefault.mockReturnValueOnce(new Promise((r) => (done = r)));
+    await userEvent.selectOptions(pick(), "codex");
+    expect(m.setDefault).toHaveBeenCalledExactlyOnceWith("codex");
+    expect(pick()).toBeDisabled();
+    await act(async () => done(ov({}, { default: "codex" })));
+    expect(pick()).toBeEnabled();
+    expect(pick()).toHaveValue("codex");
+    expect(box().queryByText("기본 AI 없음")).not.toBeInTheDocument();
+    expect(box().queryByText(/기본 AI 를 고르세요/)).not.toBeInTheDocument();
+  });
+
+  it("API 키 연결 → 요금 줄, OpenRouter → 무료 줄, 구독 → 줄 없음", async () => {
+    const usable = { anthropic: { direct: true, keyLast4: "7f3a" }, openrouter: { direct: true } };
+    const notes = () => [format("L_CONN_NOTE_KEY"), format("L_CONN_NOTE_FREE")].filter((t) => box().queryByText(t));
+    await open(ov(usable, { default: "anthropic" }));
+    expect(notes()).toEqual(["사용한 만큼 요금이 나갑니다."]);
+    m.setDefault.mockResolvedValueOnce(ov(usable, { default: "openrouter" }));
+    await userEvent.selectOptions(pick(), "openrouter");
+    expect(notes()).toEqual(["무료 모델은 느리거나 하루 한도가 있습니다."]);
+    m.setDefault.mockResolvedValueOnce(ov(usable, { default: "claude" }));
+    await userEvent.selectOptions(pick(), "claude");
+    expect(pick()).toHaveValue("claude");
+    expect(notes()).toEqual([]);
+  });
+
+  it("기본 AI 를 못 쓰면 목록에 상태 글자와 함께 그대로, 다른 값으로 바꾸지 않음 — 못 쓰는 다른 연결은 목록에 없음(T22.4)", async () => {
+    await open(ov({ claude: { state: "loginNeeded", lamp: "yellow", direct: false } }, { default: "claude" }));
+    expect(pick()).toHaveValue("claude");
+    expect(pick()).toHaveDisplayValue("Claude 구독 (로그인 필요)");
+    expect(options()).toEqual(["Claude 구독 (로그인 필요)", "Codex 구독", "Antigravity 구독"]);
+    expect(m.setDefault).not.toHaveBeenCalled();
+  });
+
+  it("저장 실패 → 원래 값으로 되돌리고 오류는 칸 아래", async () => {
+    const { AppError } = await open(ov({}, { default: "agy" }));
+    m.setDefault.mockRejectedValueOnce(new AppError("E_SAVE", "settings_set_default E_SAVE", { path: "settings.json" }));
+    await userEvent.selectOptions(pick(), "codex");
+    expect(pick()).toHaveValue("agy");
+    expect(box().getByRole("alert")).toHaveTextContent("E_SAVE");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 });
 

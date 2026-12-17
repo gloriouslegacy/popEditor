@@ -61,8 +61,7 @@ fn t12_8_four_key_conns_leave_no_raw_key_in_file_dto_response_or_error() {
         };
         assert_clean(id, &wire(&saved.expect("saved")), true);
     }
-    let order = ["codex", "claude", "agy"].map(str::to_owned);
-    set_order(&ctx, order.to_vec()).expect("settings written");
+    conn_commands::set_default(&ctx, Some("codex")).expect("settings written");
 
     let ov = get(&ctx).expect("overview");
     for (id, _, last4) in KEYS {

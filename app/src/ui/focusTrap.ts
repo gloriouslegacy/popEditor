@@ -1,7 +1,14 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 
-/** Tab 이 도는 대상: 쓸 수 있는 입력칸·선택·버튼과 tabindex 0 이상. */
-const ITEMS = 'input:enabled, textarea:enabled, select:enabled, button:enabled, [tabindex]:not([tabindex^="-"]):not(:disabled)';
+const ITEMS = 'input:enabled:not([type="hidden"]), textarea:enabled, select:enabled, button:enabled, [tabindex]:not(:disabled)';
+
+/** Tab 이 실제로 닿는 대상만: tabindex 0 이상, hidden 아님(조상 포함), 라디오 묶음은 고른 것이 있으면 그 하나. */
+function tabbable(el: HTMLElement) {
+  const all = [...el.querySelectorAll<HTMLElement>(ITEMS)];
+  const radio = (i: HTMLElement): i is HTMLInputElement => i instanceof HTMLInputElement && i.type === "radio" && i.name !== "";
+  const picked = new Set(all.filter((i) => radio(i) && i.checked).map((i) => (i as HTMLInputElement).name));
+  return all.filter((i) => i.tabIndex >= 0 && !i.closest("[hidden]") && !(radio(i) && !i.checked && picked.has(i.name)));
+}
 
 type Trap = { el: HTMLElement; escape: () => void };
 const open: Trap[] = [];
@@ -14,7 +21,7 @@ function onKey(e: KeyboardEvent) {
   if ((e.key !== "Escape" && e.key !== "Tab") || open.length === 0) return;
   const { el, escape } = top();
   if (e.key === "Escape") return escape();
-  const items = [...el.querySelectorAll<HTMLElement>(ITEMS)];
+  const items = tabbable(el);
   const at = items.indexOf(document.activeElement as HTMLElement);
   if (at !== -1 && at !== (e.shiftKey ? 0 : items.length - 1)) return;
   e.preventDefault();

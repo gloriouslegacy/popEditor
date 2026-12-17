@@ -8,7 +8,7 @@ use popeditor_core::Preset;
 use serde_json::json;
 
 use super::generate::{generate, Attached, Failure, Request};
-use super::select::{Providers, AUTO};
+use super::select::Providers;
 use super::Cause;
 use crate::ai::conn::CONNS;
 use crate::ai::run::ImageExt;
@@ -64,7 +64,7 @@ fn real_cli_bench() {
         non_sub: &[],
         logging_in: None,
         disabled: &prefs.disabled,
-        order: &prefs.order,
+        order: ai::conn::sub_order(),
     });
     let providers = Providers { board: &board };
     let preset = preset();
@@ -77,7 +77,7 @@ fn real_cli_bench() {
             count: COUNT,
             prompt: PROMPT,
             attachments: &attachments,
-            provider: AUTO,
+            provider: "claude",
             choices: CONNS
                 .iter()
                 .map(|c| (c.id.to_owned(), prefs.choice(c.id)))

@@ -89,17 +89,17 @@ fn missing_field_is_none() {
 #[test]
 fn old_file_without_export_reads_as_before() {
     let tmp = TempDir::new("old-file");
-    let raw = json!({"formatVersion": 2, "ai": {"order": ["codex", "claude", "agy"]},
+    let raw = json!({"formatVersion": 2, "ai": {"disabled": ["codex"]},
         "skills": {"builtin": {"sale-copy": false}}, "general": {"language": "en"}});
     let store = tmp.load(&raw);
     assert_eq!(store.get_last_dir(), None);
     let before = store.get();
-    assert_eq!(before.order, ["codex", "claude", "agy"]);
+    assert_eq!(before.disabled, ["codex"]);
     assert!(!before.skills.builtin_enabled("sale-copy"));
     assert_eq!(fs::read(tmp.file()).unwrap(), raw.to_string().as_bytes());
     store.set_last_dir(&out_dir()).unwrap();
     let after = SettingsStore::load(&tmp.0).get();
-    assert_eq!(after.order, before.order);
+    assert_eq!(after.disabled, before.disabled);
     assert_eq!(after.skills, before.skills);
     assert_eq!(after.general, before.general);
 }

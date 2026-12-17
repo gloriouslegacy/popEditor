@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { limits } from "../../domain";
-import { assets, fonts, jobs, presets, skills, templates, type JobEvent, type ProviderRef } from "../../ipc";
+import { assets, fonts, jobs, presets, settings, skills, templates, type JobEvent, type ProviderRef } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
+import { loadAiOverview } from "../settings";
 import { GenerateScreen } from "./index";
 
 vi.mock("../../ipc", async (importOriginal) => ({
@@ -11,9 +13,10 @@ vi.mock("../../ipc", async (importOriginal) => ({
   presets: { list: vi.fn() },
   templates: { list: vi.fn() },
   fonts: { list: vi.fn(), layout: vi.fn() },
-  assets: { import: vi.fn(), clearTmp: vi.fn() },
+  assets: { import: vi.fn(), retainTmp: vi.fn() },
   jobs: { generate: vi.fn(), cancel: vi.fn() },
   skills: { list: vi.fn() },
+  settings: { get: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 vi.mock("../settings", async (importOriginal) => ({
@@ -43,12 +46,14 @@ const user = userEvent.setup({ applyAccept: false });
 const openSettings = vi.fn();
 const generateMock = vi.mocked(jobs.generate);
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  vi.mocked(settings.get).mockResolvedValue(makeOverview({ ...subConns(subConn("claude")), default: "claude" }));
+  await loadAiOverview();
   vi.mocked(presets.list).mockResolvedValue([{ id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" }]);
   vi.mocked(templates.list).mockResolvedValue([]);
   vi.mocked(fonts.list).mockResolvedValue([]);
-  vi.mocked(assets.clearTmp).mockResolvedValue(null);
+  vi.mocked(assets.retainTmp).mockResolvedValue(null);
   vi.mocked(skills.list).mockResolvedValue(ROWS);
   generateMock.mockResolvedValue({ jobId: "j1", unsubscribe: vi.fn() });
   vi.mocked(jobs.cancel).mockResolvedValue(null);
@@ -82,16 +87,16 @@ async function submitWithChip() {
 }
 
 describe("T15.8(생성 화면) 팝업·칩", () => {
-  it("입력칸 맨 앞 / → 입력칸 아래 팝업(생성에 쓰는 스킬만), 고르면 칩·친 글자 지움, 요청 skills 에 칩 이름", async () => {
+  it("입력칸 맨 앞 / → 입력칸 위 팝업(입력 카드가 패널 맨 아래, 생성에 쓰는 스킬만), 고르면 칩·친 글자 지움, 요청 skills 에 칩 이름", async () => {
     await setup();
     await user.type(prompt(), "$");
     const list = await screen.findByRole("listbox");
     expect(prompt()).toHaveAttribute("aria-controls", list.id);
-    expect(prompt().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(prompt().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "세일 문구sale-copy",
-      "우리 매장 말투brand-tone",
-      "큰 안내서big-guide",
+      "세일 문구",
+      "우리 매장 말투",
+      "큰 안내서",
     ]);
     await user.keyboard("{Backspace}");
     await pickChip("brand");

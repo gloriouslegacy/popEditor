@@ -72,7 +72,7 @@ describe("추가 메뉴(T15.1 화면)", () => {
     expect(add).toHaveAttribute("aria-haspopup", "menu");
     act(() => add.focus());
     await userEvent.keyboard("{Enter}");
-    const items = within(screen.getByRole("menu", { name: "추가" })).getAllByRole("menuitem");
+    const items = within(screen.getByRole("menu", { name: "가져오기" })).getAllByRole("menuitem");
     expect(items.map((b) => b.textContent)).toEqual(["폴더 고르기", "zip 파일 고르기", "글 붙여넣기", "공개 GitHub 스킬 폴더 링크"]);
     expect(items[0]).toHaveFocus();
     await userEvent.keyboard("{ArrowUp}");
@@ -189,7 +189,7 @@ describe("붙여넣기·링크 창(T15.1 화면)", () => {
 
     await act(async () => pending.resolve(result()));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(addButton()).toHaveTextContent("추가");
+    expect(addButton()).toHaveTextContent("가져오기");
   });
 });
 
@@ -219,7 +219,7 @@ describe("같은 이름(T15.3 화면)", () => {
     await choose("글 붙여넣기");
     await userEvent.paste(SKILL_MD);
     m.importText.mockResolvedValueOnce(result({ status: "exists", row: undefined, text: SKILL_MD }));
-    await userEvent.click(screen.getByRole("button", { name: "가져오기" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "글 붙여넣기" })).getByRole("button", { name: "가져오기" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "같은 이름의 스킬이 있습니다" })).getByRole("button", { name: "취소" }));
     expect(m.importText).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("dialog", { name: "글 붙여넣기" })).toBeInTheDocument();

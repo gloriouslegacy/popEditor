@@ -17,12 +17,9 @@ use crate::skills::Picked;
 use assign::{add_photo_slot, assign};
 use normalize::{normalize, BadResponse};
 use serde::Deserialize;
-// generate_*_tests 가 `super::*` 로 쓰는 이름(재요청 루프가 attempts 로, 자동 판정이 select 로 옮겨 본문에서는 안 씀).
+// generate_*_tests 가 `super::*` 로 쓰는 이름(재요청 루프가 attempts 로 옮겨 본문에서는 안 씀).
 #[cfg(test)]
-use {
-    super::select::AUTO, crate::ai::run as ai_run, crate::ai::RunErrorKind,
-    std::sync::atomic::Ordering,
-};
+use {crate::ai::run as ai_run, crate::ai::RunErrorKind, std::sync::atomic::Ordering};
 
 /// CLI 실행 한 번. 실제는 `ai::run::run`, 테스트는 대역 클로저(s4-structure §4).
 pub(crate) trait Run: Fn(&RunInput) -> Result<String, RunError> {}
@@ -56,7 +53,7 @@ pub(crate) struct Request<'a> {
     pub count: usize,
     pub prompt: &'a str,
     pub attachments: &'a [Attached],
-    /// `"auto"` 또는 연결 id.
+    /// 고른 연결 id(`"auto"`·빈 값 등 표 밖 id 는 E_NO_PROVIDER, F22).
     pub provider: &'a str,
     /// 설정의 제공자별 모델·강도(`Prefs::choice`). 칸이 없는 제공자는 기본값.
     pub choices: BTreeMap<String, ModelChoice>,
@@ -211,7 +208,7 @@ fn check_request(req: &Request) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 실행 대상(자동이면 판정 결과)이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
+/// 실행 대상이 화면 표시 제공자면 요청 choice 를 그 카탈로그로 검사, 아니면 실행 대상의 설정값.
 fn resolve_choice(req: &Request, provider: &'static str) -> Result<ModelChoice, AppError> {
     match req.choice {
         Some(c) if c.provider == provider => {

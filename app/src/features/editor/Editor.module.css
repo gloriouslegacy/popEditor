@@ -7,12 +7,14 @@
   word-break: keep-all;
 }
 
+/* 도구 줄(F21 A안, ui.md 편집기): 높이 40, 아이콘 단추는 투명 바탕. */
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
+  gap: var(--space-1);
+  height: 40px;
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-4);
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
@@ -26,9 +28,11 @@
   white-space: nowrap;
 }
 
+/* 줄이 좁으면 프로젝트 이름보다 보조 글자가 먼저 줄어든다. */
 .bar small {
-  flex: 1;
-  min-width: 0;
+  flex-shrink: 4;
+  min-width: 40px;
+  margin-left: var(--space-1);
   overflow: hidden;
   color: var(--dim);
   font-size: var(--font-size-sm);
@@ -37,11 +41,67 @@
   white-space: nowrap;
 }
 
+.sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: var(--line);
+}
+
+.grow {
+  flex: 1;
+}
+
+/* 빠른 서식: 폰트 136·크기 64(목업 A안), 오류는 줄 아래로 띄워 도구 줄 높이를 바꾸지 않는다. */
+.quick {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.quickFont {
+  display: flex;
+  width: 136px;
+}
+
+.quick .quickSize {
+  width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quickErr {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 4;
+  display: grid;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: 320px;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--bad);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.quickErr:empty {
+  display: none;
+}
+
 .btn,
 .primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   flex: none;
   height: var(--control-height);
   padding: 0 var(--space-3);
@@ -55,6 +115,29 @@
 
 .btn:hover:not(:disabled) {
   background: var(--line);
+}
+
+.ghost {
+  background: none;
+}
+
+.ghost:hover:not(:disabled),
+.ghost[aria-pressed="true"] {
+  background: var(--hover);
+}
+
+.ghost[aria-pressed="true"] {
+  color: var(--acc-text);
+}
+
+.icon {
+  width: var(--control-height);
+  padding: 0;
+}
+
+/* 글자 단추 사이는 8(gap 4 + 4), 아이콘 단추끼리는 붙은 묶음이라 4. */
+.bar > button:not(.icon) {
+  margin-left: var(--space-1);
 }
 
 .primary {
@@ -94,11 +177,20 @@
   display: none;
 }
 
-/* 3단 배치(2026-12-10 사용자 확정): 왼쪽 AI 대화 전체, 오른쪽 요소 목록(위)·속성(아래). 패널 폭은 목업 그대로 256·240. */
+/* 3단 배치(ui.md 편집기): 왼쪽 AI 패널(폭은 패널이 정함 — 300, 접으면 48), 오른쪽 편집 패널 300 = 요소 목록(위)·속성(아래). */
 .work {
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr) 240px;
+  grid-template-columns: auto minmax(0, 1fr) 300px;
   min-height: 0;
+}
+
+/* 편집 패널을 접으면 그 폭만큼 캔버스가 넓어진다(ui.md 편집기). */
+.work.noside {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.right[hidden] {
+  display: none;
 }
 
 .left,
@@ -108,14 +200,14 @@
   overflow: hidden;
 }
 
+/* 오른쪽 선은 AI 패널(ui/AiPanel)이 그린다. */
 .left {
   grid-template-rows: minmax(0, 1fr);
-  border-right: 1px solid var(--line);
 }
 
-/* 요소 목록은 목업 #listPane 높이(272)까지, 나머지는 속성. 둘 사이 구분선. */
+/* 요소 목록 제 높이(목록 최대 192)·나머지는 속성. 목록과 속성 사이 구분선. */
 .right {
-  grid-template-rows: minmax(0, 272px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   border-left: 1px solid var(--line);
 }
 
@@ -131,7 +223,7 @@
   min-height: 0;
   padding: var(--space-5);
   overflow: hidden;
-  background: var(--bg);
+  background: var(--well);
 }
 
 .fail {

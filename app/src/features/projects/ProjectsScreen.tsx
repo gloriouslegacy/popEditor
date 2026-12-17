@@ -4,6 +4,7 @@ import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ProjectCard } from "./ProjectCard";
 import { useThumbDeps } from "./ProjectThumb";
+import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
 import { RenameDialog } from "./RenameDialog";
 import styles from "./Projects.module.css";
@@ -90,7 +91,7 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
     focusAfter.current = (items?.[i + 1] ?? items?.[i - 1])?.id ?? null;
     done();
   };
-  // 지운 카드 자리: 다음 카드(없으면 이전)의 첫 사용 가능 버튼(손상 카드는 삭제), 카드가 없으면 새 시안 만들기.
+  // 지운 카드 자리: 다음 카드(없으면 이전)의 첫 사용 가능 버튼(손상 카드는 더 보기), 카드가 없으면 새 시안 만들기.
   useEffect(() => {
     if (focusAfter.current === undefined) return;
     const id = focusAfter.current;
@@ -105,39 +106,43 @@ export function ProjectsScreen({ title, navigate }: ScreenProps) {
         <h1>{title}</h1>
         <small>{format("L_PROJECTS_ORDER")}</small>
         <button type="button" className={styles.primary} onClick={() => navigate("generate")} data-testid="newProj" ref={newRef}>
+          <Icon name="plus" />
           {format("L_HOME_NEW")}
         </button>
       </div>
-      {error && (
-        <div className={styles.fail} role="alert">
-          <p>{format("I_PROJECTS_LIST_FAILED")}</p>
-          <p className={styles.err}>{error}</p>
-          <button type="button" className={styles.btn} onClick={reload}>
-            {format("L_PROJECTS_RELOAD")}
-          </button>
-        </div>
-      )}
-      {!items && !error && <p role="status">{format("I_PROJECTS_LOADING")}</p>}
-      {items?.length === 0 && (
-        <div className={styles.empty}>
-          <h2>{format("I_PROJECTS_EMPTY")}</h2>
-          <p>{format("I_PROJECTS_EMPTY_HINT")}</p>
-        </div>
-      )}
-      {items && items.length > 0 && (
-        <ul className={styles.list} data-testid="projList" ref={listRef}>
-          {items.map((item) => (
-            <ProjectCard
-              key={item.id}
-              item={item}
-              deps={deps}
-              onOpen={(id) => navigate("editor", id)}
-              onRename={(it) => setDialog({ kind: "rename", item: it })}
-              onDelete={(it) => setDialog({ kind: "delete", item: it })}
-            />
-          ))}
-        </ul>
-      )}
+      <div className={styles.body}>
+        {error && (
+          <div className={styles.fail} role="alert">
+            <p>{format("I_PROJECTS_LIST_FAILED")}</p>
+            <p className={styles.err}>{error}</p>
+            <button type="button" className={styles.btn} onClick={reload}>
+              {format("L_PROJECTS_RELOAD")}
+            </button>
+          </div>
+        )}
+        {!items && !error && <p role="status">{format("I_PROJECTS_LOADING")}</p>}
+        {items?.length === 0 && (
+          <div className={styles.empty}>
+            <Icon name="projects" />
+            <h2>{format("I_PROJECTS_EMPTY")}</h2>
+            <p>{format("I_PROJECTS_EMPTY_HINT")}</p>
+          </div>
+        )}
+        {items && items.length > 0 && (
+          <ul className={styles.list} data-testid="projList" ref={listRef}>
+            {items.map((item) => (
+              <ProjectCard
+                key={item.id}
+                item={item}
+                deps={deps}
+                onOpen={(id) => navigate("editor", id)}
+                onRename={(it) => setDialog({ kind: "rename", item: it })}
+                onDelete={(it) => setDialog({ kind: "delete", item: it })}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
       {dialog?.kind === "rename" && open?.meta && (
         <RenameDialog id={open.id} name={open.meta.name} onDone={done} onClose={close} toError={toError} />
       )}

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { format } from "../../../ui/messages";
-import { shownTitle } from "../skills/skillRules";
+import { shownDescription, shownTitle } from "../skills/skillRules";
 import type { SkillTrigger } from "./useSkillTrigger";
 import styles from "./Pick.module.css";
 
@@ -47,19 +47,22 @@ export function SkillPopup({ trigger, id, up = false }: Props) {
         className={`${styles.pop} ${up ? styles.up : styles.down}`}
         onMouseDown={(e) => e.preventDefault()}
       >
-        {hits.map((s, i) => (
-          <div
-            key={s.name}
-            id={optionId(id, i)}
-            role="option"
-            aria-selected={i === active}
-            className={styles.option}
-            onClick={() => pick(i)}
-          >
-            <b>{shownTitle(s)}</b>
-            <small>{s.name}</small>
-          </div>
-        ))}
+        {hits.map((s, i) => {
+          const description = shownDescription(s);
+          return (
+            <div
+              key={s.name}
+              id={optionId(id, i)}
+              role="option"
+              aria-selected={i === active}
+              className={styles.option}
+              onClick={() => pick(i)}
+            >
+              <b>{shownTitle(s)}</b>
+              {description && <small title={description}>{description}</small>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

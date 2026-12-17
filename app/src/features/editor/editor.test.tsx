@@ -1,10 +1,10 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Design, Preset, ProjectMeta } from "../../domain";
 import { fonts, log, presets, projects, templates, type Opened } from "../../ipc";
-import { setLanguage } from "../../ui/messages";
+import { format, setLanguage } from "../../ui/messages";
 import { EditorScreen } from "./index";
 import { templateNameError } from "./SaveTemplateDialog";
 import { MAX_WAIT_MS, RETRY_MS } from "./useAutosave";
@@ -14,7 +14,7 @@ vi.mock("../../ipc", async (importOriginal) => ({
   projects: { open: vi.fn(), list: vi.fn(), reapply: vi.fn(), saveDesign: vi.fn(), history: vi.fn() },
   presets: { list: vi.fn(), get: vi.fn() },
   templates: { save: vi.fn() },
-  fonts: { list: vi.fn(), layout: vi.fn() },
+  fonts: { list: vi.fn(), layout: vi.fn(), listPc: vi.fn(), copyPc: vi.fn(), remove: vi.fn() },
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
@@ -286,6 +286,84 @@ describe("F8 편집기 조립(T8.1·T8.4·T8.6 저장·T10.1)", () => {
     expect(box("너비")).toHaveValue("1080");
     expect(box("색")).toHaveValue("#EEEEEE");
     expect(screen.getByTestId("selection")).toBeInTheDocument();
+  });
+
+  it("T20.3 PC 폰트 복사 → 목록을 다시 읽어 캔버스가 새 패밀리로 글자를 그린다(레이아웃 오류 없음)", async () => {
+    const added: string[] = [];
+    onTestFinished(() => void vi.unstubAllGlobals());
+    vi.stubGlobal(
+      "FontFace",
+      class {
+        constructor(public family: string) {}
+        load() {
+          return Promise.resolve(this);
+        }
+      },
+    );
+    Object.defineProperty(document, "fonts", { value: { add: (f: { family: string }) => added.push(f.family) }, configurable: true });
+    const builtin: fonts.FontFamily = {
+      family: "Pretendard",
+      weights: [400, 700],
+      source: "builtin",
+      files: [400, 700].map((weight) => ({ weight, asset: `builtin-fonts/Pretendard-${weight}.otf` })),
+    };
+    const copied: fonts.FontFamily = { family: "Arial MT", weights: [400], source: "upload", files: [{ weight: 400, asset: `fonts/${"b".repeat(64)}.ttf` }] };
+    // 다시 읽기를 레이아웃보다 늦게 끝내 적용 순서를 드러낸다(실제 ipc 와 같은 순서).
+    const relisted = () => new Promise<fonts.FontFamily[]>((r) => setTimeout(() => r([builtin, copied]), 50));
+    vi.mocked(fonts.list).mockResolvedValueOnce([builtin]).mockImplementation(relisted);
+    vi.mocked(fonts.layout).mockImplementation(async (texts) =>
+      texts.map(({ content, family, weight }) => {
+        const range = { start: 0, end: new TextEncoder().encode(content).length };
+        const run = { font: { family, weight }, textRange: range, width: 10, glyphs: [] };
+        return { lines: [{ textRange: range, x: 0, baselineY: 20, width: 10, runs: [run] }], contentHeight: 0, fallback: false };
+      }),
+    );
+    vi.mocked(fonts.listPc).mockResolvedValue([{ id: "b1", family: "Arial", weight: 400, hangul: false, variable: false }]);
+    vi.mocked(fonts.copyPc).mockResolvedValue({ family: "Arial MT", weight: 400 });
+    const tspan = () => within(screen.getByTestId("canvas")).getByText("봄 시즌 세일", { selector: "tspan" });
+    renderEditor();
+    await loaded();
+    await waitFor(() => expect(tspan()).toHaveAttribute("font-family", '"Pretendard"'));
+    await pickLayer("봄 시즌 세일");
+    await user.click(within(screen.getByRole("complementary", { name: "편집" })).getByRole("button", { name: "폰트" }));
+    await user.click(await screen.findByRole("button", { name: format("L_FONT_ROW", { name: "Arial", weights: "400" }) }));
+    await waitFor(() => expect(fonts.copyPc).toHaveBeenCalledExactlyOnceWith("b1"));
+    await waitFor(() => expect(tspan()).toHaveAttribute("font-family", '"Arial MT"'));
+    expect(added).toContain("Arial MT");
+    expect(log.warn).not.toHaveBeenCalledWith("editor canvas E_FONT_LOAD");
+  });
+
+  it("T20.3 다시 읽기가 겹쳐 첫 응답이 늦게 와도 속성 패널 목록과 캔버스가 둘 다 두 번째 목록", async () => {
+    const builtin: fonts.FontFamily = { family: "Pretendard", weights: [700], source: "builtin", files: [{ weight: 700, asset: "builtin-fonts/Pretendard-700.otf" }] };
+    const mine = (weights: number[]): fonts.FontFamily => ({ family: "Mine", weights, source: "upload", files: weights.map((weight) => ({ weight, asset: `fonts/m${weight}.ttf` })) });
+    let late!: (list: fonts.FontFamily[]) => void;
+    vi.mocked(fonts.list)
+      .mockResolvedValueOnce([builtin, mine([400, 700])])
+      .mockReturnValueOnce(new Promise((r) => (late = r)))
+      .mockResolvedValueOnce([builtin]);
+    vi.mocked(fonts.remove).mockResolvedValue(null);
+    vi.mocked(fonts.listPc).mockResolvedValue([]);
+    const removeBtn = (weight: number) => screen.queryByRole("button", { name: format("L_REMOVE_ITEM", { name: `Mine ${weight}` }) });
+    const remove = async (weight: number) => {
+      await waitFor(() => expect(removeBtn(weight)).toBeEnabled());
+      await user.click(removeBtn(weight)!);
+      await user.click(screen.getByRole("button", { name: format("L_REMOVE") }));
+    };
+    renderEditor();
+    await loaded();
+    await pickLayer("봄 시즌 세일");
+    await user.click(within(screen.getByRole("complementary", { name: "편집" })).getByRole("button", { name: "폰트" }));
+    await remove(400);
+    const firstCalls = vi.mocked(fonts.layout).mock.calls.length;
+    await remove(700);
+    await waitFor(() => expect(removeBtn(700)).not.toBeInTheDocument());
+    // 폰트 버전이 바뀌면 캔버스가 레이아웃을 다시 받는다 — 두 번째 목록에서 한 번, 옛 목록이면 또 한 번.
+    await waitFor(() => expect(vi.mocked(fonts.layout).mock.calls.length).toBeGreaterThan(firstCalls));
+    const layoutCalls = vi.mocked(fonts.layout).mock.calls.length;
+    await act(async () => late([builtin, mine([700])]));
+    expect(removeBtn(700)).not.toBeInTheDocument();
+    expect(fonts.list).toHaveBeenCalledTimes(3);
+    expect(fonts.layout).toHaveBeenCalledTimes(layoutCalls);
   });
 });
 

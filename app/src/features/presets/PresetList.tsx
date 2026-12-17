@@ -2,6 +2,7 @@ import type { presets } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import styles from "./PresetList.module.css";
+import bar from "./PresetTabs.module.css";
 
 type Summary = presets.PresetSummary;
 
@@ -53,7 +54,7 @@ function Row({ p, selected, busy, onSelect }: { p: Summary } & Pick<Props, "sele
 export function PresetList({ title, items, selected, busy, onSelect }: Props) {
   return (
     <div className={styles.list}>
-      <div className={styles.head}>
+      <div className={bar.listHead}>
         <h1>{title}</h1>
         <button type="button" className={styles.btn} data-testid="add" disabled={busy} onClick={() => onSelect("")}>
           <Icon name="plus" />
@@ -61,12 +62,39 @@ export function PresetList({ title, items, selected, busy, onSelect }: Props) {
         </button>
       </div>
       <div className={styles.items} data-testid="items">
-        {items?.length === 0 && <p className={styles.note}>{format("I_PRESET_EMPTY")}</p>}
+        {items?.length === 0 && (
+          <div className={styles.empty}>
+            <p>{format("I_PRESET_EMPTY")}</p>
+            <p className={styles.hint}>{format("I_PRESET_EMPTY_HINT")}</p>
+          </div>
+        )}
         {items?.map((p) => (
           <Row key={p.id} p={p} selected={selected} busy={busy} onSelect={onSelect} />
         ))}
       </div>
     </div>
+  );
+}
+
+/** 위 막대 왼쪽: 고른 프리셋의 저장된 이름·크기·방향(새 프리셋은 `새 프리셋`). 크기 칸은 선택이 없어도 두어 버튼을 오른쪽 끝으로 민다. */
+export function PresetHeading({ current, isNew }: { current: Summary | undefined; isNew: boolean }) {
+  const name = current?.name ?? (isNew ? format("L_PRESET_NEW") : null);
+  return (
+    <>
+      {name !== null && (
+        <h2 className={bar.name} title={name}>
+          {name}
+        </h2>
+      )}
+      <span className={bar.size}>
+        {current && (
+          <>
+            <span>{format("L_SIZE", { w: current.w, h: current.h })}</span>
+            <span>{format(ORIENT_KEY[current.orientation])}</span>
+          </>
+        )}
+      </span>
+    </>
   );
 }
 
@@ -80,7 +108,7 @@ interface ActionsProps {
   onRemove: (id: string) => void;
 }
 
-/** 아래 버튼 줄의 삭제·복제. 삭제는 인라인 확인 뒤에만 부른다. */
+/** 위 막대의 삭제·복제. 삭제는 인라인 확인 뒤에만 부른다. */
 export function PresetActions({ current, busy, confirming, onConfirm, onDuplicate, onRemove }: ActionsProps) {
   const danger = `${styles.btn} ${styles.danger}`;
   return current && confirming ? (

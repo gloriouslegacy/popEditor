@@ -139,7 +139,7 @@ fn template(id: &str) -> Template {
     builtins().into_iter().find(|t| t.id == id).unwrap()
 }
 
-/// 기본값: 자동 제공자·기본 10종 자동 배정·3안·첨부 없음.
+/// 기본값: claude 제공자·기본 10종 자동 배정·3안·첨부 없음.
 pub(super) fn request(p: &Preset) -> Request<'_> {
     Request {
         preset: p,
@@ -148,7 +148,7 @@ pub(super) fn request(p: &Preset) -> Request<'_> {
         count: 3,
         prompt: "봄 시즌 세일 30%",
         attachments: &[],
-        provider: AUTO,
+        provider: "claude",
         choices: BTreeMap::new(),
         choice: None,
         skills: &[],
@@ -381,22 +381,34 @@ fn t5_8_chosen_template_gives_variants_of_that_template() {
 #[test]
 fn resolve_and_run_use_the_same_provider_and_unusable_is_not_run() {
     let (p, env) = (preset(), Env::new(Login::Expired));
-    // 자동이면 claude 만료라 codex 로 판정하고 codex 로 실행한다.
+    // 고른 연결(codex)을 판정하고 그 연결로 실행한다.
     let fake = Fake::new(vec![Reply::Designs(3, None)]);
-    assert_eq!(ok(go(&env, request(&p), &fake).0).provider, "codex");
-    assert_eq!(fake.seen.borrow()[0].provider, "codex");
-    // 지정 제공자 사용 불가는 실행하지 않는다.
-    let fake = Fake::new(Vec::new());
-    let named = Request {
-        provider: "claude",
+    let codex = Request {
+        provider: "codex",
         ..request(&p)
     };
-    let (result, events) = go(&env, named, &fake);
-    let Some(Failure::Refused(e)) = result.err() else {
-        panic!("E_PROVIDER_UNUSABLE")
-    };
-    assert!(e.to_string().starts_with("E_PROVIDER_UNUSABLE"), "{e}");
-    assert_eq!((events.len(), fake.calls()), (0, 0));
+    assert_eq!(ok(go(&env, codex, &fake).0).provider, "codex");
+    assert_eq!(fake.seen.borrow()[0].provider, "codex");
+    // 자동 선택은 없다(F22 T22.3): codex 를 쓸 수 있어도 "auto"·빈 값은 E_NO_PROVIDER.
+    // 지정 제공자 사용 불가는 다른 연결로 바꾸지 않는다. 어느 쪽도 실행하지 않는다.
+    let refused = [
+        ("auto", "E_NO_PROVIDER"),
+        ("", "E_NO_PROVIDER"),
+        ("claude", "E_PROVIDER_UNUSABLE"),
+    ];
+    for (provider, code) in refused {
+        let fake = Fake::new(Vec::new());
+        let req = Request {
+            provider,
+            ..request(&p)
+        };
+        let (result, events) = go(&env, req, &fake);
+        let Some(Failure::Refused(e)) = result.err() else {
+            panic!("{code}")
+        };
+        assert!(e.to_string().starts_with(code), "{e}");
+        assert_eq!((events.len(), fake.calls()), (0, 0));
+    }
 }
 
 #[test]

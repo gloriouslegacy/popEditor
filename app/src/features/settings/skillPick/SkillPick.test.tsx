@@ -1,4 +1,4 @@
-// T15.8(화면): 스킬 팝업(listbox·option·aria-activedescendant, 입력칸 포커스 유지·마우스 고르기·화면 언어 제목·0개면 안 그림)과 칩(`×` 빼기, 키보드).
+// T15.8·T21.2(화면): 스킬 팝업(listbox·option 제목+설명·aria-activedescendant, 입력칸 포커스 유지·마우스 고르기·화면 언어 제목·0개면 안 그림)과 칩(`×` 빼기, 키보드).
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -25,9 +25,15 @@ const row = (name: string, over: Partial<skills.SkillRow> = {}): skills.SkillRow
   bodyBytes: 1,
   ...over,
 });
+const LONG = "가게 소개 글과 안내문을 우리 매장이 늘 쓰는 친근한 존댓말 말투로 맞추고 어려운 낱말은 쉬운 말로 바꿉니다.";
 const ROWS = [
-  row("sale-copy", { builtin: true, title: "", titleKey: "L_SKILL_BUILTIN_SALE_COPY_TITLE" }),
-  row("brand-tone", { title: "우리 매장 말투" }),
+  row("sale-copy", {
+    builtin: true,
+    title: "",
+    titleKey: "L_SKILL_BUILTIN_SALE_COPY_TITLE",
+    descriptionKey: "L_SKILL_BUILTIN_SALE_COPY_DESC",
+  }),
+  row("brand-tone", { title: "우리 매장 말투", description: LONG }),
   row("price-check", { title: "가격 표기 점검" }),
 ];
 
@@ -61,6 +67,7 @@ const setup = (start?: string[]) => {
   return { box: screen.getByRole<HTMLTextAreaElement>("combobox"), user: userEvent.setup() };
 };
 const titles = () => screen.queryAllByRole("option").map((o) => o.querySelector("b")?.textContent);
+const descriptions = () => screen.queryAllByRole("option").map((o) => o.querySelector("small")?.textContent);
 const chipNames = () => screen.queryAllByRole("listitem").map((li) => li.querySelector("span")?.textContent);
 
 beforeAll(async () => {
@@ -82,11 +89,20 @@ describe("SkillPopup", () => {
     expect(titles()).toEqual(["세일/할인 문구", "우리 매장 말투", "가격 표기 점검"]);
     const active = () => document.getElementById(box.getAttribute("aria-activedescendant") ?? "");
     expect(active()).toHaveAttribute("aria-selected", "true");
-    expect(active()?.textContent).toContain("sale-copy");
+    expect(active()?.textContent).toContain("세일/할인 문구");
     await user.keyboard("{ArrowDown}");
-    expect(active()?.textContent).toContain("brand-tone");
+    expect(active()?.textContent).toContain("우리 매장 말투");
     expect(screen.getAllByRole("option", { selected: true })).toHaveLength(1);
     expect(box).toHaveFocus();
+  });
+
+  it("shows each option as title and description (not the name), the full description as its tooltip", async () => {
+    const { box, user } = setup();
+    await user.type(box, "/");
+    expect(titles()).toEqual(["세일/할인 문구", "우리 매장 말투", "가격 표기 점검"]);
+    expect(descriptions()).toEqual(["할인율·기간·조건이 한눈에 보이는 세일 문구를 씁니다.", LONG, undefined]);
+    expect(screen.getByText(LONG)).toHaveAttribute("title", LONG);
+    expect(screen.queryByText("brand-tone")).toBeNull();
   });
 
   it("picks with the mouse, keeps the input focused and turns the pick into a chip", async () => {
@@ -106,6 +122,7 @@ describe("SkillPopup", () => {
     act(() => setLanguage("en"));
     await user.type(box, "/sale");
     expect(titles()).toEqual(["Sale copy"]);
+    expect(descriptions()).toEqual(["Writes sale copy that shows the discount, dates, and terms at a glance."]);
   });
 
   it("draws nothing when there are no candidates", async () => {

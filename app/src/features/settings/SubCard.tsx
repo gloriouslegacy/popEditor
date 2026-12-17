@@ -3,55 +3,39 @@ import { asAppError, settings, type AppError } from "../../ipc";
 import { Icon } from "../../ui/Icon";
 import { Modal } from "../../ui/Modal";
 import { format, formatError } from "../../ui/messages";
-import { clearError, getAiState, logout, move, recheck, setEnabled } from "./aiStore";
+import { useMenuButton } from "../../ui/useMenuButton";
+import { clearError, getAiState, logout, recheck, setEnabled } from "./aiStore";
 import { connName, subStateKey } from "./connText";
 import { cancel, start, submitCode, useLogin } from "./loginStore";
 import { ModelPick } from "./ModelPick";
+import { subActions, type SubAct, type SubBtn } from "./subActions";
 import styles from "./SubCard.module.css";
 import { ProviderLogo } from "./usage/ProviderLogo";
 
 type SubId = settings.SubId;
 type State = NonNullable<settings.ConnRow["state"]>;
 type Ask = "switch" | "logout";
-type Btn = { key: string; onClick: () => void; off: boolean; expanded?: boolean };
-type Ctx = {
-  busy: boolean;
-  loginBusy: boolean;
-  retry: boolean;
-  starting: boolean;
-  guide: boolean;
-  toggleGuide: () => void;
-  ask: (a: Ask) => void;
-  runStore: (req: () => Promise<boolean>) => void;
-};
+type Ctx = { toggleGuide: () => void; ask: (a: Ask) => void; runStore: (req: () => Promise<boolean>) => void };
 
 const upper = (id: string) => id.toUpperCase();
 /** 백엔드가 카드 문구 키(params.card)를 실어 보낸 실패는 그 문구로, 나머지는 `코드: 문구`. */
 export const cardText = (e: AppError) => (e.params.card ? `${e.code}: ${format(e.params.card)}` : formatError(e));
 
-/** 상태별 버튼(명세 F12 구독 카드). agy 는 로그인·로그아웃 버튼 없이 터미널 안내만(단계 7 실측 전). */
-function buttonsFor(id: SubId, state: State, c: Ctx): Btn[] {
-  const b = (key: string, onClick: () => void, off = c.busy, expanded?: boolean): Btn => ({ key, onClick, off, expanded });
-  const cli = id === "agy" ? null : id;
-  const lock = c.busy || c.loginBusy;
-  const switchBtn = cli ? [b("L_SUB_SWITCH", () => c.ask("switch"), lock)] : [];
-  if (state === "notInstalled") return [b("L_SUB_INSTALL_GUIDE", c.toggleGuide, false, c.guide), b("L_AI_RECHECK", () => void recheck())];
-  if (state === "loginNeeded") return cli ? [b(c.retry ? "L_SUB_RETRY" : "L_SUB_LOGIN", () => void start(cli, false), lock)] : [];
-  if (state === "loggingIn") return c.loginBusy ? [b("L_SUB_LOGIN_CANCEL", () => void cancel(), c.starting)] : [];
-  if (state === "connected") {
-    const out = cli ? [b("L_SUB_LOGOUT", () => c.ask("logout"), lock)] : [];
-    return [...switchBtn, ...out, b("L_SUB_DISABLE", () => c.runStore(() => setEnabled(id, false)))];
-  }
-  if (state === "notSubscription" || state === "freeBlocked") return switchBtn;
-  if (state === "checkFailed") return [b("L_AI_RECHECK", () => void recheck())];
-  if (state === "disabled") return [b("L_SUB_ENABLE", () => c.runStore(() => setEnabled(id, true)))];
-  return [];
+/** subActions 동작 → 요청. agy 에는 subActions 가 로그인 동작을 주지 않는다(id 검사는 타입 좁히기용). */
+function run(id: SubId, act: SubAct, c: Ctx): void {
+  if (act === "install") return c.toggleGuide();
+  if (act === "recheck") return void recheck();
+  if (act === "enable" || act === "disable") return c.runStore(() => setEnabled(id, act === "enable"));
+  if (act === "cancel") return void cancel();
+  if (act === "checking" || id === "agy") return;
+  if (act === "login" || act === "retry") return void start(id, false);
+  c.ask(act);
 }
 
-type Props = { id: SubId; conn: settings.ConnRow; index: number; count: number; busy: boolean };
+type Props = { id: SubId; conn: settings.ConnRow; busy: boolean };
 
-/** 구독 연결 한 줄(F12). 상태·점 색은 백엔드 값, 이 카드의 로그인이 도는 동안만 `로그인하는 중…`(파랑)으로 보인다. */
-export function SubCard({ id, conn, index, count, busy }: Props) {
+/** 구독 연결 한 줄(F21): 로고·이름·상태·주 버튼·`⋯` 메뉴(배정은 subActions), 아래 줄 모델·강도. 이 카드의 로그인이 도는 동안만 `로그인하는 중…`(파랑). */
+export function SubCard({ id, conn, busy }: Props) {
   const login = useLogin();
   const [guide, setGuide] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -59,7 +43,8 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
   const errId = `${useId()}-err`;
   const name = connName(id);
   const active = login.conn === id;
-  const state: State = active ? "loggingIn" : (conn.state ?? "checking");
+  const saved: State = conn.state ?? "checking";
+  const state: State = active ? "loggingIn" : saved;
   const lamp = active ? "blue" : (conn.lamp ?? "gray");
   const error = login.failed?.conn === id ? login.failed.error : local;
   // aiStore 요청(쓰지 않음·로그아웃)의 실패는 절 위가 아니라 이 카드에 보인다.
@@ -69,49 +54,42 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
     setLocal(getAiState().error);
     clearError();
   };
-  const ctx: Ctx = {
-    busy,
-    loginBusy: login.conn !== null,
-    retry: login.failed?.conn === id,
+  const ctx: Ctx = { toggleGuide: () => setGuide((g) => !g), ask: setAsk, runStore: (req) => void runStore(req) };
+  const { main, menu } = subActions({
+    id,
+    state: saved,
+    login: active ? "this" : login.conn ? "other" : "none",
+    failed: login.failed?.conn === id,
     starting: login.step === "starting",
-    guide,
-    toggleGuide: () => setGuide((g) => !g),
-    ask: setAsk,
-    runStore: (req) => void runStore(req),
-  };
+    busy,
+  });
   return (
     <li className={styles.card} data-testid={`sub_${id}`}>
-      <div className={styles.ord}>
-        <span>{index + 1}</span>
-        <MoveButton id={id} name={name} dir={-1} disabled={busy || index === 0} />
-        <MoveButton id={id} name={name} dir={1} disabled={busy || index === count - 1} />
-      </div>
+      <ProviderLogo provider={id} />
       <div className={styles.name}>
-        <ProviderLogo provider={id} />
-        <div>
-          <b>{name}</b>
-          <small>{format(`L_SUB_CLI_${upper(id)}`)}</small>
-        </div>
+        <b>{name}</b>
+        <small>{format(`L_SUB_CLI_${upper(id)}`)}</small>
       </div>
       <span className={`${styles.st} ${styles[lamp]}`} data-testid={`state_${id}`} aria-live="polite">
         <i className={styles.dot} aria-hidden="true" />
         {format(subStateKey(state))}
       </span>
-      <div className={styles.acts} data-testid={`acts_${id}`}>
-        {buttonsFor(id, state, ctx).map((b) => (
-          <button
-            key={b.key}
-            type="button"
-            className={styles.btn}
-            aria-label={format("L_SUB_ACTION", { name, action: format(b.key) })}
-            aria-expanded={b.expanded}
-            disabled={b.off}
-            onClick={b.onClick}
-          >
-            {format(b.key)}
-          </button>
-        ))}
-      </div>
+      {main ? (
+        <button
+          type="button"
+          className={styles.btn}
+          data-testid={`main_${id}`}
+          aria-label={format("L_SUB_ACTION", { name, action: format(main.key) })}
+          aria-expanded={main.act === "install" ? guide : undefined}
+          disabled={main.off}
+          onClick={() => run(id, main.act, ctx)}
+        >
+          {format(main.key)}
+        </button>
+      ) : (
+        <span />
+      )}
+      {menu.length > 0 ? <SubMenu label={format("L_ITEM_MORE", { name })} items={menu} busy={busy} onPick={(a) => run(id, a, ctx)} /> : <span />}
       {state === "notInstalled" && guide && <Guide keys={[`L_AI_GUIDE_INSTALL_${upper(id)}`, `L_AI_GUIDE_INSTALL_HELP_${upper(id)}`]} />}
       {state === "loginNeeded" && id === "agy" && <Guide keys={["L_AI_GUIDE_LOGIN_AGY"]} />}
       {active && <LoginPanel name={name} errId={error ? errId : undefined} onError={setLocal} />}
@@ -126,22 +104,6 @@ export function SubCard({ id, conn, index, count, busy }: Props) {
   );
 }
 
-function MoveButton({ id, name, dir, disabled }: { id: SubId; name: string; dir: -1 | 1; disabled: boolean }) {
-  const action = format(dir < 0 ? "L_MOVE_UP" : "L_MOVE_DOWN");
-  return (
-    <button
-      type="button"
-      className={`${styles.btn} ${styles.icon}`}
-      aria-label={format("L_SUB_ACTION", { name, action })}
-      title={action}
-      disabled={disabled}
-      onClick={() => void move(id, dir)}
-    >
-      <Icon name={dir < 0 ? "up" : "down"} />
-    </button>
-  );
-}
-
 const Guide = ({ keys }: { keys: string[] }) => (
   <div className={`${styles.more} ${styles.panel}`}>
     {keys.map((k) => (
@@ -149,6 +111,29 @@ const Guide = ({ keys }: { keys: string[] }) => (
     ))}
   </div>
 );
+
+/** `⋯` 메뉴(동작은 `useMenuButton`). 꺼진 항목도 ↑↓ 로 지나가도록 `disabled` 대신 `aria-disabled` 로 두고 누르면 아무 일 없다. */
+function SubMenu({ label, items, busy, onPick }: { label: string; items: SubBtn[]; busy: boolean; onPick: (a: SubAct) => void }) {
+  const m = useMenuButton(busy);
+  return (
+    <div {...m.wrapProps}>
+      <button {...m.buttonProps} className={`${styles.btn} ${styles.icon}`} aria-label={label}>
+        <Icon name="dots" />
+      </button>
+      {m.open && (
+        <ul {...m.menuProps} aria-label={label}>
+          {items.map((b) => (
+            <li key={b.act} role="none">
+              <button type="button" role="menuitem" className={styles.item} aria-disabled={b.off} onClick={b.off ? undefined : m.pick(() => onPick(b.act))}>
+                {format(b.key)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** 이 카드의 로그인 진행: 안내, 시작 응답 뒤 주소 `열기`·`복사`(백엔드가 허용 호스트 주소를 보냈을 때만)와 코드 칸. */
 function LoginPanel({ name, errId, onError }: { name: string; errId?: string; onError: (e: AppError) => void }) {

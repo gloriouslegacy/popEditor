@@ -7,7 +7,6 @@ import { makeOverview } from "../../ipc/overview.testkit";
 const m = vi.hoisted(() => ({
   get: vi.fn(),
   recheck: vi.fn(),
-  setOrder: vi.fn(),
   setEnabled: vi.fn(),
   login: vi.fn(),
   loginCancel: vi.fn(),
@@ -35,7 +34,6 @@ const sub = (id: settings.SubId, [state, lamp]: [State, Lamp], choice = NO_CHOIC
   transport: "cli",
   state,
   lamp,
-  auto: false,
   direct: state === "connected" || state === "notSubscription",
   keyLast4: null,
   keyLocked: false,
@@ -69,61 +67,61 @@ function holdLogin() {
 }
 
 const card = (id: string) => within(screen.getByTestId(`sub_${id}`));
-const acts = (id: string) => [...screen.getByTestId(`acts_${id}`).querySelectorAll("button")].map((b) => b.textContent);
+const main = (id: string) => screen.queryByTestId(`main_${id}`)?.textContent ?? null;
 const btn = (id: string, name: string) => card(id).getByRole("button", { name });
+/** `⋯` 메뉴를 열어 항목을 고른다(항목 배정 전체는 SubCard.menu.test). */
+async function pickItem(id: string, name: string) {
+  await userEvent.click(card(id).getByRole("button", { name: /더 보기$/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name }));
+}
 
 beforeEach(() => {
   Object.values(m).forEach((f) => f.mockReset());
 });
 
 describe("T12.13 구독 카드 상태 9종", () => {
-  it.each<[State, Lamp, string, string[]]>([
-    ["checking", "gray", "확인 중…", []],
-    ["notInstalled", "gray", "설치되지 않음", ["공식 설치 안내", "다시 확인"]],
-    ["loginNeeded", "gray", "로그인 필요", ["로그인"]],
-    ["loggingIn", "blue", "로그인하는 중…", []],
-    ["connected", "green", "연결됨", ["다른 계정으로 로그인", "로그아웃", "이 앱에서 쓰지 않기"]],
-    ["notSubscription", "yellow", "구독이 아닌 방식으로 로그인됨", ["다른 계정으로 로그인"]],
-    ["checkFailed", "red", "연결을 확인하지 못했습니다", ["다시 확인"]],
-    ["freeBlocked", "red", "무료 계정 사용 불가", ["다른 계정으로 로그인"]],
-    ["disabled", "gray", "이 앱에서 쓰지 않음", ["다시 쓰기"]],
-  ])("%s → 글자·점 색·버튼", async (state, lamp, text, buttons) => {
+  it.each<[State, Lamp, string, string | null]>([
+    ["checking", "gray", "확인 중…", "확인 중…"],
+    ["notInstalled", "gray", "설치되지 않음", "공식 설치 안내"],
+    ["loginNeeded", "gray", "로그인 필요", "로그인"],
+    ["loggingIn", "blue", "로그인하는 중…", null],
+    ["connected", "green", "연결됨", "로그아웃"],
+    ["notSubscription", "yellow", "구독이 아닌 방식으로 로그인됨", "다른 계정으로 로그인"],
+    ["checkFailed", "red", "연결을 확인하지 못했습니다", "다시 확인"],
+    ["freeBlocked", "red", "무료 계정 사용 불가", "다른 계정으로 로그인"],
+    ["disabled", "gray", "이 앱에서 쓰지 않음", "다시 쓰기"],
+  ])("%s → 글자·점 색·주 버튼", async (state, lamp, text, first) => {
     await open(ov({ claude: [state, lamp] }));
     const st = screen.getByTestId("state_claude");
     expect(st).toHaveTextContent(text);
     expect(st.className).toMatch(new RegExp(lamp));
     expect(st).toHaveAttribute("aria-live", "polite");
-    expect(acts("claude")).toEqual(buttons);
+    expect(main("claude")).toBe(first);
     // 버튼 이름에 연결 이름이 든다.
-    for (const b of buttons) expect(btn("claude", `Claude ${b}`)).toBeInTheDocument();
+    if (first) expect(btn("claude", `Claude ${first}`)).toBeInTheDocument();
   });
 
-  it("Antigravity: 로그인·로그아웃 버튼 없이 터미널 안내, 연결됨이면 쓰지 않기만", async () => {
+  it("Antigravity: 로그인·로그아웃 버튼 없이 터미널 안내", async () => {
     await open(ov({ agy: ["loginNeeded", "gray"] }));
-    expect(acts("agy")).toEqual([]);
+    expect(main("agy")).toBeNull();
     expect(card("agy").getByText("터미널에서 agy 를 실행한 뒤 안내대로 Google 계정으로 로그인하세요")).toBeInTheDocument();
-    expect(acts("codex")).toEqual(["다른 계정으로 로그인", "로그아웃", "이 앱에서 쓰지 않기"]);
+    expect(main("codex")).toBe("로그아웃");
     cleanup();
     await open(ov());
-    expect(acts("agy")).toEqual(["이 앱에서 쓰지 않기"]);
+    expect(main("agy")).toBeNull();
   });
 
-  it("카드는 order 순, 이름·CLI·순번, 끝 카드의 위·아래 비활성, 다시 확인은 절 맨 위", async () => {
-    await open(ov({}, ["codex", "claude", "agy"]));
+  it("T22.2 카드는 claude·codex·agy 순, 이름·CLI, 순번·순서 단추 없음, 다시 확인은 절 맨 위", async () => {
+    await open(ov());
     const ids = [...document.querySelectorAll("[data-testid^=sub_]")].map((el) => el.getAttribute("data-testid"));
-    expect(ids).toEqual(["sub_codex", "sub_claude", "sub_agy"]);
+    expect(ids).toEqual(["sub_claude", "sub_codex", "sub_agy"]);
     expect(card("codex").getByText("Codex")).toBeInTheDocument();
     expect(card("codex").getByText("Codex CLI")).toBeInTheDocument();
-    expect(card("agy").getByText("3")).toBeInTheDocument();
-    expect(btn("codex", "Codex 위로")).toBeDisabled();
-    expect(btn("agy", "Antigravity 아래로")).toBeDisabled();
-    expect(btn("claude", "Claude 위로")).toBeEnabled();
+    expect(card("agy").queryByText("3")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /위로|아래로/ })).toHaveLength(0);
     const recheck = screen.getByTestId("recheck");
-    expect(recheck.compareDocumentPosition(screen.getByTestId("sub_codex")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(recheck.compareDocumentPosition(screen.getByTestId("sub_claude")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    m.setOrder.mockResolvedValueOnce(ov({}, ["claude", "codex", "agy"]));
-    await userEvent.click(btn("claude", "Claude 위로"));
-    expect(m.setOrder).toHaveBeenCalledWith(["claude", "codex", "agy"]);
     m.recheck.mockResolvedValueOnce(ov());
     await userEvent.click(recheck);
     expect(m.recheck).toHaveBeenCalledTimes(1);
@@ -151,7 +149,7 @@ describe("T12.13 구독 카드 상태 9종", () => {
   it("쓰지 않기 → setEnabled(false), 실패하면 연결됨으로 돌아가고 오류는 그 카드에", async () => {
     const { AppError } = await open(ov());
     m.setEnabled.mockResolvedValueOnce(ov({ claude: ["disabled", "gray"] }));
-    await userEvent.click(btn("claude", "Claude 이 앱에서 쓰지 않기"));
+    await pickItem("claude", "이 앱에서 쓰지 않기");
     expect(m.setEnabled).toHaveBeenCalledWith("claude", false);
     expect(screen.getByTestId("state_claude")).toHaveTextContent("이 앱에서 쓰지 않음");
 
@@ -178,7 +176,9 @@ describe("T12.4 로그인 진행(화면)", () => {
     expect(card("claude").queryByLabelText("코드 붙여넣기")).not.toBeInTheDocument();
     // 앱 전체 로그인은 하나: 다른 카드의 로그인·계정 바꾸기·로그아웃이 막힌다.
     expect(btn("codex", "Codex 로그인")).toBeDisabled();
-    expect(btn("agy", "Antigravity 이 앱에서 쓰지 않기")).toBeEnabled();
+    await user.click(btn("agy", "Antigravity 더 보기"));
+    expect(screen.getByRole("menuitem", { name: "이 앱에서 쓰지 않기" })).toHaveAttribute("aria-disabled", "false");
+    await user.keyboard("{Escape}");
 
     await act(async () => h.resolve(() => {}));
     act(() => h.emit({ type: "started" }));
@@ -237,7 +237,7 @@ describe("T12.4 로그인 진행(화면)", () => {
     const params = { provider: "Claude", card: "L_AI_LOGIN_FAILED" };
     await act(async () => h.emit({ type: "failed", code: "E_LOGIN", message: "settings_login E_LOGIN", params }));
     expect(card("claude").getByRole("alert")).toHaveTextContent("E_LOGIN: 로그인하지 못했습니다");
-    expect(acts("claude")).toEqual(["다시 시도"]);
+    expect(main("claude")).toBe("다시 시도");
 
     const h2 = holdLogin();
     await userEvent.click(btn("claude", "Claude 다시 시도"));
@@ -246,7 +246,7 @@ describe("T12.4 로그인 진행(화면)", () => {
     m.get.mockResolvedValueOnce(ov({ claude: ["loginNeeded", "gray"] }));
     await act(async () => h2.emit({ type: "timedOut" }));
     expect(screen.getByTestId("state_claude")).toHaveTextContent("로그인 필요");
-    expect(acts("claude")).toEqual(["로그인"]);
+    expect(main("claude")).toBe("로그인");
   });
 });
 
@@ -279,7 +279,7 @@ describe("T12.15 CLI 로그아웃·다른 계정 확인창", () => {
     await open(ov());
     const outer = vi.fn();
     document.addEventListener("keydown", outer);
-    await userEvent.click(btn("codex", "Codex 다른 계정으로 로그인"));
+    await pickItem("codex", "다른 계정으로 로그인");
     expect(screen.getByRole("dialog", { name: "Codex 다른 계정으로 로그인" })).toHaveTextContent("이 컴퓨터의 Codex CLI 로그인이 풀립니다");
     await userEvent.keyboard("{Escape}");
     document.removeEventListener("keydown", outer);
@@ -288,13 +288,14 @@ describe("T12.15 CLI 로그아웃·다른 계정 확인창", () => {
     expect(m.login).not.toHaveBeenCalled();
   });
 
-  it.each<[State, Lamp]>([
-    ["connected", "green"],
-    ["freeBlocked", "red"],
-  ])("%s 카드의 다른 계정으로 로그인 → 확인 뒤 switchAccount 로그인", async (state, lamp) => {
+  it.each<[State, Lamp, boolean]>([
+    ["connected", "green", true],
+    ["freeBlocked", "red", false],
+  ])("%s 카드의 다른 계정으로 로그인(⋯ 안: %s) → 확인 뒤 switchAccount 로그인", async (state, lamp, inMenu) => {
     await open(ov({ claude: [state, lamp] }));
     holdLogin();
-    await userEvent.click(btn("claude", "Claude 다른 계정으로 로그인"));
+    if (inMenu) await pickItem("claude", "다른 계정으로 로그인");
+    else await userEvent.click(btn("claude", "Claude 다른 계정으로 로그인"));
     expect(m.login).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "다른 계정으로 로그인" }));
     expect(m.login).toHaveBeenCalledExactlyOnceWith("claude", true, expect.any(Function));

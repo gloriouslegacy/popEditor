@@ -77,6 +77,27 @@ fn spawn_job_ready_failure_is_failed_or_cancelled() {
     assert!(Slot::take(&store, "edit").is_ok(), "slot freed");
 }
 
+/// F22(T6.4 대체): 상태판·재시도 대상은 고정 순서 claude → codex → agy(구독 순서는 저장하지 않음).
+/// 없는 데이터 폴더를 읽어 기본 설정을 얻는다(파일을 만들지 않음).
+#[test]
+fn retry_other_uses_fixed_order() {
+    let missing = std::env::temp_dir().join(format!("popeditor-jobs-order-{}", std::process::id()));
+    let prefs = SettingsStore::load(&missing).get();
+    let rows = ["claude", "codex", "agy"].map(|id| StatusRow {
+        id,
+        installed: true,
+        login: ai::Login::LoggedIn,
+        plan: ai::Plan::Paid,
+        image_input: true,
+    });
+    let board = board_of(&prefs, &rows, &BTreeMap::new());
+    let subs: Vec<_> = board.subs.iter().map(|e| e.0).collect();
+    assert_eq!(subs, ["claude", "codex", "agy"]);
+    let p = Providers { board: &board };
+    assert_eq!(p.retry_other("codex"), Some("claude"));
+    assert_eq!(p.retry_other("claude"), Some("codex"));
+}
+
 /// 작업 스레드 패닉: 앞서 보낸 진행 이벤트 뒤에 E_IPC failed(cmd = jobs_<종류>), 자리는 빈다.
 #[test]
 fn spawn_job_panic_sends_ipc_failed_and_frees_slot() {

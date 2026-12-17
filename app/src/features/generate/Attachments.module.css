@@ -1,31 +1,4 @@
-/* 모양은 prototype/generate.html .head·#files·#fileErr 를 손으로 옮김(D2), 값은 tokens.css 변수. */
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  border-radius: var(--radius);
-}
-
-/* 파일을 끌어 올렸을 때 놓을 수 있는 자리 표시. */
-.over {
-  outline: 2px dashed var(--acc-text);
-  outline-offset: var(--space-1);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.label {
-  flex: 1;
-  color: var(--dim);
-  font-size: var(--font-size-sm);
-  line-height: 16px;
-}
-
+/* 첨부 진행·거부 안내와 손상 확인. 모양은 prototype/generate.html #fileErr 를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .btn {
   flex: none;
   height: var(--control-height);
@@ -42,79 +15,20 @@
   background: var(--line);
 }
 
-.btn:disabled,
-.icon:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .hint,
-.err,
-.files small {
+.err {
   font-size: var(--font-size-sm);
   line-height: 16px;
   overflow-wrap: anywhere;
 }
 
-.hint,
-.files small {
+.hint {
   color: var(--dim);
 }
 
 .err {
   color: var(--bad);
   white-space: pre-line;
-}
-
-.files {
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.files li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  min-height: 28px;
-}
-
-.name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.size {
-  font-variant-numeric: tabular-nums;
-}
-
-.icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.icon:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-/* 참고만(배경 없이) 안내는 줄 아래 한 줄 전체. */
-.files .note {
-  flex-basis: 100%;
-  padding-bottom: var(--space-1);
 }
 
 .ask {

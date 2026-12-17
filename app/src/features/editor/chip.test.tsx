@@ -8,7 +8,7 @@ import type { ChatPane as Pane } from "./ChatPane";
 
 // resetModules 뒤에도 같은 모의 함수를 쓰도록 hoisted. settings 의 저장 명령은 불리면 안 된다(이번 요청만).
 const m = vi.hoisted(() => ({
-  settings: { get: vi.fn(), recheck: vi.fn(), setModel: vi.fn(), setOrder: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), setModel: vi.fn() },
   jobs: { edit: vi.fn(), cancel: vi.fn() },
   projects: { recordEdit: vi.fn() },
 }));
@@ -19,10 +19,15 @@ vi.mock("../../ipc", async (importOriginal) => ({
   log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
-// Claude: 설정 모델·강도 있음. Codex: 모델·강도 목록 없음(강도 미지원). Gemini: 로그인 안 됨.
+// Claude(기본 AI): 설정 모델·강도 있음. Codex: 모델·강도 목록 없음(강도 미지원). Gemini: 로그인 안 됨.
 const CLAUDE = subConn("claude", { choice: { model: "sonnet", cliDefault: true, effort: "medium", models: ["sonnet", "opus"], efforts: ["low", "medium", "high"] } });
-const OV = makeOverview(subConns(CLAUDE, subConn("codex"), subConn("agy", { state: "loginNeeded" })));
-const NONE: AiOverview = { ...OV, ...subConns(...OV.conns.map((c): settings.ConnRow => ({ ...c, state: "notInstalled", lamp: "gray", auto: false, direct: false }))) };
+const OV = makeOverview({ ...subConns(CLAUDE, subConn("codex"), subConn("agy", { state: "loginNeeded" })), default: "claude" });
+const NONE: AiOverview = {
+  ...OV,
+  default: null,
+  ...subConns(...OV.conns.map((c): settings.ConnRow => ({ ...c, state: "notInstalled", lamp: "gray", direct: false }))),
+};
+const NO_DEFAULT = makeOverview({ ...subConns(...OV.conns), default: null });
 const CODEX_EXPIRED: AiOverview = { ...OV, ...subConns(CLAUDE, subConn("codex", { state: "loginNeeded" }), subConn("agy", { state: "loginNeeded" })) };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };
 const editMock = m.jobs.edit;
@@ -65,8 +70,8 @@ async function renderPane(over: Partial<Props> = {}, overview: AiOverview | null
 }
 
 /** 실제 useEditJob 에 이은 대화 칸(ChatColumn 과 같은 연결) — jobs.edit 요청을 본다. withDialog 는 다시 확인 버튼용. */
-async function renderWired({ lastProvider = null as string | null, withDialog = false } = {}) {
-  const { ChatPane, useEditJob, SettingsWindow } = await load();
+async function renderWired({ lastProvider = null as string | null, withDialog = false, overview = OV } = {}) {
+  const { ChatPane, useEditJob, SettingsWindow } = await load(overview);
   function Wired() {
     const job = useEditJob({ projectId: "p1", preset: {} as Preset, design: DESIGN, rev: 0, selected: null, onApply: vi.fn() });
     return (
@@ -97,16 +102,27 @@ async function renderWired({ lastProvider = null as string | null, withDialog = 
   );
 }
 
-const chip = () => screen.getByTestId<HTMLButtonElement>("connChip");
-const popup = () => screen.queryByRole("dialog", { name: "연결과 모델" });
-const pop = () => within(popup()!);
-/** 칩 팝업을 열어 묶음 `conn` 의 줄 `row` 를 누른다(팝업이 닫혀 있을 때만 연다). */
-async function pick(conn: string, row: string) {
-  if (chip().getAttribute("aria-expanded") !== "true") await user.click(chip());
-  await user.click(within(pop().getByRole("group", { name: new RegExp(`^${conn}`) })).getByRole("button", { name: row }));
+const connBtn = () => screen.getByRole<HTMLButtonElement>("button", { name: /^연결:/ });
+const modelBtn = () => screen.getByRole<HTMLButtonElement>("button", { name: /^모델·추론 강도:/ });
+const menu = () => screen.queryByRole("menu");
+/** 연결 메뉴를 열어 `conn` 줄을 누른다. */
+async function pickConn(conn: string) {
+  await user.click(connBtn());
+  await user.click(screen.getByRole("menuitemradio", { name: new RegExp(`^${conn}`) }));
+}
+/** 모델 메뉴를 열어 모델 `model` 을 고른다. */
+async function pickModel(model: string) {
+  await user.click(modelBtn());
+  await user.click(screen.getByRole("menuitemradio", { name: model }));
+}
+/** 모델 메뉴의 `추론 강도 >` 하위 메뉴에서 `effort` 를 고른다. */
+async function pickEffort(effort: string) {
+  await user.click(modelBtn());
+  await user.click(screen.getByRole("menuitem", { name: /^추론 강도/ }));
+  await user.click(screen.getByRole("menuitemradio", { name: effort }));
 }
 const sendBtn = () => screen.getByRole("button", { name: "보내기" });
-const saves = () => [m.settings.setModel, m.settings.setOrder].flatMap((f) => f.mock.calls);
+const saves = () => m.settings.setModel.mock.calls;
 
 async function typeAndSend(text: string) {
   await user.type(screen.getByLabelText("수정 요청"), text);
@@ -120,24 +136,28 @@ beforeEach(() => {
   m.projects.recordEdit.mockResolvedValue({ id: "p1" } as ProjectMeta);
 });
 
-describe("연결 칩 기본값 (T7.9·T12.20)", () => {
+describe("AiPick 처음 값 (T22.1)", () => {
   it.each([
-    ["마지막 사용 연결이 사용 가능 → 그것, 모델 없으면 CLI 기본값", "codex", "Codex · CLI 기본값"],
-    ["마지막 사용 연결 사용 불가 → 자동 + 자동 대상 설정 모델", "agy", "자동 · sonnet"],
-    ["마지막 사용 연결이 목록에 없음 → 자동", "gone", "자동 · sonnet"],
-    ["마지막 사용 없음 → 자동", null, "자동 · sonnet"],
-  ])("%s", async (_, last, text) => {
+    ["마지막 사용 연결이 사용 가능 → 그것, 모델 없으면 CLI 기본값", "codex", "Codex 구독", "CLI 기본값"],
+    ["마지막 사용 연결 사용 불가 → 기본 AI + 그 설정 모델·강도", "agy", "Claude 구독", "sonnet보통"],
+    ["마지막 사용 연결이 목록에 없음 → 기본 AI", "gone", "Claude 구독", "sonnet보통"],
+    ["마지막 사용 없음 → 기본 AI", null, "Claude 구독", "sonnet보통"],
+  ])("%s", async (_, last, conn, model) => {
     await renderPane({ lastProvider: last });
-    expect(chip()).toHaveTextContent(text);
-    expect(chip()).toHaveAttribute("aria-haspopup", "dialog");
+    expect(connBtn()).toHaveTextContent(conn);
+    expect(modelBtn()).toHaveTextContent(model);
+    expect(connBtn()).toHaveAttribute("aria-haspopup", "menu");
   });
 
-  it("마지막 사용 연결 사용 불가 → 자동 대상 id 로 보내고 choice 없음(jobs_edit 는 auto 를 받지 않음)", async () => {
+  it("마지막 사용 연결 사용 불가 → 기본 AI id 와 그 연결의 설정값 choice 로 보냄", async () => {
     await renderWired({ lastProvider: "agy" });
     await typeAndSend("제목 크게");
     expect(editMock).toHaveBeenCalledOnce();
-    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "claude", message: "제목 크게" });
-    expect(editMock.mock.lastCall![0]).not.toHaveProperty("choice");
+    expect(editMock.mock.lastCall![0]).toMatchObject({
+      provider: "claude",
+      message: "제목 크게",
+      choice: { provider: "claude", model: "sonnet", effort: "medium" },
+    });
   });
 
   it("마지막 사용 연결로 보내면 그 연결의 설정값 choice", async () => {
@@ -146,33 +166,65 @@ describe("연결 칩 기본값 (T7.9·T12.20)", () => {
     expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex", choice: { provider: "codex", model: null, effort: null } });
   });
 
-  it("첫 확인 전 → 칩 확인 중·꺼짐, 보내기 비활성", async () => {
+  it("마지막 사용 연결 사용 불가·기본 AI 없음 → `기본 AI 없음`, 모델 단추 없음", async () => {
+    await renderPane({ lastProvider: "agy" }, NO_DEFAULT);
+    expect(connBtn()).toHaveTextContent("기본 AI 없음");
+    expect(screen.queryByRole("button", { name: /^모델·추론 강도:/ })).toBeNull();
+  });
+
+  it("첫 확인 전 → 연결 단추 확인 중·꺼짐, 보내기 비활성", async () => {
     await renderPane({ text: "가" }, null);
-    expect(chip()).toHaveTextContent("확인 중…");
-    expect(chip()).toBeDisabled();
+    expect(connBtn()).toHaveTextContent("확인 중…");
+    expect(connBtn()).toBeDisabled();
     expect(sendBtn()).toBeDisabled();
   });
 
-  it("쓸 수 있는 연결 없음 → 칩에 E_NO_PROVIDER 문구(화면에 한 번) + 설정 열기, 보내기 비활성", async () => {
+  it("쓸 수 있는 연결·기본 AI 없음 → `기본 AI 없음`(alert 줄 없음) + 안내·설정 열기, 보내기 비활성", async () => {
     const { props } = await renderPane({ text: "가" }, NONE);
-    expect(chip()).toHaveTextContent("사용할 수 있는 AI 제공자가 없습니다");
-    expect(screen.getAllByText(/사용할 수 있는 AI 제공자가 없습니다/)).toHaveLength(1);
+    expect(connBtn()).toHaveTextContent("기본 AI 없음");
     expect(within(screen.getByTestId("composer")).queryByRole("alert")).toBeNull();
+    expect(screen.getByText("설정에서 기본 AI 를 고르세요")).toBeInTheDocument();
     expect(sendBtn()).toBeDisabled();
     await user.click(within(screen.getByTestId("composer")).getByRole("button", { name: "설정 열기" }));
     expect(props.onOpenSettings).toHaveBeenCalledOnce();
   });
 });
 
+describe("T22.3 기본 AI 없음", () => {
+  it("칩을 안 고름 → 보내기 끔·안내(alert 아님)·설정 열기 = 모델 관리…와 같은 onOpenSettings", async () => {
+    const { props } = await renderPane({ text: "가" }, NO_DEFAULT);
+    const field = within(screen.getByTestId("composer"));
+    expect(connBtn()).toHaveTextContent("기본 AI 없음");
+    expect(sendBtn()).toBeDisabled();
+    expect(field.getByText("설정에서 기본 AI 를 고르세요")).toBeInTheDocument();
+    expect(field.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/E_NO_PROVIDER/)).toBeNull();
+    await user.click(field.getByRole("button", { name: "설정 열기" }));
+    expect(props.onOpenSettings).toHaveBeenCalledOnce();
+  });
+
+  it("칩에서 연결을 고르면 안내가 사라지고 그 연결로 바로 보냄", async () => {
+    await renderWired({ overview: NO_DEFAULT });
+    await user.type(screen.getByLabelText("수정 요청"), "가격 강조");
+    expect(sendBtn()).toBeDisabled();
+    await pickConn("Codex");
+    expect(screen.queryByText("설정에서 기본 AI 를 고르세요")).toBeNull();
+    expect(sendBtn()).toBeEnabled();
+    await user.click(sendBtn());
+    expect(editMock).toHaveBeenCalledOnce();
+    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex", message: "가격 강조", choice: { provider: "codex", model: null, effort: null } });
+  });
+});
+
 describe("T5.11 상당: 직접 고른 연결이 사용 불가가 됨", () => {
-  it("칩은 그 연결을 유지하고 보내기를 막고 문구·설정 열기, jobs.edit 0회(자동 전환 없음)", async () => {
+  it("연결 단추는 그 연결을 유지하고 보내기를 막고 문구·설정 열기, jobs.edit 0회(자동 전환 없음)", async () => {
     await renderWired({ withDialog: true });
     await user.type(screen.getByLabelText("수정 요청"), "가격 강조");
-    await pick("Codex", "기본 모델 · CLI 기본값");
+    await pickConn("Codex");
     m.settings.recheck.mockResolvedValueOnce(CODEX_EXPIRED);
     fireEvent.click(screen.getByTestId("recheck"));
     await waitFor(() => expect(sendBtn()).toBeDisabled());
-    expect(chip()).toHaveTextContent("Codex · CLI 기본값");
+    expect(connBtn()).toHaveTextContent("Codex 구독로그인 필요");
     const errs = screen.getAllByText(/Codex를 사용할 수 없습니다/);
     expect(errs).toHaveLength(1);
     expect(errs[0]).toHaveTextContent("E_PROVIDER_UNUSABLE: Codex를 사용할 수 없습니다: 로그인 필요");
@@ -183,71 +235,90 @@ describe("T5.11 상당: 직접 고른 연결이 사용 불가가 됨", () => {
   });
 });
 
-describe("연결 칩 팝업", () => {
-  it("쓸 수 없는 연결은 팝업에 없다", async () => {
+describe("T22.4 기본 AI 를 지금 못 씀", () => {
+  it("마지막 사용 없음 → 다른 연결로 바꾸지 않고 칩은 이름 + 상태 글자, 보내기 막고 E_PROVIDER_UNUSABLE·jobs.edit 0회", async () => {
+    await renderWired({ overview: { ...CODEX_EXPIRED, default: "codex" } });
+    await user.type(screen.getByLabelText("수정 요청"), "가격 강조");
+    expect(connBtn()).toHaveTextContent("Codex 구독로그인 필요");
+    expect(sendBtn()).toBeDisabled();
+    const field = within(screen.getByTestId("composer"));
+    expect(field.getByRole("alert")).toHaveTextContent("E_PROVIDER_UNUSABLE: Codex를 사용할 수 없습니다: 로그인 필요");
+    expect(field.getByRole("button", { name: "설정 열기" })).toBeInTheDocument();
+    await user.click(sendBtn());
+    expect(editMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("AiPick 메뉴", () => {
+  it("쓸 수 없는 연결은 연결 메뉴에서 꺼진 줄", async () => {
     await renderPane();
-    await user.click(chip());
-    expect(pop().getAllByRole("heading").map((h) => h.textContent)).toEqual(["Claude구독", "Codex구독", "추론 강도"]);
+    await user.click(connBtn());
+    expect(screen.getByRole("menuitemradio", { name: /^Antigravity 구독/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitemradio", { name: /^Codex 구독/ })).not.toHaveAttribute("aria-disabled");
   });
 
-  it("모델 관리… → 설정 열기, 팝업 닫힘", async () => {
+  it("모델 관리… → 설정 열기, 메뉴 닫힘", async () => {
     const { props } = await renderPane();
-    await user.click(chip());
-    await user.click(pop().getByRole("button", { name: "모델 관리…" }));
+    await user.click(connBtn());
+    await user.click(screen.getByRole("menuitem", { name: "모델 관리…" }));
     expect(props.onOpenSettings).toHaveBeenCalledOnce();
-    expect(popup()).toBeNull();
+    expect(menu()).toBeNull();
   });
 
-  it("Esc → 닫히고 칩으로 포커스", async () => {
+  it("Esc → 닫히고 연결 단추로 포커스", async () => {
     await renderPane();
-    await user.click(chip());
+    await user.click(connBtn());
     await user.keyboard("{Escape}");
-    expect(popup()).toBeNull();
-    expect(chip()).toHaveFocus();
+    expect(menu()).toBeNull();
+    expect(connBtn()).toHaveFocus();
   });
 
-  it("칩 접근성 이름 = 팝업 이름 + 칩 글자", async () => {
+  it("단추 접근성 이름 = 단추 이름 + 보이는 글자", async () => {
     await renderPane();
-    expect(chip()).toHaveAccessibleName("연결과 모델: 자동 · sonnet");
+    expect(connBtn()).toHaveAccessibleName("연결: Claude 구독");
+    expect(modelBtn()).toHaveAccessibleName("모델·추론 강도: sonnet 보통");
   });
 });
 
 describe("작업 중 (T7.12)", () => {
-  it("작업 중 → 칩 끔", async () => {
+  it("작업 중 → 연결·모델 단추 끔", async () => {
     await renderPane({ busy: true });
-    expect(chip()).toBeDisabled();
+    expect(connBtn()).toBeDisabled();
+    expect(modelBtn()).toBeDisabled();
   });
 
   it("열린 채 작업 중이 되면 닫히고, 작업이 끝나도 다시 열리지 않는다", async () => {
     const { props, ChatPane, view } = await renderPane();
-    await user.click(chip());
+    await user.click(connBtn());
     view.rerender(<ChatPane {...props} busy />);
-    expect(popup()).toBeNull();
+    expect(menu()).toBeNull();
     view.rerender(<ChatPane {...props} busy={false} />);
-    expect(popup()).toBeNull();
-    expect(chip()).toHaveAttribute("aria-expanded", "false");
+    expect(menu()).toBeNull();
+    expect(connBtn()).toHaveAttribute("aria-expanded", "false");
   });
 });
 
-describe("연결 칩 → jobs.edit choice", () => {
-  it("자동 그대로 → 자동 대상 id·choice 없음, 설정 저장 없음", async () => {
+describe("AiPick → jobs.edit choice", () => {
+  it("처음 값 그대로 → 기본 AI id·그 연결의 설정값 choice, 설정 저장 없음", async () => {
     await renderWired();
     await typeAndSend("제목 크게");
     expect(editMock).toHaveBeenCalledOnce();
-    expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "claude", message: "제목 크게" });
-    expect(editMock.mock.lastCall![0]).not.toHaveProperty("choice");
+    expect(editMock.mock.lastCall![0]).toMatchObject({
+      provider: "claude",
+      message: "제목 크게",
+      choice: { provider: "claude", model: "sonnet", effort: "medium" },
+    });
     expect(saves()).toEqual([]);
   });
 
-  it("모델·강도를 바꾸면 이번 요청에 choice, 작업 중 칩 끔, 다시 시도도 같은 choice", async () => {
+  it("모델·강도를 바꾸면 이번 요청에 choice, 작업 중 단추 끔, 다시 시도도 같은 choice", async () => {
     await renderWired();
-    await pick("Claude", "opus");
-    await user.click(chip());
-    await user.click(pop().getByRole("button", { name: "높음" }));
+    await pickModel("opus");
+    await pickEffort("높음");
     await typeAndSend("제목 크게");
     const choice = { provider: "claude", model: "opus", effort: "high" };
     expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "claude", choice });
-    expect(chip()).toBeDisabled();
+    expect(connBtn()).toBeDisabled();
     const onEvent = editMock.mock.lastCall![1];
     act(() => onEvent({ type: "started", jobId: "j1", provider: { id: "claude", name: "Claude" }, stepped: false }));
     act(() => onEvent({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: {} }, retryOther: null }));
@@ -259,9 +330,10 @@ describe("연결 칩 → jobs.edit choice", () => {
 
   it("연결을 바꾸면 고친 모델은 버리고 그 연결의 설정값", async () => {
     await renderWired();
-    await pick("Claude", "opus");
-    await pick("Codex", "기본 모델 · CLI 기본값");
-    expect(chip()).toHaveTextContent("Codex · CLI 기본값");
+    await pickModel("opus");
+    await pickConn("Codex");
+    expect(connBtn()).toHaveTextContent("Codex 구독");
+    expect(modelBtn()).toHaveTextContent("CLI 기본값");
     await typeAndSend("가격 강조");
     expect(editMock.mock.lastCall![0]).toMatchObject({ provider: "codex", choice: { provider: "codex", model: null, effort: null } });
   });

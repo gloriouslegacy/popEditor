@@ -34,12 +34,12 @@ describe("T19.4 목록 교체 규칙(저장소)", () => {
     expect(s.getResultList()).toBeNull();
   });
 
-  it("1안 이상 성공하면 목록을 바꾸고 시안·첨부 키를 담고 열었던 프로젝트는 비운다", async () => {
+  it("1안 이상 성공하면 목록을 바꾸고 시안·첨부 키를 담는다", async () => {
     const s = await fresh();
     expect(s.replace(done("A", "B"), [k("a")], [])).toBe(true);
     const list = s.getResultList();
     expect(list?.designs.map((d) => d.templateName)).toEqual(["A", "B"]);
-    expect(list).toMatchObject({ requested: 3, provider: CLAUDE, preset: { name: "p" }, attachments: [k("a")], opened: [null, null] });
+    expect(list).toEqual({ requested: 3, provider: CLAUDE, preset: { name: "p" }, designs: list?.designs, attachments: [k("a")] });
   });
 
   it.each([

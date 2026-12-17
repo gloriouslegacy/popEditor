@@ -1,4 +1,4 @@
-import { limits, type OutputFormat } from "../../domain";
+import { limits, type Grid, type OutputFormat } from "../../domain";
 import type { ExportPrep } from "../../ipc";
 import type { MessageParams } from "../../ui/messages";
 
@@ -51,6 +51,15 @@ export function pdfMinDpi(w: number, h: number, dpi: number): number | null {
   const max = limits.pdfPageMaxMm * 10;
   return side > max * dpi ? Math.ceil(side / max) : null;
 }
+
+/** px 크기를 DPI 기준 mm 로, 정수로 반올림(.5 는 올림). 25.4 를 정수 254 로 곱해 부동소수 오차를 피한다. */
+export const mmSize = (w: number, h: number, dpi: number) => {
+  const mm = (px: number) => Math.round((px * MM_PER_INCH_X10) / (dpi * 10));
+  return { w: mm(w), h: mm(h) };
+};
+
+/** 비디오월 한 칸 px. 백엔드 exporter `region` 처럼 나머지는 마지막 열·행에 붙으므로 앞 칸 크기를 보인다. */
+export const tileSize = (w: number, h: number, { cols, rows }: Grid) => ({ w: Math.floor(w / cols), h: Math.floor(h / rows) });
 
 /** 페이지 크기 상한이 걸리는 형식. */
 export const isVector = (f: OutputFormat) => f === "pdf" || f === "ai";

@@ -6,6 +6,7 @@ import type { Design, ProjectMeta, TextLayout } from "../../domain";
 import { AppError, exporter, fonts, projects, type ExportDone, type ExportPrep } from "../../ipc";
 import { format, formatError } from "../../ui/messages";
 import { ExportScreen } from "./index";
+import styles from "./Export.module.css";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
@@ -33,6 +34,9 @@ const prep = (over: Partial<ExportPrep> = {}): ExportPrep => ({
   warnings: [],
   ...over,
 });
+
+/** 출력 화면이 읽는 메타 칸(프로젝트 프리셋의 분할)만. */
+const meta = (cols = 1, rows = 1) => ({ preset: { grid: { cols, rows } } }) as ProjectMeta;
 
 const DONE: ExportDone = {
   files: [
@@ -137,18 +141,26 @@ describe("T9.5 출력 화면", () => {
     expect(screen.getByTestId("go")).toBeEnabled();
   });
 
-  it("결과: 파일 이름·크기, 실패 형식·E_SAVE 문구, 출력 경고 3종, 폴더 열기", async () => {
+  it("T21.2 저장 실패: 상자 제목·형식과 경로·안내·다음 행동, 목록 제목 만든 파일 n개, 파일 이름·크기, 출력 경고 3종, 폴더 열기", async () => {
     renderScreen();
     await userEvent.click(await go());
     const files = await screen.findByTestId("files");
-    expect(files).toHaveTextContent(format("I_EXPORT_DONE", { n: 2 }));
+    expect(files).toHaveTextContent(format("L_EXPORT_MADE", { n: 2 }));
+    expect(files).not.toHaveTextContent(format("L_EXPORT_FILES", { n: 2 }));
+    expect(within(files).queryByRole("status")).toBeNull();
     const items = within(screen.getByTestId("savedFiles")).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("가을 정기세일_본관 1F 세로_1.png");
     expect(items[0]).toHaveTextContent(format("L_SIZE_MB", { n: "2.4" }));
     expect(items[1]).toHaveTextContent(format("L_SIZE_KB", { n: "781" }));
-    const failures = screen.getByTestId("failures");
-    expect(failures).toHaveTextContent(format("L_OUT_PDF"));
-    expect(failures).toHaveTextContent(formatError(DONE.failures[0].error));
+    const box = within(files).getByRole("alert");
+    const lines = [...box.querySelectorAll("p, li")].map((el) => el.textContent);
+    expect(lines).toEqual([
+      format("L_EXPORT_SAVE_FAIL"),
+      `${format("L_OUT_PDF")} 가을 정기세일_본관 1F 세로_1.pdf`,
+      format("I_EXPORT_SAVE_FAIL_HINT"),
+      format("I_EXPORT_SAVE_FAIL_NEXT"),
+    ]);
+    expect(box).not.toHaveTextContent(format("E_SAVE", DONE.failures[0].error.params));
     const warns = within(screen.getByTestId("outWarnings")).getAllByRole("listitem");
     expect(warns.map((li) => li.textContent)).toEqual([
       format("W_FONT_FALLBACK", { font: "나눔명조" }),
@@ -181,18 +193,46 @@ describe("T9.5 출력 화면", () => {
     expect(screen.queryByTestId("folderErr")).toBeNull();
   });
 
-  it("모두 실패(저장 0개)면 저장 안내·폴더 열기 없이 실패만 경고로, 실패가 없으면 빈 경고 영역 없음", async () => {
+  it("모두 실패(저장 0개)면 목록·폴더 열기 없이 실패 상자와 폴더 바꾸기, 실패가 없으면 저장한 파일 n개만", async () => {
     runMock.mockResolvedValueOnce({ ...DONE, files: [], warnings: [] }).mockResolvedValueOnce({ ...DONE, failures: [] });
+    pickMock.mockResolvedValueOnce({ path: "/home/me/out", reverted: false });
     renderScreen();
     await userEvent.click(await go());
     const files = await screen.findByTestId("files");
-    expect(files).not.toHaveTextContent(format("I_EXPORT_DONE", { n: 0 }));
+    expect(files).not.toHaveTextContent(format("L_EXPORT_MADE", { n: 0 }));
     expect(within(files).queryByRole("status")).toBeNull();
-    expect(within(files).getByRole("alert")).toHaveTextContent(formatError(DONE.failures[0].error));
+    expect(within(files).getByRole("alert")).toHaveTextContent(format("L_EXPORT_SAVE_FAIL"));
     expect(screen.queryByTestId("openDir")).toBeNull();
+    await userEvent.click(screen.getByTestId("failFolder"));
+    await waitFor(() => expect(screen.getByTestId("folderPath")).toHaveTextContent("/home/me/out"));
     await userEvent.click(screen.getByTestId("go"));
-    await waitFor(() => expect(screen.getByTestId("files")).toHaveTextContent(format("I_EXPORT_DONE", { n: 2 })));
+    await waitFor(() => expect(within(screen.getByTestId("files")).getByRole("status")).toHaveTextContent(format("L_EXPORT_FILES", { n: 2 })));
     expect(within(screen.getByTestId("files")).queryByRole("alert")).toBeNull();
+    expect(screen.getByTestId("files")).not.toHaveTextContent(format("L_EXPORT_MADE", { n: 2 }));
+    expect(screen.queryByTestId("failFolder")).toBeNull();
+    expect(screen.getByTestId("openDir")).toBeEnabled();
+  });
+
+  it("E_SAVE 가 아닌 실패는 상자에 오류 문구, 안내·다음 행동·폴더 바꾸기 없음", async () => {
+    const error = { code: "E_NAME_TOO_LONG", message: "export_run E_NAME_TOO_LONG", params: {} };
+    runMock.mockResolvedValueOnce({ ...DONE, failures: [{ format: "pdf", error }] });
+    renderScreen();
+    await userEvent.click(await go());
+    const box = within(await screen.findByTestId("files")).getByRole("alert");
+    expect(box).toHaveTextContent(format("L_EXPORT_SAVE_FAIL"));
+    expect(box).toHaveTextContent(formatError(error));
+    expect(box).not.toHaveTextContent(format("I_EXPORT_SAVE_FAIL_HINT"));
+    expect(screen.queryByTestId("failFolder")).toBeNull();
+  });
+
+  it("T21.2 오른쪽 묶음은 형식·저장·품질·비디오월 분할·인쇄 순서, 주 버튼은 내보내기 하나", async () => {
+    vi.mocked(projects.open).mockResolvedValue({ meta: meta(2, 2), design: { ...basic, elements: [] } as Design });
+    renderScreen();
+    expect(await screen.findByTestId("split")).toHaveTextContent(format("I_EXPORT_TILES"));
+    const groups = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const keys = ["L_PRESET_GROUP_FORMAT", "L_SAVE", "L_EXPORT_GROUP_QUALITY", "L_PRESET_GROUP_SPLIT", "L_EXPORT_PRINT"];
+    expect(groups).toEqual(keys.map((k) => format(k)));
+    expect([...document.querySelectorAll(`.${styles.primary}`)]).toEqual([screen.getByTestId("go")]);
   });
 
   it("편집으로 돌아가기는 편집 화면으로", async () => {
@@ -207,7 +247,7 @@ describe("T9.5 대체 폰트 경고(생성 카드 배지와 같은 판정)", () 
   const layoutMock = vi.mocked(fonts.layout);
 
   beforeEach(() => {
-    vi.mocked(projects.open).mockResolvedValue({ meta: {} as ProjectMeta, design: basic as Design });
+    vi.mocked(projects.open).mockResolvedValue({ meta: meta(), design: basic as Design });
   });
 
   it("레이아웃이 오기 전엔 내보내기 비활성, 대체 폰트가 있으면 확인창에 시안 경고와 함께", async () => {
@@ -230,7 +270,7 @@ describe("T9.5 대체 폰트 경고(생성 카드 배지와 같은 판정)", () 
     layoutMock.mockReset().mockImplementation(async (texts) => texts.map(() => layout(false)));
     // 레이아웃 메모는 앱 전체 하나라 앞 시험의 결과를 다시 쓰지 않게 글자를 바꾼다.
     const fresh = { ...basic, elements: basic.elements.map((e) => (e.kind === "text" ? { ...e, text: `${e.text} 2` } : e)) };
-    vi.mocked(projects.open).mockResolvedValue({ meta: {} as ProjectMeta, design: fresh as Design });
+    vi.mocked(projects.open).mockResolvedValue({ meta: meta(), design: fresh as Design });
     renderScreen();
     await waitFor(() => expect(screen.getByTestId("go")).toBeEnabled());
     await userEvent.click(screen.getByTestId("go"));

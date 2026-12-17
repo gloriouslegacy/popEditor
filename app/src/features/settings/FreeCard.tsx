@@ -8,6 +8,7 @@ import { cancel, start, useLogin } from "./loginStore";
 import { ModelPick } from "./ModelPick";
 import { cardText } from "./SubCard";
 import styles from "./SubCard.module.css";
+import { ProviderLogo } from "./usage/ProviderLogo";
 
 /**
  * OpenRouter 무료 연결 한 줄(F12): 브라우저 로그인(PKCE)으로 키를 받아 키링에 두고, `연결 해제` 는 그 키링 항목 삭제.
@@ -43,31 +44,34 @@ export function FreeCard({ conn, busy, locked, listFailed }: CardProps) {
   };
   const btn = { type: "button", className: styles.btn } as const;
   return (
-    <li className={`${styles.card} ${styles.key}`} data-testid="freeCard">
-      <b>{name}</b>
+    <li className={styles.card} data-testid="freeCard">
+      <ProviderLogo provider="openrouter" />
+      <div className={styles.name}>
+        <b>{name}</b>
+        <small>{format("L_CONN_TAG_FREE_MODELS")}</small>
+      </div>
       <span className={`${styles.st} ${styles[lamp]}`} data-testid="freeState" aria-live="polite">
         {stateKey && <i className={styles.dot} aria-hidden="true" />}
         {stateKey && format(stateKey)}
       </span>
-      <div className={styles.acts}>
-        {active ? (
-          <button {...btn} aria-label={actName(name, "L_SUB_LOGIN_CANCEL")} disabled={login.step === "starting"} onClick={() => void cancel()}>
-            {format("L_SUB_LOGIN_CANCEL")}
-          </button>
-        ) : conn.keyLocked ? (
-          <button {...btn} data-testid="unlock_openrouter" aria-label={actName(name, "L_AI_KEY_UNLOCK")} disabled={busy} onClick={() => void unlock()}>
-            {format("L_AI_KEY_UNLOCK")}
-          </button>
-        ) : linked ? (
-          <button {...btn} aria-label={actName(name, "L_AI_OR_DISCONNECT")} disabled={off} onClick={() => void disconnect()}>
-            {format("L_AI_OR_DISCONNECT")}
-          </button>
-        ) : (
-          <button {...btn} disabled={off} onClick={connect}>
-            {format("L_AI_OR_CONNECT")}
-          </button>
-        )}
-      </div>
+      {active ? (
+        <button {...btn} aria-label={actName(name, "L_SUB_LOGIN_CANCEL")} disabled={login.step === "starting"} onClick={() => void cancel()}>
+          {format("L_SUB_LOGIN_CANCEL")}
+        </button>
+      ) : conn.keyLocked ? (
+        <button {...btn} data-testid="unlock_openrouter" aria-label={actName(name, "L_AI_KEY_UNLOCK")} disabled={busy} onClick={() => void unlock()}>
+          {format("L_AI_KEY_UNLOCK")}
+        </button>
+      ) : linked ? (
+        <button {...btn} aria-label={actName(name, "L_AI_OR_DISCONNECT")} disabled={off} onClick={() => void disconnect()}>
+          {format("L_AI_OR_DISCONNECT")}
+        </button>
+      ) : (
+        <button {...btn} disabled={off} onClick={connect}>
+          {format("L_AI_OR_CONNECT")}
+        </button>
+      )}
+      <span />
       {active && <p className={`${styles.more} ${styles.panel}`}>{format("L_SUB_LOGIN_WAIT")}</p>}
       {linked && !active && <ModelPick conn={conn} busy={busy} listFailed={listFailed} />}
       {error && (

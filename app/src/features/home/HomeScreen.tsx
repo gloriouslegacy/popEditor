@@ -19,15 +19,17 @@ export function HomeScreen({ title, navigate }: ScreenProps) {
       <div className={styles.head}>
         <h1>{title}</h1>
         <button type="button" className={styles.primary} onClick={() => navigate("generate")}>
+          <Icon name="plus" />
           {format("L_HOME_NEW")}
         </button>
       </div>
       <section>
-        <h2>{format("L_HOME_FLOW")}</h2>
+        <div className={styles.head}>
+          <h2>{format("L_HOME_FLOW")}</h2>
+        </div>
         <ol className={styles.flow}>
-          {STEPS.map(({ id, label, note }, i) => (
+          {STEPS.map(({ id, label, note }) => (
             <li key={id}>
-              {i > 0 && <Icon name="right" />}
               <button type="button" className={styles.step} onClick={() => navigate(id)}>
                 <Icon name={id} />
                 <span className={styles.name}>{format(label)}</span> <span className={styles.note}>{format(note)}</span>

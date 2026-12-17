@@ -7,6 +7,9 @@ type SubState = NonNullable<Conn["state"]>;
 /** 연결 이름(설정 카드 이름). */
 export const connName = (id: settings.ConnId) => format(`L_CONN_${id.toUpperCase()}`);
 
+/** 연결 메뉴 이름(F21): `<이름> 구독`·`<회사> API 키`·`OpenRouter 무료`. */
+export const fullName = (id: settings.ConnId) => format(`L_CONN_${id.toUpperCase()}_FULL`);
+
 /** 칩 이름(F12): 키 연결은 `<회사> 키`, 나머지는 설정 카드 이름. */
 export const shortName = (c: Conn) => format(`L_CONN_${c.id.toUpperCase()}${c.group === "key" ? "_SHORT" : ""}`);
 

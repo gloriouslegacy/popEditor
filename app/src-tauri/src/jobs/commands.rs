@@ -31,7 +31,7 @@ pub(crate) struct GenerateRequest {
     attachments: Vec<String>,
     pub(super) template_id: Option<String>,
     pub(super) count: usize,
-    /// `"auto"` 또는 연결 id.
+    /// 연결 id(표 밖 id 는 E_NO_PROVIDER, 자동 선택 없음 — F22).
     pub(super) provider: String,
     /// 모델·추론 강도(이번 요청만). 없으면 실행 대상 제공자의 설정값.
     pub(super) choice: Option<ChoiceRequest>,

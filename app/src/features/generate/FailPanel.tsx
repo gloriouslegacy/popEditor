@@ -3,6 +3,7 @@ import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import type { FailedState, RetryKind } from "./useGenerateJob";
 import styles from "./Generate.module.css";
+import box from "./ResultGallery.module.css";
 
 /** 실행 전 거부(F5): 다시 시도해도 같으니 설정 열기만. */
 const NO_RETRY_CODES = ["E_NO_PROVIDER", "E_PROVIDER_UNUSABLE"];
@@ -16,10 +17,12 @@ interface Props {
   /** 제목·안내 문구 키(편집기 대화 칸은 수정용 키를 넘긴다). */
   title?: string;
   hint?: string;
+  /** 바깥 여백 없이·버튼 줄바꿈 허용(편집기 대화 칸처럼 좁고 감싼 쪽이 여백을 정할 때). */
+  inline?: boolean;
 }
 
 /** 실패(F6 원인표·F5 예외): 메시지와 버튼. 다른 제공자 재시도는 백엔드가 준 대상이 있을 때만 보인다. */
-export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_TITLE", hint = "I_GEN_KEPT" }: Props) {
+export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_TITLE", hint = "I_GEN_KEPT", inline }: Props) {
   const { code } = state.error;
   const toSettings = SETTINGS_CODES.includes(code);
   const root = useRef<HTMLElement>(null);
@@ -29,8 +32,8 @@ export function FailPanel({ state, onRetry, onOpenSettings, title = "L_GEN_FAIL_
     (el?.querySelector("button") ?? el)?.focus();
   }, []);
   return (
-    <section ref={root} className={styles.panel} data-testid="fail" role="alert" tabIndex={-1}>
-      <h2 className={styles.failTitle}>
+    <section ref={root} className={inline ? `${box.fail} ${box.inline}` : box.fail} data-testid="fail" role="alert" tabIndex={-1}>
+      <h2 className={box.failTitle}>
         <Icon name="warning" />
         {format(title)}
       </h2>

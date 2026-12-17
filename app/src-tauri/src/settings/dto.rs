@@ -14,7 +14,7 @@ use crate::settings::{General, Prefs, UsagePrefs};
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AiOverview {
-    /// 구독 우선순위 3개.
+    /// 구독 우선순위 3개 — 고정 순서 `sub_order()`.
     pub(super) order: Vec<String>,
     /// 기본 AI(연결 7종 id, 안 골랐으면 null, F22).
     pub(super) default: Option<String>,
@@ -34,8 +34,6 @@ pub(crate) struct BoardDto {
     pub(super) conns: Vec<ConnRowDto>,
     /// '이 앱에서 쓰지 않음' 구독 id.
     pub(super) disabled: Vec<String>,
-    /// 자동 대상(우선순위상 첫 `connected` 구독). 앞 순위가 확인 중이거나 없으면 null.
-    pub(super) auto: Option<&'static str>,
     pub(super) conn_badge: ConnBadgeDto,
     /// 키링 잠김(잠금 풀기 대상).
     pub(super) key_locked: bool,
@@ -52,8 +50,6 @@ pub(crate) struct ConnRowDto {
     pub(super) transport: Transport,
     pub(super) state: Option<&'static str>,
     pub(super) lamp: Option<&'static str>,
-    /// 자동 선택 후보.
-    pub(super) auto: bool,
     /// 생성·편집기에서 직접 고를 수 있음.
     pub(super) direct: bool,
     pub(super) key_last4: Option<String>,
@@ -62,7 +58,7 @@ pub(crate) struct ConnRowDto {
     pub(super) choice: ChoiceDto,
 }
 
-/// 배지: state `checking`|`conn`(자동 대상 = `AiOverview.auto`)|`none`, dots = 구독 점(우선순위 순).
+/// 배지: state `checking`(첫 확인 전)|`conn`|`none`(직접 쓸 수 있는 연결 0), dots = 구독 점(우선순위 순).
 #[derive(Debug, Serialize)]
 pub(crate) struct ConnBadgeDto {
     pub(super) state: &'static str,
@@ -156,6 +152,6 @@ pub(super) fn badge_str(b: Badge) -> &'static str {
     match b {
         Badge::Checking => "checking",
         Badge::None => "none",
-        Badge::Provider(_) => "conn",
+        Badge::Conn => "conn",
     }
 }

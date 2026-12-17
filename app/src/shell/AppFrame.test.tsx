@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   app: { version: vi.fn() },
   update: { check: vi.fn(), install: vi.fn() },
   smoke: { ready: vi.fn() },
-  settings: { get: vi.fn(), recheck: vi.fn(), setOrder: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn(), usage: vi.fn() },
+  settings: { get: vi.fn(), recheck: vi.fn(), saveKey: vi.fn(), removeKey: vi.fn(), usage: vi.fn() },
 }));
 
 vi.mock("../ipc", async (importOriginal) => ({
@@ -25,7 +25,7 @@ const checkMock = vi.mocked(update.check);
 const readyMock = vi.mocked(smoke.ready);
 const versionMock = vi.mocked(app.version);
 
-const CHECK_FAILED = "업데이트를 확인하지 못했습니다";
+const CHECK_FAILED = "업데이트를 확인하지 못했습니다.";
 
 beforeEach(() => {
   checkMock.mockReset();
@@ -228,7 +228,6 @@ const sub = ([id, state, lamp]: SubRow): Conn => ({
   transport: "cli",
   state,
   lamp,
-  auto: state === "connected",
   direct: state === "connected" || state === "notSubscription",
   keyLast4: null,
   keyLocked: false,
@@ -236,16 +235,16 @@ const sub = ([id, state, lamp]: SubRow): Conn => ({
   choice: { model: null, cliDefault: true, effort: null, models: [], efforts: [] },
 });
 
-/** 구독 3개(우선순위 순) 연결 행과 같은 점을 가진 배지. */
-const board = (auto: SubId | null, state: AiOverview["connBadge"]["state"], subs: SubRow[]): AiOverview =>
+/** 구독 3개(우선순위 순) 연결 행과 같은 점을 가진 배지. 기본 AI 는 `def`. */
+const board = (def: SubId | null, state: AiOverview["connBadge"]["state"], subs: SubRow[]): AiOverview =>
   makeOverview({
+    default: def,
     order: subs.map(([id]) => id),
     conns: subs.map(sub),
-    auto,
     connBadge: { state, dots: subs.map(([id, , lamp]) => ({ id, lamp })) },
   });
 
-// 명세 F12 예시 꼴: Claude 로그인 필요·Codex 설치되지 않음·Antigravity 연결됨 → 자동 agy, 점 회색·회색·초록.
+// 명세 F12 예시 꼴: Claude 로그인 필요·Codex 설치되지 않음·Antigravity 연결됨 → 기본 AI agy, 점 회색·회색·초록.
 const EXAMPLE = board("agy", "conn", [
   ["claude", "loginNeeded", "gray"],
   ["codex", "notInstalled", "gray"],
@@ -265,7 +264,6 @@ const http = (id: settings.ConnId, group: "key" | "free", direct: boolean): Conn
   transport: "http",
   state: null,
   lamp: null,
-  auto: false,
   direct,
   keyLast4: group === "key" && direct ? "1234" : null,
 });
@@ -312,25 +310,25 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
     expect(dots()).toEqual([["AI: 확인 중", "gray"]]);
   });
 
-  it("명세 예시: agy 연결됨·Claude 로그인 필요·Codex 미설치·OpenRouter 키 → 기본 AI: Antigravity + 연결된 점 둘 (T12.27)", async () => {
+  it("기본 AI agy 연결됨·Claude 로그인 필요·Codex 미설치·OpenRouter 키 → 기본 AI: Antigravity(상태 title 없음) + 연결된 점 둘 (T22.6)", async () => {
     m.settings.get.mockResolvedValueOnce({ ...EXAMPLE, conns: [...EXAMPLE.conns, ...KEYS, http("openrouter", "free", true)] });
     const Frame = await freshFrame();
     render(<Frame />);
     const lead = await screen.findByText("기본 AI: Antigravity");
-    expect(lead).toHaveAttribute("title", "연결 칩이 자동일 때 먼저 쓰는 AI");
+    expect(lead).not.toHaveAttribute("title");
     expect(dots()).toEqual([
       ["Antigravity", "green"],
       ["OpenRouter", "green"],
     ]);
   });
 
-  it("구독 없이 키만 → 기본 AI 글자 없이 잠기지 않은 키 점만, 우선순위 순 구독이 키보다 앞 (T12.27)", async () => {
+  it("기본 AI 없이 키만 → 기본 AI 없음 + 잠기지 않은 키 점만, 우선순위 순 구독이 키보다 앞 (T22.6)", async () => {
     const anthropic = http("anthropic", "key", true);
-    m.settings.get.mockResolvedValueOnce({ ...NONE_INSTALLED, conns: [...NONE_INSTALLED.conns, anthropic, ...KEYS.slice(1)] });
+    const keyOnly = { ...NONE_INSTALLED, connBadge: { ...NONE_INSTALLED.connBadge, state: "conn" as const } };
+    m.settings.get.mockResolvedValueOnce({ ...keyOnly, conns: [...NONE_INSTALLED.conns, anthropic, ...KEYS.slice(1)] });
     const Plain = await freshFrame();
     const { unmount } = render(<Plain />);
-    expect(await screen.findByText("Anthropic 키")).toBeInTheDocument();
-    expect(screen.queryByText(/기본 AI/)).not.toBeInTheDocument();
+    expect(await screen.findByText("기본 AI 없음")).toBeInTheDocument();
     expect(dots()).toEqual([["Anthropic 키", "green"]]);
     unmount();
 
@@ -343,7 +341,7 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
     expect(dots().map(([name]) => name)).toEqual(["Antigravity", "Claude", "Codex", "Anthropic 키"]);
   });
 
-  it("연결된 것이 없으면 회색 점 + AI 연결 안 됨, 누르면 설정 창 AI 절 (T12.27)", async () => {
+  it("기본 AI 도 연결도 없으면 회색 점 + AI 연결 안 됨, 누르면 설정 창 AI 절 (T22.6)", async () => {
     m.settings.get.mockResolvedValueOnce({ ...NONE_INSTALLED, conns: [...NONE_INSTALLED.conns, ...KEYS, http("openrouter", "free", false)] });
     const Frame = await freshFrame();
     render(<Frame />);
@@ -356,7 +354,7 @@ describe("AppFrame AI 배지·설정 모달(F2·F12)", () => {
   });
 
   it.each(["loggingIn", "notSubscription", "checkFailed", "freeBlocked", "disabled"] as const)(
-    "구독 상태 %s → 배지에서 뺀다 (T12.27)",
+    "구독 상태 %s → 배지에서 뺀다 (T22.6)",
     async (state) => {
       m.settings.get.mockResolvedValueOnce(board("codex", "conn", [["claude", state, "gray"], ...SUBS.slice(1).map((id): SubRow => [id, "connected", "green"])]));
       const Frame = await freshFrame();

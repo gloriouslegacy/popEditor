@@ -1,6 +1,7 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
-// 형식 formatVersion 2 `{ai:{order,disabled,models,default, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, export:{lastDir}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
-// 옛 `ai.chatgpt` 칸은 읽지 않아 다음 저장 때 사라진다(칸 제거는 버전 유지, connect.md V-3 2026-12-15).
+// 형식 formatVersion 2 `{ai:{disabled,models,default, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, export:{lastDir}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 옛 `ai.chatgpt`·`ai.order` 칸은 읽지 않아 다음 저장 때 사라진다(칸 제거는 버전 유지, connect.md V-3 2026-12-15,
+// 구독 순서는 `ai::conn::sub_order` 고정 F22).
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
 // 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
 
@@ -45,7 +46,6 @@ struct FileOut<'a> {
 
 #[derive(Serialize)]
 struct AiOut<'a> {
-    order: &'a [String],
     disabled: &'a [String],
     models: &'a BTreeMap<String, ModelPref>,
     default: Option<&'a str>,
@@ -127,7 +127,6 @@ fn from_v2(root: &Value) -> Prefs {
         })
         .collect();
     normalize(Prefs {
-        order: strings(&ai["order"]),
         disabled: strings(&ai["disabled"]),
         models,
         usage: usage_prefs::from_value(ai),
@@ -185,7 +184,6 @@ pub(super) fn write(dir: &Path, prefs: &Prefs, v1: Option<&[u8]>) -> Result<(), 
     let file = FileOut {
         format_version: FORMAT_VERSION,
         ai: AiOut {
-            order: &prefs.order,
             disabled: &prefs.disabled,
             models: &prefs.models,
             default: prefs.default_ai.as_deref(),
@@ -211,10 +209,6 @@ fn subs() -> Vec<&'static str> {
         .collect()
 }
 
-pub(super) fn is_sub(id: &str) -> bool {
-    subs().contains(&id)
-}
-
 /// 구독 id 만, 중복은 첫 번째만.
 fn sub_list(ids: impl IntoIterator<Item = String>, subs: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = Vec::with_capacity(subs.len());
@@ -226,17 +220,14 @@ fn sub_list(ids: impl IntoIterator<Item = String>, subs: &[&str]) -> Vec<String>
     out
 }
 
-/// order·disabled 는 구독 id 만·중복 제거, order 는 빠진 구독을 기본 순서대로 뒤에 붙임.
+/// disabled 는 구독 id 만·중복 제거.
 /// models 는 연결마다 하나(목록 밖·미지원·빠진 값은 기본, `ai::model::normalize`).
 pub(super) fn normalize(prefs: Prefs) -> Prefs {
-    let subs = subs();
     let models = (CONNS.iter())
         .map(|c| (c.id.to_owned(), pref(prefs.choice(c.id))))
         .collect();
-    let all = subs.iter().map(|&s| s.to_owned());
     Prefs {
-        order: sub_list(prefs.order.into_iter().chain(all), &subs),
-        disabled: sub_list(prefs.disabled, &subs),
+        disabled: sub_list(prefs.disabled, &subs()),
         models,
         ..prefs
     }

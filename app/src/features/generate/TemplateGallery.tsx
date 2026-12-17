@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { DesignView, useLayouts, type LayoutDeps } from "../../canvas";
 import { AppError, log, type TemplateItem } from "../../ipc";
+import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import styles from "./TemplateGallery.module.css";
 
@@ -67,6 +68,11 @@ function Group({ title, diff, items, selectedId, onSelect, layout }: GroupProps)
           >
             <Thumb item={t} layout={layout} />
             <span className={styles.name}>{label(t)}</span>
+            {t.id === selectedId && (
+              <span className={styles.mark}>
+                <Icon name="check" />
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -118,8 +124,8 @@ export function TemplateGallery({ templates, presetOrientation, selectedId, onSe
         ) : (
           <div className={styles.group}>
             <h3 className={styles.sub}>{format("L_TPL_MINE")}</h3>
-            <p>{format("I_TPL_MINE_EMPTY")}</p>
-            <p>{format("I_TPL_MINE_HINT")}</p>
+            <p className={styles.note}>{format("I_TPL_MINE_EMPTY")}</p>
+            <p className={styles.note}>{format("I_TPL_MINE_HINT")}</p>
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-/* 모양은 prototype/index.html .head·#flow 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/v2-home.html 을 손으로 옮김(D2), 값은 tokens.css 변수. */
 .screen {
   display: grid;
   align-content: start;
@@ -13,9 +13,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-4);
+}
+
+section > .head {
+  margin-bottom: var(--space-2);
 }
 
 .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   height: var(--control-height);
   padding: 0 var(--space-3);
   border: 0;
@@ -30,34 +38,33 @@
   box-shadow: inset 0 0 0 1px var(--acc-text);
 }
 
-/* 첫 단계의 아이콘이 제목 왼쪽 선에 맞게 안쪽 여백만큼 당긴다. */
 .flow {
-  display: flex;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0 calc(-1 * var(--space-2));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
   padding: 0;
+  border-block: 1px solid var(--line);
   list-style: none;
 }
 
 .flow li {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--field);
+  min-width: 0;
+}
+
+.flow li + li {
+  border-left: 1px solid var(--line);
 }
 
 .step {
-  flex: 1;
-  align-self: stretch;
   display: grid;
-  grid-template-columns: 16px 1fr;
+  grid-template-columns: 16px minmax(0, 1fr);
   align-content: start;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  padding: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
   border: 0;
-  border-radius: var(--radius);
   background: none;
   color: var(--text);
   text-align: left;
@@ -68,6 +75,10 @@
   background: var(--hover);
 }
 
+.step:focus-visible {
+  outline-offset: -2px;
+}
+
 .name {
   font-weight: var(--font-weight-bold);
 }
@@ -75,9 +86,11 @@
 .note {
   grid-column: 2;
   color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
 }
 
-/* 최근 프로젝트: prototype/index.html #recent 를 손으로 옮김. 썸네일(ProjectThumb)은 프로젝트 화면처럼 회색 면 안에 비율 그대로. */
+/* 썸네일(ProjectThumb)은 프로젝트 화면처럼 회색 면 안에 비율 그대로. */
 .link {
   height: var(--control-height);
   padding: 0;
@@ -105,16 +118,38 @@
   background: var(--line);
 }
 
-.dim {
-  margin-top: var(--space-2);
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: calc(2 * var(--space-5)) var(--space-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.empty svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--space-2);
   color: var(--dim);
+  stroke-width: 1;
+}
+
+.empty b {
+  font-weight: var(--font-weight-bold);
+}
+
+.empty small {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
 }
 
 .fail {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
 .err {
@@ -129,7 +164,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -137,9 +172,10 @@
 .card {
   display: block;
   width: 100%;
+  overflow: hidden;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: none;
   color: inherit;
   text-align: left;
@@ -148,7 +184,6 @@
 
 .card:hover:not(:disabled) {
   border-color: var(--field);
-  background: var(--hover);
 }
 
 .card:disabled {
@@ -161,7 +196,7 @@
   justify-content: center;
   height: 168px;
   padding: var(--space-3);
-  border-radius: 3px 3px 0 0;
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 

@@ -6,8 +6,9 @@ import { format } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ChatColumn, OverwriteConfirm, useAiEdit } from "./ChatColumn";
 import { UndoDialog } from "./EditConfirm";
+import { EditorToolbar } from "./EditorToolbar";
 import { LayersList } from "./LayersList";
-import { PropsPanel } from "./PropsPanel";
+import { PropsPanel, type FontLock } from "./PropsPanel";
 import { NotOpen, ReapplyDialog } from "./ReapplyDialog";
 import { SaveTemplateDialog } from "./SaveTemplateDialog";
 import { Stage } from "./Stage";
@@ -39,13 +40,20 @@ function useFitScale({ w, h }: Pick<Canvas, "w" | "h">) {
 type WorkProps = {
   editor: ReturnType<typeof useEditor>;
   families: fonts.FontFamily[] | null;
+  reloadFonts: () => Promise<void>;
   projectId: string;
   meta: ProjectMeta;
   chat: ReactNode;
+  side: boolean;
+  sideId: string;
+  fontLock: FontLock;
 };
 
-/** 3단 배치(F7·F8, 2026-12-10 사용자 확정): 왼쪽 AI 대화, 가운데 캔버스, 오른쪽 요소 목록(위)·속성(아래). */
-function Workspace({ editor: { state, dispatch, layouts, error }, families, projectId, meta, chat }: WorkProps) {
+/**
+ * 3단 배치(F7·F8·F21): 왼쪽 AI 대화, 가운데 캔버스, 오른쪽 `편집` 패널(요소 목록 위·속성 아래).
+ * 편집 패널을 접으면 그 열이 0 이 되고, 넓어진 캔버스 칸을 ResizeObserver 가 알려 맞춤 배율을 다시 잰다.
+ */
+function Workspace({ editor: { state, dispatch, layouts, error }, families, reloadFonts, projectId, meta, chat, side, sideId, fontLock }: WorkProps) {
   const { design, selected } = state;
   const [stageRef, scale] = useFitScale(design.canvas);
   // AppError 는 백엔드·ipc 가 이미 남겼다(D6-1). 글꼴 로드 실패처럼 그 밖의 값만 여기서 한 줄.
@@ -55,7 +63,7 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
   const el = design.elements.find((e) => e.id === selected) ?? null;
   const select = (id: string | null) => dispatch({ type: "select", id });
   return (
-    <div className={styles.work}>
+    <div className={side ? styles.work : `${styles.work} ${styles.noside}`}>
       <div className={styles.left}>{chat}</div>
       <div ref={stageRef} className={styles.stage} data-testid="canvas">
         <Stage
@@ -70,15 +78,17 @@ function Workspace({ editor: { state, dispatch, layouts, error }, families, proj
           onMove={(id, x, y) => dispatch({ type: "move", id, x, y })}
         />
       </div>
-      <div className={styles.right}>
+      <aside id={sideId} className={styles.right} hidden={!side} aria-label={format("L_EDITOR_SIDE")}>
         <LayersList elements={design.elements} selected={selected} onSelect={select} />
         <PropsPanel
           element={el}
           families={families}
           layouts={layouts}
           onChange={(value) => el && dispatch({ type: "setProp", id: el.id, value })}
+          onFontsChanged={reloadFonts}
+          lock={fontLock}
         />
-      </div>
+      </aside>
     </div>
   );
 }
@@ -88,20 +98,26 @@ export function EditorScreen({ title, projectId = "", navigate, openSettings }: 
   const project = useProject(projectId);
   const { loaded } = project;
   const [families, setFamilies] = useState<fonts.FontFamily[] | null>(null);
+  const listSeq = useRef(0);
   // 폰트 목록 한 번으로 레이아웃 의존과 속성 패널 목록을 함께 채운다. AppError 가 아닌 실패(버그)만 E_IPC 로 한 줄(D6-1).
+  // 겹치면 useFontDeps 처럼 마지막 호출만 패널에 반영한다 — 늦게 온 옛 목록이 캔버스와 어긋나지 않게.
   const [fontSource] = useState<FontSource>(() => ({
-    list: () =>
-      fonts.list().then(
+    list: () => {
+      const n = ++listSeq.current;
+      return fonts.list().then(
         (list) => {
-          setFamilies(list);
+          if (n === listSeq.current) setFamilies(list);
           return list;
         },
         (e) => Promise.reject(asAppError(e, "fonts_list", "editor")),
-      ),
+      );
+    },
     layout: fonts.layout,
     assetUrl,
   }));
   const deps = useFontDeps(fontSource);
+  // 캔버스 의존과 속성 패널 목록을 함께 다시 읽는다. 실패면 둘 다 앞 목록을 그대로 두고, 약속은 거부하지 않는다.
+  const reloadFonts = async () => deps?.reload().catch((e: AppError) => log.warn(`editor fonts_list reload kept previous code=${e.code}`));
 
   if (!loaded || "error" in loaded) return <NotOpen title={title} error={loaded?.error} />;
   if (!deps) return <NotOpen title={title} />;
@@ -111,6 +127,7 @@ export function EditorScreen({ title, projectId = "", navigate, openSettings }: 
       projectId={projectId}
       deps={deps}
       families={families}
+      reloadFonts={reloadFonts}
       project={project}
       navigate={navigate}
       openSettings={openSettings}
@@ -123,26 +140,32 @@ type BodyProps = {
   projectId: string;
   deps: LayoutDeps;
   families: fonts.FontFamily[] | null;
+  reloadFonts: () => Promise<void>;
   project: ReturnType<typeof useProject>;
   navigate: ScreenProps["navigate"];
   openSettings: ScreenProps["openSettings"];
 };
 
 /** 작업 중(AI 수정)에는 되돌리기·재적용을 끈다(F7, 보내기는 ChatPane 이 끈다). 되돌리기는 기록의 canUndo 일 때만. */
-function EditorBody({ opened, projectId, deps, families, project, navigate, openSettings }: BodyProps) {
+function EditorBody({ opened, projectId, deps, families, reloadFonts, project, navigate, openSettings }: BodyProps) {
   const { autosave, run, saveNow, gone, history, historyError, setCanUndo, reloadHistory } = project;
   const editor = useEditor(opened.design, deps, autosave);
   const { meta } = opened;
   const ai = useAiEdit({ projectId, meta, editor, run, setCanUndo, reloadHistory });
   const { dialog, open, notice, handlers } = useEditorDialogs(editor, project, ai.partial);
   const hintId = useId();
+  const sideId = useId();
+  const [side, setSide] = useState(true);
   const [leaving, setLeaving] = useState(false);
+  // 도구 줄 빠른 서식과 속성 패널이 같은 잠금을 써야 PC 폰트 복사가 겹치거나 그 사이 굵기·크기가 바뀌지 않는다.
+  const fontLock = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
     return () => void (live.current = false);
   }, []);
-  const { design } = editor.state;
+  const { design, selected } = editor.state;
+  const el = design.elements.find((e) => e.id === selected);
   // 대기 저장을 끝낸 뒤 이동(출력 화면이 옛 시안을 읽지 않게). 저장 중 다른 화면으로 갔으면 아무것도 하지 않는다.
   // 실패는 자동 저장이 상태줄에 보이고 재시도한다 — 여기서는 머물고 버튼만 다시 켠다.
   const toExport = () => {
@@ -152,11 +175,6 @@ function EditorBody({ opened, projectId, deps, families, project, navigate, open
       () => live.current && setLeaving(false),
     );
   };
-  const button = (id: NonNullable<Dialog>, testId: string, label: string, disabled = false, describedBy?: string) => (
-    <button type="button" className={styles.btn} onClick={() => open(id)} disabled={disabled} aria-describedby={describedBy} data-testid={testId}>
-      {format(label)}
-    </button>
-  );
   const chat = (
     <ChatColumn
       ai={ai}
@@ -169,16 +187,25 @@ function EditorBody({ opened, projectId, deps, families, project, navigate, open
   );
   return (
     <div className={styles.screen}>
-      <div className={styles.bar}>
-        <h1>{meta.name}</h1>
-        <small>{format("L_EDITOR_PRESET", { name: meta.preset.name, w: design.canvas.w, h: design.canvas.h })}</small>
-        {button("undo", "undo", "L_EDIT_UNDO", !history?.canUndo || ai.busy)}
-        {button("reapply", "reapplyPreset", "L_EDITOR_REAPPLY", gone !== false || ai.busy, gone ? hintId : undefined)}
-        {button("template", "saveTpl", "L_EDITOR_SAVE_TEMPLATE")}
-        <button type="button" className={styles.primary} onClick={toExport} disabled={ai.busy || leaving} data-testid="toExport">
-          {format("L_SCREEN_EXPORT")}
-        </button>
-      </div>
+      <EditorToolbar
+        meta={meta}
+        canvas={design.canvas}
+        canUndo={!!history?.canUndo}
+        busy={ai.busy}
+        gone={gone}
+        hintId={hintId}
+        leaving={leaving}
+        open={open}
+        onExport={toExport}
+        side={side}
+        sideId={sideId}
+        onSide={() => setSide((s) => !s)}
+        text={el?.kind === "text" ? el : null}
+        families={families}
+        onProp={(value) => el && editor.dispatch({ type: "setProp", id: el.id, value })}
+        onFontsChanged={reloadFonts}
+        fontLock={fontLock}
+      />
       <div className={styles.messages}>
         {gone && (
           <p id={hintId} className={styles.notice}>
@@ -190,7 +217,7 @@ function EditorBody({ opened, projectId, deps, families, project, navigate, open
           {notice}
         </p>
       </div>
-      <Workspace editor={editor} families={families} projectId={projectId} meta={meta} chat={chat} />
+      <Workspace editor={editor} families={families} reloadFonts={reloadFonts} projectId={projectId} meta={meta} chat={chat} side={side} sideId={sideId} fontLock={fontLock} />
       <Dialogs dialog={dialog} projectId={projectId} meta={meta} design={design} run={run} {...handlers} />
       <OverwriteConfirm ai={ai} />
     </div>

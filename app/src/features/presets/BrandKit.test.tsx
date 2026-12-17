@@ -3,13 +3,14 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Preset } from "../../domain";
 import { AppError, assetUrl, fonts, presets } from "../../ipc";
+import { format } from "../../ui/messages";
 import { PresetForm } from "./PresetForm";
 import { newPreset } from "./presetDraft";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
   presets: { get: vi.fn(), validate: vi.fn(), save: vi.fn(), addLogo: vi.fn() },
-  fonts: { list: vi.fn() },
+  fonts: { list: vi.fn(), listPc: vi.fn(), copyPc: vi.fn(), upload: vi.fn(), remove: vi.fn() },
 }));
 
 const getMock = vi.mocked(presets.get);
@@ -17,6 +18,9 @@ const validateMock = vi.mocked(presets.validate);
 const saveMock = vi.mocked(presets.save);
 const addLogoMock = vi.mocked(presets.addLogo);
 const listFontsMock = vi.mocked(fonts.list);
+const copyPcMock = vi.mocked(fonts.copyPc);
+const PC_ID = "0123456789abcdef";
+const PC_ROW = format("L_FONT_ROW", { name: "Malgun Gothic", weights: "700" });
 
 const key = (c: string, ext = "png") => `${c.repeat(64)}.${ext}`;
 const P1: Preset = { ...newPreset(), id: "p1", name: "본관" };
@@ -31,15 +35,21 @@ const byId = (id: string) => screen.getByTestId(id);
 const onError = vi.fn();
 const renderForm = async (p: Preset = P1) => {
   getMock.mockResolvedValue(p);
-  render(<PresetForm id="p1" onSaved={vi.fn()} onError={onError} onSaving={vi.fn()} disabled={false} />);
+  render(<PresetForm id="p1" onSaved={vi.fn()} onError={onError} onSaving={vi.fn()} disabled={false} top={(save) => save} />);
   await screen.findByTestId("brand");
 };
 const optionTexts = (id: string) => within(byId(id)).getAllByRole("option").map((o) => o.textContent);
+const fontButton = (field: string) => screen.getByRole("button", { name: field });
+const pickFont = async (field: string, row: string) => {
+  await userEvent.click(fontButton(field));
+  await userEvent.click(await screen.findByRole("button", { name: row }));
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   validateMock.mockResolvedValue({ errors: [], warnings: [], fileNameExample: null });
   listFontsMock.mockResolvedValue(FAMILIES);
+  vi.mocked(fonts.listPc).mockResolvedValue([{ id: PC_ID, family: "Malgun Gothic", weight: 700, hangul: false, variable: false }]);
 });
 
 describe("BrandKit 로고", () => {
@@ -121,22 +131,21 @@ describe("BrandKit 색", () => {
 });
 
 describe("BrandKit 폰트", () => {
-  it("업로드 폰트는 (업로드) 를 붙이고, 패밀리를 바꾸면 굵기 목록이 따라간다", async () => {
+  it("고르기 칸에서 패밀리를 바꾸면 굵기 목록이 따라간다", async () => {
     await renderForm();
-    await waitFor(() => expect(optionTexts("titleFont")).toEqual(["Pretendard", "Noto Sans KR", "BrandSans (업로드)"]));
-    expect(optionTexts("titleWeight")).toEqual(["400", "500", "700", "900"]);
+    await waitFor(() => expect(optionTexts("titleWeight")).toEqual(["400", "500", "700", "900"]));
     expect(byId("titleWeight")).toHaveValue("700");
-    await userEvent.selectOptions(byId("titleFont"), "BrandSans");
+    await pickFont("제목 폰트", "BrandSans");
+    expect(fontButton("제목 폰트")).toHaveTextContent("BrandSans");
     expect(optionTexts("titleWeight")).toEqual(["300", "800"]);
     expect(byId("titleWeight")).toHaveValue("300");
-    await userEvent.selectOptions(byId("bodyFont"), "Noto Sans KR");
+    await pickFont("본문 폰트", "Noto Sans KR");
     expect(byId("bodyWeight")).toHaveValue("400");
   });
 
   it("목록에 없는 저장 폰트는 (없음) 으로 값을 유지한다", async () => {
     await renderForm(withBrand({ titleFont: { family: "Gone", weight: 600 }, bodyFont: { family: "Pretendard", weight: 300 } }));
-    await waitFor(() => expect(optionTexts("titleFont")[0]).toBe("Gone (없음)"));
-    expect(byId("titleFont")).toHaveValue("Gone");
+    await waitFor(() => expect(fontButton("제목 폰트")).toHaveTextContent("Gone (없음)"));
     expect(optionTexts("titleWeight")).toEqual(["600 (없음)"]);
     expect(byId("bodyWeight")).toHaveValue("300");
     expect(optionTexts("bodyWeight")[0]).toBe("300 (없음)");
@@ -146,6 +155,52 @@ describe("BrandKit 폰트", () => {
     listFontsMock.mockRejectedValue(new AppError("E_IPC", "fonts_list E_IPC", { cmd: "fonts_list" }));
     await renderForm();
     expect(await screen.findByTestId("err-fonts")).toHaveTextContent(/^E_IPC/);
+  });
+
+  it("폰트 표는 없고, 고르기 칸의 내 폰트에 올리면 목록을 다시 읽어 새 패밀리가 나온다", async () => {
+    vi.mocked(fonts.upload).mockResolvedValue({ status: "saved", family: "NewSans", weight: 400 });
+    await renderForm();
+    expect(screen.queryByTestId("fontList")).toBeNull();
+    expect(screen.queryByTestId("fontFile")).toBeNull();
+    await userEvent.click(fontButton("제목 폰트"));
+    listFontsMock.mockResolvedValue([...FAMILIES, { family: "NewSans", weights: [400], source: "upload", files: [] }]);
+    await userEvent.upload(byId("fontFile"), new File(["x"], "NewSans.ttf"));
+    const mine = screen.getByRole("group", { name: format("L_FONT_GROUP_MINE") });
+    expect(await within(mine).findByRole("button", { name: "NewSans" })).toBeTruthy();
+    expect(listFontsMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("PC 폰트는 고를 때 복사하지 않고, 저장할 때 복사한 값(pcId 없음)으로 저장한 뒤 목록을 다시 읽는다", async () => {
+    copyPcMock.mockResolvedValue({ family: "Malgun Gothic", weight: 700 });
+    saveMock.mockResolvedValue({ preset: P1, warnings: [] });
+    await renderForm();
+    await pickFont("본문 폰트", PC_ROW);
+    expect(fontButton("본문 폰트")).toHaveTextContent("Malgun Gothic");
+    expect(fontButton("본문 폰트")).not.toHaveTextContent("(없음)");
+    expect(optionTexts("bodyWeight")).toEqual(["700"]);
+    expect(copyPcMock).not.toHaveBeenCalled();
+    expect(listFontsMock).toHaveBeenCalledTimes(1);
+    await userEvent.click(byId("save"));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+    expect(copyPcMock).toHaveBeenCalledTimes(1);
+    expect(copyPcMock).toHaveBeenCalledWith(PC_ID);
+    expect(saveMock).toHaveBeenCalledWith(withBrand({ bodyFont: { family: "Malgun Gothic", weight: 700 } }));
+    expect(saveMock.mock.calls[0][0].brand.bodyFont).not.toHaveProperty("pcId");
+    expect(listFontsMock).toHaveBeenCalledTimes(2);
+    expect(listFontsMock.mock.invocationCallOrder[1]).toBeGreaterThan(copyPcMock.mock.invocationCallOrder[0]);
+  });
+
+  it("PC 폰트 복사가 실패하면 저장하지 않고 패밀리 이름으로 오류를 보인다", async () => {
+    copyPcMock.mockRejectedValue(new AppError("E_FILE_BROKEN", "fonts_copy_pc E_FILE_BROKEN", { file: PC_ID }));
+    await renderForm();
+    await pickFont("제목 폰트", PC_ROW);
+    await userEvent.click(byId("save"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("E_FILE_BROKEN: Malgun Gothic: 파일을 읽을 수 없습니다");
+    expect(alert).not.toHaveTextContent(PC_ID);
+    expect(saveMock).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(byId("save")).toBeEnabled();
   });
 });
 
@@ -170,8 +225,7 @@ describe("BrandKit 필수 문구", () => {
     await within(byId("logos")).findByRole("img");
     await userEvent.type(byId("colorHex"), "#1b1b1b");
     await userEvent.click(byId("colorAdd"));
-    await waitFor(() => expect(optionTexts("bodyFont")).toHaveLength(3));
-    await userEvent.selectOptions(byId("bodyFont"), "BrandSans");
+    await pickFont("본문 폰트", "BrandSans");
     await userEvent.click(byId("textAdd"));
     await userEvent.type(byId("text-0"), "봄 세일");
     await userEvent.selectOptions(byId("textPlace"), "besideLogo");
@@ -185,5 +239,6 @@ describe("BrandKit 필수 문구", () => {
         requiredTextPlacement: "besideLogo",
       }),
     );
+    expect(copyPcMock).not.toHaveBeenCalled();
   });
 });

@@ -79,7 +79,7 @@ fn t7_8_edit_boundary_checks_message_selected_design_provider_and_slot() {
             format("design", "Design"),
         ),
         (
-            with(&|r| r.provider = "auto".into()),
+            with(&|r| r.provider = "chatgpt".into()),
             format("provider", "claude"),
         ),
         (

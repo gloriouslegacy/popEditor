@@ -1,15 +1,37 @@
-/* 모양은 prototype/editor.html #layers·#props 를 손으로 옮김(D2), 값은 tokens.css 변수. 패널 폭·높이는 부르는 쪽(EditorScreen)이 정한다. */
-.pane {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+/* 모양은 prototype/v2-editor-a.html #side 를 손으로 옮김(D2, ui.md 편집기), 값은 tokens.css 변수. 패널 폭은 부르는 쪽(EditorScreen)이 정한다. */
+.pane,
+.layers {
   min-height: 0;
   background: var(--panel);
   word-break: keep-all;
 }
 
-.title {
+.pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* 첫 줄 = 제목 + 개수(오른쪽), 그 아래 목록이 두 칸을 다 씀. */
+.layers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+}
+
+.layers > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.head {
   padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.count {
+  padding-right: var(--space-4);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .empty {
@@ -17,12 +39,11 @@
   color: var(--dim);
 }
 
-/* 요소 목록 */
+/* 요소 목록: 최대 192 에서 스크롤(ui.md 편집기) */
 .list {
-  flex: 1;
-  min-height: 0;
+  max-height: 192px;
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--space-2);
   overflow-y: auto;
   list-style: none;
 }
@@ -55,27 +76,55 @@
   font-weight: var(--font-weight-bold);
 }
 
-/* 속성 칸: 두 열, 넓은 칸은 한 줄 전체 */
+/* 속성: 묶음마다 제목, 묶음 사이 나눔 선. 라벨은 칸 왼쪽. */
 .props {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3) var(--space-2);
+  flex: 1;
   min-height: 0;
-  padding: var(--space-2) var(--space-4) var(--space-4);
   overflow-y: auto;
 }
 
-.props > * {
+.grp {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.grp + .grp {
+  border-top: 1px solid var(--line);
+}
+
+.grpTitle {
+  margin: 0;
+  font-size: var(--font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 24px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.fontPair {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.f {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.wide {
-  grid-column: 1 / -1;
+.grow {
+  flex: 1;
+  min-width: 0;
 }
 
 .label {
-  display: block;
-  margin-bottom: var(--space-1);
+  flex: none;
+  min-width: 40px;
   color: var(--dim);
   font-size: var(--font-size-sm);
   line-height: 16px;
@@ -95,19 +144,14 @@
 
 textarea.input {
   height: auto;
-  min-height: 72px;
+  min-height: 56px;
   padding: var(--space-1) var(--space-2);
   resize: vertical;
 }
 
-.pick {
-  display: flex;
-  gap: var(--space-2);
-}
-
 .swatch {
   flex: none;
-  width: 40px;
+  width: var(--control-height);
   height: var(--control-height);
   padding: var(--space-1);
   border: 1px solid var(--field);

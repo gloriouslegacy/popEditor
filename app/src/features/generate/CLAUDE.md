@@ -1,30 +1,25 @@
-# app/src/features/generate — 시안 생성 화면 (F4·F5·F6)
-역할: 요청 입력(프롬프트·스킬 칩·프리셋·시안 수·연결 칩·첨부·템플릿)·진행·실패·결과 비교 화면. 생성 흐름이나 화면 규칙이 바뀔 때 수정된다
-설계: docs/spec/popeditor.md F4·F5(113줄 예외: 직접 고른 연결 사용 불가 → 자동 전환 없음, 2026-12-09 사용자 확정)·F6·F12·F13(성공 뒤 사용량 1회)·F14·F15(스킬 칩) · docs/spec/v020.md F19(시안 목록 수명)·F21(배치)·F22 · docs/design/connect.md V-10 · docs/nav-drafts/s4-structure.md 74행·H26~H29·§6 · docs/nav-drafts/s55b-structure.md(Q5) · docs/nav-drafts/s56-structure.md §4·§5(F7) · docs/nav-drafts/s8-structure.md §3·§11 · docs/design/ui.md · 모양 참고 prototype/v2-generate.html·skill-pick.html(손으로 다시 씀, import·복사 금지)
-
-공개 진입점: `index.ts` — `GenerateScreen`(shell screens 가 씀) · `FailPanel`(`title`·`hint`, editor 가 씀)
-
+# app/src/features/generate — 시안 생성 화면 (F4·F5·F6·F19)
+역할: 왼쪽 AI 패널(대화 줄·입력 카드·스킬 칩·첨부 `+`·AI 고르기·프리셋·시안 수)·오른쪽 진행·실패·시안 비교 목록·템플릿. 생성 흐름이나 화면 규칙이 바뀔 때 수정된다
+설계: docs/spec/popeditor.md F4·F5(113줄 자동 전환 없음)·F6·F12·F13(성공 뒤 사용량 1회)·F14·F15 · docs/spec/v020.md F19(시안 목록 수명·고르기만·`이 시안으로 편집`)·F21(T21.2·T21.7·T21.8·T21.11)·F22 · docs/nav-drafts/s4-structure.md · s56-structure.md §4·§5 · s8-structure.md §3·§11(VG0~VG5) · docs/design/ui.md `v0.2.0 화면 배치` 시안 생성 · 모양 참고 prototype/v2-generate.html(손으로 다시 씀, import·복사 금지)
+공개 진입점: `index.ts` — `GenerateScreen`(shell screens 가 씀) · `FailPanel`(`title`·`hint`·`inline`(바깥 여백 없음, editor AI 패널), editor 가 씀)
 의존
-- 나가는 것: ipc(jobs·assets(import·paste·clearTmp·retainTmp)·templates·presets·projects·fonts.list·fonts.layout·assetUrl·asAppError)·settings(index: useAiOverview·ConnChip·ConnValue·requestChoice·providerError·refreshUsageOf · 스킬 `useSkillField`·`SkillOverAlert`·`SkillPopup`·`SkillChips`)·canvas(DesignView·useLayouts·useFontDeps)·ui(format·getLanguage·nav `ScreenProps.openSettings` 등)·domain
+- 나가는 것: ipc(jobs·assets(import·paste·retainTmp)·templates·presets·projects·fonts.list·fonts.layout·assetUrl·asAppError)·settings(index: useAiOverview·AiPick·ConnValue·requestChoice·providerError·refreshUsageOf · 스킬 `useSkillField`·`SkillOverAlert`·`SkillPopup`·`SkillChips`)·canvas(DesignView·useLayouts·useFontDeps)·ui(AiPanel·PromptCard·Icon·useMenuButton·format·getLanguage·nav `ScreenProps.openSettings`)·domain
 - 들어오는 것: shell·editor(FailPanel)
-- 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일, prototype
-
+- 금지: `@tauri-apps/*` 직접, 다른 feature 내부 파일·내부 DOM 에 닿는 CSS 선택자, prototype
 | 파일 | 역할 |
 |---|---|
-| GenerateScreen.tsx | 왼쪽 폼(352px, 진행 중 `fieldset disabled`, 칩에 `busy`) + 오른쪽 JobArea·템플릿 갤러리 조립, 폼에 `onOpenSkills`(= `openSettings("skills")`)·`done` 전달 |
-| JobArea.tsx | `useGenerateRun`(작업·마지막 보낸 요청·제출·포커스 복귀) + 상태 줄·진행/실패/결과 묶음 |
-| GenerateForm.tsx · generateDraft.ts | 프롬프트·시안 수·첨부 + 아래 막대 `ConnChip`(처음 자동, lastProvider null, `모델 관리…` = onOpenSettings). `connRequest`: 자동이면 provider null·choice 없음, 연결이면 `requestChoice` + 이번에 고른 모델·강도(설정 저장 없음). `providerError` 가 있으면 만들기 막고 `설정 열기` + 다음 줄 `role="alert"` 문구(E_NO_PROVIDER 는 칩이 이미 보여 생략). 프롬프트 trim 후 1~2000, 시안 수 1~4(기본 3). 스킬(F15): `useSkillField("generate", …)` 로 팝업(입력칸 아래)·칩·콤보박스 속성, 프롬프트 blur 는 touched 뒤 `comboProps.onBlur`. `useChips(done)` — 칩 상태·수명(결과면 비움·실패/취소면 남김, 재시도는 마지막 요청 그대로라 같은 칩). `skill.error` 면 만들기 막고 `SkillOverAlert`(설정 열기 = 스킬 절). 칩이 있을 때만 요청에 `skills` |
-| Attachments.tsx | 파일 추가·끌어 놓기, 형식·개수 즉시 거부(크기는 ipc), 하나씩 가져오기, 참고만 PDF 안내, 언마운트·도중 떠남 → clearTmp(F19 에서 resultStore 의 retainTmp 로 바뀜). 클립보드(F5 T5.14): 버튼 + window paste(이 컴포넌트가 떠 있을 때만) — 글자형 입력칸 포커스 + 글자면 기본 붙여넣기, 그 밖은 `assets.paste(remaining, nextIndex, getLanguage())` 한 경로(이름 언어는 붙여넣는 시점), 안내(I_CLIPBOARD_EMPTY)는 첨부 오류 자리, 번호는 화면을 떠나면 1, 크기 표시(formatCount KB). 306줄 — F21 에서 `useAttachments`·`AttachList` 로 나눔(s8 §11-1) |
-| resultStore.ts(+test) | 시안 비교 목록(F19), 앱 전체 하나·세션 메모리만(새로 켜면 빔): `getResultList`·`useResultList`·`replace(ev, attachments, inputKeys)` — 1안 이상 든 done 일 때만 교체(실패·취소·0안이면 앞 목록·tmp 그대로, false), 교체 때 `assets.retainTmp(목록 키 ∪ 입력칸 키)` 한 번(실패해도 목록은 바뀜, `asAppError` 만). `opened[i]` 는 열었던 프로젝트 id 칸(R6 이 채움). 아직 화면 연결 전(R3~R8) |
-| TemplateGallery.tsx | 기본/내 템플릿 방향별 묶음, 자동 선택, 썸네일 placeholders. 기본 템플릿(`builtin`)의 이름은 키(`L_TPL_BUILTIN_*`)라 `format(name)` 으로, 내 템플릿 이름은 사용자 글 그대로 |
-| useGenerateJob.ts · ProgressPanel.tsx · FailPanel.tsx | 대기→진행→결과/실패/대기(취소). `done` 을 받으면 그 연결 `refreshUsageOf`(기다리지 않음). 진행 중 떠나면 jobs.cancel. 실패 버튼: 다시 시도·`다른 제공자로 재시도 (<짧은 이름>)`(`retryOther`, null 이면 숨김)·설정 열기(E_LOGIN 포함). 포커스: 진행 → 취소, 실패 → 첫 버튼, 결과 → 첫 카드 |
-| ResultGallery.tsx · VariantCard.tsx · ResultGallery.module.css | 성공 카드 N장·"N개 중 M개", 경고 배지 3종. 카드의 템플릿 이름은 `templateId` 가 `builtin-` 로 시작하면 키로 보고 `format`. 선택 → projects.create(그 시점 언어) → navigate("editor", id) |
-| Generate.module.css | 화면 스타일(goBar 는 줄바꿈 — 칩·만들기 오른쪽, 안내·오류 줄은 한 줄 전체, 프롬프트 칸 `min-height: min-content`). 스킬 초과 안내 모양은 skillPick `Pick.module.css`. 270줄 — F21 배치에서 나눔(s8 §11-3) |
-
+| GenerateScreen.tsx · Generate.module.css | 왼쪽 AI 패널 열 + 오른쪽 JobArea·템플릿 조립. 폼에 `busy`·`onStop`(= `run.stop`)·`done`·`job`(작업 상태)·`onOpenSkills` 전달. 생성 중 잠금은 프리셋·시안 수 `fieldset` + 칩·`+`·입력칸 따로(카드 단추는 잠그지 않음 — 취소) |
+| JobArea.tsx | `useGenerateRun`(작업·마지막 보낸 요청·제출·`stop`(생성 중·이미 보낸 취소 아닐 때만 cancel 1회)·포커스: 시작 → 카드 단추, 끝 → 같은 단추 또는 첫 카드) + 상태 줄·진행/실패/시안 목록(`useResultList`), 목록 0 이고 생성·실패 아니면 `ResultEmpty`(상태 줄 `vh`) |
+| GenerateForm.tsx · generateDraft.ts · GeneratePanel.module.css | ui `AiPanel` 안: 본문 = 보내기 전 소개·제안 3개, 보낸 뒤 `GenerateTalk` / 맨 아래 `PromptCard`(보내기 `시안 만들기` ↔ 생성 중 같은 단추 `취소`, T21.11; `+` 첨부 메뉴; Enter 보냄) + 카드 아래 `AiPick`(생성 = 기본 AI, 없으면 안내 + 설정 열기) + 프리셋·시안 수. `connRequest` = `requestChoice` + 이번 모델·강도(설정 저장 없음). `providerError` 면 만들기 막음. 프롬프트 trim 후 1~2000, 시안 수 1~4(기본 3). 스킬: `useSkillField("generate", …)` 팝업(`up`)·칩, `useChips(done)` 칩 수명, `skill.error` 면 막고 `SkillOverAlert`. 323줄 — 더하기 전에 나눔 |
+| GenerateTalk.tsx(+talk.test) | 대화 줄(T21.2): 마지막 보낸 프롬프트 말풍선 + AI 답 한 줄을 작업 상태에서 계산(진행 `I_GEN_RUNNING`·성공 `I_GEN_TALK_DONE{n}`·실패·0안 `I_GEN_TALK_FAIL`·취소 `E_CANCELLED`, 연결 이름 머리). 저장 없음, 화면을 떠나면 비움(시안 목록과 달리, 메인 수용 2026-12-17). live 영역 아님(오른쪽 status 줄이 읽음) |
+| Attachments.tsx · useAttachments.ts · AttachList.tsx · Attachments.module.css | 첨부 `+` 메뉴(`사진 첨부`·`파일에서 추가…`, 늘 위로)·끌어 놓기·형식·개수 즉시 거부(크기는 ipc)·하나씩 가져오기·참고만 PDF 안내·클립보드(T5.14: 글자형 입력칸 포커스 + 글자면 기본 붙여넣기, 그 밖은 `assets.paste(remaining, nextIndex, getLanguage())`) / 목록·빼기. tmp 정리는 resultStore 의 retainTmp 만(F19) |
+| resultStore.ts(+test) | 시안 비교 목록(F19), 앱 전체 하나·세션 메모리만: `getResultList`·`useResultList`·`replace(ev, attachments, inputKeys)` — 1안 이상 든 done 일 때만 교체(실패·취소·0안이면 앞 목록·tmp 그대로), 교체 때 `assets.retainTmp(목록 키 ∪ 입력칸 키)` 한 번. `opened[i]` = 열었던 프로젝트 id(다시 열면 그 프로젝트) |
+| TemplateGallery.tsx(+module.css) | 기본/내 템플릿 방향별 묶음·자동 선택. 기본 템플릿 이름은 키(`L_TPL_BUILTIN_*`)라 `format`, 내 템플릿은 글 그대로 |
+| useGenerateJob.ts · ProgressPanel.tsx · FailPanel.tsx | 대기→진행→결과/실패/대기(취소). `done` 이면 그 연결 `refreshUsageOf`. 진행 중 떠나면 jobs.cancel. 진행 상자에 취소 단추 없음(입력 카드 단추 하나, 취소 실패 원인은 진행 상자에). 실패 단추: 다시 시도·`L_GEN_RETRY_OTHER`(`retryOther`, null 이면 숨김)·설정 열기 |
+| ResultGallery.tsx · VariantCard.tsx · ResultGallery.module.css | 머리(`n개 중 m개`) + 주 버튼 `이 시안으로 편집`(고른 카드가 있을 때만) · 카드 누르면 고르기만(F19) · 경고 배지 3종 · `ResultEmpty` · 편집 = projects.create(그 시점 언어, 열었던 id 가 있으면 재사용) → navigate("editor", id). `.inline` 은 FailPanel 용 |
 규칙
-- 수치 한계는 domain `limits` 만. 문구는 `ui/messages` 카탈로그, 오류는 `formatError`. 저장 기본 글을 만드는 ipc(paste·projects.create)는 그 시점 `getLanguage()` 를 넘김
-- 연결 판정은 settings 의 connChoice·providerError 만, 스킬 배선·판정은 settings 의 `useSkillField` 만(화면 새 판정 금지). 직접 고른 연결이 못 쓰게 돼도 자동으로 바꾸지 않는다
-- 테스트는 늘 있는 live 영역 때문에 전역 `getByRole("alert")` 대신 내용·범위로 찾는다. live 줄은 비어도 `display:none` 금지(ui/global.css `vh`). 프롬프트는 `getByLabelText`(role 은 combobox)
-- 명세 F 에 없는 컨트롤은 목업에 있어도 만들지 않는다(v0.2.0 목업만의 새 동작은 F21 에서 제외 — 2026-12-17 사용자 확정)
-- 실제 웹뷰(WebView2·WebKitGTK)에서 입력칸 밖 포커스의 Ctrl+V 가 paste 이벤트로 오는지는 [모름] — 안 오면 keydown 보조 경로
-테스트: `npm test -- features/generate` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit` makeOverview·subConn·subConns) — T5.1~T5.7·T5.11·T5.12(model.test 칩)·T5.14(Attachments 클립보드)·T4.1·T4.4·T6.1·T6.5·T6.7(화면)·T12.21·T13(job.test 성공 뒤 사용량 1회)·T14.10(paste·create language, gallery 기본 이름 ko·en)·T19.4(resultStore.test 교체 규칙)·provider.test(칩 기본·providerError)·skills.test(T15.7·T15.8 팝업·칩·초과·칩 수명)
+- 수치 한계는 domain `limits` 만. 문구는 카탈로그, 오류는 `formatError`. 저장 기본 글을 만드는 ipc(paste·projects.create)는 그 시점 `getLanguage()`
+- 연결 판정은 settings 의 connChoice·providerError 만, 스킬은 `useSkillField` 만. 고른 연결이 못 쓰게 돼도 다른 연결로 바꾸지 않는다(F22 자동 없음)
+- 시험은 늘 있는 live 영역 때문에 전역 `getByRole("alert")` 대신 내용·범위로. live 줄은 비어도 `display:none` 금지(`vh`). 문구는 `format(키)` 로 찾음(글자 직접 비교 금지)
+- 명세 F 에 없는 컨트롤은 목업에 있어도 만들지 않는다(2026-12-17 사용자 확정). 실제 웹뷰에서 입력칸 밖 Ctrl+V 가 paste 이벤트로 오는지는 [모름]
+테스트: `npm test -- features/generate` (Vitest, ipc 모의, 고정값 `ipc/overview.testkit`) — T5.1~T5.7·T5.11·T5.12(model.test)·T5.14(Attachments)·T4.1·T4.4·T6.1·T6.5·T6.7·T12.21·T13·T14.10·T19.x(resultStore·result.test)·T21.2(talk.test·screen.test)·T21.7(screen)·T21.11(job.test)·T22.x(provider.test)·skills.test(T15.7·T15.8)

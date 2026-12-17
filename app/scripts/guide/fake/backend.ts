@@ -68,7 +68,6 @@ const row = (id: settings.ConnId, over: Partial<ConnRow>): ConnRow => ({
   transport: "http",
   state: null,
   lamp: null,
-  auto: false,
   direct: false,
   keyLast4: null,
   keyLocked: false,
@@ -79,7 +78,7 @@ const row = (id: settings.ConnId, over: Partial<ConnRow>): ConnRow => ({
 
 const sub = (id: settings.SubId, state: keyof typeof LAMP, over: Partial<ConnRow> = {}): ConnRow => {
   const on = state === "connected";
-  return row(id, { group: "sub", transport: "cli", state, lamp: LAMP[state], auto: on, direct: on, ...over });
+  return row(id, { group: "sub", transport: "cli", state, lamp: LAMP[state], direct: on, ...over });
 };
 
 // 키는 가짜 끝 4자리만(실제 키 없음).
@@ -94,13 +93,13 @@ const conns: ConnRow[] = [
 ];
 
 const overview: AiOverview = {
+  default: "claude",
   order: [...SUBS],
   usage: { subUsage: true, usageDisplay: "used", usageFormat: "compact", usageHidden: [] },
   general: { theme: "light", chatFont: "medium", spellcheck: true, autoUpdate: false, language: data.language },
   modelsFailed: [],
   conns,
   disabled: [],
-  auto: "claude",
   connBadge: { state: "conn", dots: SUBS.map((id, i) => ({ id, lamp: conns[i].lamp ?? "gray" })) },
   keyLocked: false,
 };
@@ -233,7 +232,7 @@ const handlers: Record<string, (args: unknown) => unknown> = {
     })),
     ...(first ? [] : data.templates),
   ],
-  assets_clear_tmp: () => null,
+  assets_retain_tmp: () => null,
   export_prepare: (args): ExportPrep | null => {
     const p = find(args);
     if (!p) return null;

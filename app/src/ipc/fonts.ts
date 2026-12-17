@@ -32,6 +32,18 @@ export async function upload(file: File, overwrite = false): Promise<FontUploadR
 /** 업로드 폰트 삭제. 내장 폰트는 백엔드가 E_READONLY 로 거부. */
 export const remove = (family: string, weight: number): Promise<null> => call<null>("fonts_delete", { family, weight });
 
+/** 백엔드 `PcFontDto` — PC 폰트 한 face. 경로 대신 목록 id 만 온다. */
+export type PcFont = { id: string; family: string; weight: number; hangul: boolean; variable: boolean };
+
+/** 백엔드 `PcCopyDto` — 복사 뒤 내 폰트에 있는 (패밀리, 굵기). */
+export type PcCopy = { family: string; weight: number };
+
+/** PC 폰트 목록(F20). 부를 때마다 백엔드가 다시 읽는다. 한글 위·이름순·내장·내 폰트와 겹침 제외는 백엔드 몫. */
+export const listPc = (): Promise<PcFont[]> => call<PcFont[]>("fonts_list_pc");
+
+/** 목록 id 하나를 데이터 폴더로 복사한다(이미 있으면 복사 없이 성공). */
+export const copyPc = (id: string): Promise<PcCopy> => call<PcCopy>("fonts_copy_pc", { id });
+
 /** 레이아웃 입력 한 요소(render `TextInput`, 요소 좌표계 px). `lineHeight` 는 size 배수. */
 export type TextInput = { content: string; family: string; weight: number; size: number; lineHeight: number; width: number; align: Align };
 

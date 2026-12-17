@@ -36,7 +36,7 @@ const ROWS = [
   row("brand-tone", "우리 매장 말투"),
   row("big-guide", "큰 안내서", { bodyBytes: limits.skillsRequestMaxBytes + 1 }),
 ];
-const OV = makeOverview(subConns(subConn("claude"), subConn("codex")));
+const OV = makeOverview({ ...subConns(subConn("claude"), subConn("codex")), default: "claude" });
 const CLAUDE = { id: "claude", name: "Claude" };
 const DESIGN: Design = { v: 1, canvas: { w: 100, h: 100, background: "#FFFFFF" }, elements: [] };
 const editMock = m.jobs.edit;
@@ -116,9 +116,9 @@ describe("T15.8(대화 수정) 팝업·칩", () => {
     expect(field()).toHaveAttribute("aria-activedescendant", `${list.id}-0`);
     expect(field().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "가격 표기 점검price-check",
-      "우리 매장 말투brand-tone",
-      "큰 안내서big-guide",
+      "가격 표기 점검",
+      "우리 매장 말투",
+      "큰 안내서",
     ]);
     await user.keyboard("{Backspace}");
     await pickChip("brand");
@@ -186,7 +186,7 @@ describe("T15.8(대화 수정) 칩 수명", () => {
     expect(editMock).toHaveBeenCalledTimes(2);
     expect(sent()).toMatchObject({ provider: "claude", skills: ["price-check"] });
     emit({ type: "failed", error: { code: "E_TIMEOUT", message: "x", params: { provider: "Claude" } }, retryOther: { id: "codex", name: "Codex" } });
-    await user.click(screen.getByRole("button", { name: /^다른 제공자로 재시도/ }));
+    await user.click(screen.getByRole("button", { name: /^다른 AI 로 다시/ }));
     expect(editMock).toHaveBeenCalledTimes(3);
     expect(sent()).toMatchObject({ provider: "codex", skills: ["price-check"] });
   });

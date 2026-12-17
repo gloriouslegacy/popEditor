@@ -171,8 +171,7 @@ fn delete_key_writes_no_settings() {
 fn settings_write_failure_is_e_save_error_with_cause() {
     let f = Fixture::new("order-savefail");
     f.break_dir();
-    let order = ["codex", "claude", "agy"].map(str::to_owned);
-    let err = set_order(&f.ctx(), order.to_vec()).expect_err("write fails");
+    let err = conn_commands::set_default(&f.ctx(), Some("codex")).expect_err("write fails");
     assert_eq!(err, save_failed());
     assert_eq!(err.level(), Level::Error, "종단이 ERROR 로 남김");
     assert!(err.cause().is_some_and(|c| c.contains("kind=")), "{err:?}");
@@ -187,10 +186,8 @@ fn key_read_failure_hides_only_that_row() {
     let ov = save_key(&f.ctx(), "anthropic", "sk-cmd-test-1c2d").expect("saved");
     assert_eq!(conn(&ov, "anthropic").key_last4.as_deref(), Some("1c2d"));
     assert_eq!(conn(&ov, "openai").key_last4, None);
-    let order = ["codex", "claude", "agy"].map(str::to_owned).to_vec();
-    let ov = set_order(&f.ctx(), order).expect("ordered");
+    let ov = conn_commands::set_default(&f.ctx(), Some("codex")).expect("saved");
     assert_eq!(conn(&ov, "openai").key_last4, None);
-    assert_eq!(ov.order, ["codex", "claude", "agy"]);
 }
 
 /// 첫 확인 전 get 은 snapshot 대신 refresh 를 거쳐(기다려) 확인 결과로 만든다. 확인 뒤에는 다시 확인하지 않는다.
@@ -205,7 +202,6 @@ fn get_before_first_check_refreshes_then_uses_snapshot() {
     let ov = get(&ctx).expect("overview");
     assert_eq!(status.refreshes.load(Ordering::SeqCst), 1);
     assert_eq!(ov.board.conn_badge.state, "conn");
-    assert_eq!(ov.board.auto, Some("claude"));
     assert_eq!(conn(&ov, "claude").state, Some("connected"));
     get(&ctx).expect("overview");
     assert_eq!(status.refreshes.load(Ordering::SeqCst), 1, "uses snapshot");
@@ -227,10 +223,10 @@ fn key_view<'a>(ov: &'a AiOverview, id: &str) -> (bool, Option<&'a str>, bool) {
     (r.key_locked, r.key_last4.as_deref(), r.direct)
 }
 
-/// (claude 구독 상태·점, 자동 대상).
-fn claude_view(ov: &AiOverview) -> (Option<&str>, Option<&str>, Option<&str>) {
+/// (claude 구독 상태·점, 직접 선택).
+fn claude_view(ov: &AiOverview) -> (Option<&str>, Option<&str>, bool) {
     let r = conn(ov, "claude");
-    (r.state, r.lamp, ov.board.auto)
+    (r.state, r.lamp, r.direct)
 }
 
 /// 창 닫음 → 잠김(CLI 구독은 계정 로그인이라 그대로 사용 가능)·저장/삭제 거부(창 없음) → `settings_unlock_keys` 뒤 정상.
@@ -249,7 +245,7 @@ fn t2_8_closed_window_locks_keys_until_unlock_command() {
 
     crate::platform::cred_test_lock(false);
     let locked = (true, None, false);
-    let cli_ok = (Some("connected"), Some("green"), Some("claude"));
+    let cli_ok = (Some("connected"), Some("green"), true);
     for ov in [get(&ctx), unlock_keys(&ctx)] {
         let ov = ov.expect("refusal is not an error");
         assert_eq!(key_view(&ov, "anthropic"), locked);
@@ -302,8 +298,7 @@ fn t2_3_sentinel_key_absent_from_dto_and_settings_file() {
     let f = Fixture::new("sentinel");
     let key = "popeditor-dto-test-SENTINEL-7c1d";
     save_key(&f.ctx(), "anthropic", key).expect("saved");
-    let order = ["codex", "claude", "agy"].map(str::to_owned);
-    let ov = set_order(&f.ctx(), order.to_vec()).expect("settings written");
+    let ov = conn_commands::set_default(&f.ctx(), Some("codex")).expect("settings written");
     let wire = serde_json::to_string(&ov).expect("serializes");
     assert!(!wire.contains(key) && !wire.contains("SENTINEL"), "{wire}");
     assert!(wire.contains(r#""keyLast4":"7c1d""#), "{wire}");
@@ -318,13 +313,13 @@ fn before_first_check_conn_badge_and_conns_are_checking() {
     let f = Fixture::new("checking");
     let ov = serde_json::to_value(current(&f.ctx()).expect("overview")).unwrap();
     assert_eq!(ov["connBadge"]["state"], "checking");
-    assert_eq!(ov["auto"], serde_json::Value::Null);
+    assert!(ov.get("auto").is_none(), "{ov}");
     let order = serde_json::json!(["claude", "codex", "agy"]);
     assert_eq!(ov["order"], order);
     let all = serde_json::json!(["low", "medium", "high", "xhigh", "max"]);
     let first = serde_json::json!({
         "id": "claude", "group": "sub", "transport": "cli", "state": "checking", "lamp": "gray",
-        "auto": false, "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
+        "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": "claude-sonnet-5-5", "cliDefault": false, "effort": "high",
             "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
@@ -369,9 +364,6 @@ fn inputs_are_checked_at_command_boundary() {
     }
     assert_eq!(delete_key(&f.ctx(), "codex").expect_err("old id"), unknown);
     assert_eq!(delete_key(&f.ctx(), "x").expect_err("unknown id"), unknown);
-    let order = vec!["claude".to_owned(); 17];
-    let err = format_error("order", r#"["claude","codex","agy"]"#);
-    assert_eq!(set_order(&f.ctx(), order).expect_err("long"), err);
 }
 
 /// T2.9: 명령 직접 호출 — 목록 밖 모델·지원하지 않는 강도는 E_FORMAT, 파일을 쓰지 않는다.

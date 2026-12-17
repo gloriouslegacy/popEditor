@@ -7,7 +7,7 @@ mod pdf;
 mod pdf_child;
 mod pdfium;
 
-pub(crate) use commands::*; // assets_import·assets_paste·assets_clear_tmp·assets_retain_tmp(+ tauri 명령 매크로)
+pub(crate) use commands::*; // assets_import·assets_paste·assets_retain_tmp(+ tauri 명령 매크로)
 pub use pdf_child::child_main as pdf_child_main;
 
 use std::borrow::Cow;
@@ -103,7 +103,7 @@ impl TmpAssets {
         Some((info, tmp::tmp_assets_dir(&self.data_dir).join(key)))
     }
 
-    /// `<데이터>/tmp` 와 메타를 비운다(시작·종료·화면 이탈). 지우기가 실패해도 메타는 비운다(남은 파일을 가리키지 않게).
+    /// `<데이터>/tmp` 와 메타를 비운다(시작·종료). 지우기가 실패해도 메타는 비운다(남은 파일을 가리키지 않게).
     pub(crate) fn clear(&self) -> Result<(), AppError> {
         let mut map = self.lock();
         map.clear();

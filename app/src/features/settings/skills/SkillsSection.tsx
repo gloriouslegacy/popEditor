@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { skills } from "../../../ipc";
+import { formatCount } from "../../../ui/format";
+import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
 import { format } from "../../../ui/messages";
 import { importLines, useImportFlow } from "./importFlow";
 import { ImportMenu } from "./ImportMenu";
 import { SkillForm } from "./SkillForm";
+import list from "./SkillList.module.css";
 import { filterSkills, shownTitle } from "./skillRules";
 import { SkillRow } from "./SkillRow";
 import styles from "./Skills.module.css";
@@ -15,7 +18,13 @@ import { useSkillActions } from "./useSkillActions";
 /** 절 맨 위 소개, 한 줄에 한 문장. */
 const INTRO = ["L_SKILL_INTRO", "L_SKILL_INTRO_CALL", "L_SKILL_INTRO_AUTO"];
 
-/** 설정 창 `스킬` 절(F15): 소개·새로 만들기·찾기·목록(기본 4종 → 내 스킬)·켜기·편집·복제·내보내기·삭제 확인. */
+/** 목록 묶음: 제목 키·기본 스킬인지. */
+const GROUPS = [
+  ["L_SKILL_GROUP_BUILTIN", true],
+  ["L_SKILL_GROUP_MINE", false],
+] as const;
+
+/** 설정 창 `스킬` 절(F15·F21): 소개·가져오기·새 스킬·찾기·묶음 목록(기본 스킬 → 내 스킬)·켜기·편집·복제·내보내기·삭제 확인. */
 export function SkillsSection() {
   const { rows, busy, error } = useSkills();
   const [query, setQuery] = useState("");
@@ -37,6 +46,10 @@ export function SkillsSection() {
 
   const shown = filterSkills(rows ?? [], query);
   const shownError = failed ?? error;
+  const clearQuery = () => {
+    setQuery("");
+    search.current?.focus();
+  };
   // 안내 상자는 마지막 일의 것 하나: 가져오기를 시작하면 지난 안내·오류를 지우고(onBegin), 뒤에 다른 동작이 안내·오류·창을 내면 가져오기 안내를 지운다.
   useEffect(() => {
     if (note || shownError || form || asking) clearImport();
@@ -51,7 +64,8 @@ export function SkillsSection() {
         </div>
         <div className={styles.actions}>
           <ImportMenu flow={imp} />
-          <button type="button" className={styles.btn} onClick={openNew}>
+          <button type="button" className={`${styles.btn} ${styles.pri}`} onClick={openNew}>
+            <Icon name="plus" />
             {format("L_SKILL_NEW")}
           </button>
         </div>
@@ -65,17 +79,44 @@ export function SkillsSection() {
         <input ref={search} id={searchId} type="search" autoComplete="off" placeholder={format("L_SKILL_SEARCH_HINT")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {rows === null && !error && <p role="status">{format("I_SKILL_LOADING")}</p>}
-      {shown.length > 0 && (
-        <ul className={styles.box} aria-label={format("L_SKILL_LIST")}>
-          {shown.map((row) => (
-            <SkillRow key={row.name} row={row} busy={busy || waiting || imp.busy} items={menu(row)} onToggle={() => toggle(row)} />
-          ))}
-        </ul>
+      {GROUPS.map(([title, builtin]) => (
+        <SkillGroup key={title} title={title}>
+          {shown
+            .filter((row) => row.builtin === builtin)
+            .map((row) => (
+              <SkillRow key={row.name} row={row} busy={busy || waiting || imp.busy} items={menu(row)} onToggle={() => toggle(row)} />
+            ))}
+        </SkillGroup>
+      ))}
+      {rows && !rows.length && <p className={styles.none}>{format("I_SKILL_LIST_EMPTY")}</p>}
+      {rows && rows.length > 0 && !shown.length && (
+        <div className={list.empty}>
+          <p>{format("I_SKILL_SEARCH_EMPTY")}</p>
+          <button type="button" className={styles.btn} onClick={clearQuery}>
+            {format("L_SKILL_SEARCH_CLEAR")}
+          </button>
+        </div>
       )}
-      {rows && !shown.length && <p className={styles.none}>{format(rows.length ? "I_SKILL_SEARCH_EMPTY" : "I_SKILL_LIST_EMPTY")}</p>}
       {asking && <DeleteConfirm row={asking} onYes={() => void removeRow(asking)} onClose={closeAsk} />}
       {form && <SkillForm start={form} onSaved={saved} onClose={closeForm} />}
     </div>
+  );
+}
+
+/** 목록 묶음 하나: 제목 + 개수, 찾기에 걸린 줄이 없으면 묶음째 감춘다. 목록 이름은 묶음 제목. */
+function SkillGroup({ title, children }: { title: string; children: ReactNode[] }) {
+  const id = useId();
+  if (!children.length) return null;
+  return (
+    <section className={list.group} aria-labelledby={id}>
+      <div className={list.ghead}>
+        <h4 id={id}>{format(title)}</h4>
+        <small>{format("L_SKILL_GROUP_COUNT", { n: formatCount(children.length) })}</small>
+      </div>
+      <ul className={list.box} aria-labelledby={id}>
+        {children}
+      </ul>
+    </section>
   );
 }
 

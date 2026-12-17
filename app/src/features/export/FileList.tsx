@@ -6,6 +6,7 @@ import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import { FORMATS } from "./exportRules";
 import styles from "./Export.module.css";
+import panel from "./ExportPanel.module.css";
 
 const KB = 1024;
 
@@ -17,38 +18,46 @@ const formatLabel = (f: OutputFormat) => format(FORMATS.find(([x]) => x === f)![
 
 type Props = {
   done: ExportDone;
-  /** 다른 동작 중이면 `폴더 열기` 를 끈다. */
+  /** 다른 동작 중이면 `폴더 열기`·`폴더 바꾸기` 를 끈다. */
   disabled: boolean;
   onOpen: () => void;
+  onPick: () => void;
 };
 
-/** 내보내기 결과(F9 #files): 저장한 파일 이름·크기, 실패한 형식과 오류, 출력 경고, `폴더 열기`. 실패가 있어도 이미 쓴 파일은 보인다. */
-export function FileList({ done: { files, failures, warnings }, disabled, onOpen }: Props) {
+/**
+ * 내보내기 결과(F9 #files, 주 버튼 바로 위): 실패가 있으면 저장 실패 상자(제목·형식별 경로 또는 오류,
+ * E_SAVE 면 안내·다음 행동·`폴더 바꾸기`), 없으면 `저장한 파일 n개`. 실패가 있어도 이미 쓴 파일은 `만든 파일 n개` 로 보인다.
+ */
+export function FileList({ done: { files, failures, warnings }, disabled, onOpen, onPick }: Props) {
   const id = useId();
+  const saveFail = failures.some((f) => f.error.code === "E_SAVE");
   return (
-    <section className={styles.section} aria-labelledby={id} data-testid="files">
-      <h2 id={id} className={styles.heading}>
-        {format("L_EXPORT_FILES")}
-      </h2>
-      {files.length > 0 && (
-        <p className={styles.hint} role="status">
-          {format("I_EXPORT_DONE", { n: files.length })}
+    <section className={panel.result} aria-labelledby={id} data-testid="files">
+      {failures.length > 0 ? (
+        <div className={panel.result} role="alert" data-testid="failures">
+          <p id={id} className={`${panel.rhead} ${panel.bad}`}>
+            <Icon name="warning" />
+            {format("L_EXPORT_SAVE_FAIL")}
+          </p>
+          <ul className={panel.failPaths}>
+            {failures.map(({ format: f, error }) => (
+              <li key={f}>
+                <b>{formatLabel(f)}</b> {error.code === "E_SAVE" ? error.params?.path : formatError(error)}
+              </li>
+            ))}
+          </ul>
+          {saveFail && <p>{format("I_EXPORT_SAVE_FAIL_HINT")}</p>}
+          {saveFail && <p>{format("I_EXPORT_SAVE_FAIL_NEXT")}</p>}
+        </div>
+      ) : (
+        <p id={id} className={`${panel.rhead} ${panel.ok}`} role="status">
+          <Icon name="check" />
+          {format("L_EXPORT_FILES", { n: files.length })}
         </p>
       )}
-      {failures.length > 0 && (
-        <ul className={styles.notes} role="alert" data-testid="failures">
-          {failures.map(({ format: f, error }) => (
-            <li key={f} className={styles.err}>
-              <Icon name="warning" />
-              <span>
-                <b>{formatLabel(f)}</b> {formatError(error)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {failures.length > 0 && files.length > 0 && <p className={styles.hint}>{format("L_EXPORT_MADE", { n: files.length })}</p>}
       {files.length > 0 && (
-        <ul className={styles.files} data-testid="savedFiles">
+        <ul className={panel.files} data-testid="savedFiles">
           {files.map((f) => (
             <li key={f.name}>
               <span>{f.name}</span>
@@ -58,7 +67,7 @@ export function FileList({ done: { files, failures, warnings }, disabled, onOpen
         </ul>
       )}
       {warnings.length > 0 && (
-        <ul className={styles.notes} data-testid="outWarnings">
+        <ul className={panel.notes} data-testid="outWarnings">
           {warnings.map((w, i) => (
             <li key={i} className={styles.warn}>
               <Icon name="warning" />
@@ -67,11 +76,20 @@ export function FileList({ done: { files, failures, warnings }, disabled, onOpen
           ))}
         </ul>
       )}
-      {files.length > 0 && (
-        <button type="button" className={styles.btn} disabled={disabled} onClick={onOpen} data-testid="openDir">
-          <Icon name="projects" />
-          {format("L_EXPORT_OPEN_FOLDER")}
-        </button>
+      {(files.length > 0 || saveFail) && (
+        <div className={panel.acts}>
+          {files.length > 0 && (
+            <button type="button" className={styles.btn} disabled={disabled} onClick={onOpen} data-testid="openDir">
+              <Icon name="projects" />
+              {format("L_EXPORT_OPEN_FOLDER")}
+            </button>
+          )}
+          {saveFail && (
+            <button type="button" className={styles.btn} disabled={disabled} onClick={onPick} data-testid="failFolder">
+              {format("L_EXPORT_FOLDER_CHANGE")}
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

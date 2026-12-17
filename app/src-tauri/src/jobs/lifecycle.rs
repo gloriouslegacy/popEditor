@@ -18,9 +18,9 @@ use super::JobStore;
 use crate::ai::conn::CONNS;
 use crate::ai::keys::{self, KeyState};
 use crate::ai::model::ModelChoice;
-use crate::ai::{self, Board, StatusCache};
+use crate::ai::{self, Board, StatusCache, StatusRow};
 use crate::error::{AppError, ErrorCode};
-use crate::settings::SettingsStore;
+use crate::settings::{Prefs, SettingsStore};
 use crate::skills::{self, Picked, Place, SkillStore};
 use crate::{logging, presets, templates};
 
@@ -121,19 +121,23 @@ pub(super) fn providers(app: &AppHandle) -> ProviderInputs {
     let keys: BTreeMap<String, KeyState> = (CONNS.iter().filter(|c| c.key_target.is_some()))
         .map(|c| (c.id.to_owned(), key_state(c.id)))
         .collect();
-    let board = ai::board(&ai::Inputs {
-        rows: Some(&rows),
-        keys: &keys,
+    let choices = CONNS.iter().map(|c| (c.id.to_owned(), prefs.choice(c.id)));
+    ProviderInputs {
+        board: board_of(&prefs, &rows, &keys),
+        choices: choices.collect(),
+    }
+}
+
+/// 구독 우선순위는 저장 순서(`prefs.order`)가 아니라 고정 순서 claude → codex → agy(F22).
+fn board_of(prefs: &Prefs, rows: &[StatusRow], keys: &BTreeMap<String, KeyState>) -> Board {
+    ai::board(&ai::Inputs {
+        rows: Some(rows),
+        keys,
         non_sub: &[],
         logging_in: None,
         disabled: &prefs.disabled,
-        order: &prefs.order,
-    });
-    let choices = CONNS.iter().map(|c| (c.id.to_owned(), prefs.choice(c.id)));
-    ProviderInputs {
-        board,
-        choices: choices.collect(),
-    }
+        order: ai::conn::sub_order(),
+    })
 }
 
 /// 키 상태 조회 실패는 그 연결을 키 없음으로 본다(오류를 반환하지 않는 복구라 여기서 WARN + 원인).

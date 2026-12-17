@@ -1,6 +1,8 @@
 // ai conn: 연결 7종 표(design/connect.md V-2). 한 줄 = 연결 하나, 표 순서 = 기본 순서(구독은 기본 우선순위).
-// id 는 project.json `lastProvider`·settings `order`·`models` 키로 저장되므로 바꾸지 않는다(2026-12-10 사용자 확정).
+// 구독 순서는 고정(claude→codex→agy)이고 저장하지 않는다(F22).
+// id 는 project.json `lastProvider`·settings `models` 키로 저장되므로 바꾸지 않는다(2026-12-10 사용자 확정).
 use serde::Serialize;
+use std::sync::LazyLock;
 
 /// 묶음: 구독·API 키·무료.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -103,6 +105,17 @@ pub(crate) static CONNS: [Conn; 7] = [
     },
 ];
 
+/// 구독 우선순위 = 표의 구독 줄 순서 고정(F22 — 상태판·재시도 대상이 저장 순서 대신 씀).
+pub(crate) fn sub_order() -> &'static [String] {
+    static ORDER: LazyLock<Vec<String>> = LazyLock::new(|| {
+        (CONNS.iter())
+            .filter(|c| c.group == Group::Sub)
+            .map(|c| c.id.to_owned())
+            .collect()
+    });
+    &ORDER
+}
+
 /// 연결 문구 키 `L_CONN_<ID>`(오류 params `provider`, F14). 표에 없는 id 는 그대로.
 pub(crate) fn label_key(id: &'static str) -> &'static str {
     CONNS
@@ -151,6 +164,7 @@ mod tests {
             .map(|c| c.id)
             .collect();
         assert_eq!(subs, ["claude", "codex", "agy"]);
+        assert_eq!(sub_order(), subs);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 // 장마다 콘솔 오류·외부 요청·가짜 백엔드가 모르는 명령·앱 ERROR 로그·화면 글자의 키·이메일·개인 경로·크기 초과·누를 곳 어긋남이
 // 하나라도 있으면 아무 파일도 쓰지 않고 종료 코드 1.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ORIGIN, TIMEOUT_MS, cleanup, evaluate, openPage, sleep, startVite, until } from "./cdp.mjs";
 import { FIXTURES, LANGS, runStep, shotsFor } from "./shots.mjs";
@@ -157,7 +157,7 @@ async function save(lang, shots) {
   const files = [...shots.map((s) => [`${s.name}.webp`, s.bytes]), ["targets.js", js]].map(([f, data]) => [join(dir, f), data]);
   for (const [file, data] of files) await writeFile(`${file}.tmp`, data, { flag: "wx" });
   for (const [file] of files) await rename(`${file}.tmp`, file);
-  process.stdout.write(`lang=${lang} dir=${dir} shots=${shots.length} targets=${Object.keys(targets).length}\n`);
+  process.stdout.write(`lang=${lang} dir=${relative(join(here, "../../.."), dir)} shots=${shots.length} targets=${Object.keys(targets).length}\n`);
 }
 
 /** 이 앞부분으로 시작하지 않는 요청은 외부 요청 — 가이드 Vite 서버·가로채는 자산 주소·인라인만. */

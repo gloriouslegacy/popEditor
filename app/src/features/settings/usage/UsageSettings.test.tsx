@@ -21,7 +21,6 @@ const conn = (id: Provider, over: Partial<Conn> = {}): Conn => ({
   transport: "cli",
   state: "connected",
   lamp: "green",
-  auto: true,
   direct: true,
   keyLast4: null,
   keyLocked: false,

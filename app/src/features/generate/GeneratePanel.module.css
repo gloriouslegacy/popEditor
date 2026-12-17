@@ -1,0 +1,284 @@
+/* 시안 생성 AI 패널 안쪽(ui.md `AI 패널`). 모양은 prototype/v2-generate.html #intro·#sugg·#opts·#count·#noAi 를 손으로 옮김, 값은 tokens.css 변수. */
+.lock {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4) var(--space-3);
+  text-align: center;
+}
+
+.intro > h3 {
+  font-size: var(--font-size-lg);
+}
+
+.intro > p {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  word-break: keep-all;
+}
+
+.sugg {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.sugg > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sugg > button:hover:not(:disabled) {
+  border-color: var(--field);
+}
+
+.sugg > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sugg span {
+  flex: 1;
+}
+
+.sugg svg {
+  flex: none;
+  color: var(--dim);
+}
+
+.opts {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.row > .label {
+  flex: none;
+  width: 56px;
+}
+
+.select {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--control-height) - var(--space-1));
+  padding: 0 var(--space-1);
+  border: 1px solid var(--field);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.select:disabled {
+  opacity: 0.5;
+}
+
+.count {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.count > button {
+  width: 40px;
+  height: calc(var(--control-height) - var(--space-1));
+  border: 1px solid var(--field);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.count > button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.count > button[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.count > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 끌어 놓기 받는 곳 = AI 패널 전체. 놓을 수 있을 때 패널 안쪽에 점선. */
+.drop {
+  min-height: 0;
+}
+
+.over {
+  outline: 2px dashed var(--acc-text);
+  outline-offset: -2px;
+}
+
+/* 첨부 사진 줄과 진행·거부 안내(비면 높이 0). 모양은 #files·.file. */
+.attach {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.files {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+  max-width: 100%;
+  min-height: 28px;
+  padding-left: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.wide {
+  width: 100%;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file small {
+  color: var(--dim);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}
+
+.x,
+.plusBtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.x {
+  width: 28px;
+  height: 26px;
+}
+
+.x:hover:not(:disabled),
+.plusBtn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+.x:disabled,
+.plusBtn:disabled,
+.plusBtn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 입력 카드 왼쪽 `+`: 메뉴는 단추 왼쪽 끝에 맞춰(패널 왼쪽 밖으로 나가지 않게) 늘 위로 연다 — 아래로 열면 카드 밖 연결 줄을 덮는다. */
+.plusBtn {
+  width: var(--control-height);
+  height: var(--control-height);
+}
+
+.plus > ul {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+}
+
+/* 참고만(배경 없이) 첨부 안내는 칸 안 한 줄 전체. 기본 AI 없음·연결 오류 줄: 글은 남는 폭, 설정 열기는 오른쪽. */
+.note {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.note > p {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 대화 줄: 보낸 프롬프트는 오른쪽 말풍선, AI 답은 왼쪽 글(굵은 연결 이름 아래). */
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--chat-font);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.talk small {
+  display: block;
+  font-weight: 600;
+}
+
+.me {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: var(--hover);
+  white-space: pre-wrap;
+}

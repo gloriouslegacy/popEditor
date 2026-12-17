@@ -1,14 +1,19 @@
 import type { settings } from "../../ipc";
 import { format } from "../../ui/messages";
 import { useAiOverview } from "./aiStore";
-import { connName, shortName } from "./connText";
+import { shortName, statusKey } from "./connText";
 import styles from "./Settings.module.css";
 import badgeStyles from "./ConnBadge.module.css";
 
 type Conn = settings.ConnRow;
 
-const Dot = ({ lamp }: { lamp: NonNullable<Conn["lamp"]> }) => (
-  <i data-testid="connBadgeDot" className={`${styles.dot} ${styles[lamp]}`} aria-hidden="true" />
+/** label 이 있으면 상태 글자를 가진 그림(버튼 접근 이름에 들어감), 없으면 꾸밈. */
+const Dot = ({ lamp, label }: { lamp: NonNullable<Conn["lamp"]>; label?: string }) => (
+  <i
+    data-testid="connBadgeDot"
+    className={`${styles.dot} ${styles[lamp]}`}
+    {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+  />
 );
 
 /** 배지에 보일 연결된 것(F12): 구독은 `연결됨` 만(우선순위 순), 키·OpenRouter 는 읽을 수 있는 키가 있는 것(direct, 표 순서). */
@@ -17,27 +22,43 @@ function linked(ov: settings.AiOverview): Conn[] {
   return ov.conns.filter((c) => (c.group === "sub" ? c.state === "connected" : c.direct)).sort((a, b) => rank(a) - rank(b));
 }
 
-/** 상태줄 AI 배지(F12): `기본 AI: <자동 대상>`(구독 없으면 생략) + 연결된 것만 점·이름.
- * 연결이 하나도 없으면 회색 점 + `AI 연결 안 됨`, 첫 확인 전·확인 중이면 `AI: 확인 중`. 클릭 → onClick(설정 창 AI 절). */
+/** 배지 앞 글자(F22): 확인 중 / 기본 AI 가 있으면 늘 그 이름(못 쓰면 상태 점 + title 상태 글자) /
+ * 기본 AI 없이 쓸 수 있는 연결이 있으면 `기본 AI 없음` / 둘 다 없으면 회색 점 + `AI 연결 안 됨`. bare = 연결된 것 점이 없음. */
+function Lead({ ov, bare }: { ov: settings.AiOverview | null; bare: boolean }) {
+  if (!ov || ov.connBadge.state === "checking") {
+    return (
+      <span>
+        {bare && <Dot lamp="gray" />}
+        {format("L_AI_BADGE_CHECKING")}
+      </span>
+    );
+  }
+  const def = ov.conns.find((c) => c.id === ov.default);
+  if (def) {
+    const status = def.direct ? undefined : format(statusKey(def));
+    return (
+      <span title={status}>
+        {status && <Dot lamp={def.lamp ?? "gray"} label={status} />}
+        {format("L_AI_BADGE_DEFAULT", { provider: shortName(def) })}
+      </span>
+    );
+  }
+  if (ov.connBadge.state === "conn") return <span>{format("L_AI_NO_DEFAULT")}</span>;
+  return (
+    <span>
+      <Dot lamp="gray" />
+      {format("L_AI_BADGE_NO_AI")}
+    </span>
+  );
+}
+
+/** 상태줄 AI 배지(F22): 앞 글자 + 연결된 것만 점·이름. 클릭 → onClick(설정 창 AI 절). */
 export function ConnBadge({ onClick }: { onClick: () => void }) {
   const { overview: ov } = useAiOverview();
-  const checking = !ov || ov.connBadge.state === "checking";
   const conns = ov ? linked(ov) : [];
-  const lead = checking ? (
-    <span>{format("L_AI_BADGE_CHECKING")}</span>
-  ) : (
-    ov.auto && <span title={format("L_AI_BADGE_DEFAULT_HINT")}>{format("L_AI_BADGE_DEFAULT", { provider: connName(ov.auto) })}</span>
-  );
   return (
     <button type="button" className={badgeStyles.btn} onClick={onClick}>
-      {conns.length === 0 ? (
-        <span>
-          <Dot lamp="gray" />
-          {format(checking ? "L_AI_BADGE_CHECKING" : "L_AI_BADGE_NO_AI")}
-        </span>
-      ) : (
-        lead
-      )}
+      <Lead ov={ov} bare={conns.length === 0} />
       {conns.map((c) => (
         <span key={c.id}>
           <Dot lamp={c.lamp ?? "green"} />

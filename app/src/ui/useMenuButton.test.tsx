@@ -16,6 +16,11 @@ function Menu() {
               a
             </button>
           </li>
+          <li role="none">
+            <button type="button" role="menuitemradio" aria-checked="false">
+              b
+            </button>
+          </li>
         </ul>
       )}
     </div>
@@ -45,5 +50,19 @@ describe("useMenuButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "menu" }));
     expect(screen.getByRole("menu")).toHaveClass(styles.menu);
     expect(screen.getByRole("menu")).not.toHaveClass(styles.up);
+  });
+
+  it("menuitemradio 도 항목: 열면 첫 항목, ↑↓ 로 돈다", async () => {
+    render(<Menu />);
+    await userEvent.click(screen.getByRole("button", { name: "menu" }));
+    const a = screen.getByRole("menuitem", { name: "a" });
+    const b = screen.getByRole("menuitemradio", { name: "b" });
+    expect(a).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(b).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(a).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(b).toHaveFocus();
   });
 });

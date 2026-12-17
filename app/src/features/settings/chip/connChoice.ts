@@ -1,40 +1,56 @@
 import type { jobs, settings } from "../../../ipc";
+import { statusKey } from "../connText";
+import { effortsFor } from "../modelRules";
 
-/** 생성·편집기에서 고른 연결. `"auto"` = 자동(구독 우선순위상 첫 연결됨). */
-export type ConnPick = "auto" | settings.ConnId;
+/** 생성·편집기에서 고른 연결(F22 자동 없음). */
+export type ConnPick = settings.ConnId;
 
-/** 팝업 한 묶음(F12): 구독 → API 키 → 무료. 빈 묶음은 없다. */
-export type ConnGroup = { group: settings.ConnRow["group"]; conns: settings.ConnRow[] };
+/** 이번 요청에 쓸 연결·모델·강도. model·effort null = 그 연결의 설정값(`기본`). */
+export type ConnValue = { pick: ConnPick; model: string | null; effort: settings.Effort | null };
 
 const GROUPS: settings.ConnRow["group"][] = ["sub", "key", "free"];
 
-// direct 는 백엔드가 jobs select 와 같은 규칙(구독 연결됨·구독이 아닌 방식, 키·무료는 읽을 수 있는 키)으로 정한 값이다.
-// 구독은 백엔드 board 처럼 우선순위(order)에 있는 것만, 그 순서로.
-function usable(ov: settings.AiOverview, group: settings.ConnRow["group"]): settings.ConnRow[] {
-  const ids = group === "sub" ? ov.order : ov.conns.filter((c) => c.group === group).map((c) => c.id);
-  return ids.flatMap((id) => ov.conns.filter((c) => c.id === id && c.group === group && c.direct));
+/** 칩을 띄운 곳(F22 칩 처음 값). */
+export type PickPlace = "generate" | "editor";
+
+/** 칩 처음 값(F22, T22.1): 생성 = 기본 AI, 편집기 = 마지막 연결이 direct 면 그것 아니면 기본 AI. 기본 AI 는 못 써도 그대로, 없으면 NO_DEFAULT. */
+export function defaultPick(ov: settings.AiOverview, place: PickPlace, last: settings.ConnId | null): settings.ConnId | "NO_DEFAULT" {
+  const lastUsable = place === "editor" && ov.conns.some((c) => c.id === last && c.direct);
+  return (lastUsable ? last : ov.default) ?? "NO_DEFAULT";
 }
 
-/** 쓸 수 있는 연결만 묶음별로(T12.12). */
-export const usableGroups = (ov: settings.AiOverview): ConnGroup[] =>
-  GROUPS.map((group) => ({ group, conns: usable(ov, group) })).filter((g) => g.conns.length > 0);
+/** 값 null 일 때 실제로 쓰일 모델: 설정값, CLI 기본값이면 null, http null 이면 첫 모델(백엔드 규칙). */
+export const shownModel = (c: settings.ModelChoice, model: string | null): string | null =>
+  model ?? c.model ?? (c.cliDefault ? null : (c.models[0] ?? null));
 
-/** 자동이 고를 연결. 없거나 앞 순위가 확인 중이면 null. */
-export const autoTarget = (ov: settings.AiOverview): settings.ConnRow | null =>
-  ov.conns.find((c) => c.id === ov.auto) ?? null;
-
-/** 기본 선택(T7.9·T12.20): 마지막 사용 연결이 쓸 수 있으면 그것 → 자동 대상이 있으면 자동 → 없으면 E_NO_PROVIDER. */
-export function defaultPick(ov: settings.AiOverview, lastProvider: string | null): ConnPick | "E_NO_PROVIDER" {
-  const last = usableGroups(ov)
-    .flatMap((g) => g.conns)
-    .find((c) => c.id === lastProvider);
-  if (last) return last.id;
-  return autoTarget(ov) ? "auto" : "E_NO_PROVIDER";
+/**
+ * 개요에 맞춘 값(T12.20 대체): 값이 없을 때만 처음 값(`defaultPick`, NO_DEFAULT 면 null).
+ * 고른 연결은 못 쓰게 돼도 바꾸지 않고(F22), 모델·강도가 그 연결 목록에서 사라지면 null(그 연결 설정값). 그대로면 같은 객체.
+ */
+export function fitValue(ov: settings.AiOverview, value: ConnValue | null, place: PickPlace, last: settings.ConnId | null): ConnValue | null {
+  if (!value) {
+    const d = defaultPick(ov, place, last);
+    return d === "NO_DEFAULT" ? null : { pick: d, model: null, effort: null };
+  }
+  const c = ov.conns.find((x) => x.id === value.pick)?.choice;
+  const model = value.model && c?.models.includes(value.model) ? value.model : null;
+  const effort = value.effort && c && effortsFor(c, shownModel(c, model)).includes(value.effort) ? value.effort : null;
+  return model === value.model && effort === value.effort ? value : { ...value, model, effort };
 }
 
-/** 이번 요청 choice: 고른 연결의 모델·강도 설정값, 자동이면 null(실행 대상의 설정값). */
+/** 연결 메뉴 한 줄(F21 T21.9): 쓸 수 없으면 상태 글자 키, 쓸 수 있으면 null. */
+export type MenuRow = { id: settings.ConnId; group: settings.ConnRow["group"]; usable: boolean; stateKey: string | null };
+
+/** 연결 메뉴 줄: 7종 모두, 묶음은 구독 → API 키 → 무료, 묶음 안은 연결 표 순서. 쓸 수 있는지는 `direct`. */
+export const menuRows = (ov: settings.AiOverview): MenuRow[] =>
+  GROUPS.flatMap((group) =>
+    ov.conns
+      .filter((c) => c.group === group)
+      .map((c) => ({ id: c.id, group, usable: c.direct, stateKey: c.direct ? null : statusKey(c) })),
+  );
+
+/** 이번 요청 choice: 고른 연결의 모델·강도 설정값, 연결 표에 없으면 null. */
 export function requestChoice(ov: settings.AiOverview, pick: ConnPick): jobs.GenerateChoice | null {
-  if (pick === "auto") return null;
   const conn = ov.conns.find((c) => c.id === pick);
   return conn ? { provider: pick, model: conn.choice.model, effort: conn.choice.effort } : null;
 }

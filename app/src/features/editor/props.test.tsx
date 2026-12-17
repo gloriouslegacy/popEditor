@@ -1,12 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { useState, type ComponentProps } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import basic from "../../../shared/fixtures/design/v1/basic.json";
 import type { Layouts } from "../../canvas";
-import type { Design, Element } from "../../domain";
-import type { fonts } from "../../ipc";
+import type { Design, Element, ProjectMeta } from "../../domain";
+import { AppError, fonts, presets, projects } from "../../ipc";
+import { format, formatError } from "../../ui/messages";
 import { editorReducer, initEditor } from "./editorState";
 import type { FieldValue } from "./fieldRules";
+import { EditorScreen } from "./EditorScreen";
 import { LayersList } from "./LayersList";
 import { PropsPanel } from "./PropsPanel";
 
@@ -23,13 +26,39 @@ const FAMILIES: fonts.FontFamily[] = [
 ];
 const user = userEvent.setup();
 
+vi.mock("../../ipc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../ipc")>()),
+  fonts: { list: vi.fn(), layout: vi.fn(), listPc: vi.fn(), copyPc: vi.fn(), upload: vi.fn(), remove: vi.fn() },
+  projects: { open: vi.fn(), list: vi.fn(), saveDesign: vi.fn(), history: vi.fn() },
+  presets: { list: vi.fn() },
+  log: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
+const copyPc = vi.mocked(fonts.copyPc);
+const onFontsChanged = vi.fn(() => Promise.resolve());
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fonts.listPc).mockResolvedValue([{ id: "b1", family: "Arial", weight: 400, hangul: false, variable: false }]);
+});
+
+/** 편집 화면처럼 PC 폰트 복사 잠금 한 벌을 쥔 속성 패널. */
+function Panel(props: Omit<ComponentProps<typeof PropsPanel>, "lock">) {
+  return <PropsPanel {...props} lock={useState(false)} />;
+}
+
 function renderPanel(element: Element | null, layouts: Layouts = {}) {
   const onChange = vi.fn<(v: FieldValue) => void>();
-  render(<PropsPanel element={element} families={FAMILIES} layouts={layouts} onChange={onChange} />);
+  render(<Panel element={element} families={FAMILIES} layouts={layouts} onChange={onChange} onFontsChanged={onFontsChanged} />);
   return onChange;
 }
 
 const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+const fontBox = () => screen.getByRole("button", { name: "폰트" });
+async function pickFont(row: string) {
+  await user.click(fontBox());
+  await user.click(await screen.findByRole("button", { name: row }));
+}
+const PC_ROW = format("L_FONT_ROW", { name: "Arial", weights: "400" });
 
 async function retype(name: string, text: string) {
   await user.clear(box(name));
@@ -46,7 +75,7 @@ describe("PropsPanel", () => {
     expect(box("너비").value).toBe("900");
     expect(box("높이").value).toBe("120");
     expect(box("색").value).toBe("#111111");
-    expect(box("폰트").value).toBe("Pretendard");
+    expect(fontBox()).toHaveTextContent("Pretendard");
     expect(box("굵기").value).toBe("700");
     expect(box("글자 크기").value).toBe("96");
   });
@@ -61,7 +90,7 @@ describe("PropsPanel", () => {
     await retype("색", "#E60012");
     await retype("글자 크기", "2000");
     await user.selectOptions(box("굵기"), "400");
-    await user.selectOptions(box("폰트"), "Noto Sans KR");
+    await pickFont("Noto Sans KR");
     expect(onChange.mock.calls.map(([v]) => v)).toEqual([
       { field: "text", value: "봄맞이 세일" },
       { field: "x", value: -16384 },
@@ -111,11 +140,13 @@ describe("PropsPanel", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("굵기 목록 = 폰트 목록의 그 패밀리 굵기", () => {
+  it("굵기 목록 = 폰트 목록의 그 패밀리 굵기", async () => {
     renderPanel(TITLE);
     const opts = within(box("굵기")).getAllByRole("option").map((o) => o.textContent);
     expect(opts).toEqual(["400", "600", "700"]);
-    const fams = within(box("폰트")).getAllByRole("option").map((o) => o.textContent);
+    await user.click(fontBox());
+    const builtin = screen.getByRole("group", { name: format("L_FONT_GROUP_BUILTIN") });
+    const fams = within(builtin).getAllByRole("button").map((o) => o.textContent);
     expect(fams).toEqual(["Pretendard", "Noto Sans KR"]);
   });
 
@@ -180,6 +211,128 @@ describe("PropsPanel", () => {
   it("선택 없음 → 안내 문구", () => {
     renderPanel(null);
     expect(screen.getByText("고칠 요소를 선택해 주세요.")).toBeInTheDocument();
+  });
+});
+
+describe("폰트 칸 — 요소에 적용할 때 PC 폰트 복사 (T20.3)", () => {
+  it("PC 줄 → copyPc 한 번, 복사 결과로 적용하고 폰트 목록을 다시 읽는다", async () => {
+    copyPc.mockResolvedValue({ family: "Arial MT", weight: 400 });
+    const onChange = renderPanel(TITLE);
+    await pickFont(PC_ROW);
+    await waitFor(() => expect(onFontsChanged).toHaveBeenCalledOnce());
+    expect(copyPc).toHaveBeenCalledExactlyOnceWith("b1");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: "font", value: { family: "Arial MT", weight: 400 } });
+  });
+
+  it("목록 다시 읽기가 끝난 뒤에 적용하고, 그때까지 칸을 잠근다", async () => {
+    copyPc.mockResolvedValue({ family: "Arial MT", weight: 400 });
+    let reloaded!: () => void;
+    onFontsChanged.mockReturnValueOnce(new Promise<void>((r) => (reloaded = r)));
+    const onChange = renderPanel(TITLE);
+    await pickFont(PC_ROW);
+    await waitFor(() => expect(onFontsChanged).toHaveBeenCalledOnce());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(box("굵기")).toBeDisabled();
+    reloaded();
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: "font", value: { family: "Arial MT", weight: 400 } }));
+    await waitFor(() => expect(box("굵기")).toBeEnabled());
+  });
+
+  it("목록 다시 읽기가 실패해도 복사한 값으로 한 번 적용한다", async () => {
+    copyPc.mockResolvedValue({ family: "Arial MT", weight: 400 });
+    onFontsChanged.mockRejectedValueOnce(new AppError("E_IO", "io", {}));
+    const onChange = renderPanel(TITLE);
+    await pickFont(PC_ROW);
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: "font", value: { family: "Arial MT", weight: 400 } }));
+    await waitFor(() => expect(box("굵기")).toBeEnabled());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("내장 줄 → 복사 없이 바로 적용", async () => {
+    const onChange = renderPanel(TITLE);
+    await pickFont("Noto Sans KR");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: "font", value: { family: "Noto Sans KR", weight: 400 } });
+    expect(copyPc).not.toHaveBeenCalled();
+    expect(onFontsChanged).not.toHaveBeenCalled();
+  });
+
+  it("복사 실패 → 요소 그대로, 오류는 hex id 대신 패밀리 이름", async () => {
+    copyPc.mockRejectedValue(new AppError("E_FILE_BROKEN", "broken", { file: "b1" }));
+    const onChange = renderPanel(TITLE);
+    await pickFont(PC_ROW);
+    expect(await screen.findByRole("alert")).toHaveTextContent(formatError({ code: "E_FILE_BROKEN", params: { file: "Arial" } }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onFontsChanged).not.toHaveBeenCalled();
+  });
+
+  it("복사 중에는 폰트·굵기·크기 칸을 잠그고, 끝나면 풀리며 포커스는 폰트 칸 단추에 남는다", async () => {
+    let resolve!: (v: fonts.PcCopy) => void;
+    copyPc.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderPanel(TITLE);
+    await pickFont(PC_ROW);
+    expect(fontBox()).toHaveAttribute("aria-disabled", "true");
+    expect(fontBox()).toHaveFocus();
+    expect(box("굵기")).toBeDisabled();
+    expect(box("글자 크기")).toBeDisabled();
+    await user.click(fontBox());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    resolve({ family: "Arial", weight: 400 });
+    await waitFor(() => expect(box("굵기")).toBeEnabled());
+    expect(fontBox()).not.toHaveAttribute("aria-disabled");
+    expect(fontBox()).toHaveFocus();
+  });
+
+  it("복사 중 다른 요소를 골라도 복사 결과는 처음 요소에만 적용된다", async () => {
+    let resolve!: (v: fonts.PcCopy) => void;
+    copyPc.mockReturnValue(new Promise((r) => (resolve = r)));
+    const first = vi.fn<(v: FieldValue) => void>();
+    const second = vi.fn<(v: FieldValue) => void>();
+    const props = { families: FAMILIES, layouts: {}, onFontsChanged };
+    const { rerender } = render(<Panel element={TITLE} onChange={first} {...props} />);
+    await pickFont(PC_ROW);
+    rerender(<Panel element={byId("c0ffee01")} onChange={second} {...props} />);
+    resolve({ family: "Arial", weight: 400 });
+    await waitFor(() => expect(first).toHaveBeenCalledExactlyOnceWith({ field: "font", value: { family: "Arial", weight: 400 } }));
+    expect(second).not.toHaveBeenCalled();
+  });
+});
+
+describe("편집 패널 모양 (T21.2)", () => {
+  const groups = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+
+  it("요소 목록 머리 = 요소 + n개", () => {
+    render(<LayersList elements={DESIGN.elements} selected={null} onSelect={vi.fn()} />);
+    const head = screen.getByRole("heading", { level: 2, name: "요소" });
+    expect(head.nextElementSibling).toHaveTextContent(new RegExp(`^${DESIGN.elements.length}개$`));
+  });
+
+  it("편집 패널 이름 = 편집 (보이는 머리 없음)", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); disconnect = vi.fn(); });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const meta = { v: 1, id: "a".repeat(16), name: "봄 세일", presetSourceId: "p1", preset: { safeMargin: {} } } as ProjectMeta;
+    vi.mocked(projects.open).mockResolvedValue({ meta, design: DESIGN });
+    vi.mocked(projects.history).mockResolvedValue({ chat: [], canUndo: false });
+    vi.mocked(presets.list).mockResolvedValue([]);
+    vi.mocked(fonts.list).mockResolvedValue([]);
+    vi.mocked(fonts.layout).mockImplementation(async (texts) => texts.map(() => ({ lines: [], contentHeight: 0, fallback: false })));
+    render(<EditorScreen title="편집기" projectId={meta.id} navigate={vi.fn()} />);
+    expect(await screen.findByRole("complementary", { name: "편집" })).toBeInTheDocument();
+  });
+
+  it("텍스트 요소: 묶음 텍스트 → 위치·크기 → 글자 → 색", () => {
+    renderPanel(TITLE);
+    expect(groups()).toEqual(["텍스트", "위치·크기", "글자", "색"]);
+  });
+
+  it.each([
+    ["도형", RECT, ["위치·크기", "색"]],
+    ["이미지", PHOTO, ["위치·크기", "AI에 전할 설명"]],
+  ])("%s 요소엔 글자 묶음 없음", (_, el, want) => {
+    renderPanel(el);
+    expect(groups()).toEqual(want);
+    expect(screen.queryByRole("button", { name: "폰트" })).toBeNull();
   });
 });
 

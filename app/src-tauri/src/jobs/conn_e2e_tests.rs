@@ -316,21 +316,23 @@ fn f12_every_conn_edits_end_to_end() {
     }
 }
 
-/// T12.1: 자동은 우선순위상 첫 구독(claude)만 실행한다. 구독이 모두 못 쓰면 키·OpenRouter 가 있어도 E_NO_PROVIDER·실행 0회.
+/// T22.3(T12.1 대체): 자동 선택은 없다. 연결 7종을 모두 쓸 수 있어도 `"auto"`·빈 값은 E_NO_PROVIDER·실행 0회,
+/// 고른 연결(claude)은 그대로 실행한다.
 #[test]
-fn t12_1_auto_runs_first_subscription_never_key() {
+fn t22_3_auto_or_empty_is_no_provider_and_named_runs() {
     let Some(claude) = Fake::new("claude", "auto", designs, OK_CLI, ok_http) else {
         return;
     };
-    let (events, fetched) = generate("auto", all(), &claude);
+    for provider in ["auto", ""] {
+        let (events, fetched) = generate(provider, all(), &claude);
+        assert_eq!(kinds(&events), ["failed"], "{provider:?}");
+        assert_failed(&events[0], &error(ErrorCode::NoProvider, &[]), None);
+        assert_eq!((claude.runs.get(), fetched), (0, 1));
+    }
+    let (events, fetched) = generate("claude", all(), &claude);
     assert_eq!(kinds(&events), ["started", "done"]);
     assert_eq!(events[1]["provider"]["id"], "claude");
-    assert_eq!(fetched, 2);
-    let anthropic = Fake::new("anthropic", "auto", designs, OK_CLI, ok_http).unwrap();
-    let (events, fetched) = generate("auto", board(&[], &KEYED), &anthropic);
-    assert_eq!(kinds(&events), ["failed"]);
-    assert_failed(&events[0], &error(ErrorCode::NoProvider, &[]), None);
-    assert_eq!((anthropic.runs.get(), fetched), (0, 1));
+    assert_eq!((claude.runs.get(), fetched), (1, 2));
 }
 
 /// T12.2·T12.18 백엔드 종단: HTTP 401·403 → E_KEY(키)·E_LOGIN(OpenRouter), 5xx → E_AI_BUSY, 연결 끊김 → E_NETWORK,

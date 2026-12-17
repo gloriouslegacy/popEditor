@@ -1,0 +1,228 @@
+/* 모양은 prototype/v2-presets.html 의 폰트 칸(.selbox·#fontPop)을 손으로 옮김, 값은 tokens.css 변수. */
+/* flex 줄(옆 굵기 칸) 안에서도 남은 폭을 채워 이름 길이와 무관하게 줄마다 같은 자리에 놓인다. */
+.wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.box[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 자리(left·top·bottom·max-height)는 popPlace 가 창 기준으로 잡는다 — 스크롤 칸 안에서 열려도 칸을 밀지 않게 fixed. */
+.pop {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  max-width: calc(100vw - var(--space-4));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+}
+
+.query {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.query label {
+  font-size: var(--font-size-sm);
+  color: var(--dim);
+}
+
+.input {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--space-2);
+  overflow-y: auto;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 24px;
+  color: var(--dim);
+}
+
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: var(--font-size-sm);
+  color: var(--acc-text);
+  cursor: pointer;
+}
+
+.refresh[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--dim);
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.opt:hover {
+  background: var(--hover);
+}
+
+.opt:focus-visible {
+  outline-offset: -2px;
+}
+
+.opt[aria-current="true"] {
+  font-weight: var(--font-weight-bold);
+}
+
+.tag {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--dim);
+}
+
+.check {
+  display: inline-flex;
+  visibility: hidden;
+  color: var(--acc-text);
+}
+
+.opt[aria-current="true"] .check {
+  visibility: visible;
+}
+
+/* 내 폰트: 줄 + 굵기별 삭제, 확인 줄, 묶음 끝 추가 단추. */
+.mine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-3);
+}
+
+.mine .opt {
+  flex: 1;
+  min-width: 0;
+}
+
+.small {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--hover);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.small:hover:not(:disabled) {
+  background: var(--line);
+}
+
+.small:disabled,
+.add:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--acc-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.add:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.err {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}

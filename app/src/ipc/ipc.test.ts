@@ -146,10 +146,11 @@ describe("settings", () => {
   it.each([
     ["get", () => settings.get(), "settings_get", undefined],
     ["recheck", () => settings.recheck(), "settings_recheck", undefined],
-    ["setOrder", () => settings.setOrder(["codex", "claude", "agy"]), "settings_set_order", { order: ["codex", "claude", "agy"] }],
     ["saveKey", () => settings.saveKey("claude", KEY), "settings_save_key", { id: "claude", key: KEY }],
     ["removeKey", () => settings.removeKey("claude"), "settings_delete_key", { id: "claude" }],
     ["setModel", () => settings.setModel("claude", null, "high"), "settings_set_model", { provider: "claude", model: null, effort: "high" }],
+    ["setDefault", () => settings.setDefault("claude"), "settings_set_default", { provider: "claude" }],
+    ["setDefault", () => settings.setDefault(null), "settings_set_default", { provider: null }],
     ["refreshModels", () => settings.refreshModels("openai"), "settings_refresh_models", { provider: "openai" }],
     ["usage", () => settings.usage("codex", true), "settings_usage", { provider: "codex", force: true }],
     [
@@ -191,11 +192,10 @@ describe("settings", () => {
     expect(JSON.stringify({ message, params })).not.toContain(KEY);
   });
 
-  it("get 은 백엔드가 보낸 general·disabled·auto·connBadge·keyLocked 칸을 그대로 돌려준다", async () => {
+  it("get 은 백엔드가 보낸 general·disabled·connBadge·keyLocked 칸을 그대로 돌려준다", async () => {
     const reply = makeOverview({
       general: { theme: "light", chatFont: "small", spellcheck: false, autoUpdate: false, language: "ko" },
       disabled: ["codex"],
-      auto: null,
       connBadge: { state: "checking", dots: [{ id: "agy", lamp: "blue" }, { id: "claude", lamp: "red" }, { id: "codex", lamp: "gray" }] },
       keyLocked: true,
       modelsFailed: ["openrouter"],

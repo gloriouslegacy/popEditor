@@ -1,8 +1,11 @@
-/* 모양은 prototype/presets.html #brand 를 손으로 옮김(D2), 값은 tokens.css 변수. 칸·라벨은 PresetForm.module.css. */
-/* 탭 안의 보통 버튼(폰트 목록·확인 줄 포함)과 파일 선택 버튼. */
-.brand button,
-.drop input::file-selector-button {
+/* 모양은 prototype/v2-presets.html #panes 를 손으로 옮김(D2), 값은 tokens.css 변수. 칸·라벨은 PresetForm.module.css, 묶음은 Group.module.css. */
+/* 탭 안의 보통 버튼과 로고 추가(파일 칸을 감싼 label). 폰트 고르기(fontPick) 안 단추는 그쪽 모양을 쓴다. */
+.btn,
+.drop {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-2);
   height: var(--control-height);
   padding: 0 var(--space-3);
   border: 0;
@@ -13,21 +16,41 @@
   cursor: pointer;
 }
 
-.brand button:hover:not(:disabled),
-.drop:hover input:enabled::file-selector-button {
+.btn:hover:not(:disabled),
+.drop:hover:has(input:enabled) {
   background: var(--line);
 }
 
-.brand button:disabled,
-.drop input:disabled {
+.btn:disabled,
+.drop:has(input:disabled) {
   opacity: 0.5;
   cursor: default;
 }
 
-/* 로고·색 / 폰트 / 필수 문구를 선으로 나눈다. */
-.group {
-  padding-top: var(--space-4);
+/* 폰트 줄(FontField)은 이름이 위에 오는 칸이라 여기서 Group.module.css 의 .row·.name 과 같은 줄 모양으로 바꾼다. */
+.fonts > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-1) var(--space-4);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.fonts > * + * {
   border-top: 1px solid var(--line);
+}
+
+.fonts > div > span:first-child {
+  padding: var(--space-1) 0;
+  color: var(--text);
+  font-size: var(--font-size);
+  line-height: 24px;
+}
+
+.fonts > span {
+  display: block;
+  padding: var(--space-2) var(--space-3);
 }
 
 .list {
@@ -75,40 +98,32 @@
 }
 
 .drop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: flex-start;
-  gap: var(--space-1) var(--space-3);
-  color: var(--dim);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
+  position: relative;
+  justify-self: start;
 }
 
-/* 고른 파일은 바로 올라가 칸이 늘 비므로 "선택된 파일 없음" 글자는 감추고 버튼만 앞에 둔다. */
+/* 파일 칸은 감추되 포커스는 받는다(포커스 선은 감싼 label 에). */
 .drop input {
-  order: -1;
-  max-width: 100%;
-  font-size: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.drop input::file-selector-button {
-  margin: 0;
-}
-
-.drop small {
-  flex-basis: 100%;
-  font-size: inherit;
+.drop:has(input:focus-visible) {
+  outline: 2px solid var(--acc-text);
+  outline-offset: 1px;
 }
 
 /* 항목에 딸린 삭제는 글자 버튼. */
-.brand .remove {
+.remove {
   padding: 0 var(--space-2);
   background: none;
   color: var(--dim);
 }
 
-.brand .remove:hover:not(:disabled) {
+.remove:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
@@ -125,15 +140,4 @@
 
 .texts > button {
   align-self: flex-start;
-  margin-bottom: var(--space-2);
-}
-
-/* 제목·본문 폰트: 패밀리와 굵기를 합쳐 다른 칸과 같은 400px. */
-.brand div > select:first-child {
-  flex: 1;
-  max-width: 280px;
-}
-
-.brand select + select {
-  width: 112px;
 }

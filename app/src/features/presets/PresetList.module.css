@@ -17,13 +17,6 @@
   border-right: 1px solid var(--line);
 }
 
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-4) var(--space-4) var(--space-3);
-}
-
 .items {
   flex: 1;
   min-height: 0;
@@ -75,9 +68,17 @@
   font-weight: 400;
 }
 
-.note {
-  padding: 0 var(--space-4);
+.empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  word-break: keep-all;
+}
+
+.hint {
   color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
 }
 
 .btn {
@@ -123,14 +124,10 @@
   overflow-wrap: anywhere;
 }
 
-/* 버튼 줄(flex-wrap) 안에서는 한 줄을 다 써 버튼 위에 놓인다. 선택이 없으면 빈 편집 자리 위쪽에. */
+/* 늘 .panel 바로 아래, 위 막대 다음 줄(선택이 없으면 빈 편집 자리 위쪽). */
 .error {
-  flex: 0 0 100%;
-  color: var(--bad);
-  overflow-wrap: anywhere;
-}
-
-.panel > .error {
   flex: none;
   padding: var(--space-4) var(--space-5);
+  color: var(--bad);
+  overflow-wrap: anywhere;
 }

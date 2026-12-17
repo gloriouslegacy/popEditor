@@ -35,12 +35,9 @@ fn ids(list: &[&str]) -> Vec<String> {
     list.iter().map(|&s| s.to_owned()).collect()
 }
 
-const SUBS: [&str; 3] = ["claude", "codex", "agy"];
-
-/// 기본값에서 order·disabled 만 바꾼 값.
-fn prefs(order: &[&str], disabled: &[&str]) -> Prefs {
+/// 기본값에서 disabled 만 바꾼 값.
+fn prefs(disabled: &[&str]) -> Prefs {
     Prefs {
-        order: ids(order),
         disabled: ids(disabled),
         ..defaults()
     }
@@ -50,25 +47,29 @@ fn load(dir: &Path) -> Prefs {
     SettingsStore::load(dir).get()
 }
 
-/// T2.2·T12.25: 우선순위·쓰지 않음·연결별 모델 저장 → 새 Store 로 다시 읽으면 같다.
+fn has_order(dir: &Path) -> bool {
+    fs::read_to_string(dir.join(FILE))
+        .unwrap()
+        .contains("order")
+}
+
+/// T2.2·T12.25: 쓰지 않음·연결별 모델 저장 → 새 Store 로 다시 읽으면 같다.
 /// 읽기만으로는 파일을 쓰지 않는다.
 #[test]
 fn saved_prefs_survive_reload() {
     let tmp = TempDir::new("reload");
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get(), prefs(&SUBS, &[]));
+    assert_eq!(store.get(), defaults());
     assert!(!tmp.0.join(FILE).exists(), "defaults are not saved");
-    store.set_order(ids(&["agy", "claude", "codex"])).unwrap();
     store.update(|p| p.disabled = ids(&["codex"])).unwrap();
     let haiku = Some("claude-haiku-5-5");
     store.set_model("claude", haiku, Some("medium")).unwrap();
     let saved = store.get();
-    assert_eq!(saved.order, ["agy", "claude", "codex"]);
     assert_eq!(saved.choice("claude"), choice(haiku, Some(Effort::Medium)));
     let reloaded = SettingsStore::load(&tmp.0).get();
     assert_eq!(reloaded, saved);
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
-    let head = r#"{"formatVersion":2,"ai":{"order":["agy","claude","codex"],"disabled":["codex"]"#;
+    let head = r#"{"formatVersion":2,"ai":{"disabled":["codex"]"#;
     assert!(text.starts_with(head), "{text}");
     SettingsStore::load(&tmp.0);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), text);
@@ -83,11 +84,13 @@ fn old_v2_chatgpt_fields_are_dropped_on_read_and_save() {
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
     let got = store.get();
-    assert_eq!(got, prefs(&SUBS, &["agy"]));
+    assert_eq!(got, prefs(&["agy"]));
     assert!(!got.models.contains_key("chatgpt"), "{got:?}");
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
-    store.set_order(ids(&["codex"])).expect("saved");
+    store
+        .update(|p| p.default_ai = Some("codex".to_owned()))
+        .expect("saved");
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
     assert!(text.starts_with(r#"{"formatVersion":2,"#), "{text}");
     let gone = ["chatgpt", "clientId", "hostId", "noticeSeen"];
@@ -95,20 +98,45 @@ fn old_v2_chatgpt_fields_are_dropped_on_read_and_save() {
     assert!(text.contains(r#""disabled":["agy"]"#), "{text}");
 }
 
-/// v2 읽기도 관용: 모르는 연결 id 버림·중복은 첫 번째만·빠진 구독은 기본 순서로 뒤에(손상 아님).
+/// v2 읽기도 관용: 모르는 연결 id 버림·중복은 첫 번째만(손상 아님).
 #[test]
-fn normalizes_unknown_duplicate_and_missing_ids() {
-    let order = ["x", "codex", "codex", "anthropic", "claude"];
-    let input = prefs(&order, &["agy", "agy", "zz"]);
-    let expected = prefs(&["codex", "claude", "agy"], &["agy"]);
-    assert_eq!(normalize(input), expected);
+fn normalizes_unknown_and_duplicate_ids() {
+    assert_eq!(normalize(prefs(&["agy", "agy", "zz"])), prefs(&["agy"]));
 
     let tmp = TempDir::new("normalize-file");
-    let raw = r#"{"formatVersion":2,"ai":{"order":["agy","zz","agy",3],"disabled":"codex","models":{"zz":{"model":"m"}}}}"#;
+    let raw = r#"{"formatVersion":2,"ai":{"disabled":"codex","models":{"zz":{"model":"m"}}}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
-    let want = prefs(&["agy", "claude", "codex"], &[]);
-    assert_eq!(load(&tmp.0), want);
+    assert_eq!(load(&tmp.0), defaults());
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
+}
+
+/// T22.5: 옛 `ai.order` 칸은 값이 무엇이든 읽을 때 버린다(오류·손상·재쓰기 없음, 구독 순서는 고정 기본),
+/// 다음 저장 파일에 `order` 가 없다. formatVersion 은 2 그대로.
+#[test]
+fn old_order_field_is_dropped_on_read_and_save() {
+    let orders = [
+        json!(["agy", "codex", "claude"]),
+        json!(["agy", "zz", "agy", 3]),
+        json!("codex"),
+        json!({"agy": 1}),
+        json!(null),
+        json!(7),
+    ];
+    for (i, order) in orders.into_iter().enumerate() {
+        let tmp = TempDir::new(&format!("old-order-{i}"));
+        let raw =
+            json!({"formatVersion": 2, "ai": {"order": order, "disabled": ["agy"]}}).to_string();
+        fs::write(tmp.0.join(FILE), &raw).unwrap();
+        let store = SettingsStore::load(&tmp.0);
+        assert_eq!(store.get(), prefs(&["agy"]), "{raw}");
+        assert!(!tmp.0.join(CORRUPT_FILE).exists(), "{raw}");
+        assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
+        store.set_default(Some("claude")).expect("saved");
+        let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
+        assert!(text.starts_with(r#"{"formatVersion":2,"#), "{text}");
+        assert!(!has_order(&tmp.0), "{text}");
+        assert_eq!(load(&tmp.0), store.get(), "{raw}");
+    }
 }
 
 #[test]
@@ -132,7 +160,7 @@ fn corrupt_file_is_moved_aside_and_defaults_used() {
         assert!(!tmp.0.join(FILE).exists(), "{name}");
         assert_eq!(fs::read_to_string(tmp.0.join(CORRUPT_FILE)).unwrap(), raw);
         store
-            .set_order(ids(&["codex"]))
+            .update(|p| p.disabled = ids(&["codex"]))
             .expect("saving works after backup");
     }
 }
@@ -146,7 +174,9 @@ fn newer_format_is_read_only_defaults() {
     let store = SettingsStore::load(&tmp.0);
     let before = store.get();
     assert_eq!(before, lost_defaults());
-    let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
+    let err = store
+        .update(|p| p.disabled = ids(&["agy"]))
+        .expect_err("must refuse");
     assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
     assert_eq!(store.get(), before);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
@@ -159,10 +189,12 @@ fn write_failure_is_e_save_and_keeps_memory() {
     let dir = tmp.0.join("data");
     fs::create_dir(&dir).unwrap();
     let store = SettingsStore::load(&dir);
-    store.set_order(ids(&["codex"])).unwrap();
+    store.update(|p| p.disabled = ids(&["codex"])).unwrap();
     let before = store.get();
     fs::remove_dir_all(&dir).unwrap();
-    let err = store.set_order(ids(&["agy"])).expect_err("must fail");
+    let err = store
+        .update(|p| p.disabled = ids(&["agy"]))
+        .expect_err("must fail");
     // params 는 데이터 폴더 기준 상대 이름만(절대 경로 없음).
     let expected = AppError::new(ErrorCode::Save, &[("path", "settings.json")]);
     assert_eq!(err, expected);
@@ -178,13 +210,15 @@ fn unchanged_value_skips_write() {
     let dir = tmp.0.join("data");
     fs::create_dir(&dir).unwrap();
     let store = SettingsStore::load(&dir);
-    store.set_order(ids(&["codex", "claude"])).unwrap();
+    store
+        .update(|p| p.disabled = ids(&["codex", "claude"]))
+        .unwrap();
     fs::remove_dir_all(&dir).unwrap();
     store
-        .set_order(ids(&["codex", "claude"]))
+        .update(|p| p.disabled = ids(&["codex", "claude"]))
         .expect("no write");
     store
-        .set_order(ids(&["codex", "claude", "agy"]))
+        .update(|p| p.disabled = ids(&["codex", "claude", "zz", "codex"]))
         .expect("no write");
 }
 
@@ -196,7 +230,7 @@ fn missing_field_is_filled_not_corrupt() {
         ("dis", r#"{"formatVersion":2,"ai":{"disabled":["agy"]}}"#),
         ("aistring", r#"{"formatVersion":2,"ai":"x","general":[]}"#),
     ];
-    let expected = [prefs(&SUBS, &[]), prefs(&SUBS, &["agy"]), lost_defaults()];
+    let expected = [defaults(), prefs(&["agy"]), lost_defaults()];
     for ((name, raw), want) in cases.into_iter().zip(expected) {
         let tmp = TempDir::new(&format!("missing-{name}"));
         fs::write(tmp.0.join(FILE), raw).unwrap();
@@ -212,7 +246,9 @@ fn unreadable_path_is_read_only_defaults() {
     fs::create_dir(tmp.0.join(FILE)).unwrap();
     let store = SettingsStore::load(&tmp.0);
     assert_eq!(store.get(), lost_defaults());
-    let err = store.set_order(ids(&["agy"])).expect_err("must refuse");
+    let err = store
+        .update(|p| p.disabled = ids(&["agy"]))
+        .expect_err("must refuse");
     assert_eq!(err, save_error());
     assert!(tmp.0.join(FILE).is_dir());
 }
@@ -225,37 +261,12 @@ fn corrupt_reason_is_capped_on_char_boundary() {
     assert_eq!(reason.chars().count(), MAX_REASON_CHARS);
 }
 
-#[test]
-fn invalid_input_is_e_format_and_not_saved() {
-    let tmp = TempDir::new("input");
-    let store = SettingsStore::load(&tmp.0);
-    let long = "a".repeat(33);
-    let order_err = AppError::new(
-        ErrorCode::Format,
-        &[
-            ("field", "order"),
-            ("example", r#"["claude","codex","agy"]"#),
-        ],
-    );
-    let id_err = AppError::new(ErrorCode::Format, &[("field", "id"), ("example", "claude")]);
-    assert_eq!(store.set_order(vec!["claude".into(); 17]), Err(order_err));
-    assert_eq!(store.set_order(vec![long]), Err(id_err.clone()));
-    // 모르는 id·구독이 아닌 연결은 정규화로 버리지 않고 거부한다(파일을 쓰지 않음).
-    assert_eq!(store.set_order(ids(&["agy", "x"])), Err(id_err.clone()));
-    assert_eq!(store.set_order(ids(&["anthropic"])), Err(id_err));
-    assert!(!tmp.0.join(FILE).exists());
-    assert_eq!(store.get(), defaults());
-    store
-        .set_order(vec!["codex".into(); 16])
-        .expect("16 is allowed");
-}
-
 /// v2 파일에는 인증 방식 칸도 키 관련 칸·값도 없다.
 #[test]
 fn file_has_no_auth_or_key_fields() {
     let tmp = TempDir::new("no-key");
     let store = SettingsStore::load(&tmp.0);
-    store.set_order(ids(&["codex"])).unwrap();
+    store.update(|p| p.disabled = ids(&["codex"])).unwrap();
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap().to_lowercase();
     assert!(!text.contains("key") && !text.contains("auth"), "{text}");
     assert!(!text.contains("last4"), "{text}");
@@ -268,9 +279,11 @@ fn old_v2_auth_field_is_ignored_and_dropped_on_save() {
     let raw = r#"{"formatVersion":2,"ai":{"disabled":["agy"],"auth":{"claude":"apiKey"}}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get(), prefs(&SUBS, &["agy"]));
+    assert_eq!(store.get(), prefs(&["agy"]));
     assert!(!tmp.0.join(CORRUPT_FILE).exists());
-    store.set_order(ids(&["codex"])).expect("saved");
+    store
+        .update(|p| p.default_ai = Some("codex".to_owned()))
+        .expect("saved");
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
     assert!(!text.contains("auth"), "{text}");
     assert!(text.contains(r#""disabled":["agy"]"#), "{text}");
@@ -310,8 +323,7 @@ fn old_file_without_models_reads_defaults() {
     let raw = r#"{"formatVersion":1,"ai":{"order":["codex"],"auth":{"codex":"apiKey"}}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let got = SettingsStore::load(&tmp.0).get();
-    let want = prefs(&["codex", "claude", "agy"], &[]);
-    assert_eq!(got, want);
+    assert_eq!(got, defaults());
     let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
     assert_eq!(got.choice("claude"), sonnet);
     let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
@@ -329,8 +341,7 @@ fn outside_catalog_values_normalize_to_defaults() {
     let raw = format!(r#"{{"formatVersion":2,"ai":{{"order":["agy"],"models":{models}}}}}"#);
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let got = SettingsStore::load(&tmp.0).get();
-    let want = prefs(&["agy", "claude", "codex"], &[]);
-    assert_eq!(got, want);
+    assert_eq!(got, defaults());
     let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
     assert_eq!(got.choice("claude"), sonnet);
     let codex = choice(Some("gpt-6-luna"), Some(Effort::Medium));
@@ -359,8 +370,9 @@ fn set_model_rejects_and_keeps_memory_on_write_failure() {
     assert_eq!(store.get(), defaults());
 }
 
+/// T22.5: v1 → v2 는 order 를 옮기지 않는다(이상한 order 값도 오류 없이 버림), auth 버림·CLI 모델만 유지.
 #[test]
-fn v1_to_v2_keeps_order_drops_auth_keeps_cli_models() {
+fn v1_to_v2_drops_order_and_auth_keeps_cli_models() {
     let m = json!({"model": "claude-opus-5-5", "effort": "max"});
     let v1 = json!({"formatVersion": 1, "ai": {
         "order": ["codex", "claude", "agy"],
@@ -369,30 +381,30 @@ fn v1_to_v2_keeps_order_drops_auth_keeps_cli_models() {
     }});
     let (v2, unknown) = migrate::v1_to_v2(&v1);
     let want = json!({"formatVersion": 2, "ai": {
-        "order": ["codex", "claude", "agy"],
         "models": {"claude": m, "codex": {"model": null}},
     }});
     assert_eq!((v2, unknown), (want, ids(&["codex", "zz"])));
-    let order = |v1: Value| migrate::v1_to_v2(&v1).0["ai"]["order"].clone();
-    let no_claude = json!({"ai": {"order": ["agy", 1, "codex"]}});
-    assert_eq!(order(no_claude), json!(["agy", "codex"]));
-    assert_eq!(order(json!({"ai": {}})), json!([]));
+    for order in [json!(["agy", 1, "codex"]), json!("agy"), json!({"a": 1})] {
+        let v2 = migrate::v1_to_v2(&json!({"ai": {"order": order}})).0;
+        assert_eq!(v2["ai"], json!({"models": {}}), "{order}");
+    }
 }
 
-/// T12.23(2026-12-15): v1 → v2 는 ChatGPT 를 끼우지 않는다. 기본 v1 순서는 claude→codex→agy 그대로, 저장 파일에도 없다.
+/// T22.5(T12.23 대체): v1 파일의 order 는 버리고 구독 순서는 고정 기본(ChatGPT 끼우지 않음),
+/// 첫 저장 파일에 order·chatgpt 가 없다.
 #[test]
-fn v1_file_migrates_without_chatgpt() {
+fn v1_file_drops_order_without_chatgpt() {
     let tmp = TempDir::new("v1-no-chatgpt");
-    let raw = r#"{"formatVersion":1,"ai":{"order":["claude","codex","agy"]}}"#;
+    let raw = r#"{"formatVersion":1,"ai":{"order":["agy","codex","claude"]}}"#;
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
-    assert_eq!(store.get().order, ["claude", "codex", "agy"]);
+    assert_eq!(store.get(), defaults());
     store.update(|p| p.disabled = ids(&["agy"])).unwrap();
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
-    assert!(!text.contains("chatgpt"), "{text}");
+    assert!(!text.contains("chatgpt") && !has_order(&tmp.0), "{text}");
 }
 
-/// T12.9·T12.23: v1 파일 → 우선순위 그대로·auth 버림(모르는 값도 그 칸만)·CLI 모델 유지.
+/// T12.9: v1 파일 → order·auth 버림(모르는 값도 그 칸만)·CLI 모델 유지.
 /// 읽기는 다시 쓰지 않고, 첫 저장 때 v1 원본을 `.bak` 으로 남긴 뒤 formatVersion 2 로 쓴다.
 #[test]
 fn v1_file_migrates_and_first_save_keeps_bak() {
@@ -401,7 +413,6 @@ fn v1_file_migrates_and_first_save_keeps_bak() {
     fs::write(tmp.0.join(FILE), raw).unwrap();
     let store = SettingsStore::load(&tmp.0);
     let got = store.get();
-    assert_eq!(got.order, ["codex", "claude", "agy"]);
     let sonnet = choice(Some("claude-sonnet-5-5"), Some(Effort::High));
     assert_eq!(got.choice("claude"), sonnet);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);
@@ -411,11 +422,11 @@ fn v1_file_migrates_and_first_save_keeps_bak() {
     assert_eq!(fs::read_to_string(tmp.0.join(BAK_FILE)).unwrap(), raw);
     let text = fs::read_to_string(tmp.0.join(FILE)).unwrap();
     let v2 = text.starts_with(r#"{"formatVersion":2,"#) && !text.contains("auth");
-    assert!(v2, "{text}");
+    assert!(v2 && !has_order(&tmp.0), "{text}");
     assert_eq!(SettingsStore::load(&tmp.0).get(), store.get());
     // 다음 저장은 .bak 을 다시 쓰지 않는다.
     fs::remove_file(tmp.0.join(BAK_FILE)).unwrap();
-    store.set_order(ids(&["agy"])).unwrap();
+    store.update(|p| p.disabled = ids(&["codex"])).unwrap();
     assert!(!tmp.0.join(BAK_FILE).exists());
 }
 
@@ -429,7 +440,9 @@ fn bak_failure_keeps_v1_file() {
     fs::write(tmp.0.join(BAK_FILE).join("x"), "").unwrap();
     let store = SettingsStore::load(&tmp.0);
     let before = store.get();
-    let err = store.set_order(ids(&["codex"])).expect_err("bak fails");
+    let err = store
+        .update(|p| p.disabled = ids(&["codex"]))
+        .expect_err("bak fails");
     assert_eq!((&err, err.cause().is_some()), (&save_error(), true));
     assert_eq!(store.get(), before);
     assert_eq!(fs::read_to_string(tmp.0.join(FILE)).unwrap(), raw);

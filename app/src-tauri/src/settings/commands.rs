@@ -1,4 +1,4 @@
-// settings 명령: `settings_*` 6개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
+// settings 명령: `settings_*` 5개와 화면 DTO `AiOverview`(spec F2). 명령 본체는 Tauri 없이 부를 수 있는 내부 함수.
 // 키 원문은 DTO 타입에 칸이 없다(DTO 는 dto.rs, 끝 4자리만). 로그에는 키를 넣지 않는다.
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -45,15 +45,6 @@ pub(crate) async fn settings_get(app: AppHandle) -> Overview {
 #[tauri::command]
 pub(crate) async fn settings_recheck(app: AppHandle) -> Overview {
     blocking(app, "recheck", Level::Debug, String::new(), recheck).await
-}
-
-#[tauri::command]
-pub(crate) async fn settings_set_order(app: AppHandle, order: Vec<String>) -> Overview {
-    let ctx = format!("count={}", order.len());
-    blocking(app, "set_order", Level::Info, ctx, move |c| {
-        set_order(c, order)
-    })
-    .await
 }
 
 /// 키 저장. 저장 실패 E_KEYSTORE.
@@ -151,12 +142,6 @@ fn recheck(c: &Ctx) -> Overview {
     build(c, Some(&c.cache.refresh()))
 }
 
-fn set_order(c: &Ctx, order: Vec<String>) -> Overview {
-    conn_commands::check_order(&order)?;
-    c.store.set_order(order)?;
-    current(c)
-}
-
 /// 저장한 키가 잠겨 있으면 거부한다. 저장한 키가 없으면 저장소가 잠겨 있어도 통과(저장이 창을 띄움).
 fn save_key(c: &Ctx, id: &str, key: &str) -> Overview {
     conn_commands::check_key_id(id)?;
@@ -220,7 +205,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     let keyed = conn_commands::shown_keys(c);
     Ok(AiOverview {
         board: conn_commands::board_dto(&prefs, rows, &keyed, c.logins.logging_in()),
-        order: prefs.order,
+        order: ai::conn::sub_order().to_vec(),
         default: prefs.default_ai,
         usage: prefs.usage.clone(),
         general: prefs.general,

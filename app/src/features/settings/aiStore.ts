@@ -102,24 +102,19 @@ export async function refreshModels(): Promise<void> {
   await reload();
 }
 
-/** 우선순위를 한 칸 위(-1)·아래(1)로. 끝이면 아무것도 안 한다. */
-export async function move(id: settings.SubId, dir: -1 | 1): Promise<void> {
-  const ov = state.overview;
-  if (!ov) return;
-  const i = ov.order.findIndex((o) => o === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= ov.order.length) return;
-  const order = [...ov.order];
-  [order[i], order[j]] = [order[j], order[i]];
-  await run(() => settings.setOrder(order), { ...ov, order });
-}
-
 /** '이 앱에서 쓰지 않음'(false)·'다시 쓰기'(true). 요청이 성공했을 때만 true. */
 export async function setEnabled(id: settings.SubId, enabled: boolean): Promise<boolean> {
   const ov = state.overview;
   if (!ov) return false;
   const disabled = ov.disabled.filter((d) => d !== id).concat(enabled ? [] : [id]);
   return run(() => settings.setEnabled(id, enabled), { ...ov, disabled });
+}
+
+/** 기본 AI(F22). 못 쓰는 연결도 저장 경계가 받는다 — 응답 개요(백엔드가 다시 만든 값)로 교체. 요청이 성공했을 때만 true. */
+export async function setDefault(id: settings.ConnId): Promise<boolean> {
+  const ov = state.overview;
+  if (!ov) return false;
+  return run(() => settings.setDefault(id), { ...ov, default: id });
 }
 
 /** CLI 로그아웃·OpenRouter 연결 해제. 결과 상태는 백엔드가 재확인해 돌려주므로 낙관 갱신 없음. 성공했을 때만 true. */

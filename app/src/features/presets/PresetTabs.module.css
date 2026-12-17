@@ -1,0 +1,85 @@
+/* 위 막대·절 이동 탭·목록 머리. 모양은 prototype/v2-presets.html #list header·#bar·#tabs 를 손으로 옮김(F21), 값은 tokens.css 변수. */
+.listHead,
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.listHead {
+  justify-content: space-between;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+
+.listHead h1 {
+  font-size: var(--font-size-lg);
+}
+
+.bar {
+  padding: var(--space-2) var(--space-4);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-xl);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 남는 폭을 차지해 삭제·복제·저장을 오른쪽 끝으로 민다. */
+.size {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  margin-left: var(--space-1);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+/* 절 이동은 세그먼트: 안 고른 것도 본문 글자색, 고른 것은 올린 면 + 강조색 테두리 + 굵게(색을 빼도 구분). 강조 채움은 주 버튼 몫이라 쓰지 않는다. */
+.tabs {
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  gap: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-5));
+  margin: 0 var(--space-5) var(--space-4);
+  padding: 3px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: var(--hover);
+}
+
+.tab[aria-selected="true"] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--acc-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.tab svg {
+  color: var(--bad);
+}

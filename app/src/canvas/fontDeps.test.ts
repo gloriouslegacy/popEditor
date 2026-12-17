@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
-import { useFontDeps, type FontSource } from ".";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import type { Design } from "../domain";
+import { useFontDeps, useLayouts, type FontSource, type LayoutDeps, type LayoutFetch } from ".";
 import type { FontListItem } from "./fontDeps";
 
 /** features/generate screen.test 의 useLayoutDeps 목록과 같은 것. */
@@ -56,6 +57,81 @@ describe("useFontDeps", () => {
     await expect(deps.fetch([])).rejects.toBe(err);
     expect(deps.fontVersion).toBe(0);
     expect(() => deps.fontUrlOf({ family: "Pretendard", weight: 400 })).toThrow();
+  });
+
+  describe("reload — 내 폰트가 바뀐 뒤(업로드·PC 복사, T20.3)", () => {
+    const NEW: FontListItem = { family: "Arial MT", source: "upload", files: [{ weight: 400, asset: `fonts/${"b".repeat(64)}.ttf` }] };
+    const design = {
+      canvas: { w: 100, h: 100, background: "#ffffff" },
+      elements: [{ id: "t1", kind: "text", x: 0, y: 0, w: 90, h: 20, rotation: 0, text: "A", font: { family: NEW.family, weight: 400 }, size: 10, color: "#000000", align: "left", lineHeight: 1.2 }],
+    } as Design;
+    const layout = vi.fn<LayoutFetch>(async (texts) =>
+      texts.map(({ family, weight }) => {
+        const range = { start: 0, end: 1 };
+        const run = { font: { family, weight }, textRange: range, width: 10, glyphs: [] };
+        return { lines: [{ textRange: range, x: 0, baselineY: 8, width: 10, runs: [run] }], contentHeight: 12, fallback: false };
+      }),
+    );
+    const WAIT: LayoutDeps = { fetch: () => new Promise(() => {}), fontUrlOf: () => "", fontVersion: -1 };
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        "FontFace",
+        class {
+          load() {
+            return Promise.resolve(this);
+          }
+        },
+      );
+      Object.defineProperty(document, "fonts", { value: { add: vi.fn() }, configurable: true });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function mount(list: FontSource["list"]) {
+      return renderHook(() => {
+        const deps = useFontDeps({ ...sourceOf(list), layout });
+        return { deps, out: useLayouts(design, deps ?? WAIT) };
+      }).result;
+    }
+
+    it("목록에 없던 패밀리는 레이아웃 오류, 다시 읽으면 새 버전으로 정상 계산한다", async () => {
+      const list = vi.fn<FontSource["list"]>().mockResolvedValueOnce(FONTS).mockResolvedValue([...FONTS, NEW]);
+      const result = mount(list);
+      await waitFor(() => expect(result.current.out.error).toEqual(new Error("font not listed weight=400")));
+      const before = result.current.deps!.fontVersion;
+      await act(() => result.current.deps!.reload());
+      await waitFor(() => expect(result.current.out.layouts.t1).toBeDefined());
+      expect(result.current.out.error).toBeNull();
+      expect(result.current.deps!.fontVersion).not.toBe(before);
+      expect(result.current.deps!.fontUrlOf({ family: NEW.family, weight: 400 })).toBe(`popasset://localhost/fonts/${"b".repeat(64)}.ttf`);
+    });
+
+    it("다시 읽기 실패면 앞 목록을 두고 그 오류로 거부한다", async () => {
+      const err = new Error("E_DATA_DIR");
+      const result = mount(vi.fn<FontSource["list"]>().mockResolvedValueOnce(FONTS).mockRejectedValue(err));
+      await waitFor(() => expect(result.current.deps).not.toBeNull());
+      const before = result.current.deps!;
+      await act(() => expect(before.reload()).rejects.toBe(err));
+      expect(result.current.deps).toBe(before);
+    });
+
+    it("겹친 다시 읽기는 마지막 호출의 목록만 남는다", async () => {
+      let late!: (fonts: FontListItem[]) => void;
+      const list = vi
+        .fn<FontSource["list"]>()
+        .mockResolvedValueOnce(FONTS)
+        .mockReturnValueOnce(new Promise((r) => (late = r)))
+        .mockResolvedValue([...FONTS, NEW]);
+      const result = mount(list);
+      await waitFor(() => expect(result.current.deps).not.toBeNull());
+      const first = result.current.deps!.reload();
+      await act(() => result.current.deps!.reload());
+      await act(async () => {
+        late(FONTS);
+        await first;
+      });
+      expect(result.current.deps!.fontUrlOf({ family: NEW.family, weight: 400 })).toBe(`popasset://localhost/fonts/${"b".repeat(64)}.ttf`);
+    });
   });
 
   it("렌더마다 새 source 를 넘겨도 목록은 한 번만 읽는다", async () => {

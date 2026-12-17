@@ -1,5 +1,5 @@
 // settings 연결 명령 테스트(commands_tests.rs 의 하위 모듈 — Fixture·FakeKeys·FakeStatus 를 같이 쓴다).
-// T12.25 우선순위·쓰지 않음·연결별 모델 저장 뒤 get 반영 / T12.26 저장 경계 E_FORMAT / 상태 9종·배지 DTO.
+// T12.25 쓰지 않음·연결별 모델 저장 뒤 get 반영 / T12.26 저장 경계 E_FORMAT / 상태 9종·배지 DTO.
 use super::super::conn_commands::{board_dto, set_default, set_enabled, Shown};
 use super::super::dto::{self, ConnRowDto};
 use super::super::model_commands::set_model;
@@ -13,17 +13,12 @@ fn conn<'a>(ov: &'a AiOverview, id: &str) -> &'a ConnRowDto {
     conns.iter().find(|r| r.id == id).expect("conn row")
 }
 
-/// (배지 상태, 자동 대상).
-fn badge(ov: &AiOverview) -> (&'static str, Option<&'static str>) {
-    (ov.board.conn_badge.state, ov.board.auto)
+fn badge(ov: &AiOverview) -> &'static str {
+    ov.board.conn_badge.state
 }
 
 fn ids(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
-}
-
-fn order_err() -> AppError {
-    format_error("order", r#"["claude","codex","agy"]"#)
 }
 
 fn cli(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow {
@@ -36,27 +31,23 @@ fn cli(id: &'static str, installed: bool, login: Login, plan: Plan) -> StatusRow
     }
 }
 
-type View = (Option<&'static str>, Option<&'static str>, bool, bool);
+type View = (Option<&'static str>, Option<&'static str>, bool);
 
-/// (상태, 점, 자동 후보, 직접 선택).
+/// (상태, 점, 직접 선택).
 fn view(ov: &AiOverview, id: &str) -> View {
     let r = conn(ov, id);
-    (r.state, r.lamp, r.auto, r.direct)
+    (r.state, r.lamp, r.direct)
 }
 
-/// 구독 행 기대값: 상태·점, 자동·직접은 `connected` 만 예.
+/// 구독 행 기대값: 상태·점, 직접은 `connected` 만 예.
 fn sub(state: &'static str, lamp: &'static str) -> View {
-    let ok = state == "connected";
-    (Some(state), Some(lamp), ok, ok)
+    (Some(state), Some(lamp), state == "connected")
 }
 
-/// T12.25: 우선순위·쓰지 않음·연결별 모델(CLI·HTTP) 저장 → 응답과 재시작(새 Store) 뒤 get 에 같은 값.
+/// T12.25: 쓰지 않음·연결별 모델(CLI·HTTP) 저장 → 응답과 재시작(새 Store) 뒤 get 에 같은 값. 순서는 고정(F22).
 #[test]
-fn t12_25_order_disabled_models_saved_and_shown() {
+fn t12_25_disabled_models_saved_and_shown() {
     let f = Fixture::new("conn-t12-25");
-    let order = ids(&["codex", "agy", "claude"]);
-    let ov = set_order(&f.ctx(), order.clone()).expect("ordered");
-    assert_eq!(ov.order, order);
     let ov = set_enabled(&f.ctx(), "agy", false).expect("disabled");
     assert_eq!(ov.board.disabled, ["agy"]);
     assert_eq!(view(&ov, "agy").0, Some("disabled"));
@@ -74,9 +65,13 @@ fn t12_25_order_disabled_models_saved_and_shown() {
         ..f.ctx()
     };
     let ov = current(&ctx).expect("overview");
-    assert_eq!((&ov.order, &ov.board.disabled), (&order, &ids(&["agy"])));
+    let fixed = ["claude", "codex", "agy"];
+    assert_eq!(
+        (&ov.order, &ov.board.disabled),
+        (&ids(&fixed), &ids(&["agy"]))
+    );
     let dots: Vec<_> = ov.board.conn_badge.dots.iter().map(|d| d.id).collect();
-    assert_eq!(dots, order, "badge dots follow order");
+    assert_eq!(dots, fixed, "badge dots follow fixed order (F22)");
     let claude = &conn(&ov, "claude").choice;
     let effort = claude.effort.map(|e| e.as_str());
     assert_eq!((claude.model, effort), (opus, Some("max")));
@@ -88,28 +83,20 @@ fn t12_25_order_disabled_models_saved_and_shown() {
     assert!(SettingsStore::load(&f.dir).get().disabled.is_empty());
 }
 
-/// T12.26: 우선순위는 구독 3개 정확히 한 번씩, 쓰지 않음은 구독만 — 어기면 E_FORMAT(INFO)·파일을 쓰지 않음.
+/// T22.2(백엔드): 구독 순서 바꾸기 명령은 등록 목록에 없다 — 순서는 claude → codex → agy 고정.
 #[test]
-fn t12_26_order_and_enabled_boundary() {
+fn t22_2_set_order_not_registered() {
+    assert!(!include_str!("../handlers.rs").contains("settings_set_order"));
+}
+
+/// T12.26: 쓰지 않음은 구독만 — 어기면 E_FORMAT(INFO)·파일을 쓰지 않음.
+#[test]
+fn t12_26_enabled_boundary() {
     let f = Fixture::new("conn-t12-26");
-    let bad = [
-        ids(&["claude", "claude", "agy"]),
-        ids(&["claude", "codex"]),
-        ids(&["claude", "codex", "x"]),
-        ids(&["claude", "codex", "anthropic"]),
-        ids(&["claude", "codex", "agy", "agy"]),
-        ids(&["claude", "codex", "agy", "openrouter"]),
-        ids(&["claude", "chatgpt", "codex", "agy"]),
-        vec![],
-    ];
-    for order in bad {
-        let err = set_order(&f.ctx(), order.clone()).expect_err("rejected");
-        assert_eq!(err, order_err(), "{order:?}");
-        assert_eq!(err.level(), Level::Info);
-    }
     for id in ["anthropic", "openrouter", "x", ""] {
         let err = set_enabled(&f.ctx(), id, false).expect_err("not a subscription");
         assert_eq!(err, format_error("provider", "claude"), "{id}");
+        assert_eq!(err.level(), Level::Info);
     }
     assert_eq!(f.file(), "", "nothing written");
     f.break_dir();
@@ -209,8 +196,8 @@ fn key_commands_take_key_connection_ids() {
     for (id, key) in saved {
         let ov = save_key(&f.ctx(), id, key).expect("saved");
         let r = conn(&ov, id);
-        let want = (Some(&key[key.len() - 4..]), true, false);
-        assert_eq!((r.key_last4.as_deref(), r.direct, r.auto), want);
+        let want = (Some(&key[key.len() - 4..]), true);
+        assert_eq!((r.key_last4.as_deref(), r.direct), want);
     }
     let ov = delete_key(&f.ctx(), "google").expect("deleted");
     let r = conn(&ov, "google");
@@ -225,7 +212,7 @@ fn key_commands_take_key_connection_ids() {
     assert!(!wire.contains("sk-conn"), "{wire}");
 }
 
-/// 상태 9종·점·자동/직접·배지가 DTO 에 실린다(첫 확인 전 → 확인 뒤 → 쓰지 않음).
+/// 상태 9종·점·직접·배지가 DTO 에 실리고 자동 대상 칸(`auto`)은 없다(첫 확인 전 → 확인 뒤 → 쓰지 않음, F22).
 #[test]
 fn board_states_and_badge_in_dto() {
     let f = Fixture::new("conn-board");
@@ -235,9 +222,9 @@ fn board_states_and_badge_in_dto() {
         ..f.ctx()
     };
     let ov = current(&ctx).expect("before first check");
-    assert_eq!(badge(&ov), ("checking", None));
+    assert_eq!(badge(&ov), "checking");
     assert_eq!(view(&ov, "claude"), sub("checking", "gray"));
-    assert_eq!(view(&ov, "anthropic"), (None, None, false, false));
+    assert_eq!(view(&ov, "anthropic"), (None, None, false));
 
     *status.rows.lock().unwrap() = Some(vec![
         cli("claude", true, Login::LoggedIn, Plan::Free),
@@ -248,14 +235,14 @@ fn board_states_and_badge_in_dto() {
     assert_eq!(view(&ov, "claude"), sub("freeBlocked", "red"));
     assert_eq!(view(&ov, "codex"), sub("connected", "green"));
     assert_eq!(view(&ov, "agy"), sub("checkFailed", "red"));
-    assert_eq!(badge(&ov), ("conn", Some("codex")));
+    assert_eq!(badge(&ov), "conn");
     let wire = serde_json::to_value(&ov).unwrap();
     let dots = json!([
         {"id": "claude", "lamp": "red"}, {"id": "codex", "lamp": "green"},
         {"id": "agy", "lamp": "red"},
     ]);
     assert_eq!(wire["connBadge"], json!({"state": "conn", "dots": dots}));
-    assert_eq!(wire["auto"], "codex");
+    assert!(wire.get("auto").is_none(), "{wire}");
     assert_eq!(wire["keyLocked"], false);
     let ids: Vec<_> = ov.board.conns.iter().map(|r| r.id).collect();
     let subs = ["claude", "codex", "agy"];
@@ -264,7 +251,7 @@ fn board_states_and_badge_in_dto() {
     let all = json!(["low", "medium", "high", "xhigh", "max"]);
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
-        "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
+        "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": "gpt-6-luna", "cliDefault": false, "effort": "medium",
             "models": ["gpt-6-luna", "gpt-6.2-astra", "gpt-6.3-astra"],
@@ -285,7 +272,7 @@ fn board_states_and_badge_in_dto() {
     assert_eq!(view(&ov, "claude"), sub("notInstalled", "gray"));
     assert_eq!(view(&ov, "codex"), sub("loginNeeded", "gray"));
     assert_eq!(view(&ov, "agy"), sub("disabled", "gray"));
-    assert_eq!(badge(&ov), ("none", None));
+    assert_eq!(badge(&ov), "none");
 }
 
 /// F12 칩·팝업: CLI·HTTP 연결 행의 `choice.shorts` = 카탈로그 짧은 이름, 조회 모델 ID 는 없음(화면이 ID 를 씀).

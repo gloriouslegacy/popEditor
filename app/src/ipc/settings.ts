@@ -46,7 +46,6 @@ export type ConnRow = {
     | "disabled"
     | null;
   lamp: "gray" | "blue" | "green" | "yellow" | "red" | null;
-  auto: boolean;
   direct: boolean;
   keyLast4: string | null;
   keyLocked: boolean;
@@ -72,16 +71,17 @@ export type General = {
 
 /** 설정 창 전체(F2). conns 는 연결 7종(표 순서).
  * modelsFailed = 모델 목록 조회가 실패한 연결 id(연결 표 순서). disabled = '이 앱에서 쓰지 않음' 구독.
- * auto = 우선순위상 첫 `connected` 구독(앞 순위가 확인 중이거나 없으면 null). keyLocked = 키링 잠김.
- * connBadge(F10 배지): state `conn` 이면 자동 대상은 `auto`, dots 는 구독 점(우선순위 순). */
+ * keyLocked = 키링 잠김.
+ * connBadge(F22 배지): state `checking` = 첫 확인 전, `none` = 직접 쓸 수 있는 연결 0, `conn` = 그 밖. dots 는 구독 점(우선순위 순).
+ * default = 설정에서 고른 기본 AI(F22, 안 골랐으면 null — 못 쓰는 연결이어도 그대로). */
 export type AiOverview = {
+  default: ConnId | null;
   order: SubId[];
   usage: UsagePrefs;
   general: General;
   modelsFailed: ConnId[];
   conns: ConnRow[];
   disabled: SubId[];
-  auto: SubId | null;
   connBadge: { state: "checking" | "conn" | "none"; dots: { id: SubId; lamp: NonNullable<ConnRow["lamp"]> }[] };
   keyLocked: boolean;
 };
@@ -111,7 +111,8 @@ export const get = (): Promise<AiOverview> => call<AiOverview>("settings_get");
 
 export const recheck = (): Promise<AiOverview> => call<AiOverview>("settings_recheck");
 
-export const setOrder = (order: string[]): Promise<AiOverview> => call<AiOverview>("settings_set_order", { order });
+/** null = 기본 AI 지움. 표 밖 id 는 백엔드가 E_FORMAT(F22). */
+export const setDefault = (provider: ConnId | null): Promise<AiOverview> => call<AiOverview>("settings_set_default", { provider });
 
 /** enabled false = '이 앱에서 쓰지 않음'. */
 export const setEnabled = (provider: SubId, enabled: boolean): Promise<AiOverview> =>

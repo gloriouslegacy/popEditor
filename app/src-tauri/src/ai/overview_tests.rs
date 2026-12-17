@@ -1,4 +1,4 @@
-// ai overview 테스트(overview.rs 의 `mod tests`): 연결 7종 상태·자동·재시도(F12).
+// ai overview 테스트(overview.rs 의 `mod tests`): 연결 7종 상태·배지·재시도(F12).
 use super::*;
 use KeyState::{Locked, Readable};
 use Login::{CheckFailed, Expired, LoggedIn, LoggedOut};
@@ -72,23 +72,22 @@ const ALL_KEYS: [(&str, KeyState); 4] = [
 ];
 
 #[test]
-fn t12_13_state_table_lamp_auto_direct() {
+fn t12_13_state_table_lamp_direct() {
     use Lamp::{Blue, Gray, Green, Red, Yellow};
     use SubState::*;
     let table = [
-        (Checking, Gray, false, false),
-        (NotInstalled, Gray, false, false),
-        (LoginNeeded, Gray, false, false),
-        (LoggingIn, Blue, false, false),
-        (Connected, Green, true, true),
-        (NotSubscription, Yellow, false, true),
-        (CheckFailed, Red, false, false),
-        (FreeBlocked, Red, false, false),
-        (Disabled, Gray, false, false),
+        (Checking, Gray, false),
+        (NotInstalled, Gray, false),
+        (LoginNeeded, Gray, false),
+        (LoggingIn, Blue, false),
+        (Connected, Green, true),
+        (NotSubscription, Yellow, true),
+        (CheckFailed, Red, false),
+        (FreeBlocked, Red, false),
+        (Disabled, Gray, false),
     ];
-    for (s, lamp, auto, direct) in table {
-        let got = (s.lamp(), s.auto(), s.direct());
-        assert_eq!(got, (lamp, auto, direct), "{s:?}");
+    for (s, lamp, direct) in table {
+        assert_eq!((s.lamp(), s.direct()), (lamp, direct), "{s:?}");
     }
 }
 
@@ -131,62 +130,88 @@ fn t12_13_badge_three_lamps_in_priority_order() {
     let mut g = given().row("codex", true, CheckFailed, Unknown);
     g.non_sub = vec!["agy"];
     let (badge, lamps) = g.board().badge();
-    assert_eq!(badge, Badge::Provider("claude"));
+    assert_eq!(badge, Badge::Conn);
     use Lamp::{Blue, Green, Red, Yellow};
     assert_eq!(lamps, [Green, Red, Yellow]);
     (g.order, g.logging_in) = (vec!["agy", "codex", "claude"], Some("codex"));
     let (badge, lamps) = g.board().badge();
-    assert_eq!(badge, Badge::Provider("claude"));
+    assert_eq!(badge, Badge::Conn);
     assert_eq!(lamps, [Yellow, Blue, Green]);
 }
 
-/// 앞 순위가 확인 중이면 자동 대상을 정하지 않고 배지 `확인 중`(깜빡임 방지), 확정되면 그때 자동 대상.
+/// 앞 순위 행이 아직 없어도 배지는 첫 확인을 마쳤으니 `conn`(F22, T22.6).
 #[test]
-fn t12_13_checking_ahead_holds_auto() {
+fn t12_13_missing_row_still_badges_conn() {
     let mut g = given();
     g.rows.as_mut().expect("rows").retain(|r| r.id != "claude");
     let b = g.board();
     assert_eq!(state(&b, "codex"), SubState::Connected);
-    assert_eq!((b.auto, b.badge().0), (None, Badge::Checking));
-    g.rows = given().rows;
-    let b = g.board();
-    assert_eq!(b.auto, Some("claude"));
-    assert_eq!(b.badge().0, Badge::Provider("claude"));
-    g = g.row("claude", true, LoggedOut, Unknown);
-    assert_eq!(g.board().auto, Some("codex"));
+    assert_eq!(b.badge().0, Badge::Conn);
 }
 
-/// 명세 예시: Claude 연결됨·Anthropic 키 있음 → 자동 Claude. 구독이 모두 안 되면 키가 있어도 없음.
+/// 구독이 모두 안 돼도 키가 있으면 배지는 `conn`(F22), 키는 표 순서.
 #[test]
-fn t12_1_auto_is_subscription_only() {
+fn keys_only_badge_conn_in_table_order() {
     let mut g = given()
+        .row("claude", true, LoggedOut, Unknown)
         .row("codex", false, LoggedOut, Unknown)
         .row("agy", true, Expired, Paid);
-    g.keys = vec![("anthropic", Readable)];
-    assert_eq!(g.board().auto, Some("claude"));
-    g = g.row("claude", true, LoggedOut, Unknown);
     g.keys = ALL_KEYS.to_vec();
     let b = g.board();
-    assert_eq!((b.auto, b.badge().0), (None, Badge::None));
+    assert_eq!(b.badge().0, Badge::Conn);
     assert_eq!(b.keys, ALL_KEYS);
-    let mut g = given();
-    g.order = vec!["codex", "agy", "claude", "chatgpt"];
-    assert_eq!(g.board().auto, Some("codex"));
-    g.disabled = vec!["codex"];
-    assert_eq!(g.board().auto, Some("agy"), "disabled is skipped");
 }
 
-/// D4: 구독이 아닌 방식으로 로그인한 카드는 자동에서 빠지고 직접 고를 수만 있다.
+/// T22.6: 배지 state = 첫 확인 전 `checking` · 직접 쓸 수 있는 연결 0 `none` · 그 밖 `conn`.
+/// 기본 AI 는 보지 않는다(기본 AI 가 못 쓰는 연결이어도 다른 direct 가 있으면 `conn`).
 #[test]
-fn t12_22_not_subscription_login_is_direct_only() {
+fn t22_6_badge_state_table() {
+    let none_usable = || {
+        (given().row("claude", false, LoggedOut, Unknown))
+            .row("codex", false, LoggedOut, Unknown)
+            .row("agy", false, LoggedOut, Unknown)
+    };
+    let mut before = given();
+    (before.rows, before.keys) = (None, ALL_KEYS.to_vec());
+    let mut one_key = none_usable();
+    one_key.keys = vec![("openrouter", Readable), ("anthropic", Locked)];
+    let mut locked_only = none_usable();
+    locked_only.keys = vec![("anthropic", Locked), ("openai", KeyState::Missing)];
+    let mut non_sub = none_usable().row("agy", true, LoggedIn, Paid);
+    non_sub.non_sub = vec!["agy"];
+    let mut disabled = given();
+    disabled.disabled = vec!["claude", "codex", "agy"];
+    let cases = [
+        ("rows None", before, Badge::Checking),
+        ("all not installed, no keys", none_usable(), Badge::None),
+        ("only locked or missing keys", locked_only, Badge::None),
+        ("all subs disabled", disabled, Badge::None),
+        (
+            "one sub direct",
+            none_usable().row("codex", true, LoggedIn, Paid),
+            Badge::Conn,
+        ),
+        ("non-subscription login is direct", non_sub, Badge::Conn),
+        ("one key readable", one_key, Badge::Conn),
+        (
+            "default claude unusable, codex direct",
+            given().row("claude", true, Expired, Paid),
+            Badge::Conn,
+        ),
+    ];
+    for (name, g, want) in cases {
+        assert_eq!(g.board().badge().0, want, "{name}");
+    }
+}
+
+/// 구독이 아닌 방식으로 로그인한 카드는 직접 고를 수 있다.
+#[test]
+fn t12_22_not_subscription_login_is_direct() {
     let mut g = given();
     g.non_sub = vec!["claude", "codex"];
     let b = g.board();
     assert_eq!(state(&b, "claude"), SubState::NotSubscription);
     assert!(state(&b, "claude").direct());
-    assert_eq!(b.auto, Some("agy"));
-    g.non_sub.push("agy");
-    assert_eq!(g.board().auto, None);
 }
 
 /// D3: 다음 연결됨 구독 → 구독이 아닌 방식 → Anthropic→OpenAI→Google → OpenRouter → 없음.
@@ -231,9 +256,6 @@ fn t12_16_locked_keyring() {
     let b = g.board();
     assert!(b.locked);
     assert!(b.keys.iter().all(|(_, k)| *k == Locked));
-    assert_eq!((b.auto, b.retry_target("claude")), (None, None));
-    let b = given().board();
-    assert!(!b.locked);
-    g = g.row("claude", true, LoggedIn, Paid);
-    assert_eq!(g.board().auto, Some("claude"));
+    assert_eq!(b.retry_target("claude"), None);
+    assert!(!given().board().locked);
 }

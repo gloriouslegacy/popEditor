@@ -113,17 +113,17 @@ fn language_is_read_leniently() {
     }
 }
 
-/// 일반 항목 저장은 우선순위·쓰지 않음·연결별 모델·사용량 칸을 바꾸지 않는다.
+/// 일반 항목 저장은 쓰지 않음·연결별 모델·사용량 칸을 바꾸지 않는다.
 #[test]
 fn other_fields_are_kept() {
     let tmp = TempDir::new("keep");
     let raw = json!({"formatVersion": 2, "ai": {
-        "order": ["agy", "claude", "codex"], "disabled": ["codex"], "subUsage": false, "usageDisplay": "remaining",
+        "disabled": ["codex"], "subUsage": false, "usageDisplay": "remaining",
     }});
     fs::write(tmp.file(), raw.to_string()).unwrap();
     let store = SettingsStore::load(&tmp.0);
     let mut want = store.get();
-    assert_eq!((want.order[0].as_str(), want.disabled.len()), ("agy", 1));
+    assert_eq!(want.disabled, ["codex"]);
     save(&store, changed()).unwrap();
     want.general = changed();
     assert_eq!(SettingsStore::load(&tmp.0).get(), want);

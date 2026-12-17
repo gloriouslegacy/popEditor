@@ -30,7 +30,6 @@ const conn = (id: settings.ConnId, over: Partial<Conn> = {}): Conn => ({
   transport: "http",
   state: null,
   lamp: null,
-  auto: false,
   direct: over.keyLast4 != null,
   keyLast4: null,
   keyLocked: false,
@@ -85,7 +84,7 @@ describe("T2.6 대체 키 카드 상태(끝 4자리만)", () => {
     expect(card("anthropic").queryByRole("combobox")).not.toBeInTheDocument();
 
     expect(screen.getByTestId("keyState_openai")).toHaveTextContent(/^••••7f3a$/);
-    expect(names("openai")).toEqual(["OpenAI API 키 등록", "OpenAI 키 삭제"]);
+    expect(names("openai")).toEqual(["OpenAI API 키 등록", "OpenAI 더 보기"]);
     expect(card("openai").getByRole("combobox", { name: "OpenAI 모델" })).toHaveValue("openai-1");
     expect(screen.getByTestId("keyState_google")).toHaveTextContent(/^••••$/);
   });
@@ -181,13 +180,17 @@ describe("T2.8 키 입력·저장(화면)", () => {
   it("키 삭제는 확인(삭제·취소) 뒤에만", async () => {
     const user = userEvent.setup();
     await open(ov({ anthropic: { keyLast4: "a1b2" } }));
-    await user.click(card("anthropic").getByRole("button", { name: "Anthropic 키 삭제" }));
+    const del = async () => {
+      await user.click(card("anthropic").getByRole("button", { name: "Anthropic 더 보기" }));
+      await user.click(screen.getByRole("menuitem", { name: "키 삭제…" }));
+    };
+    await del();
     const ask = card("anthropic").getByRole("group", { name: "Anthropic API 키를 삭제할까요?" });
     expect(within(ask).getByRole("button", { name: "취소" })).toHaveFocus();
     await user.click(within(ask).getByRole("button", { name: "취소" }));
     expect(m.removeKey).not.toHaveBeenCalled();
 
-    await user.click(card("anthropic").getByRole("button", { name: "Anthropic 키 삭제" }));
+    await del();
     m.removeKey.mockResolvedValueOnce(ov());
     await user.click(card("anthropic").getByRole("button", { name: "삭제" }));
     expect(m.removeKey).toHaveBeenCalledExactlyOnceWith("anthropic");
@@ -273,6 +276,7 @@ describe("T2.8 OpenRouter 로그인·취소·연결 해제(화면)", () => {
   it("연결 → 진행·취소(시작 중엔 막음) → 취소됨", async () => {
     const user = userEvent.setup();
     await open(ov());
+    expect(card("openrouter").getByText("무료 모델")).toBeInTheDocument();
     expect(screen.getByTestId("freeState")).toBeEmptyDOMElement();
     let emit: OnEvent = () => {};
     let resolve: (off: () => void) => void = () => {};

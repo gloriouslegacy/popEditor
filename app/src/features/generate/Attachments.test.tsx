@@ -1,17 +1,27 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, assets, type Imported, type presets } from "../../ipc";
+import { AppError, assets, settings, type Imported, type JobEvent, type presets } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
 import { setLanguage } from "../../ui/messages";
+import { loadAiOverview } from "../settings";
 import { GenerateForm } from "./GenerateForm";
+import { replace } from "./resultStore";
 
 vi.mock("../../ipc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../ipc")>()),
-  assets: { import: vi.fn(), clearTmp: vi.fn(), paste: vi.fn() },
+  assets: { import: vi.fn(), retainTmp: vi.fn(), paste: vi.fn() },
+  settings: { get: vi.fn() },
 }));
 
+// 만들기는 기본 AI 가 있어야 켜진다(F22).
+beforeAll(async () => {
+  vi.mocked(settings.get).mockResolvedValue(makeOverview({ ...subConns(subConn("claude")), default: "claude" }));
+  await loadAiOverview();
+});
+
 const importMock = vi.mocked(assets.import);
-const clearMock = vi.mocked(assets.clearTmp);
+const retainMock = vi.mocked(assets.retainTmp);
 const pasteMock = vi.mocked(assets.paste);
 const PRESET: presets.PresetSummary = { id: "p1", name: "본관 1F 세로 DID", w: 1080, h: 1920, orientation: "portrait" };
 const user = userEvent.setup({ applyAccept: false });
@@ -26,22 +36,34 @@ const fileOf = (name: string, size = 1) => {
 const broken = (file: string) => new AppError("E_FILE_BROKEN", "assets_import E_FILE_BROKEN", { file });
 
 const onSubmit = vi.fn();
-function renderForm() {
-  return render(<GenerateForm title="시안 생성" presetList={[PRESET]} presetError={null} onSubmit={onSubmit} />);
+function renderForm(busy = false) {
+  return render(<GenerateForm title="시안 생성" presetList={[PRESET]} presetError={null} onSubmit={onSubmit} busy={busy} />);
 }
-const upload = (...names: string[]) => user.upload(screen.getByTestId("fileInput"), names.map((n) => fileOf(n)));
+/** 입력 카드의 `+`(첨부 메뉴 단추). */
+const plus = () => screen.getByRole("button", { name: "사진 첨부" });
+/** `+` → 메뉴 항목. */
+const pick = async (name: string) => {
+  await user.click(plus());
+  await user.click(screen.getByRole("menuitem", { name }));
+};
+/** `+` → 파일에서 추가 → 파일 고르기. */
+const uploadFiles = async (files: File[]) => {
+  await pick("파일에서 추가…");
+  await user.upload(screen.getByTestId("fileInput"), files);
+};
+const upload = (...names: string[]) => uploadFiles(names.map((n) => fileOf(n)));
 const rows = () => screen.queryAllByRole("listitem").map((li) => li.querySelector("span")?.textContent);
 const fileErr = () => screen.getByTestId("fileErr");
 const go = () => screen.getByRole("button", { name: "시안 만들기" });
 /** 첨부 칸의 늘 있는 읽어 주는 영역(status = 진행, alert = 거부·손상 확인). */
 const live = (role: "status" | "alert") => within(screen.getByTestId("attachments")).getByRole(role);
-const idle = () => waitFor(() => expect(screen.getByRole("button", { name: "파일 추가" })).toBeEnabled());
+const idle = () => waitFor(() => expect(plus()).toHaveAttribute("aria-disabled", "false"));
 
 beforeEach(() => {
   importMock.mockReset();
   importMock.mockImplementation(async (f) => ok(f));
-  clearMock.mockReset();
-  clearMock.mockResolvedValue(null);
+  retainMock.mockReset();
+  retainMock.mockResolvedValue(null);
   pasteMock.mockReset();
   onSubmit.mockReset();
 });
@@ -126,16 +148,17 @@ describe("T5.3(화면) 손상 파일 확인", () => {
 describe("목록·제출", () => {
   it("이름·크기를 보이고 빼면 목록과 제출 키에서 사라진다", async () => {
     renderForm();
-    await user.upload(screen.getByTestId("fileInput"), [fileOf("coat_model.jpg", 1572864), fileOf("sale_badge.svg", 2048)]);
+    await uploadFiles([fileOf("coat_model.jpg", 1572864), fileOf("sale_badge.svg", 2048)]);
     await idle();
+    expect(screen.getByRole("list", { name: "첨부 사진" })).toBeInTheDocument();
     expect(screen.getByText("1.5MB")).toBeInTheDocument();
     expect(screen.getByText("2KB")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "coat_model.jpg 빼기" }));
     expect(rows()).toEqual(["sale_badge.svg"]);
-    expect(screen.getByRole("button", { name: "파일 추가" })).toHaveFocus();
+    expect(plus()).toHaveFocus();
     await user.type(screen.getByLabelText("프롬프트"), "가을 세일");
     await user.click(go());
-    const input = { presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: null };
+    const input = { presetId: "p1", prompt: "가을 세일", count: 3, attachments: [keyOf("sale_badge.svg")], provider: "claude", choice: { provider: "claude", model: null, effort: null } };
     expect(onSubmit.mock.calls).toEqual([[input, [{ key: keyOf("sale_badge.svg"), name: "sale_badge.svg", mime: "image/png", w: 10, h: 10 }]]]);
   });
 
@@ -159,15 +182,15 @@ describe("목록·제출", () => {
     expect(onSubmit.mock.calls[0][1]).toEqual([ok(fileOf("a.png"))]);
   });
 
-  it("끌어 놓은 파일도 같은 규칙으로 받는다", async () => {
+  it("AI 패널 어디에 끌어 놓아도(소개 제안 위) 같은 규칙으로 받는다", async () => {
     renderForm();
-    fireEvent.drop(screen.getByTestId("attachments"), { dataTransfer: { files: [fileOf("drop.png"), fileOf("x.exe")] } });
+    fireEvent.drop(screen.getByTestId("sugg"), { dataTransfer: { files: [fileOf("drop.png"), fileOf("x.exe")] } });
     await idle();
     expect(rows()).toEqual(["drop.png"]);
     expect(fileErr()).toHaveTextContent("E_FILE_TYPE: x.exe");
   });
 
-  it("한 번에 하나씩 차례로 올리고, 올리는 동안 파일 추가·만들기를 막는다", async () => {
+  it("한 번에 하나씩 차례로 올리고, 올리는 동안 `+`·만들기를 막는다", async () => {
     let release = () => {};
     importMock.mockImplementationOnce((f) => new Promise((r) => (release = () => r(ok(f)))));
     renderForm();
@@ -175,7 +198,9 @@ describe("목록·제출", () => {
     await upload("a.png", "b.png");
     await waitFor(() => expect(live("status")).toHaveTextContent("a.png을(를) 가져오는 중입니다."));
     expect(importMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "파일 추가" })).toBeDisabled();
+    expect(plus()).toHaveAttribute("aria-disabled", "true");
+    await user.click(plus());
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(go()).toBeDisabled();
     release();
     await idle();
@@ -183,11 +208,13 @@ describe("목록·제출", () => {
     expect(go()).toBeEnabled();
   });
 
-  it("화면을 떠나면 tmp 첨부를 비운다", async () => {
+  it("T19.5 시안 목록이 없으면 떠날 때 tmp 첨부를 모두 비운다(retainTmp([]))", async () => {
     const { unmount } = renderForm();
-    expect(clearMock).not.toHaveBeenCalled();
+    await upload("b.png");
+    await idle();
+    expect(retainMock).not.toHaveBeenCalled();
     unmount();
-    expect(clearMock).toHaveBeenCalledTimes(1);
+    expect(retainMock.mock.calls).toEqual([[[]]]);
   });
 
   it("가져오는 중에 떠나면 끝난 가져오기의 tmp 파일도 한 번 더 비운다", async () => {
@@ -196,28 +223,41 @@ describe("목록·제출", () => {
     const { unmount } = renderForm();
     await upload("a.png", "b.png");
     unmount();
-    expect(clearMock).toHaveBeenCalledTimes(1);
+    expect(retainMock.mock.calls).toEqual([[[]]]);
     release();
-    await waitFor(() => expect(clearMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(retainMock.mock.calls).toEqual([[[]], [[]]]));
     expect(importMock).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("포커스·읽어 주는 영역", () => {
-  const addBtn = () => screen.getByRole("button", { name: "파일 추가" });
-
-  it("가져오기가 끝나면 포커스가 파일 추가로 간다", async () => {
+  it("`+` 메뉴는 ↑↓ 로 돌고 Esc 면 닫히며 `+` 로 포커스가 돌아온다", async () => {
     renderForm();
-    await upload("a.png");
-    await waitFor(() => expect(addBtn()).toHaveFocus());
+    await user.click(plus());
+    const items = screen.getAllByRole("menuitem").map((b) => b.textContent);
+    expect(items).toEqual(["파일에서 추가…", "클립보드에서 붙여넣기"]);
+    expect(screen.getByRole("menuitem", { name: "파일에서 추가…" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "클립보드에서 붙여넣기" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "파일에서 추가…" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(plus()).toHaveFocus();
   });
 
-  it("손상 확인 대화를 닫으면 포커스가 파일 추가로 간다", async () => {
+  it("가져오기가 끝나면 포커스가 `+` 로 간다", async () => {
+    renderForm();
+    await upload("a.png");
+    await waitFor(() => expect(plus()).toHaveFocus());
+  });
+
+  it("손상 확인 대화를 닫으면 포커스가 `+` 로 간다", async () => {
     importMock.mockRejectedValue(broken("bad.ai"));
     renderForm();
     await upload("bad.ai");
     await user.click(await screen.findByRole("button", { name: "취소" }));
-    await waitFor(() => expect(addBtn()).toHaveFocus());
+    await waitFor(() => expect(plus()).toHaveFocus());
   });
 
   it("가져오는 동안 다른 칸(프롬프트)으로 옮긴 포커스는 빼앗지 않는다", async () => {
@@ -251,20 +291,20 @@ describe("포커스·읽어 주는 영역", () => {
 });
 
 describe("T5.14(화면) 클립보드 첨부", () => {
-  const pasteBtn = () => screen.getByRole("button", { name: "클립보드에서 붙여넣기" });
+  const pasteVia = () => pick("클립보드에서 붙여넣기");
   const prompt = () => screen.getByLabelText("프롬프트");
   const pasted = (p: Partial<assets.Pasted>): assets.Pasted => ({ added: [], errors: [], empty: false, nextIndex: 1, ...p });
   const img = (n: number): Imported => ({ key: keyOf(`${n}`), name: `붙여넣은 이미지 ${n}.png`, mime: "image/png", w: 10, h: 10 });
   /** Ctrl+V 로 오는 paste 이벤트. 기본 동작을 막았으면 false. */
   const ctrlV = (target: Element, text: string) => fireEvent.paste(target, { clipboardData: { getData: (t: string) => (t === "text/plain" ? text : "") } });
 
-  it("버튼 → assets_paste(남은 자리, 다음 번호) 한 번, 받은 첨부를 목록에 더하고 번호를 기억한다", async () => {
+  it("`+` → 붙여넣기 → assets_paste(남은 자리, 다음 번호) 한 번, 받은 첨부를 목록에 더하고 번호를 기억한다", async () => {
     pasteMock.mockResolvedValueOnce(pasted({ added: [img(1)], nextIndex: 2 })).mockResolvedValueOnce(pasted({ added: [img(2)], nextIndex: 3 }));
     renderForm();
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(rows()).toEqual(["붙여넣은 이미지 1.png"]);
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(rows()).toEqual(["붙여넣은 이미지 1.png", "붙여넣은 이미지 2.png"]);
     expect(pasteMock.mock.calls).toEqual([
@@ -330,7 +370,7 @@ describe("T5.14(화면) 클립보드 첨부", () => {
   it("붙일 것이 없으면 I_CLIPBOARD_EMPTY 안내를 첨부 오류 자리에", async () => {
     pasteMock.mockResolvedValue(pasted({ empty: true }));
     renderForm();
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(fileErr().textContent).toBe("I_CLIPBOARD_EMPTY: 클립보드에 붙일 그림이나 파일이 없습니다");
     expect(rows()).toEqual([]);
@@ -340,7 +380,7 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     const err = { code: "E_FILE_TYPE", message: "assets_paste E_FILE_TYPE", params: { file: "memo.txt", allowed: "png, jpg, svg, pdf, ai" } };
     pasteMock.mockResolvedValue(pasted({ added: [{ ...img(1), name: "a.png" }, { ...img(2), name: "b.jpg" }], errors: [err] }));
     renderForm();
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(rows()).toEqual(["a.png", "b.jpg"]);
     expect(fileErr().textContent).toBe("E_FILE_TYPE: memo.txt: 지원하지 않는 형식입니다 (png, jpg, svg, pdf, ai)");
@@ -351,7 +391,7 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     renderForm();
     await upload("a.png");
     await idle();
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(fileErr().textContent).toBe("E_CLIPBOARD_READ: 클립보드를 읽지 못했습니다. 다시 시도하세요");
     expect(rows()).toEqual(["a.png"]);
@@ -362,28 +402,52 @@ describe("T5.14(화면) 클립보드 첨부", () => {
     renderForm();
     await upload(...Array.from({ length: 10 }, (_, i) => `p${i}.png`));
     await idle();
-    await user.click(pasteBtn());
+    await pasteVia();
     await idle();
     expect(pasteMock).toHaveBeenCalledExactlyOnceWith(0, 1, "ko");
     expect(fileErr().textContent).toBe("E_TOO_MANY: 첨부 파일은(는) 최대 10개입니다");
   });
 
-  it("붙여넣는 동안 버튼·만들기·파일 추가를 막고 두 번째 붙여넣기는 무시한다", async () => {
+  it("붙여넣는 동안 `+`·만들기를 막고 두 번째 붙여넣기는 무시한다", async () => {
     let release = () => {};
     pasteMock.mockImplementationOnce(() => new Promise((r) => (release = () => r(pasted({ added: [img(1)], nextIndex: 2 })))));
     renderForm();
     await user.type(prompt(), "세일");
     ctrlV(document.body, "");
     ctrlV(document.body, "");
-    await waitFor(() => expect(pasteBtn()).toBeDisabled());
-    expect(screen.getByRole("button", { name: "파일 추가" })).toBeDisabled();
+    await waitFor(() => expect(plus()).toHaveAttribute("aria-disabled", "true"));
     expect(go()).toBeDisabled();
     ctrlV(document.body, "");
     expect(pasteMock).toHaveBeenCalledTimes(1);
     release();
     await idle();
-    expect(pasteBtn()).toBeEnabled();
     expect(rows()).toEqual(["붙여넣은 이미지 1.png"]);
     expect(pasteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("생성 중 잠금이면 `+` 는 꺼지고 Ctrl+V·끌어 놓기도 첨부하지 않는다", async () => {
+    renderForm(true);
+    expect(plus()).toBeDisabled();
+    ctrlV(document.body, "");
+    fireEvent.drop(screen.getByTestId("aiDrop"), { dataTransfer: { files: [fileOf("drop.png")] } });
+    await act(async () => {});
+    expect(pasteMock).not.toHaveBeenCalled();
+    expect(importMock).not.toHaveBeenCalled();
+    expect(rows()).toEqual([]);
+  });
+});
+
+// 시안 목록은 앱 전체 메모리라 비울 수 없어 이 파일 맨 끝에 둔다(앞 시험은 목록 없음을 가정).
+describe("T19.5(화면) 떠나도 목록 첨부는 남긴다", () => {
+  it("목록이 첨부 a 를 쓸 때 입력칸에 b 를 붙이고 떠나면 retainTmp([a]) 한 번", async () => {
+    const a = keyOf("a.png");
+    const done = { type: "done", requested: 1, provider: { id: "claude", name: "Claude" }, preset: { name: "p" }, designs: [{}] } as unknown as JobEvent;
+    expect(replace(done, [a], [])).toBe(true);
+    retainMock.mockClear();
+    const { unmount } = renderForm();
+    await upload("b.png");
+    await idle();
+    unmount();
+    expect(retainMock.mock.calls).toEqual([[[a]]]);
   });
 });

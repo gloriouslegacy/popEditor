@@ -97,7 +97,7 @@ fn inputs(skills: Vec<Picked>) -> Inputs {
 /// 화면이 보내는 JSON. `skills` 가 null 이면 칸을 빼고 보낸다(옛 요청).
 fn request(skills: Value) -> GenerateRequest {
     let mut body = json!({ "presetId": "0123456789abcdef", "prompt": "봄 세일 30%",
-        "templateId": TEMPLATE, "count": 1, "provider": "auto" });
+        "templateId": TEMPLATE, "count": 1, "provider": "claude" });
     if !skills.is_null() {
         body["skills"] = skills;
     }

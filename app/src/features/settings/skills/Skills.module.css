@@ -1,4 +1,4 @@
-/* 설정 창 스킬 절: 모양은 prototype/settings-skills.html(.find·.box·.nm·.tag)을 손으로 옮김 */
+/* 설정 창 스킬 절·폼: 모양은 prototype/settings-skills.html(.find·폼)을 손으로 옮김, 목록은 SkillList.module.css */
 .section {
   display: grid;
   align-content: start;
@@ -20,8 +20,6 @@
 }
 
 .find label,
-.info small,
-.when,
 .fld label,
 .fld small,
 .set legend,
@@ -110,76 +108,6 @@
   background: var(--acc);
   color: var(--on-acc);
   font-weight: var(--font-weight-bold);
-}
-
-.box {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px auto auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-}
-
-.row + .row {
-  border-top: 1px solid var(--line);
-}
-
-.info {
-  min-width: 0;
-}
-
-.info small {
-  display: block;
-}
-
-.nm {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.nm b,
-.nm small,
-.desc {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nm b {
-  font-weight: var(--font-weight-bold);
-}
-
-/* 제목이 길면 이름부터 줄어든다 */
-.nm small {
-  flex: 0 1000 auto;
-  min-width: 48px;
-}
-
-.tag {
-  flex: none;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--field);
-  border-radius: var(--radius);
-  font-size: var(--font-size-sm);
-  line-height: 18px;
-  color: var(--dim);
-  white-space: nowrap;
-}
-
-.mine {
-  border-color: transparent;
-  background: var(--hover);
 }
 
 .btn {

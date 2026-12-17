@@ -1,4 +1,5 @@
 import type { Element } from "../../domain";
+import { formatCount } from "../../ui/format";
 import { format } from "../../ui/messages";
 import css from "./Panels.module.css";
 
@@ -14,11 +15,12 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
-/** 요소 목록(F8, #layers): 겹침 순서 = 배열 역순(맨 위 요소가 첫 줄) 표시만, 누르면 선택. */
+/** 요소 목록(F8, #layers): 머리에 개수, 겹침 순서 = 배열 역순(맨 위 요소가 첫 줄) 표시만, 누르면 선택. */
 export function LayersList({ elements, selected, onSelect }: Props) {
   return (
-    <section className={css.pane}>
-      <h2 className={css.title}>{format("L_LAYERS")}</h2>
+    <section className={css.layers}>
+      <h2 className={css.head}>{format("L_LAYERS")}</h2>
+      <small className={css.count}>{format("L_LAYERS_COUNT", { n: formatCount(elements.length) })}</small>
       {elements.length === 0 ? (
         <p className={css.empty}>{format("I_LAYERS_EMPTY")}</p>
       ) : (

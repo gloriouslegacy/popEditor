@@ -1,10 +1,8 @@
-/* 모양은 prototype/projects.html .head·#projList·#renameDlg·#delDlg 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+/* 모양은 prototype/v2-projects.html #bar·#grid·#renameDlg·#delDlg 를 손으로 옮김(D2), 값은 tokens.css 변수. */
 .screen {
   display: grid;
-  align-content: start;
-  gap: var(--space-5);
-  min-height: 100%;
-  padding: var(--space-5);
+  grid-template-rows: 56px minmax(0, 1fr);
+  height: 100%;
   background: var(--panel);
   word-break: keep-all;
 }
@@ -12,13 +10,26 @@
 .head {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--line);
 }
 
 .head small {
   flex: 1;
+  margin-left: var(--space-1);
   color: var(--dim);
   font-size: var(--font-size-sm);
+}
+
+/* 위 막대 아래만 스크롤. */
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5);
 }
 
 .btn,
@@ -26,6 +37,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   flex: none;
   height: var(--control-height);
   padding: 0 var(--space-3);
@@ -61,9 +73,25 @@
   color: var(--bad);
 }
 
+.btn.danger {
+  font-weight: var(--font-weight-bold);
+}
+
+/* 카드 더 보기(⋯): 바탕 없는 아이콘 단추. */
+.icon {
+  width: var(--control-height);
+  padding: 0;
+  background: none;
+}
+
+.icon:hover:not(:disabled),
+.icon[aria-expanded="true"] {
+  background: var(--hover);
+}
+
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -71,14 +99,14 @@
 }
 
 .card {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
 .card:has(.open:hover:not(:disabled)) {
   border-color: var(--field);
-  background: var(--hover);
 }
 
 .open {
@@ -86,7 +114,7 @@
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: calc(var(--radius-lg) - 1px);
   background: none;
   color: inherit;
   text-align: left;
@@ -102,9 +130,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 168px;
+  height: 160px;
   padding: var(--space-3);
-  border-radius: 3px 3px 0 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
   background: var(--bg);
 }
 
@@ -115,7 +144,8 @@
 .info {
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-3) var(--space-2);
+  /* 오른쪽 48 은 ⋯ 단추 자리. */
+  padding: var(--space-3) 48px var(--space-3) var(--space-3);
 }
 
 .info > * {
@@ -135,22 +165,36 @@
   line-height: 16px;
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-3);
+/* 썸네일(160) 바로 아래 이름 줄 오른쪽. */
+.moreAt {
+  position: absolute;
+  top: calc(160px + var(--space-3));
+  right: var(--space-2);
 }
 
 .empty {
   display: grid;
-  gap: var(--space-2);
-  padding: 96px 0;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: 64px var(--space-4);
   text-align: center;
+}
+
+.empty svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--space-2);
+  color: var(--dim);
+  stroke-width: 1;
+}
+
+.empty h2 {
+  font-size: var(--font-size);
 }
 
 .empty p {
   color: var(--dim);
+  font-size: var(--font-size-sm);
 }
 
 .fail {

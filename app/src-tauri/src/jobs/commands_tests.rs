@@ -69,7 +69,7 @@ fn request() -> GenerateRequest {
         attachments: Vec::new(),
         template_id: Some(TEMPLATE.to_owned()),
         count: 1,
-        provider: "auto".to_owned(),
+        provider: "claude".to_owned(),
         choice: None,
         skills: Vec::new(),
     }
@@ -380,7 +380,7 @@ fn settings_model_and_effort_reach_cli_argv() {
         head,
         ["--model", "claude-opus-5-5", "--effort", "xhigh", "-p"]
     );
-    let body = json!({ "presetId": "p", "prompt": "x", "count": 1, "provider": "auto",
+    let body = json!({ "presetId": "p", "prompt": "x", "count": 1, "provider": "claude",
         "choice": { "provider": "claude", "model": null, "effort": "low" } });
     let parsed: GenerateRequest = serde_json::from_value(body).unwrap();
     let choice = parsed.choice.expect("choice");

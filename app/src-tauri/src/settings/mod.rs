@@ -32,13 +32,9 @@ use crate::ai::conn::CONNS;
 use crate::ai::model::{self, ModelChoice};
 use crate::error::{AppError, ErrorCode};
 
-/// 외부 입력 사전 검사 상한: 우선순위 길이.
-const MAX_ORDER_LEN: usize = 16;
-
-/// 정규화한 설정. order 는 구독 3개 전부(빠지면 기본 순서로 채움), disabled 는 구독 id, models 는 연결마다 한 값.
+/// 정규화한 설정. disabled 는 구독 id, models 는 연결마다 한 값. 구독 순서는 저장하지 않는다(`ai::conn::sub_order`, F22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Prefs {
-    pub(crate) order: Vec<String>,
     /// '이 앱에서 쓰지 않음' 구독 id.
     pub(crate) disabled: Vec<String>,
     pub(crate) models: BTreeMap<String, ModelPref>,
@@ -99,17 +95,6 @@ impl SettingsStore {
         self.lock().clone()
     }
 
-    /// 길이 16 초과·구독이 아닌 id = E_FORMAT(쓰지 않음). 중복·빠진 id 는 정규화가 정리한다.
-    pub(crate) fn set_order(&self, order: Vec<String>) -> Result<(), AppError> {
-        if order.len() > MAX_ORDER_LEN {
-            return Err(format_error("order", r#"["claude","codex","agy"]"#));
-        }
-        if !order.iter().all(|id| store::is_sub(id)) {
-            return Err(format_error("id", "claude"));
-        }
-        self.update(|p| p.order = order)
-    }
-
     /// 목록 밖 모델·그 연결이 지원하지 않는 강도·연결 7종 밖 id = E_FORMAT(쓰지 않음).
     pub(crate) fn set_model(
         &self,
@@ -157,9 +142,9 @@ impl SettingsStore {
                 format!("{id}:{}/{}", model.unwrap_or("-"), effort.unwrap_or("-"))
             })
             .collect();
-        let (order, disabled, general) = (&next.order, &next.disabled, &next.general);
+        let (disabled, general) = (&next.disabled, &next.general);
         let (usage, skills, default) = (&next.usage, &next.skills, &next.default_ai);
-        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} default={default:?} models={models:?} usage={usage:?} general={general:?} skills={skills:?}");
+        log::info!(target: "settings", "settings saved disabled={disabled:?} default={default:?} models={models:?} usage={usage:?} general={general:?} skills={skills:?}");
         *prefs = next;
         Ok(())
     }

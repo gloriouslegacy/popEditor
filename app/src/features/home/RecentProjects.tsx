@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { asAppError, projects, type ListItem } from "../../ipc";
 import type { ProjectMeta } from "../../domain";
 import { formatDateTime } from "../../ui/format";
+import { Icon } from "../../ui/Icon";
 import { format, formatError } from "../../ui/messages";
 import type { ScreenProps } from "../../ui/nav";
 import { ProjectThumb, useThumbDeps } from "../projects";
@@ -82,7 +83,13 @@ export function RecentProjects({ navigate }: Pick<ScreenProps, "navigate">) {
         </div>
       )}
       {!items && !error && <p role="status">{format("I_PROJECTS_LOADING")}</p>}
-      {items?.length === 0 && <p className={styles.dim}>{format("I_HOME_RECENT_EMPTY")}</p>}
+      {items?.length === 0 && (
+        <div className={styles.empty} data-testid="recent-empty">
+          <Icon name="projects" />
+          <b>{format("I_HOME_EMPTY")}</b>
+          <small>{format("I_HOME_RECENT_EMPTY")}</small>
+        </div>
+      )}
       {openError && (
         <p className={styles.err} role="alert">
           {openError}

@@ -1,0 +1,93 @@
+/* 스킬 절 목록: 모양은 prototype/v2-settings-skills.html(.grp·.ghead·.box·#none)을 손으로 옮김 */
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ghead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ghead h4 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 24px;
+}
+
+.ghead small,
+.info small,
+.when {
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--dim);
+}
+
+.box {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/* 쓰는 때 칸: 목업 96 은 한국어 폭, English `Use automatically` + 아이콘이 들어가게 128 */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.info {
+  display: grid;
+  min-width: 0;
+}
+
+.info b,
+.info small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.info b {
+  font-weight: var(--font-weight-bold);
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+/* 더 보기 단추는 바탕 없이(목업 .btn.ghost), 공용 .btn 보다 앞서게 두 클래스로 */
+.row .ghost {
+  background: none;
+}
+
+.row .ghost:hover:not([aria-disabled="true"]) {
+  background: var(--hover);
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.empty p {
+  color: var(--dim);
+}

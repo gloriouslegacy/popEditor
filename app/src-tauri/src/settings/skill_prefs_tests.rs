@@ -110,10 +110,10 @@ fn entries_over_cap_are_dropped() {
 #[test]
 fn odd_skills_keep_other_settings() {
     let tmp = TempDir::new("odd-keep");
-    let raw = json!({"formatVersion": 2, "ai": {"order": ["agy"]}, "general": {"theme": "dark"},
+    let raw = json!({"formatVersion": 2, "ai": {"disabled": ["agy"]}, "general": {"theme": "dark"},
         "skills": {"builtin": {"sale-copy": false, "BAD": 1}}});
     let prefs = tmp.load(&raw).get();
-    assert_eq!(prefs.order[0], "agy");
+    assert_eq!(prefs.disabled, ["agy"]);
     assert_eq!(prefs.general.theme, Theme::Dark);
     let want = BTreeMap::from([("sale-copy".to_owned(), false)]);
     assert_eq!(prefs.skills.builtin, want);
@@ -123,7 +123,7 @@ fn odd_skills_keep_other_settings() {
 #[test]
 fn write_round_trip_keeps_other_fields() {
     let tmp = TempDir::new("round-trip");
-    let raw = json!({"formatVersion": 2, "ai": {"order": ["codex"], "usageFormat": "verbose"},
+    let raw = json!({"formatVersion": 2, "ai": {"disabled": ["codex"], "usageFormat": "verbose"},
         "general": {"theme": "light", "language": "en"}});
     let store = tmp.load(&raw);
     let before = store.get();

@@ -6,12 +6,13 @@
 }
 
 .pop {
+  --row: calc(var(--control-height) + var(--space-3));
   position: absolute;
   left: 0;
   right: 0;
   z-index: 1;
-  /* 7줄 반: 잘린 반 줄로 아래에 더 있음을 보인다. */
-  max-height: calc(var(--control-height) * 7.5);
+  /* 5줄 반: 잘린 반 줄로 아래에 더 있음을 보인다. */
+  max-height: calc(var(--row) * 5.5);
   padding: var(--space-1) 0;
   overflow-y: auto;
   border: 1px solid var(--line);
@@ -28,14 +29,13 @@
   bottom: var(--space-1);
 }
 
+/* 제목 한 줄 + 설명 한 줄(설명이 없으면 제목만 가운데). */
 .option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-height);
-  padding: 0 var(--space-3);
+  display: grid;
+  align-content: center;
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-3);
   color: var(--text);
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -49,18 +49,18 @@
   box-shadow: inset 3px 0 0 var(--acc-text);
 }
 
-.option b {
-  min-width: 0;
+.option b,
+.option small {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option b {
   font-weight: var(--font-weight-bold);
 }
 
 .option small {
-  flex: 0 1000 auto;
-  min-width: 40px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--dim);
   font-size: var(--font-size-sm);
 }
@@ -74,8 +74,7 @@
   list-style: none;
 }
 
-/* 높이·둥근 끝은 연결 칩 팝업의 강도 버튼(chip/Chip.module.css .efforts button)과 같다.
-   라이트에서 --hover 면 위 --field 선은 대비가 모자라 칩 바탕은 면 색 그대로 둔다. */
+/* 라이트에서 --hover 면 위 --field 선은 대비가 모자라 칩 바탕은 면 색 그대로 둔다. */
 .chip {
   display: inline-flex;
   align-items: center;

@@ -12,7 +12,7 @@ import { WarnConfirm } from "./WarnConfirm";
 function Fields({ jpgOn = true }: { jpgOn?: boolean }) {
   const [v, setV] = useState({ dpi: "150", jpgQuality: "90" });
   const onChange = (f: NumField, text: string) => setV((s) => ({ ...s, [f]: text }));
-  return <OutputFields dpi={v.dpi} jpgQuality={v.jpgQuality} jpgOn={jpgOn} onChange={onChange} />;
+  return <OutputFields dpi={v.dpi} jpgQuality={v.jpgQuality} jpgOn={jpgOn} pdfMm={null} onChange={onChange} />;
 }
 
 const rangeText = (label: string, min: number, max: number) => format("E_RANGE", { field: label, min, max });

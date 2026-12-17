@@ -9,7 +9,7 @@ import { errorText, SameName } from "./skillsUi";
 
 type Item = [key: string, run: () => void];
 
-/** 스킬 절 `추가`: 네 경로 메뉴 · 붙여넣기·링크 창 · 같은 이름 확인. 상태와 요청은 `useImportFlow`(절이 가짐). */
+/** 스킬 절 `가져오기`: 네 경로 메뉴 · 붙여넣기·링크 창 · 같은 이름 확인. 상태와 요청은 `useImportFlow`(절이 가짐). */
 export function ImportMenu({ flow }: { flow: ImportFlow }) {
   const items: Item[] = [
     ["L_SKILL_ADD_FOLDER", () => void flow.folder()],
@@ -26,12 +26,12 @@ export function ImportMenu({ flow }: { flow: ImportFlow }) {
   );
 }
 
-/** `추가` 메뉴(동작은 `useMenuButton`). 진행 중에는 열리지 않는다. */
+/** `가져오기` 메뉴(동작은 `useMenuButton`). 진행 중에는 열리지 않는다. */
 function AddMenu({ items, busy }: { items: Item[]; busy: boolean }) {
   const m = useMenuButton(busy);
   return (
     <div {...m.wrapProps}>
-      <button {...m.buttonProps} className={`${styles.btn} ${styles.pri}`}>
+      <button {...m.buttonProps} className={styles.btn}>
         {format(busy ? "L_SKILL_IMPORTING" : "L_SKILL_ADD")}
         <Icon name="chevron-down" />
       </button>

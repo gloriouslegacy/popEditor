@@ -1,0 +1,271 @@
+/* 설정 단 부품. 모양은 prototype/v2-export.html .grp·.fmt·.pair·.kv·.seg 를 손으로 옮김(D2), 값은 tokens.css 변수. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 24px;
+}
+
+.fmt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--dim);
+}
+
+.fmt:hover {
+  background: var(--hover);
+}
+
+.fmt label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+.fmt:has(input:disabled) label {
+  cursor: default;
+}
+
+.fmt:has(input:disabled):hover {
+  background: none;
+}
+
+.fmt b {
+  flex: none;
+  width: 40px;
+  color: var(--text);
+  font-weight: var(--font-weight-bold);
+}
+
+.fmt input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.fmt span {
+  min-width: 0;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field > label,
+.field > span {
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+}
+
+.input {
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.input:disabled {
+  opacity: 0.5;
+}
+
+.dir {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dir > svg {
+  color: var(--dim);
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.kv > span:first-child {
+  color: var(--dim);
+}
+
+.kv > span + span {
+  font-weight: var(--font-weight-bold);
+  text-align: right;
+}
+
+.seg {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.seg label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+  cursor: pointer;
+}
+
+.seg label:has(input:checked) {
+  border-color: var(--acc);
+  background: var(--acc);
+  color: var(--on-acc);
+  font-weight: var(--font-weight-bold);
+}
+
+.seg label:has(input:focus-visible) {
+  outline: 2px solid var(--acc-text);
+  outline-offset: 1px;
+}
+
+/* 고른 표시는 칸 전체가 맡는다. 입력은 키보드·읽기 프로그램용으로 남기고 보이지만 않게. */
+.seg input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.start {
+  align-self: flex-start;
+}
+
+.files,
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 24px;
+}
+
+/* 결과는 주 버튼 바로 위(목업 #result). 목록이 길어도 아래 칸이 설정 단을 밀어내지 않게 높이를 묶는다. */
+.files {
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 20px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.result p {
+  margin: 0;
+}
+
+.rhead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-bold);
+}
+
+.ok > svg {
+  color: var(--ok);
+}
+
+.bad > svg {
+  color: var(--bad);
+}
+
+.failPaths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.failPaths b {
+  color: var(--text);
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.files li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.files small {
+  flex: none;
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}

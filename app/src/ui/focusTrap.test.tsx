@@ -57,6 +57,42 @@ describe("useFocusTrap", () => {
     expect(btn("끝")).toHaveFocus();
   });
 
+  it("Tab 이 닿지 않는 hidden(조상 포함)·tabindex -1 입력칸은 끝 대상이 아니다: 실제 마지막 단추에서 Tab → 첫 대상", async () => {
+    render(
+      <Win name="창" onEscape={() => {}}>
+        <button>첫</button>
+        <button>끝</button>
+        <div hidden>
+          <button>숨은 칸 안</button>
+        </div>
+        <input tabIndex={-1} aria-label="음수 칸" />
+        <input type="file" hidden aria-label="파일" />
+      </Win>,
+    );
+    act(() => btn("끝").focus());
+    await userEvent.tab();
+    expect(btn("첫")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(btn("끝")).toHaveFocus();
+  });
+
+  it("라디오 묶음은 고른 하나만 대상이다", async () => {
+    render(
+      <Win name="창" onEscape={() => {}}>
+        <input type="radio" name="r" aria-label="가" />
+        <input type="radio" name="r" aria-label="나" defaultChecked />
+        <button>가운데</button>
+        <input type="radio" name="s" aria-label="다" defaultChecked />
+        <input type="radio" name="s" aria-label="라" />
+      </Win>,
+    );
+    act(() => screen.getByRole("radio", { name: "다" }).focus());
+    await userEvent.tab();
+    expect(screen.getByRole("radio", { name: "나" })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("radio", { name: "다" })).toHaveFocus();
+  });
+
   it("창이 겹치면 맨 안쪽만 가두고 Esc 도 맨 안쪽만 닫는다, 포커스가 창 밖이어도 같다", async () => {
     const outerEsc = vi.fn();
     const onDoc = vi.fn();

@@ -29,10 +29,13 @@ const DATA = {
 };
 export const LANGS = Object.keys(DATA);
 
-/** 그 글자를 innerText 로 가진 가장 안쪽 보이는 버튼(같은 길이면 문서 앞쪽)을 내는 식. `selector` = 글자가 같은 다른 버튼과 가를 때(en 은 탭과 제출 단추가 둘 다 Generate). */
+/** 그 글자를 innerText 로 가진 가장 안쪽 보이는 버튼(같은 길이면 문서 앞쪽)을 내는 식. `selector` = 글자 대신 다른 조건으로 고를 때(아래 `named`). */
 const byText = (text, selector = "button, [role=button], a") => `[...document.querySelectorAll(${JSON.stringify(selector)})]
   .filter((el) => el.offsetParent !== null && el.innerText.includes(${JSON.stringify(text)}))
   .sort((a, b) => a.innerText.length - b.innerText.length)[0]`;
+
+/** 아이콘만 있는 단추(입력 카드의 보내기)를 접근성 이름으로 — click 단계의 [글자, selector] 와 byText 인자 꼴. */
+const named = (label) => ["", `button[aria-label=${JSON.stringify(label)}]`];
 
 const clickJs = (text, selector) => `(() => {
   const hit = ${byText(text, selector)};
@@ -105,9 +108,10 @@ export async function shotsFor(lang) {
   const settingsAi = [["click", t("L_SCREEN_SETTINGS")], ["wait", t("L_AI_FREE_TITLE")]];
   const openCafe = [["click", t("L_SCREEN_PROJECTS")], ["click", d.cafe], ["wait", t("L_LAYERS")]];
   const genForm = [["click", t("L_SCREEN_GENERATE")], ["type", t("L_FIELD_PROMPT"), d.cafe], ["attach", PHOTO], ["wait", PHOTO]];
-  const submit = [t("L_GEN_SUBMIT"), "button[type=submit]"];
+  const submit = named(t("L_GEN_SUBMIT"));
+  const send = named(t("L_EDIT_SEND"));
   const generated = [...genForm, ["click", ...submit], ["wait", t("I_RESULT_PICK")]];
-  const picked = [...generated, ["click", variantA], ["wait", t("L_LAYERS")]];
+  const picked = [...generated, ["click", variantA], ["click", t("L_RESULT_EDIT")], ["wait", t("L_LAYERS")]];
   // 수정 결과 요약의 가격 이동 줄 앞부분 — 좌표는 가짜 수정(fake/jobs.ts)만 정한다.
   const priceMoved = t("L_EDIT_SUM_MOVE").split("{from}")[0].replace("{name}", t("L_ROLE_PRICE")).trim();
   const titleOnCanvas = `document.querySelector(${JSON.stringify(`button[data-el][aria-label="${d.title}"]`)})`;
@@ -125,11 +129,11 @@ export async function shotsFor(lang) {
     },
     { name: "e2-attach-photo", shot: "cafe", steps: genForm, target: byText(...submit) },
     { name: "e3-candidates", shot: "cafe", steps: generated, target: byText(variantA) },
-    { name: "e4-pick", shot: "cafe", steps: picked, target: byText(t("L_EDIT_SEND")) },
+    { name: "e4-pick", shot: "cafe", steps: picked, target: byText(...send) },
     {
       name: "e5-chat",
       shot: "cafe",
-      steps: [...picked, ["type", t("L_FIELD_EDIT_MESSAGE"), d.editAsk], ["click", t("L_EDIT_SEND")], ["wait", priceMoved]],
+      steps: [...picked, ["type", t("L_FIELD_EDIT_MESSAGE"), d.editAsk], ["click", ...send], ["wait", priceMoved]],
       target: titleOnCanvas,
     },
     { name: "06-projects", shot: "cafe", steps: [["click", t("L_SCREEN_PROJECTS")], ["wait", d.otherProject]] },

@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AppError, presets } from "../../ipc";
+import { AppError, presets, settings } from "../../ipc";
+import { makeOverview, subConn, subConns } from "../../ipc/overview.testkit";
+import { format } from "../../ui/messages";
+import { loadAiOverview } from "../settings";
 import { GenerateScreen } from "./index";
 import { GenerateForm } from "./GenerateForm";
 import { countError, promptError } from "./generateDraft";
@@ -11,7 +14,14 @@ vi.mock("../../ipc", async (importOriginal) => ({
   presets: { list: vi.fn() },
   templates: { list: vi.fn().mockResolvedValue([]) },
   fonts: { list: vi.fn().mockResolvedValue([]), layout: vi.fn(() => new Promise(() => {})) },
+  settings: { get: vi.fn() },
 }));
+
+// 만들기는 기본 AI 가 있어야 켜진다(F22).
+beforeAll(async () => {
+  vi.mocked(settings.get).mockResolvedValue(makeOverview({ ...subConns(subConn("claude")), default: "claude" }));
+  await loadAiOverview();
+});
 
 const listMock = vi.mocked(presets.list);
 type Summary = presets.PresetSummary;
@@ -96,7 +106,7 @@ describe("만들기", () => {
     await userEvent.type(prompt(), "  봄 시즌 세일 30%  ");
     await userEvent.click(screen.getByRole("button", { name: "4" }));
     await userEvent.click(go());
-    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p2", prompt: "봄 시즌 세일 30%", count: 4, attachments: [], provider: null }, []]]);
+    expect(onSubmit.mock.calls).toEqual([[{ presetId: "p2", prompt: "봄 시즌 세일 30%", count: 4, attachments: [], provider: "claude", choice: { provider: "claude", model: null, effort: null } }, []]]);
     expect(prompt()).toHaveValue("  봄 시즌 세일 30%  ");
     expect(screen.getByLabelText("프리셋")).toHaveValue("p2");
   });
@@ -108,7 +118,7 @@ describe("만들기", () => {
 
   it("프리셋이 없으면 안내하고 버튼 비활성", async () => {
     await renderScreen([]);
-    expect(await screen.findByText("프리셋이 없습니다. 새 프리셋을 추가하세요")).toBeInTheDocument();
+    expect(await screen.findByText(format("I_PRESET_EMPTY"))).toBeInTheDocument();
     await userEvent.type(prompt(), "봄 세일");
     expect(screen.getByLabelText("프리셋")).toBeDisabled();
     expect(go()).toBeDisabled();

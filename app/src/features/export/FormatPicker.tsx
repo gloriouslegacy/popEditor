@@ -4,6 +4,7 @@ import { Icon } from "../../ui/Icon";
 import { format } from "../../ui/messages";
 import { FORMATS, isVector, toggleFormat } from "./exportRules";
 import styles from "./Export.module.css";
+import panel from "./ExportPanel.module.css";
 
 type Props = {
   value: OutputFormat[];
@@ -17,30 +18,32 @@ export function FormatPicker({ value, minDpi, onChange }: Props) {
   const id = useId();
   const whyId = `${id}-why`;
   return (
-    <section className={styles.section} role="group" aria-labelledby={id} data-testid="formats">
-      <h2 id={id} className={styles.heading}>
-        {format("L_FIELD_OUTPUTS")}
+    <section className={panel.section} role="group" aria-labelledby={id} data-testid="formats">
+      <h2 id={id} className={panel.heading}>
+        {format("L_PRESET_GROUP_FORMAT")}
       </h2>
-      {FORMATS.map(([f, label, desc]) => {
-        const off = minDpi !== null && isVector(f);
-        const descId = `${id}-${f}`;
-        return (
-          <div key={f} className={styles.fmt}>
-            <label>
-              <input
-                type="checkbox"
-                data-testid={`fmt-${f}`}
-                checked={value.includes(f) && !off}
-                disabled={off}
-                aria-describedby={off ? `${descId} ${whyId}` : descId}
-                onChange={() => onChange(toggleFormat(value, f))}
-              />
-              <b>{format(label)}</b>
-            </label>
-            <span id={descId}>{format(desc)}</span>
-          </div>
-        );
-      })}
+      <div>
+        {FORMATS.map(([f, label, desc]) => {
+          const off = minDpi !== null && isVector(f);
+          const descId = `${id}-${f}`;
+          return (
+            <div key={f} className={panel.fmt}>
+              <label>
+                <input
+                  type="checkbox"
+                  data-testid={`fmt-${f}`}
+                  checked={value.includes(f) && !off}
+                  disabled={off}
+                  aria-describedby={off ? `${descId} ${whyId}` : descId}
+                  onChange={() => onChange(toggleFormat(value, f))}
+                />
+                <b>{format(label)}</b>
+              </label>
+              <span id={descId}>{format(desc)}</span>
+            </div>
+          );
+        })}
+      </div>
       {minDpi !== null && (
         <p id={whyId} className={styles.warn} data-testid="fmtBlocked">
           <Icon name="warning" />

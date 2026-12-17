@@ -1,8 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use popeditor_core::Design;
+use popeditor_render::TextLayout;
+use sha2::{Digest as _, Sha256};
+
 use super::*;
 use crate::fonts::check::tests::{builtin_data, renamed};
+use crate::fonts::layout_bundle;
 use crate::fonts::pc::scan;
 use crate::fonts::store::tests::TempDir;
 
@@ -256,4 +261,114 @@ fn t20_7_copy_builtin_family_is_e_readonly() {
     let err = copy(&fx.pcs, &fx.store, &id).err();
     assert_eq!(err, Some(AppError::new(ErrorCode::ReadOnly, &[])));
     assert!(fx.store.entries().is_empty());
+}
+
+/// T20.4 내장 패밀리는 대소문자만 달라도 빠지고, 내 폰트는 (패밀리, 굵기)가 같을 때만 빠진다. 복사한 (B, 400)은
+/// 복사 전에 훑은 목록에서도(다시 훑지 않아도) 다시 훑은 목록에서도 빠지고 (B, 700)은 남는다.
+#[test]
+fn t20_4_list_hides_builtin_case_and_mine_and_copied() {
+    let fx = fixture("t204");
+    put(&fx.pc.0, "lower.otf", &named("pretendard"));
+    put(&fx.pc.0, "a.otf", &named("AlphaSans1"));
+    put(
+        &fx.pc.0,
+        "a-bold.otf",
+        &renamed("Pretendard-Bold.otf", "Pretendard", "AlphaSans1"),
+    );
+    put(&fx.pc.0, "b.otf", &named("BetaSans01"));
+    put(
+        &fx.pc.0,
+        "b-bold.otf",
+        &renamed("Pretendard-Bold.otf", "Pretendard", "BetaSans01"),
+    );
+    fx.store
+        .upload("a.otf", &named("AlphaSans1"), false)
+        .expect("upload");
+    let pair = |f: &str, w: u16| (f.to_owned(), w);
+    let before = [
+        pair("AlphaSans1", 700),
+        pair("BetaSans01", 400),
+        pair("BetaSans01", 700),
+    ];
+    assert_eq!(fx.families(), before);
+
+    let scanned = fx.pcs.refresh();
+    let id = fx.id_of("BetaSans01", 400);
+    assert_eq!(copy(&fx.pcs, &fx.store, &id).expect("copy").status, "saved");
+    let after = [pair("AlphaSans1", 700), pair("BetaSans01", 700)];
+    let stale: Vec<_> = visible(&scanned, &fx.store)
+        .into_iter()
+        .map(|f| (f.family, f.weight))
+        .collect();
+    assert_eq!(stale, after);
+    assert_eq!(fx.families(), after);
+}
+
+/// 출력 묶음의 레이아웃과 쓴 폰트(패밀리, 굵기, 바이트 sha256).
+type Bundle = (Vec<Option<TextLayout>>, Vec<(String, u16, Vec<u8>)>);
+
+fn bundle(store: &FontStore, design: &Design) -> Bundle {
+    let b = layout_bundle(store, design).expect("bundle");
+    let fonts = b.fonts.iter().map(|f| {
+        let sha = Sha256::digest(&*f.bytes).to_vec();
+        (f.key.family.clone(), f.key.weight, sha)
+    });
+    (b.layouts, fonts.collect())
+}
+
+/// 시안 fixture 의 두 텍스트 요소가 `family` 를 쓴다.
+fn design_with(family: &str) -> Design {
+    let json = include_str!("../../../shared/fixtures/design/v1/basic.json");
+    let mut design: serde_json::Value = serde_json::from_str(json).expect("json");
+    for i in [2, 3] {
+        design["elements"][i]["font"]["family"] = family.into();
+    }
+    serde_json::from_value(design).expect("design")
+}
+
+/// 목록 → 복사 직후 묶음은 원본이 있을 때 `direct` 를 직접 업로드한 묶음과 줄이 같고, 원본 `path` 를 지운 뒤에도
+/// (같은 저장소·다시 연 저장소) 그대로다. 돌려주는 것은 (직접 업로드, 복사 직후) 묶음.
+/// `layout_bundle` 은 `fonts_layout` 과 같은 검사·폰트 모으기·render layout 을 쓴다(T9.8).
+fn copy_then_delete(fx: &Fixture, path: &Path, family: &str, direct: &[u8]) -> (Bundle, Bundle) {
+    let up = TempDir::new(&format!("pcc-{family}-up"));
+    let uploaded = FontStore::new(&up.0);
+    uploaded.upload("u.otf", direct, false).expect("upload");
+    let design = design_with(family);
+    let before = bundle(&uploaded, &design);
+    assert!(before.0.iter().flatten().all(|l| !l.fallback));
+    assert!(!before.1.is_empty() && before.1.iter().all(|(f, ..)| f == family));
+
+    let listed = visible(&fx.pcs.refresh(), &fx.store);
+    let id = &listed
+        .iter()
+        .find(|f| f.family == family)
+        .expect("listed")
+        .id;
+    assert_eq!(copy(&fx.pcs, &fx.store, id).expect("copy").status, "saved");
+    let copied = bundle(&fx.store, &design);
+    assert_eq!(copied.0, before.0);
+    fs::remove_file(path).unwrap();
+    assert_eq!(bundle(&fx.store, &design), copied);
+    assert_eq!(bundle(&FontStore::new(&fx._data.0), &design), copied);
+    (before, copied)
+}
+
+/// T20.3 처음 쓸 때 복사한 PC 폰트는 원본을 지워도 직접 업로드한 것과 같은 줄·같은 폰트 바이트.
+#[test]
+fn t20_3_copied_font_same_layout_and_bytes_after_source_deleted() {
+    let fx = fixture("t203");
+    let bytes = named("OtherSans1");
+    let path = put(&fx.pc.0, "other.otf", &bytes);
+    let (direct, copied) = copy_then_delete(&fx, &path, "OtherSans1", &bytes);
+    assert_eq!(copied, direct);
+}
+
+/// T20.3 TTC face 하나: 그 face 단독 폰트를 직접 업로드한 것과 같은 줄, 원본을 지워도 같은 줄·같은 바이트.
+/// 떼어 낸 face 는 테이블을 다시 짠 바이트라 직접 업로드한 바이트와는 sha256 이 다르다.
+#[test]
+fn t20_3_copied_ttc_face_same_layout_and_bytes_after_source_deleted() {
+    let fx = fixture("t203-ttc");
+    let face = named("TtcSecnd01");
+    let path = put(&fx.pc.0, "pair.ttc", &ttc(&[&named("TtcFirst01"), &face]));
+    copy_then_delete(&fx, &path, "TtcSecnd01", &face);
 }

@@ -1,18 +1,15 @@
-// jobs select: 연결 결정·다른 제공자 재시도 대상(spec F5·F6·F12 D3·D4, 순수).
+// jobs select: 연결 결정·다른 제공자 재시도 대상(spec F5·F6·F12 D3·F22, 순수).
 // 판정은 호출자가 작업마다 한 번 만든 `ai::Board`(연결 7종 상태)만 본다.
 use super::NoProvider;
 use crate::ai::conn::CONNS;
 use crate::ai::keys::KeyState;
-use crate::ai::{Badge, Board, SubState};
+use crate::ai::{Board, SubState};
 use crate::error::{AppError, ErrorCode};
-
-/// 요청의 제공자 값 중 자동(F12 자동 선택).
-pub(crate) const AUTO: &str = "auto";
 
 /// 연결을 정하지 못한 이유. 명령 경계에서 `app_error` 로 바꾼다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refused {
-    /// 자동인데 쓸 수 있는 구독이 없거나, 연결 표에 없는 id.
+    /// 연결 표에 없는 id(`"auto"`·빈 값 포함 — 자동 선택 없음, F22).
     NoProvider(NoProvider),
     /// 직접 고른 연결이 사용 불가(spec F5 E_PROVIDER_UNUSABLE). `status` 는 상태 글자 문구 키.
     Unusable {
@@ -35,7 +32,7 @@ impl Refused {
     }
 }
 
-/// 실행기가 있는 연결만 자동·재시도 대상이다(방어 — 모든 HTTP 연결에 방언이 붙어 있다).
+/// 실행기가 있는 연결만 재시도 대상이다(방어 — 모든 HTTP 연결에 방언이 붙어 있다).
 fn runs(id: &str) -> bool {
     crate::ai::run::runnable(id)
 }
@@ -61,12 +58,9 @@ pub(crate) struct Providers<'a> {
 }
 
 impl Providers<'_> {
-    /// 요청 `"auto"` → 자동 대상(구독만, T12.1), 지정 id → 그 연결만 본다(자동 전환 없음).
-    /// 구독은 직접 선택 가능 상태, 키·무료 연결은 키를 읽을 수 있을 때만 통과.
+    /// 고른 연결 id 만 본다(자동 선택·전환 없음, F22 T22.3). 구독은 직접 선택 가능 상태,
+    /// 키·무료 연결은 키를 읽을 수 있을 때만 통과.
     pub(crate) fn resolve(&self, requested: &str) -> Result<&'static str, Refused> {
-        if requested == AUTO {
-            return self.runnable().auto.ok_or(Refused::NoProvider(NoProvider));
-        }
         let sub = self.board.subs.iter().find(|e| e.0 == requested);
         let key = self.board.keys.iter().find(|e| e.0 == requested);
         let (id, status) = match (sub, key) {
@@ -85,19 +79,15 @@ impl Providers<'_> {
         self.runnable().retry_target(current)
     }
 
-    /// 실행할 수 있는 연결만 남긴 Board. 자동 대상은 같은 규칙(board 순서)으로 다시 정한다.
+    /// 실행할 수 있는 연결만 남긴 Board.
     fn runnable(&self) -> Board {
         let b = self.board;
-        let mut out = Board {
+        Board {
             subs: b.subs.iter().copied().filter(|e| runs(e.0)).collect(),
             keys: b.keys.iter().copied().filter(|e| runs(e.0)).collect(),
-            auto: None,
+            checked: b.checked,
             locked: b.locked,
-        };
-        if let Badge::Provider(id) = out.badge().0 {
-            out.auto = Some(id);
         }
-        out
     }
 }
 
