@@ -1,6 +1,6 @@
 [package]
 name = "popeditor"
-version = "0.2.0"
+version = "0.3.0"
 description = "popEditor"
 edition = "2021"
 # 잠금된 tauri 2.13·wry 0.58 의 MSRV(1.92). CVE-2024-24576(1.77.2 수정) 이후 판만 허용.
