@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 설정</title>
+<!--
+  버리는 GUI 목업. v0.2.0 큰 설정 창의 'AI' 절. 디자인 언어는 고른 편집기 A안(v2-editor-a.html)과 같다(색 변수·버튼·칸·팝업).
+  설정 창 틀(setwin 표시 세 곳: CSS·마크업·스크립트)은 v2-settings-general.html·v2-settings-skills.html 과 글자까지 같다.
+  뒤는 흐리게 한 A안 앱 창. 위→아래: 소개 + 다시 확인 · 기본 AI · 구독으로 연결(3) · API 키(3) · 무료로 써 보기 · 사용량.
+  구독 카드 한 줄 = 로고·이름(CLI 이름)·상태·주 버튼 하나·더 보기 메뉴, 아래 줄 모델·추론 강도. 상태별 주 버튼·메뉴는 명세 F21 표 그대로.
+  상태 주소(스크린샷용): ?theme=light|dark · ?st=0~8(구독 카드 상태 표의 줄) · ?menu=1(더 보기 메뉴 열림) · ?def=none|anthropic · ?small=1(창 1024×700) · ?scroll=1(본문 맨 아래)
+  창 밖 조작 단추는 화면이 창보다 클 때만 보인다. 데이터는 모두 가짜.
+  문구 변경: 'API 키' 안내 "사용한 만큼 요금이 나갑니다. 자동 선택에는 쓰지 않고, 생성·편집 화면에서 직접 고를 때만 씁니다." → "사용한 만큼 요금이 나갑니다."
+  문구 변경: 'OpenRouter' 안내 "무료 모델은 느리거나 하루 한도가 있습니다. 자동 선택에는 쓰지 않습니다." → "무료 모델은 느리거나 하루 한도가 있습니다."
+  문구 변경: 새 칸 "기본 AI" · 설명 "시안 생성과 편집기가 처음에 쓰는 AI 입니다." · 자리표시 "기본 AI 를 고르세요" · 안내 "고를 때까지 시안 만들기와 보내기가 꺼집니다."
+  문구 변경: 기본 AI 아래 회색 줄 "모델 <이름> · 추론 강도 <값>", 연결 이름 "<이름> 구독" · "<이름> API 키" · "OpenRouter 무료", 고를 수 없는 연결은 "(<상태>)" 덧붙임
+  문구 변경: 구독 카드 새 상태 "로그인하지 못했습니다" + 주 버튼 "다시 시도", 확인 중 주 버튼 "확인 중…"(꺼짐), 아이콘 버튼 "<이름> 더 보기"
+  문구 변경: 키 삭제는 더 보기 메뉴 "키 삭제…" → 줄 안 "삭제할까요?" · "삭제" · "취소"
+  문구 변경: 상태줄 "AI: <자동 대상>" → "기본 AI: <이름>" / "기본 AI 없음", 추론 강도에서 "최대" 없앰
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; }
+  ul { padding:0; list-style:none; }
+  h1 { font-size:16px; line-height:24px; font-weight:600; }
+  h2 { font-size:20px; line-height:24px; font-weight:600; }
+  h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select { font:inherit; color:var(--text); }
+  code { font-family:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace; font-size:12px; user-select:all; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  input[type=checkbox] { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+
+  #app { position:relative; flex:none; width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); }
+  #app.small { width:1024px; height:700px; }
+  #winFrame { width:100%; height:100%; display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; flex:none; width:8px; height:8px; border-radius:50%; background:var(--c, var(--ok)); }
+  .bgmain { grid-area:main; display:grid; grid-template:"bar bar bar" 48px "chat stage side" minmax(0,1fr) / 300px minmax(0,1fr) 300px; }
+  .bgmain > div:first-child { grid-area:bar; display:flex; align-items:center; padding:0 16px; border-bottom:1px solid var(--line); }
+  .bgmain > div:nth-child(3) { display:flex; align-items:center; justify-content:center; background:var(--bg); }
+  .bgmain > div:nth-child(2), .bgmain > div:last-child { display:grid; align-content:start; gap:12px; padding:16px; }
+  .bgmain > div:nth-child(2) { border-right:1px solid var(--line); }
+  .bgmain > div:last-child { border-left:1px solid var(--line); }
+  .bgmain i { display:block; height:12px; border-radius:4px; background:var(--raise); }
+
+  /* setwin:start */
+  /* 설정 창 틀(v2-settings-* 파일 같은 블록): 흐린 가림막, 창, 왼쪽 절 목록. 색·버튼은 v2-editor-a.html 값, 절 목록 고른 표시는 A안 연결 팝업 왼쪽 목록과 같다 */
+  #veil { position:fixed; inset:0; z-index:2; background:rgba(0,0,0,.5); backdrop-filter:blur(2px); }
+  #settings { position:fixed; inset:0; z-index:3; width:960px; height:680px; max-width:calc(100vw - 32px); max-height:calc(min(800px, 100vh) - 64px); margin:auto; padding:0;
+    overflow:hidden; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:var(--shadow-pop);
+    grid-template:"head head" 48px "nav main" minmax(0,1fr) / 192px minmax(0,1fr); }
+  #settings[open] { display:grid; }
+  .sw-head { grid-area:head; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 16px; border-bottom:1px solid var(--line); }
+  .sw-head h1 { font-size:16px; }
+  .sw-nav { grid-area:nav; display:grid; align-content:start; gap:4px; padding:8px; border-right:1px solid var(--line); }
+  .sw-nav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 8px; border-radius:4px; color:var(--text); text-decoration:none; }
+  .sw-nav a:hover { background:var(--raise); }
+  .sw-nav a:focus-visible { outline-offset:-2px; }
+  .sw-nav a[aria-current] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); font-weight:600; }
+  .sw-main { grid-area:main; display:grid; grid-template-rows:auto minmax(0,1fr); min-width:0; }
+  .sw-title { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:64px; padding:16px 24px 8px; }
+  .sw-title h2 { font-size:20px; }
+  .sw-title > div { display:flex; gap:8px; }
+  .sw-scroll { overflow:auto; display:grid; align-content:start; gap:8px; padding:0 24px 24px; word-break:keep-all; }
+  .sw-scroll > h3:not(:first-child) { margin-top:16px; }
+  /* setwin:end */
+  #swScroll { gap:24px; }
+  .lead { color:var(--dim); }
+  section { display:grid; gap:8px; }
+  section > p { margin-top:-8px; }
+
+  .box { border:1px solid var(--line); border-radius:8px; }
+  .box > li { display:grid; grid-template-columns:16px 136px minmax(0,1fr) auto 32px; align-items:center; gap:8px 12px; min-height:56px; padding:12px 16px; }
+  .box > li + li { border-top:1px solid var(--line); }
+  .box > li.kv { grid-template-columns:minmax(0,1fr) auto; }
+  .box > li.def { grid-template-columns:minmax(0,1fr) 320px; align-items:start; }
+  .box b, .box li > div > small, .def small { display:block; }
+  .box b, .ttl { font-weight:600; font-size:14px; line-height:20px; color:var(--text); }
+  .wide { grid-column:2 / -1; }
+  .pick { display:flex; align-items:center; gap:8px; }
+  .pick select { width:200px; }
+  .pick select.eff { width:128px; }
+  .pick select + label { margin-left:8px; }
+  .st { display:flex; align-items:center; gap:8px; }
+  .t-g { --c:var(--field); } .t-b { --c:var(--acc-text); } .t-ok { --c:var(--ok); } .t-warn { --c:var(--warn); } .t-bad { --c:var(--bad); }
+  :is(.t-b, .t-warn, .t-bad) { color:var(--c); }
+  .dim { color:var(--dim); }
+  .num { font-variant-numeric:tabular-nums; }
+  .guide { display:grid; gap:4px; padding:8px 12px; border-radius:4px; background:var(--bg); }
+  .keyform { display:grid; gap:4px; }
+  .keyform > div { display:flex; gap:8px; }
+  .keyform input { width:320px; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .ask { display:flex; align-items:center; gap:8px; }
+  #defSel.need { border:2px solid var(--warn); font-weight:600; }
+  .def small { margin-top:4px; }
+  #defNote { display:flex; align-items:center; gap:4px; }
+  #defNote.warn { color:var(--warn); }
+  .sw { position:relative; width:44px; height:28px; padding:0; border:0; background:none; cursor:pointer; }
+  .sw::before { content:""; position:absolute; left:4px; top:4px; width:36px; height:20px; border-radius:10px; background:var(--field); }
+  .sw::after { content:""; position:absolute; left:6px; top:6px; width:16px; height:16px; border-radius:50%; background:#fff; }
+  .sw[aria-checked=true]::before { background:var(--acc); }
+  .sw[aria-checked=true]::after { left:22px; }
+  .seg { display:flex; }
+  .seg button { height:28px; padding:0 12px; border:1px solid var(--field); background:var(--bg); font-size:12px; cursor:pointer; }
+  .seg button + button { margin-left:-1px; }
+  .seg button:first-child { border-radius:4px 0 0 4px; } .seg button:last-child { border-radius:0 4px 4px 0; }
+  .seg button[aria-pressed=true] { background:var(--acc); border-color:var(--acc); color:var(--on-acc); font-weight:600; }
+  .chk { display:flex; gap:16px; }
+  .chk label { display:flex; align-items:center; gap:8px; height:28px; font-size:14px; color:var(--text); cursor:pointer; }
+
+  .pop { position:fixed; z-index:5; min-width:208px; padding:4px 0; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  .opt { display:flex; align-items:center; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; white-space:nowrap; cursor:pointer; }
+  .opt:hover { background:var(--raise); }
+  .opt:focus-visible { outline-offset:-2px; }
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".75"/><circle cx="8" cy="8" r=".75"/><circle cx="12.5" cy="8" r=".75"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+  <symbol id="c-or" viewBox="0 0 16 16"><path d="M2 8a6 6 0 0 1 12 0zM2 11.5h12"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mCycle" type="button"></button>
+  <button class="btn" id="mMenu" type="button">더 보기 메뉴 열기</button>
+  <button class="btn" id="mNone" type="button">기본 AI 없음</button>
+  <button class="btn" id="mKey" type="button">기본 AI = Anthropic 키</button>
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+  <button class="btn" id="mSmall" type="button">창 1024×700</button>
+</div>
+
+<div id="app">
+  <div id="winFrame" aria-hidden="true">
+    <div class="titlebar">
+      <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+      <span>popEditor - 설정</span>
+      <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+      <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+      <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+    </div>
+    <nav id="topNav" aria-label="화면 이동">
+      <a href="index.html" tabindex="-1"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+      <a href="projects.html" tabindex="-1"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+      <a href="presets.html" tabindex="-1"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+      <a href="generate.html" tabindex="-1"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+      <a href="v2-editor-a.html" tabindex="-1"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+      <a href="export.html" tabindex="-1"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+      <a href="v2-settings-ai.html" tabindex="-1" aria-current="page"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+    </nav>
+    <div class="bgmain">
+      <div><h2>봄 첫 세일</h2></div>
+      <div><i style="width:60%"></i><i></i><i style="width:80%"></i><i style="width:50%"></i></div>
+      <div><div style="width:200px;height:356px;background:#f6b3c3"></div></div>
+      <div><i style="width:40%"></i><i></i><i></i><i style="width:70%"></i></div>
+    </div>
+    <footer id="statusBar">
+      <span>자동 저장됨 오전 8:22</span>
+      <a class="flat" id="badge" href="#" tabindex="-1"></a>
+      <span>v0.2.0</span>
+    </footer>
+  </div>
+</div>
+
+<!-- setwin:start -->
+<div id="veil" hidden></div>
+<dialog id="settings" aria-labelledby="setTitle">
+  <svg hidden>
+    <symbol id="i-chip" viewBox="0 0 16 16"><path d="M3.75 3.75h8.5v8.5h-8.5zM6.25 6.25h3.5v3.5h-3.5zM6 1.75v2M10 1.75v2M6 12.25v2M10 12.25v2M1.75 6h2M1.75 10h2M12.25 6h2M12.25 10h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5v9A1.5 1.5 0 0 0 6.5 12h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5v9a1.5 1.5 0 0 1 1.5-1.5h4z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h6.75M12.25 4.5H14M2 11.5h1.75M7.25 11.5H14"/><circle cx="10.5" cy="4.5" r="1.75"/><circle cx="5.5" cy="11.5" r="1.75"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.01"/></symbol>
+  </svg>
+  <div class="sw-head"><h1 id="setTitle">설정</h1><button class="btn ghost icon" type="button" id="close" aria-label="닫기" title="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <nav class="sw-nav" aria-label="설정 절">
+    <a href="v2-settings-ai.html" data-sec="ai"><svg class="ic"><use href="#i-chip"/></svg>AI</a>
+    <a href="v2-settings-skills.html" data-sec="skills"><svg class="ic"><use href="#i-book"/></svg>스킬</a>
+    <a href="v2-settings-general.html#general" data-sec="general"><svg class="ic"><use href="#i-sliders"/></svg>일반</a>
+    <a href="v2-settings-general.html#about" data-sec="about"><svg class="ic"><use href="#i-info"/></svg>정보</a>
+  </nav>
+<!-- setwin:end -->
+    <div class="sw-main">
+      <div class="sw-title"><h2>AI</h2>
+        <div><button class="btn" type="button" id="recheckAll">다시 확인</button></div>
+      </div>
+      <div class="sw-scroll" id="swScroll">
+        <p class="lead">구독 계정으로 연결하거나 API 키를 등록합니다.<br>무료 계정 사용 여부와 한도는 제공자마다 다릅니다.</p>
+        <section aria-label="기본 AI">
+          <ul class="box"><li class="def">
+            <div><label class="ttl" for="defSel">기본 AI</label><small>시안 생성과 편집기가 처음에 쓰는 AI 입니다.</small></div>
+            <div><select id="defSel" aria-describedby="defInfo defNote"></select><small id="defInfo"></small><small id="defNote"></small></div>
+          </li></ul>
+        </section>
+        <section><h3>구독으로 연결</h3><ul class="box" id="subList"></ul></section>
+        <section><h3>API 키</h3><p><small>사용한 만큼 요금이 나갑니다.</small></p><ul class="box" id="keyList"></ul><small>키는 이 컴퓨터의 암호 저장소에 저장됩니다.</small></section>
+        <section><h3>무료로 써 보기 (OpenRouter)</h3><p><small>무료 모델은 느리거나 하루 한도가 있습니다.</small></p><ul class="box" id="orList"></ul></section>
+        <section><h3>사용량</h3>
+          <ul class="box" id="usage">
+            <li class="kv"><div><span id="l_sub">구독 사용량 조회</span><small id="d_sub">Claude·Antigravity 는 설치된 CLI 로, Codex 는 이 컴퓨터의 로그인 정보로 회사 서버에서 사용량을 확인합니다. 로그인 정보는 저장하지 않습니다.</small></div>
+              <button class="sw" type="button" role="switch" aria-checked="true" aria-labelledby="l_sub" aria-describedby="d_sub"></button></li>
+            <li class="kv"><span id="l_num">숫자</span><div class="seg" role="group" aria-labelledby="l_num"><button type="button" aria-pressed="true">사용한 %</button><button type="button" aria-pressed="false">남은 %</button></div></li>
+            <li class="kv"><span id="l_fmt">표시</span><div class="seg" role="group" aria-labelledby="l_fmt"><button type="button" aria-pressed="true">간단히</button><button type="button" aria-pressed="false">자세히</button></div></li>
+            <li class="kv"><span id="l_conn">상태줄 표시</span><div class="chk" role="group" aria-labelledby="l_conn">
+              <label><input type="checkbox" checked>Claude</label><label><input type="checkbox" checked>Codex</label><label><input type="checkbox" checked>Antigravity</label></div></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+</dialog>
+
+<div class="pop" id="menu" role="menu" hidden></div>
+
+<script>
+  // setwin:start
+  const $ = id => document.getElementById(id), root = document.documentElement, dlg = $('settings'), q = new URLSearchParams(location.search);
+  const osDark = matchMedia('(prefers-color-scheme: dark)');
+  let theme = q.get('theme') || localStorage.getItem('pe_theme') || 'dark';
+  function setTheme(t, keep) { // 시스템 설정은 OS 밝기를 따른다. keep 이면 다른 설정 목업과 localStorage 'pe_theme' 로 나눈다
+    theme = t;
+    if (keep) localStorage.setItem('pe_theme', t);
+    root.dataset.theme = t === 'system' ? (osDark.matches ? 'dark' : 'light') : t;
+    $('mTheme').textContent = root.dataset.theme === 'light' ? '다크로 보기' : '라이트로 보기';
+  }
+  osDark.onchange = () => { if (theme === 'system') setTheme('system'); };
+  $('mTheme').onclick = () => setTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
+  function showSec(sec) { // 왼쪽 절 목록의 현재 절 표시
+    dlg.querySelectorAll('.sw-nav a').forEach(a => a.dataset.sec === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+  function openSettings() { $('veil').hidden = false; if (!dlg.open) dlg.show(); }
+  dlg.onclose = () => { $('veil').hidden = true; };
+  $('veil').onclick = $('close').onclick = () => dlg.close();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open && !document.querySelector('.pop:not([hidden]), :modal')) dlg.close(); });
+  document.querySelector('#topNav a:last-child').onclick = e => { e.preventDefault(); openSettings(); };
+  setTheme(theme);
+  // setwin:end
+
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+
+  // 연결 7종. 모델 값 [짧은 이름, 지원 강도], m·e = 카드에 저장된 모델 번호·강도. Claude 는 'CLI 기본값' 없음(F18)
+  const LV = ['낮음', '보통', '높음', '매우 높음'], L3 = LV.slice(0, 3);
+  const CLAUDE_M = [['Sonnet', L3], ['Opus', L3], ['Haiku', L3]];
+  const CONN = {
+    claude:{ kind:'sub', name:'Claude', cli:'Claude Code CLI', logo:'c-claude', plan:'Max', cmd:'npm install -g @anthropic-ai/claude-code', models:CLAUDE_M, m:0, e:'높음' },
+    codex:{ kind:'sub', name:'Codex', cli:'Codex CLI', logo:'c-codex', plan:'Pro', cmd:'npm install -g @openai/codex', models:[['Luna', LV], ['Astra', LV], ['Luna mini', L3], ['Luna Codex', LV]], m:0, e:'보통' },
+    agy:{ kind:'sub', name:'Antigravity', cli:'Antigravity CLI', logo:'c-agy', plan:'Pro', cmd:'https://antigravity.google/cli/install', models:[['Gemini 4 Hydrogen', LV]], m:0, e:'보통' },
+    anthropic:{ kind:'key', name:'Anthropic', logo:'c-claude', models:CLAUDE_M, m:0, e:'보통' },
+    openai:{ kind:'key', name:'OpenAI', logo:'c-codex', models:[['Luna', LV], ['Astra', LV]], m:0, e:'보통' },
+    google:{ kind:'key', name:'Google', logo:'c-agy', models:[['Gemini 4 Hydrogen', LV]], m:0, e:'보통' },
+    or:{ kind:'or', name:'OpenRouter', logo:'c-or', models:[['DeepSeek V4', []], ['Qwen 4 32B', []], ['Llama 5 70B', []]], m:0, e:null },
+  };
+  const SUBS = ['claude', 'codex', 'agy'], KEYS = ['anthropic', 'openai', 'google'];
+  const full = id => CONN[id].name + { sub:' 구독', key:' API 키', or:' 무료' }[CONN[id].kind];
+
+  // 구독 상태 글자·색(g 회색·b 파랑·ok 초록·warn 노랑·bad 빨강)과 F21 표의 주 버튼·더 보기 항목. 동작 값 = 바뀔 상태 또는 recheck·guide
+  const ST = { ok:['연결됨', 'ok'], login:['로그인 필요', 'g'], missing:['설치되지 않음', 'g'], signing:['로그인하는 중…', 'b'], failed:['로그인하지 못했습니다', 'bad'],
+    metered:['구독이 아닌 방식으로 로그인됨', 'warn'], free:['무료 계정 사용 불가', 'bad'], error:['연결을 확인하지 못했습니다', 'bad'], checking:['확인 중…', 'g'], off:['이 앱에서 쓰지 않음', 'g'] };
+  const RELOG = ['다른 계정으로 로그인', 'signing'], RECHK = ['다시 확인', 'recheck'], DROP = ['이 앱에서 쓰지 않기', 'off'], OUT = ['로그아웃', 'login'];
+  const ACTS = { ok:[OUT, [RELOG, RECHK, DROP]], login:[['로그인', 'signing'], [RECHK, DROP]], missing:[['공식 설치 안내', 'guide'], [RECHK, DROP]],
+    signing:[['로그인 취소', 'login'], []], failed:[['다시 시도', 'signing'], [RECHK, DROP]], metered:[RELOG, [OUT, RECHK, DROP]], free:[RELOG, [OUT, RECHK, DROP]],
+    error:[RECHK, [DROP]], checking:[['확인 중…', ''], [DROP]], off:[['다시 쓰기', 'ok'], []] };
+  const CYCLE = ['ok', 'login', 'missing', 'signing', 'failed', 'metered', 'error', 'checking', 'off'];
+
+  const S = { claude:'ok', codex:'ok', agy:'login', or:false }, K = { anthropic:'ab12', openai:null, google:null }, guide = {};
+  let def = 'codex', adding = '', delAsk = '', ci = -1;
+  const usable = id => ({ sub:() => S[id] === 'ok', key:() => !!K[id], or:() => S.or })[CONN[id].kind]();
+  const stat = (tone, text) => `<span class="st t-${tone}"><i class="dot"></i>${text}</span>`;
+  const opts = (list, cur) => list.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
+  const more = (id, items) => items.length ? `<button class="btn ghost icon" type="button" id="more_${id}" data-more aria-haspopup="menu" aria-expanded="false" aria-label="${CONN[id].name} 더 보기" title="더 보기">${icon('i-more')}</button>` : '<span></span>';
+  const main = (id, [text, act], extra = '') => `<button class="btn" type="button" id="main_${id}" data-act="${act}" ${act ? '' : 'disabled'} ${extra}>${text}</button>`;
+
+  function pick(id, off) { // 아래 줄: 모델·추론 강도. 강도가 없는 모델은 '지원 안 함'
+    const c = CONN[id], [mn, lv] = c.models[c.m];
+    const eff = c.kind === 'or' ? '' : `<label for="e_${id}">추론 강도</label><select class="eff" id="e_${id}" data-pick="e" ${off || !lv.length ? 'disabled' : ''}>${lv.length ? opts(lv, c.e) : '<option>지원 안 함</option>'}</select>`;
+    return `<div class="wide pick"><label for="m_${id}">${c.kind === 'or' ? '무료 모델' : '모델'}</label><select id="m_${id}" data-pick="m" ${off ? 'disabled' : ''}>${opts(c.models.map(m => m[0]), mn)}</select>${eff}</div>`;
+  }
+  function subRow(id) {
+    const c = CONN[id], s = S[id], [act, items] = ACTS[s], extra = s === 'missing' ? `aria-expanded="${!!guide[id]}"` : '';
+    const note = s === 'signing' ? '<small class="wide">브라우저에서 로그인을 마치세요</small>'
+      : s === 'missing' && guide[id] ? `<div class="wide guide"><code>${c.cmd}</code><small>설치가 잘 안 되면 '${c.cli} 설치 방법'을 검색해 보세요.</small></div>` : '';
+    return `<li data-id="${id}">${icon(c.logo)}<div><b>${c.name}</b><small>${c.cli}</small></div>${stat(ST[s][1], ST[s][0] + (s === 'ok' ? ' · ' + c.plan : ''))}`
+      + `${main(id, act, extra)}${more(id, items)}${note}${pick(id, s === 'off')}</li>`;
+  }
+  function keyRow(id) {
+    const c = CONN[id], has = !!K[id];
+    const acts = delAsk === id ? `<span class="ask" style="grid-column:4 / -1">삭제할까요?${main(id, ['삭제', 'delYes'])}<button class="btn" type="button" data-act="delNo">취소</button></span>`
+      : main(id, ['API 키 등록', 'add'], `aria-expanded="${adding === id}"`) + more(id, has ? [1] : []);
+    const form = adding !== id ? '' : `<form class="wide keyform" novalidate><label for="key_${id}">${c.name} API 키</label><div><input type="password" id="key_${id}" autocomplete="off" aria-describedby="keyErr">`
+      + `<button class="btn pri">저장</button><button class="btn" type="button" data-act="cancel">취소</button></div><p class="err" id="keyErr" role="alert"></p></form>`;
+    return `<li data-id="${id}">${icon(c.logo)}<div><b>${c.name}</b><small>API 키</small></div>${has ? `<span class="num">••••${K[id]}</span>` : '<span class="dim">키 없음</span>'}`
+      + `${acts}${form}${has ? pick(id) : ''}</li>`;
+  }
+  const orRow = () => `<li data-id="or">${icon('c-or')}<div><b>OpenRouter</b><small>무료 모델</small></div>${S.or ? stat('ok', '연결됨') : '<span></span>'}`
+    + `${main('or', S.or ? ['연결 해제', 'orOff'] : ['OpenRouter로 연결', 'orOn'])}<span></span>${S.or ? pick('or') : ''}</li>`;
+
+  function paintDef() { // 쓸 수 있는 연결 + 지금 고른 값(못 쓰면 상태 글자와 함께). 안 골랐으면 자리표시를 강조
+    const group = (label, ids) => { const o = ids.filter(id => usable(id) || id === def); return o.length ? `<optgroup label="${label}">` + o.map(id =>
+      `<option value="${id}" ${id === def ? 'selected' : ''}>${full(id)}${usable(id) ? '' : ` (${CONN[id].kind === 'sub' ? ST[S[id]][0] : '키 없음'})`}</option>`).join('') + '</optgroup>' : ''; };
+    $('defSel').innerHTML = (def ? '' : '<option value="" selected disabled>기본 AI 를 고르세요</option>') + group('구독', SUBS) + group('API 키', KEYS) + group('무료', ['or']);
+    $('defSel').classList.toggle('need', !def);
+    const c = def && CONN[def], m = c && c.models[c.m];
+    $('defInfo').textContent = c ? `모델 ${m[0]}${m[1].length ? ' · 추론 강도 ' + c.e : ''}` : '';
+    const note = !def ? '고를 때까지 시안 만들기와 보내기가 꺼집니다.' : { key:'사용한 만큼 요금이 나갑니다.', or:'무료 모델은 느리거나 하루 한도가 있습니다.' }[c.kind] || '';
+    $('defNote').innerHTML = def && c.kind === 'sub' && !usable(def) ? stat(ST[S[def]][1], ST[S[def]][0]) : note && (!def ? icon('i-alert') : '') + note;
+    $('defNote').className = def ? '' : 'warn';
+  }
+  function render() {
+    const focus = document.activeElement.id;
+    $('subList').innerHTML = SUBS.map(subRow).join('');
+    $('keyList').innerHTML = KEYS.map(keyRow).join('');
+    $('orList').innerHTML = orRow();
+    paintDef();
+    $('badge').innerHTML = `<span>${def ? '기본 AI: ' + CONN[def].name : '기본 AI 없음'}</span><span>${SUBS.map(id => `<i class="dot t-${ST[S[id]][1]}"></i>`).join('')}</span>`;
+    $('mCycle').textContent = '카드 상태: ' + (ci < 0 ? '처음' : ci === 5 ? '구독 아님·무료 계정' : ST[CYCLE[ci]][0]);
+    $(focus)?.focus();
+  }
+  function recheck(ids) { // 잠깐 '확인 중…'을 보인 뒤 원래 상태로(목업이라 결과는 같다)
+    const prev = ids.map(id => S[id]);
+    ids.forEach(id => { S[id] = 'checking'; }); render();
+    setTimeout(() => { ids.forEach((id, i) => { S[id] = prev[i]; }); render(); }, 800);
+  }
+  function act(id, a) {
+    const DO = { guide:() => { guide[id] = !guide[id]; }, add:() => { adding = adding === id ? '' : id; }, cancel:() => { adding = ''; },
+      del:() => { delAsk = id; }, delNo:() => { delAsk = ''; }, delYes:() => { K[id] = null; delAsk = ''; }, orOn:() => { S.or = true; }, orOff:() => { S.or = false; } };
+    if (a === 'recheck') return recheck([id]);
+    if (DO[a]) DO[a](); else S[id] = a;
+    render();
+    if (a === 'add') $('key_' + id)?.focus();
+    if (a === 'del') $('main_' + id).focus();
+  }
+
+  // 더 보기 메뉴: 단추 아래 오른쪽 끝에 맞춰 열고, 밖을 누르거나 Esc 면 닫고 단추로 포커스를 돌린다
+  let menuFor = '';
+  function closeMenu(focus) {
+    if ($('menu').hidden) return;
+    $('menu').hidden = true; $('more_' + menuFor)?.setAttribute('aria-expanded', 'false');
+    if (focus) $('more_' + menuFor)?.focus();
+  }
+  function openMenu(id) {
+    closeMenu(); menuFor = id;
+    const items = CONN[id].kind === 'key' ? [['키 삭제…', 'del']] : ACTS[S[id]][1], b = $('more_' + id), m = $('menu');
+    m.innerHTML = items.map(([t, a]) => `<button class="opt" type="button" role="menuitem" data-act="${a}">${t}</button>`).join('');
+    m.hidden = false; b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect(), up = r.bottom + 4 + m.offsetHeight > innerHeight - 8;
+    Object.assign(m.style, { left:r.right - m.offsetWidth + 'px', top:(up ? r.top - 4 - m.offsetHeight : r.bottom + 4) + 'px' });
+    m.querySelector('button').focus();
+  }
+  $('menu').onclick = ev => { const b = ev.target.closest('[data-act]'); if (b) { const id = menuFor; closeMenu(); act(id, b.dataset.act); } };
+  $('swScroll').addEventListener('scroll', () => closeMenu());
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#menu, [data-more], #mock')) closeMenu(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeMenu(true); });
+
+  $('settings').onclick = ev => {
+    const b = ev.target.closest('[data-act], [data-more]'), id = b?.closest('li[data-id]')?.dataset.id;
+    if (!id) return;
+    if (b.dataset.more !== undefined) return $('menu').hidden || menuFor !== id ? openMenu(id) : closeMenu(true);
+    act(id, b.dataset.act);
+  };
+  $('settings').onchange = ev => {
+    const t = ev.target, id = t.closest('li[data-id]')?.dataset.id, c = CONN[id];
+    if (t.id === 'defSel') { def = t.value; return render(); }
+    if (!t.dataset.pick) return;
+    if (t.dataset.pick === 'e') c.e = t.value;
+    else { // 모델을 바꾸면 고른 강도가 없을 때 그보다 낮은 것 중 가장 높은 값, 없으면 가장 낮은 값(F18)
+      c.m = t.selectedIndex; const lv = c.models[c.m][1];
+      if (lv.length && !lv.includes(c.e)) c.e = lv.filter(l => LV.indexOf(l) < LV.indexOf(c.e)).pop() || lv[0];
+    }
+    render();
+  };
+  $('settings').onsubmit = ev => {
+    ev.preventDefault();
+    const input = $('key_' + adding), v = input.value.trim();
+    if (!/^\S{1,512}$/u.test(v)) { $('keyErr').textContent = 'API 키 형식이 올바르지 않습니다 (1~512자, 공백 없이)'; input.focus(); return; }
+    K[adding] = v.length > 4 ? v.slice(-4) : '••••'; adding = ''; render(); // 끝 4자리만, 4자 이하면 전부 가린다
+  };
+  $('usage').onclick = ev => {
+    const b = ev.target.closest('button');
+    if (b?.role === 'switch') b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+    else if (b) b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  };
+  $('recheckAll').onclick = () => recheck(SUBS.filter(id => S[id] !== 'off'));
+  dlg.addEventListener('close', () => closeMenu());
+  $('badge').onclick = ev => { ev.preventDefault(); openSettings(); };
+
+  // 목업 조작
+  const cycle = i => { ci = i; SUBS.forEach(id => { S[id] = CYCLE[i] === 'metered' && id === 'claude' ? 'free' : CYCLE[i]; }); render(); };
+  $('mCycle').onclick = () => cycle((ci + 1) % CYCLE.length);
+  $('mMenu').onclick = () => { const id = SUBS.find(s => ACTS[S[s]][1].length); if (id) openMenu(id); };
+  $('mNone').onclick = () => { def = null; render(); };
+  $('mKey').onclick = () => { K.anthropic ||= 'ab12'; def = 'anthropic'; render(); };
+  $('mSmall').onclick = () => { $('app').classList.toggle('small'); $('mSmall').textContent = $('app').classList.contains('small') ? '창 1280×800' : '창 1024×700'; };
+
+  if (q.get('def') === 'none') def = null;
+  if (q.get('def') === 'anthropic') def = 'anthropic';
+  if (q.has('small')) $('mSmall').click();
+  render(); showSec('ai'); openSettings();
+  document.activeElement.blur();
+  if (CYCLE[q.get('st')]) cycle(+q.get('st'));
+  if (q.has('scroll')) $('swScroll').scrollTop = 1e4;
+  if (q.has('menu')) requestAnimationFrame(() => $('mMenu').click());
+</script>
+</body>
+</html>

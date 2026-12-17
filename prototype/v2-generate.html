@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 시안 생성</title>
+<!--
+  버리는 GUI 목업. v0.2.0 시안 생성 화면, 편집기 A안(v2-editor-a.html)과 같은 창 껍데기·색 변수·라이트/다크. 2026-12-17 사용자 참고 화면 배치로 다시 그림.
+  왼쪽 AI 패널(300px, 전체 높이): 머리 → 비었을 때 소개·제안 카드, 보낸 뒤 대화 → 맨 아래 고정(프리셋·시안 수·첨부 사진 작은 줄 + 입력 카드 + 카드 밖 연결·모델 줄).
+  AI 패널 틀(CSS · 머리 · 입력 카드와 카드 밖 줄 · 메뉴 스크립트)은 v2-editor-a.html 과 글자까지 같다: aipanel:start~aipanel:end 4곳. 화면마다 다른 값은 AIP 에.
+  보내기 = 시안 만들기, 만드는 중에는 같은 자리가 멈춤 단추(취소는 이것 하나 — 오른쪽 진행 상자의 `취소` 는 뺌, 메인 결정).
+  오른쪽 전체: 시안 비교(눌러서 고르고 버튼으로 편집) · 템플릿.
+  주 버튼 위계: 화면에 주 버튼은 하나, 시안 목록이 보일 때의 `이 시안으로 편집`. 목록이 없으면(처음·실패·기본 AI 없음) 편집 버튼은 숨기고 주 버튼이 없다.
+  입력 카드의 둥근 보내기 단추는 입력칸에 딸린 아이콘 단추라 A안과 같은 색을 쓰고 위계에 세지 않는다.
+  상태 주소: ?state=empty|gen|list|picked|fail|noai, ?theme=light|dark, ?pop=conn|model|eff (스크린샷용). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  문구 변경: `다른 제공자로 재시도 (ChatGPT)` → `다른 AI 로 다시 (Codex)`, `편집할 시안을 선택해 주세요.` → `편집할 시안을 고르세요.`, `생각 깊이` → `추론 강도`(A안과 같게), 첨부 안내는 사진 한 줄만,
+    글자 단추 `시안 만들기` → 둥근 보내기 아이콘(접근성 이름 `시안 만들기`, 만드는 중 `취소`), `프롬프트를 쓰고 시안 만들기를 누르면 여기에 시안이 나옵니다.` → `프롬프트를 쓰고 보내면 여기에 시안이 나옵니다.`,
+    연결·모델 단추 툴팁 `이번 요청에 쓸 연결`·`모델과 추론 강도` → `연결`·`모델·추론 강도`(A안과 같게),
+    2026-12-17 배치: 제목 `시안 생성` 은 AI 패널 머리로, `첨부 파일` 안내는 소개 둘째 줄로, 연결·모델 메뉴는 편집기와 같은 메뉴(연결마다 상태 글자, 로고·모델 ID 뺌),
+    새 문구 `AI로 시안 만들기`·소개 첫 줄·제안 3개·`/ 스킬 불러오기`·`AI 패널 접기`·대화 답(`시안 n개를 만들었습니다. 오른쪽에서 편집할 시안을 고르세요.` 등)
+  데이터는 모두 가짜.
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); --shadow-card:0 2px 8px rgba(0,0,0,.24); --well:#262627; accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --well:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); --shadow-card:0 2px 8px rgba(0,0,0,.06); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; } ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; } h2 { font-size:16px; line-height:24px; font-weight:600; } h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=checkbox] { display:inline-block; flex:none; width:16px; height:16px; margin:0; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template:"ai work" minmax(0,1fr) / var(--aiw) minmax(0,1fr); }
+  /* aipanel:start */
+  main { --aiw:300px; } main.fold { --aiw:48px; }
+  #ai { grid-area:ai; display:flex; flex-direction:column; min-width:0; min-height:0; border-right:1px solid var(--line); }
+  #aiHead { flex:none; display:flex; align-items:center; gap:8px; height:40px; padding:0 4px 0 16px; border-bottom:1px solid var(--line); } #aiHead h2 { flex:1; font-size:14px; white-space:nowrap; }
+  .fold #aiHead { padding:0 8px; } .fold #aiHead > :not(#fold), .fold #ai > :not(#aiHead) { display:none; } .fold #fold svg { transform:scaleX(-1); }
+  #aiBody { flex:1; min-height:0; overflow-y:auto; overflow-wrap:anywhere; }
+  #intro { display:grid; gap:8px; padding:24px 16px 12px; text-align:center; } #intro h3 { font-size:16px; } #intro p { font-size:12px; line-height:16px; color:var(--dim); word-break:keep-all; }
+  #sugg { display:grid; gap:8px; margin-top:8px; } #sugg span { flex:1; } #sugg svg { color:var(--dim); } #sugg button:hover { border-color:var(--field); }
+  #sugg button { display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 8px 8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); text-align:left; cursor:pointer; }
+  #skillLoad { justify-self:center; height:28px; padding:0 8px; border:0; border-radius:4px; background:none; font-size:12px; color:var(--dim); cursor:pointer; } #skillLoad:hover { background:var(--raise); color:var(--text); }
+  #msgs { display:flex; flex-direction:column; gap:12px; padding:16px; } #msgs:empty { display:none; } #msgs small { display:block; font-weight:600; }
+  #msgs .me { align-self:flex-end; max-width:85%; padding:4px 8px; border-radius:4px; background:var(--raise); }
+  #ask { flex:none; padding:8px 16px 12px; } #askLbl { display:block; margin-bottom:4px; }
+  #card { display:grid; gap:4px; padding:8px; border:1px solid var(--field); border-radius:16px; background:var(--bg); box-shadow:var(--shadow-card); } #card:focus-within { outline:2px solid var(--acc-text); outline-offset:1px; }
+  #card textarea { height:64px; padding:4px; border:0; background:none; } #card textarea:focus-visible { outline:0; } #card textarea::placeholder { color:var(--dim); }
+  .skill { justify-self:start; display:inline-flex; align-items:center; height:28px; padding-left:8px; border:1px solid var(--line); border-radius:4px; font-size:12px; }
+  .skill button { width:28px; height:26px; display:flex; align-items:center; justify-content:center; border:0; border-radius:4px; background:none; cursor:pointer; } .skill button:hover { background:var(--raise); }
+  .tools { display:flex; align-items:center; gap:4px; } #len { margin-left:auto; padding-right:4px; font-variant-numeric:tabular-nums; } #send { width:32px; padding:0; border-radius:50%; }
+  #pick { display:flex; justify-content:space-between; gap:8px; margin-top:8px; } #pick .btn { min-width:0; height:28px; gap:4px; padding:0 8px; font-size:12px; } #pick .btn span { overflow:hidden; text-overflow:ellipsis; }
+  .val { flex:none; font-size:12px; font-weight:400; color:var(--dim); }
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  .opt { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; cursor:pointer; }
+  .opt:hover, .opt[aria-expanded=true] { background:var(--raise); } .opt:focus-visible { outline-offset:-2px; } .opt[aria-checked=true] { font-weight:600; }
+  .opt .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .opt .ck { visibility:hidden; color:var(--acc-text); } .opt[aria-checked=true] .ck { visibility:visible; }
+  .menu { width:232px; padding:4px 0; } .menu.sub { width:176px; } .menu h3 { padding:4px 12px 0; font-size:12px; color:var(--dim); } .menu hr { margin:4px 0; border:0; border-top:1px solid var(--line); }
+  .menu .opt { color:var(--text); text-decoration:none; } .menu .note { padding:4px 12px; font-size:12px; color:var(--dim); }
+  /* aipanel:end */
+  #opts { display:grid; gap:8px; margin-bottom:12px; } .orow { display:flex; align-items:center; gap:8px; min-width:0; } .orow > :first-child { flex:none; width:56px; font-size:12px; line-height:16px; color:var(--dim); }
+  .orow select { height:28px; font-size:12px; } #hint { display:block; padding:4px 8px 0; }
+  #noAi { display:flex; align-items:center; gap:8px; margin-bottom:8px; } #noAi small { flex:1; color:var(--text); } #noAi .btn { color:var(--acc-text); padding:0 8px; }
+  #files { flex:1; display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+  .file { display:flex; align-items:center; gap:4px; max-width:calc(50% - 2px); height:28px; padding-left:2px; border:1px solid var(--line); border-radius:4px; background:var(--bg); } .file i { flex:none; width:22px; height:22px; border-radius:2px; }
+  .file span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+  .file button { width:28px; height:26px; display:flex; align-items:center; justify-content:center; border:0; border-radius:4px; background:none; cursor:pointer; } .file button:hover { background:var(--raise); }
+  #count { display:flex; gap:4px; } #count button { width:40px; height:28px; border:1px solid var(--field); border-radius:4px; background:var(--bg); font-variant-numeric:tabular-nums; cursor:pointer; }
+  #count button[aria-pressed=true] { background:var(--acc); border-color:var(--acc); color:var(--on-acc); font-weight:600; }
+
+  #work { min-width:0; overflow-y:auto; background:var(--well); }
+  #work > section { display:grid; gap:12px; padding:16px 24px; }
+  #work > section + section { border-top:1px solid var(--line); }
+  .head2 { display:flex; align-items:center; gap:12px; min-height:32px; }
+  .head2 > small { flex:1; }
+  #none { display:grid; justify-items:center; gap:4px; padding:48px 16px; border:1px dashed var(--line); border-radius:8px; text-align:center; }
+  #none svg { width:24px; height:24px; color:var(--dim); margin-bottom:4px; }
+  .box { display:grid; gap:8px; padding:12px 16px 16px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+  #steps li { display:flex; align-items:center; gap:8px; height:28px; }
+  #steps li:not(.now) { color:var(--dim); }
+  #steps li.now { font-weight:600; }
+  @media (prefers-reduced-motion:no-preference) { .spin { animation:spin 1s linear infinite; } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .ftitle { display:flex; align-items:center; gap:8px; }
+  .ftitle svg { color:var(--bad); }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  summary { display:inline-flex; align-items:center; height:28px; font-size:12px; color:var(--dim); cursor:pointer; }
+  pre { margin:4px 0 0; padding:8px; border-radius:4px; background:var(--bg); font:12px/16px ui-monospace,Consolas,"DejaVu Sans Mono",monospace; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--dim); }
+  #cards { display:flex; flex-wrap:wrap; gap:16px; }
+  #cards[inert] { opacity:.5; }
+  .var, .tpl { position:relative; display:grid; gap:4px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); text-align:left; cursor:pointer; }
+  .var { width:168px; align-content:start; }
+  .var:hover, .tpl:hover { border-color:var(--field); }
+  .var[aria-pressed=true], .tpl[aria-pressed=true] { border-color:var(--acc-text); box-shadow:0 0 0 1px var(--acc-text); }
+  .mark { position:absolute; top:12px; right:12px; width:24px; height:24px; display:none; place-items:center; border-radius:50%; background:var(--acc); color:var(--on-acc); box-shadow:0 0 0 2px var(--panel); }
+  [aria-pressed=true] > .mark { display:grid; }
+  .poster { position:relative; container-type:inline-size; aspect-ratio:9/16; margin-bottom:4px; overflow:hidden; border-radius:4px; font-weight:800; line-height:1.15; }
+  .poster i, .th i { position:absolute; font-style:normal; }
+  .var small { display:block; }
+  .badge { justify-self:start; display:inline-flex; align-items:center; gap:4px; height:24px; margin-top:4px; padding:0 8px 0 4px; border:1px solid var(--warn); border-radius:4px; color:var(--warn); font-size:12px; }
+  #autoLbl { display:flex; align-items:center; gap:8px; height:28px; font-size:14px; color:var(--text); cursor:pointer; }
+  #tpls { display:flex; gap:12px; overflow-x:auto; padding:2px 2px 8px; }
+  .tpl { flex:none; justify-items:center; width:96px; font-size:12px; line-height:16px; }
+  .tpl[aria-pressed=true] { font-weight:600; }
+  .tpl .mark { top:4px; right:4px; }
+  .th { position:relative; width:72px; aspect-ratio:9/16; overflow:hidden; border-radius:2px; }
+
+
+  #mock { display:none; position:fixed; top:8px; left:8px; right:8px; z-index:9; flex-wrap:wrap; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 16 16"><path d="M8 2.75a5.25 5.25 0 1 1-5.25 5.25"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM6 2.5v11M11 6 9 8l2 2"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" type="button" data-state="empty">시안 없음</button><button class="btn" type="button" data-state="gen">만드는 중</button><button class="btn" type="button" data-state="list">시안 3개</button>
+  <button class="btn" type="button" data-state="picked">시안 고른 뒤</button><button class="btn" type="button" data-state="fail">생성 실패</button><button class="btn" type="button" data-state="noai">기본 AI 없음</button>
+  <button class="btn" type="button" data-mock="conn">연결 메뉴 열기</button><button class="btn" type="button" data-mock="model">모델 메뉴 열기</button><button class="btn" type="button" data-mock="eff">추론 강도 메뉴 열기</button>
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 시안 생성</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="v2-home.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="v2-projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="v2-presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="v2-generate.html" aria-current="page"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="v2-export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="v2-settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <section id="ai" aria-labelledby="aiTitle">
+      <!-- aipanel:start -->
+      <div id="aiHead"><svg class="ic"><use href="#i-spark"/></svg><h2 id="aiTitle"></h2>
+        <button class="btn ghost icon" id="fold" type="button" aria-expanded="true" aria-label="AI 패널 접기" title="AI 패널 접기"><svg class="ic"><use href="#i-fold"/></svg></button></div>
+      <!-- aipanel:end -->
+      <div id="aiBody">
+        <div id="intro"><h3>AI로 시안 만들기</h3><p>만들 홍보물을 적으면 시안을 여러 개 만듭니다.<br>AI는 사진을 만들지 않으니 상품 사진을 넣어 주세요.</p>
+          <div id="sugg"></div><button id="skillLoad" type="button">/ 스킬 불러오기</button></div>
+        <div id="msgs" aria-live="polite"></div>
+      </div>
+      <div id="ask">
+        <div id="opts">
+          <div class="orow"><label for="preset">프리셋</label>
+            <select id="preset"><option>크리스마스, 1080×1920</option><option>봄 첫 세일, 1080×1920</option><option>에스컬레이터 가로, 1920×1080</option></select></div>
+          <div class="orow"><span id="countLbl">시안 수</span>
+            <div id="count" role="group" aria-labelledby="countLbl"><button type="button">1</button><button type="button">2</button><button type="button" aria-pressed="true">3</button><button type="button">4</button></div></div>
+          <div class="orow"><span id="filesLbl">첨부 사진</span><ul id="files" aria-labelledby="filesLbl"></ul></div>
+        </div>
+        <p id="noAi" hidden><small>설정에서 기본 AI 를 고르세요</small><a class="btn ghost" href="v2-settings-ai.html">설정 열기</a></p>
+        <!-- aipanel:start -->
+        <label for="prompt" id="askLbl"></label>
+        <div id="card">
+          <span class="skill" id="skill"><span id="skillName"></span><button type="button" id="skillX" aria-label="스킬 빼기" title="스킬 빼기"><svg class="ic"><use href="#i-x"/></svg></button></span>
+          <textarea id="prompt"></textarea>
+          <div class="tools">
+            <button class="btn ghost icon" id="attach" type="button"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <small id="len"></small>
+            <button class="btn pri" id="send" type="button"><svg class="ic"><use href="#i-up"/></svg></button>
+          </div>
+        </div>
+        <div id="pick">
+          <button class="btn ghost" id="connBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="연결"><span id="connText"></span><svg class="ic"><use href="#i-down"/></svg></button>
+          <button class="btn ghost" id="modelBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="모델·추론 강도"><span id="modelText"></span><span class="val" id="effText"></span><svg class="ic"><use href="#i-down"/></svg></button>
+        </div>
+        <!-- aipanel:end -->
+        <small id="hint">보통 1분 안에 끝납니다.</small>
+      </div>
+    </section>
+
+    <div id="work">
+      <section aria-labelledby="cmpTitle">
+        <div class="head2"><h2 id="cmpTitle">시안 비교</h2><small id="cmpInfo"></small><button class="btn pri" id="edit" type="button" disabled>이 시안으로 편집</button></div>
+        <div id="none"><svg class="ic"><use href="#i-spark"/></svg><h3>아직 만든 시안이 없습니다</h3><small>프롬프트를 쓰고 보내면 여기에 시안이 나옵니다.</small></div>
+        <div class="box" id="prog" role="status">
+          <div class="head2"><h3>시안을 만드는 중</h3><small id="ptime">12초 지남</small></div>
+          <ol id="steps" style="margin:0;padding:0;list-style:none">
+            <li><svg class="ic"><use href="#i-check"/></svg>요청 보내기</li>
+            <li class="now"><svg class="ic spin"><use href="#i-spin"/></svg>시안 그리기, 3개 중 1개</li>
+            <li><svg class="ic"><use href="#i-wait"/></svg>폰트·사진 확인</li>
+          </ol>
+        </div>
+        <div class="box" id="fail" role="alert">
+          <h3 class="ftitle"><svg class="ic"><use href="#i-warn"/></svg>시안을 만들지 못했습니다</h3>
+          <p>Claude 사용 한도에 도달했습니다. 오후 3:00 이후에 다시 쓸 수 있습니다.</p>
+          <small>입력한 내용과 첨부 사진은 그대로 있습니다.</small>
+          <div class="acts"><button class="btn" id="retry" type="button">다시 시도</button><button class="btn" id="retryOther" type="button">다른 AI 로 다시 (Codex)</button></div>
+          <details><summary>자세히</summary><pre>연결: Claude 구독, 모델 claude-sonnet-5-5, 강도 높음
+결과: 종료 코드 1, 41초, 시도 1회
+메시지: usage limit reached, resets at 15:00</pre></details>
+        </div>
+        <small id="pickHint">편집할 시안을 고르세요.</small>
+        <div id="cards" role="group" aria-label="만든 시안"></div>
+      </section>
+      <section aria-labelledby="tplTitle">
+        <div class="head2"><h2 id="tplTitle">템플릿</h2><small></small><label id="autoLbl"><input type="checkbox" id="autoT" checked>프롬프트로 자동 선택</label></div>
+        <small id="tplNote"></small>
+        <div id="tpls" role="group" aria-label="기본 템플릿"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="statusBar">
+    <span id="statusLeft"></span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="v2-settings-ai.html" title="AI 설정 열기">
+      <span id="badgeText">기본 AI: Claude</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+
+<div class="pop menu" id="connMenu" role="menu" aria-label="연결" hidden></div>
+<div class="pop menu" id="modelMenu" role="menu" aria-label="모델" hidden></div>
+<div class="pop menu sub" id="effMenu" role="menu" aria-label="추론 강도" hidden></div>
+<div class="pop menu sub" id="moreMenu" role="menu" aria-label="더 많은 모델" hidden></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+  const AIP = { title:'시안 생성', label:'프롬프트', ph:'어떤 홍보물을 만들지 적어 주세요', max:2000, skill:'매장 포스터', attach:'사진 첨부', send:'시안 만들기',
+    sugg:['크리스마스 할인 포스터, 세로형', '봄 신상품 입고 안내 포스터', '주말 한정 특가, 가격을 크게'], pick:{ conn:'claude', model:0, eff:'높음' },
+    pops:{}, onPick:() => paint() };
+
+  // aipanel:start — 두 화면 공통: 머리·입력 카드·카드 밖 줄(연결·모델 메뉴). 화면마다 다른 값은 AIP
+  $('aiTitle').textContent = AIP.title; $('askLbl').textContent = AIP.label; $('skillName').textContent = AIP.skill;
+  Object.assign($('prompt'), { placeholder:AIP.ph, maxLength:AIP.max });
+  for (const [id, t] of [['attach', AIP.attach], ['send', AIP.send]]) { $(id).title = t; $(id).setAttribute('aria-label', t); }
+  $('sugg').innerHTML = AIP.sugg.map(s => `<button type="button"><span>${s}</span>${icon('i-right')}</button>`).join('');
+  const fillPrompt = v => { $('prompt').value = v; $('prompt').focus(); $('prompt').dispatchEvent(new Event('input')); };
+  $('sugg').onclick = ev => { const b = ev.target.closest('button'); if (b) fillPrompt(b.textContent); };
+  $('skillLoad').onclick = () => fillPrompt('/');
+  $('skillX').onclick = () => { $('skill').hidden = true; $('prompt').focus(); };
+  $('fold').onclick = () => {
+    const f = $('ai').parentElement.classList.toggle('fold'), t = f ? 'AI 패널 펼치기' : 'AI 패널 접기';
+    $('fold').title = t; $('fold').setAttribute('aria-label', t); $('fold').setAttribute('aria-expanded', !f);
+  };
+  // 입력 카드 밖 아래 줄: 왼쪽 연결 메뉴, 오른쪽 모델 메뉴(모델 앞 MAX 개 + 추론 강도 > + 목록이 길면 더 많은 모델 >). 모델 값 [이름, 지원 강도]
+  const LV = ['낮음', '보통', '높음', '매우 높음'], L3 = LV.slice(0, 3), MAX = 4;
+  const CONN = {
+    claude:{ grp:'구독', name:'Claude 구독', state:'연결됨', eff:'높음', models:[['Sonnet', L3], ['Opus', L3], ['Haiku', L3]] },
+    codex:{ grp:'구독', name:'Codex 구독', state:'연결됨', eff:'보통', models:[['Luna', LV], ['Astra', LV], ['Luna mini', L3], ['Luna Codex', LV]] },
+    agy:{ grp:'구독', name:'Antigravity 구독', state:'로그인 필요', eff:'보통', models:[['Gemini 4 Hydrogen', LV], ['Gemini 4 Hydrogen Flash', L3], ['Gemini 4 Helium', LV],
+      ['Gemini 4 Helium Flash', L3], ['Gemini 3.5 Pro', L3], ['Gemini 3.5 Flash', ['낮음']]] },
+    oai:{ grp:'API 키', name:'OpenAI API 키', state:'키 저장됨', eff:'보통', models:[['GPT-6.3 Luna', LV], ['GPT-6.3 Astra', LV]] },
+    or:{ grp:'무료', name:'OpenRouter 무료', state:'사용 가능', eff:null, models:['DeepSeek V4', 'Qwen 4 32B', 'Llama 5 70B', 'Mistral Small 4', 'Gemma 4 27B', 'Phi 5', 'GLM 5 Air', 'Kimi K3'].map(n => [n, []]) },
+  };
+  const pick = AIP.pick;
+  const fitEff = lv => lv.includes(pick.eff) ? pick.eff : lv.filter(l => LV.indexOf(l) < LV.indexOf(pick.eff)).pop() || lv[0] || null;
+  const row = (data, name, val, on) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${on}" ${data}><span class="nm">${name}</span>${val ? `<span class="val">${val}</span>` : ''}<span class="ck">${icon('i-check')}</span></button>`;
+  const subRow = (id, name, val) => `<button class="opt" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-sub="${id}"><span class="nm">${name}</span>${val ? `<span class="val">${val}</span>` : ''}${icon('i-right')}</button>`;
+  function paintMenus() {
+    const c = CONN[pick.conn], m = c && c.models[pick.model];
+    $('connText').textContent = c ? c.name : '기본 AI 없음'; $('modelBtn').hidden = !c;
+    let g = '';
+    $('connMenu').innerHTML = Object.entries(CONN).map(([id, v]) => (v.grp !== g ? `<h3>${g = v.grp}</h3>` : '') + row(`data-conn="${id}"`, v.name, v.state, id === pick.conn)).join('')
+      + '<hr><a class="opt" role="menuitem" href="v2-settings-ai.html"><span class="nm">모델 관리…</span></a>';
+    if (!c) return;
+    $('modelText').textContent = m[0]; $('effText').textContent = pick.eff || '';
+    $('modelMenu').innerHTML = '<h3>모델</h3>' + c.models.slice(0, MAX).map(([n], i) => row(`data-model="${i}"`, n, '', i === pick.model)).join('') + '<hr>'
+      + (m[1].length ? subRow('eff', '추론 강도', pick.eff) : '') + (c.models.length > MAX ? subRow('more', '더 많은 모델', pick.model >= MAX ? m[0] : '') : '')
+      + '<p class="note">이번 요청에만 적용됩니다.</p>';
+    $('effMenu').innerHTML = m[1].map(l => row(`data-eff="${l}"`, l, '', l === pick.eff)).join('');
+    $('moreMenu').innerHTML = c.models.slice(MAX).map(([n], i) => row(`data-model="${i + MAX}"`, n, '', i + MAX === pick.model)).join('');
+  }
+  const onPick = ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sub) return openSub(b, ev.detail === 0);
+    if (b.dataset.conn) { pick.conn = b.dataset.conn; pick.model = 0; pick.eff = CONN[pick.conn].eff; }
+    if (b.dataset.model) { pick.model = +b.dataset.model; pick.eff = fitEff(CONN[pick.conn].models[pick.model][1]); }
+    if (b.dataset.eff) pick.eff = b.dataset.eff;
+    paintMenus(); closePops(true); AIP.onPick?.();
+  };
+  // 팝오버: 여는 단추 옆에 붙이고, 밖을 누르거나 Esc 면 닫고 여는 단추로 포커스를 돌린다
+  const MENUS = { conn:['connMenu', 'connBtn'], model:['modelMenu', 'modelBtn'] }, POPS = { ...MENUS, ...AIP.pops };
+  function closeSubs() {
+    for (const s of ['effMenu', 'moreMenu']) $(s).hidden = true;
+    document.querySelectorAll('[data-sub]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+  function closePops(focus) {
+    closeSubs();
+    for (const [pop, btn] of Object.values(POPS)) if ($(btn).getAttribute('aria-expanded') === 'true') { $(pop).hidden = true; $(btn).setAttribute('aria-expanded', 'false'); if (focus) $(btn).focus(); }
+  }
+  const focusIn = m => (m.querySelector('[aria-checked=true]') || m.querySelector('.opt')).focus();
+  function openPop(kind) {
+    closePops();
+    const [pop, btn] = POPS[kind], r = $(btn).getBoundingClientRect(), f = $('winFrame').getBoundingClientRect(), p = $(pop);
+    p.hidden = false; $(btn).setAttribute('aria-expanded', 'true');
+    if (!MENUS[kind]) return AIP.openPop(kind, p, r, f);
+    paintMenus(); // 버튼 아래가 상태줄에 걸리면 위로 연다(입력칸이 창 아래에 있다). 연결은 왼쪽, 모델은 오른쪽 끝을 맞춘다
+    const below = r.bottom + 4 + p.offsetHeight <= f.bottom - 29;
+    Object.assign(p.style, { left:(kind === 'conn' ? r.left : r.right - p.offsetWidth) + 'px', top:(below ? r.bottom + 4 : r.top - 4 - p.offsetHeight) + 'px' });
+    focusIn(p);
+  }
+  function openSub(b, focus) { // 하위 메뉴는 부모 메뉴 오른쪽에, 창 아래를 넘지 않게
+    closeSubs();
+    const s = $(b.dataset.sub + 'Menu'), r = b.getBoundingClientRect(), f = $('winFrame').getBoundingClientRect();
+    s.hidden = false; b.setAttribute('aria-expanded', 'true');
+    Object.assign(s.style, { left:b.parentElement.getBoundingClientRect().right + 4 + 'px', top:Math.min(r.top - 5, f.bottom - 29 - 8 - s.offsetHeight) + 'px' });
+    if (focus) focusIn(s);
+  }
+  function show(kind) { openPop(kind === 'eff' ? 'model' : kind); if (kind === 'eff') openSub($('modelMenu').querySelector('[data-sub=eff]'), true); }
+  for (const [k, [, btn]] of Object.entries(POPS)) $(btn).onclick = () => $(btn).getAttribute('aria-expanded') === 'true' ? closePops(true) : openPop(k);
+  for (const id of ['connMenu', 'modelMenu', 'effMenu', 'moreMenu']) $(id).onclick = onPick;
+  $('modelMenu').onpointerover = ev => { const b = ev.target.closest('.opt'); if (b && b.dataset.sub) { if (b.getAttribute('aria-expanded') !== 'true') openSub(b); } else if (b) closeSubs(); };
+  document.querySelectorAll('[data-mock]').forEach(b => b.onclick = () => show(b.dataset.mock));
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.pop, [aria-haspopup], #mock')) closePops(); });
+  document.addEventListener('keydown', ev => { // 메뉴: ↑↓ 이동, Enter 고름, → 하위 메뉴 열기, ←·Esc 하위 메뉴 닫기
+    const m = ev.target.closest('.menu'), sub = m && m.classList.contains('sub');
+    if (sub && (ev.key === 'Escape' || ev.key === 'ArrowLeft')) { ev.preventDefault(); closeSubs(); $('modelMenu').querySelector(`[data-sub=${m.id.slice(0, -4)}]`).focus(); return; }
+    if (ev.key === 'Escape') return closePops(true);
+    if (!m) return;
+    const its = [...m.querySelectorAll('.opt')], i = its.indexOf(ev.target);
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); its[(i + (ev.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length].focus(); }
+    if (ev.key === 'ArrowRight' && ev.target.dataset.sub) { ev.preventDefault(); openSub(ev.target, true); }
+  });
+  // aipanel:end
+  const st = { view:'list', list:true, picked:null, noAi:false, n:3, shown:3, sent:'크리스마스 할인 포스터' };
+  let timer = null;
+
+  // 시안 미리보기(가짜): [템플릿, 경고 배지, 배경, 도형 html]. 글자 크기는 카드 폭 기준(cqw)
+  const C = 'left:0;width:100%;text-align:center';
+  const VARIANTS = [
+    ['크리스마스', '', '#1f4d3a', `<i style="top:-12%;left:-22%;width:92%;aspect-ratio:1;border-radius:50%;background:#c8102e"></i><i style="top:42%;left:8%;color:#fff;font-size:14cqw">MERRY<br>CHRISTMAS</i>
+      <i style="top:66%;left:8%;color:#f0c75e;font-size:11cqw">최대 30%</i><i style="bottom:6%;left:8%;color:#d9e6df;font-size:5.5cqw;font-weight:400">12.1 – 12.25 본관 1F</i>`],
+    ['크리스마스', '대체 폰트', '#b3122e', `<i style="top:12%;left:22%;width:56%;height:40%;background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%)"></i><i style="top:52%;left:45%;width:10%;height:6%;background:#5a2a1a"></i>
+      <i style="top:64%;${C};color:#fff;font-size:12cqw">크리스마스 세일</i><i style="top:76%;${C};color:#ffd9a0;font-size:8cqw">최대 30% 할인</i><i style="bottom:6%;${C};color:#ffd9de;font-size:5.5cqw;font-weight:400">12.1 – 12.25</i>`],
+    ['세일', '', '#f5efe6', `<i style="top:0;left:0;width:100%;height:50%;background:linear-gradient(135deg,#2f5d46,#8fb59a)"></i><i style="top:55%;left:8%;color:#8a1426;font-size:13cqw">겨울 선물전</i>
+      <i style="top:68%;left:8%;color:#1b1b1b;font-size:9cqw">최대 30%</i><i style="bottom:6%;left:8%;color:#666;font-size:5.5cqw;font-weight:400">12.1 – 12.25 본관 1F</i>`],
+    ['이벤트', '', '#1b2a4a radial-gradient(#fff 1px,transparent 1.5px) 0 0/12px 12px', `<i style="top:20%;${C};color:#fff;font-size:16cqw">HOLIDAY</i>
+      <i style="top:40%;${C};color:#f0c75e;font-size:10cqw">연말 감사 세일</i><i style="bottom:6%;${C};color:#cfd8ea;font-size:5.5cqw;font-weight:400">12.1 – 12.25</i>`],
+  ];
+  function renderCards() {
+    $('cards').innerHTML = VARIANTS.slice(0, st.shown).map(([tpl, warn, bg, html], i) => `<button class="var" type="button" data-i="${i}" aria-pressed="false">
+      <span class="poster" style="background:${bg}" aria-hidden="true">${html}</span><b>${'ABCD'[i]}안</b><small>템플릿: ${tpl}</small><small>Claude · Sonnet</small>
+      ${warn ? `<span class="badge">${icon('i-warn')}${warn}</span>` : ''}<span class="mark">${icon('i-check')}</span></button>`).join('');
+  }
+
+  // 화면 상태. 생성 중에는 앞 목록을 흐리게 잠그고, 실패·취소면 앞 목록을 그대로 둔다
+  const STATUS = { empty:'시안을 만들 준비가 되었습니다.', gen:'시안을 만들고 있습니다.', list:'', fail:'시안을 만들지 못했습니다.' };
+  function paint() {
+    const busy = st.view === 'gen';
+    $('none').hidden = st.view !== 'empty' || st.list;
+    $('prog').hidden = !busy; $('fail').hidden = st.view !== 'fail';
+    $('cards').hidden = $('pickHint').hidden = $('edit').hidden = !st.list;
+    $('cards').inert = busy;
+    $('cards').querySelectorAll('.var').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === st.picked));
+    $('cmpInfo').textContent = st.list ? '38초 걸림' : '';
+    $('pickHint').textContent = st.picked === null ? '편집할 시안을 고르세요.' : `${'ABCD'[st.picked]}안을 골랐습니다.`;
+    $('edit').disabled = busy || st.picked === null;
+    const s = $('send'), label = busy ? '취소' : '시안 만들기'; // 만드는 중에는 보내기 자리가 멈춤 단추
+    s.disabled = !busy && (!pick.conn || !$('prompt').value.trim());
+    s.setAttribute('aria-label', label); s.title = label;
+    s.querySelector('use').setAttribute('href', busy ? '#i-stop' : '#i-up');
+    $('hint').hidden = !pick.conn; $('noAi').hidden = !!pick.conn;
+    $('badgeText').textContent = st.noAi ? '기본 AI 없음' : '기본 AI: Claude';
+    $('statusLeft').textContent = !pick.conn ? '기본 AI 가 정해지지 않았습니다.' : STATUS[st.view] || `시안 ${st.shown}개를 만들었습니다.`;
+    const talk = st.view !== 'empty' || st.list, c = CONN[pick.conn]; // 보낸 프롬프트와 그 결과를 대화로 보인다
+    $('intro').hidden = talk;
+    $('msgs').innerHTML = talk && c ? `<p class="me"></p><p><small>${c.name.split(' ')[0]} · ${c.models[pick.model][0]}</small>${{ gen:'시안을 만들고 있습니다.',
+      fail:'시안을 만들지 못했습니다. 오른쪽에서 이유를 확인하세요.' }[st.view] || `시안 ${st.shown}개를 만들었습니다. 오른쪽에서 편집할 시안을 고르세요.`}</p>` : '';
+    if (talk && c) $('msgs').firstChild.textContent = st.sent;
+  }
+  function start() {
+    clearTimeout(timer); st.view = 'gen'; st.sent = $('prompt').value.trim(); paint();
+    timer = setTimeout(() => { Object.assign(st, { view:'list', list:true, picked:null, shown:st.n }); renderCards(); paint(); }, 2400);
+  }
+  const cancel = () => { clearTimeout(timer); st.view = st.list ? 'list' : 'empty'; paint(); };
+  $('send').onclick = () => st.view === 'gen' ? cancel() : start();
+  $('retry').onclick = start;
+  $('retryOther').onclick = () => { Object.assign(pick, { conn:'codex', model:0, eff:CONN.codex.eff }); paintMenus(); start(); };
+  $('cards').onclick = ev => { const b = ev.target.closest('.var'); if (b) { st.picked = +b.dataset.i; paint(); } };
+  $('cards').ondblclick = ev => { if (ev.target.closest('.var')) location.href = 'v2-editor-a.html'; };
+  $('edit').onclick = () => location.href = 'v2-editor-a.html';
+  $('count').onclick = ev => {
+    if (!ev.target.matches('button')) return;
+    st.n = +ev.target.textContent;
+    for (const b of $('count').children) b.setAttribute('aria-pressed', b === ev.target);
+  };
+  $('prompt').oninput = () => { $('len').textContent = `${$('prompt').value.length}/2000`; paintTpls(); paint(); };
+
+  // 첨부 사진: [이름, 썸네일 색]
+  const FILES = [['매장_트리_정면.jpg', 'linear-gradient(135deg,#2f5d46,#8fb59a)'], ['brand_logo.png', 'linear-gradient(#c8102e,#7a0a1c)']];
+  function paintFiles() {
+    $('files').innerHTML = FILES.map(([n, bg], i) => `<li class="file"><i style="background:${bg}"></i><span title="${n}">${n}</span>
+      <button type="button" data-i="${i}" aria-label="첨부 빼기: ${n}" title="첨부 빼기">${icon('i-x')}</button></li>`).join('');
+  }
+  $('files').onclick = ev => { const b = ev.target.closest('button'); if (b) { FILES.splice(+b.dataset.i, 1); paintFiles(); $('attach').focus(); } };
+
+  // 템플릿: 자동이면 프롬프트 낱말로 고른다(가짜). [이름, 배경, 강조]
+  const TPLS = [['크리스마스', '#1f4d3a', '#c8102e'], ['세일', '#7a1020', '#f0b429'], ['신상품', '#e9e4dc', '#b08d57'], ['이벤트', '#2b1d5c', '#ff6fa3'], ['층별안내', '#1b2430', '#4f8cff'], ['브랜드소개', '#111111', '#b08d57'], ['봄 시즌', '#f6d8e0', '#d6406a']];
+  let chosen = 0;
+  $('tpls').innerHTML = TPLS.map(([n, bg, ac], i) => `<button class="tpl" type="button" data-i="${i}" aria-pressed="false"><span class="th" style="background:${bg}" aria-hidden="true">
+    <i style="top:12%;left:12%;width:76%;height:30%;background:${ac}"></i><i style="top:52%;left:12%;width:60%;height:6%;background:#fff;opacity:.8"></i><i style="top:64%;left:12%;width:40%;height:4%;background:#fff;opacity:.6"></i></span>
+    ${n}<span class="mark">${icon('i-check')}</span></button>`).join('');
+  function paintTpls() {
+    if ($('autoT').checked) chosen = Math.max(0, TPLS.findIndex(([n]) => $('prompt').value.includes(n)));
+    $('tpls').querySelectorAll('.tpl').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === chosen));
+    $('tplNote').textContent = `${$('autoT').checked ? '프롬프트에 맞춰' : '직접 고른'} ${TPLS[chosen][0]} 템플릿을 씁니다.`;
+  }
+  $('tpls').onclick = ev => { const b = ev.target.closest('.tpl'); if (b) { $('autoT').checked = false; chosen = +b.dataset.i; paintTpls(); } };
+  $('autoT').onchange = paintTpls;
+
+  // 목업 상태 전환(창 밖 단추·주소)
+  const MOCK = { empty:{ view:'empty', list:false, picked:null }, gen:{ view:'gen', list:true, picked:null }, list:{ view:'list', list:true, picked:null },
+    picked:{ view:'list', list:true, picked:1 }, fail:{ view:'fail', list:false, picked:null }, noai:{ view:'empty', list:false, picked:null, noAi:true } };
+  function mock(k) {
+    clearTimeout(timer); closePops();
+    Object.assign(st, { noAi:false, shown:3 }, MOCK[k]);
+    if (st.noAi) pick.conn = null; else if (!pick.conn) Object.assign(pick, { conn:'claude', model:0, eff:'높음' });
+    renderCards(); paintMenus(); paint();
+  }
+  document.querySelectorAll('[data-state]').forEach(b => b.onclick = () => mock(b.dataset.state));
+
+  $('prompt').value = st.sent; $('len').textContent = `${st.sent.length}/2000`;
+  paintFiles(); paintTpls(); mock(MOCK[q.get('state')] ? q.get('state') : 'list');
+  if (POPS[q.get('pop')] || q.get('pop') === 'eff') requestAnimationFrame(() => show(q.get('pop')));
+</script>
+</body>
+</html>

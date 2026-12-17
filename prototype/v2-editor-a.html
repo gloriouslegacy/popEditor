@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 편집</title>
+<!--
+  버리는 GUI 목업. v0.2.0 대표 화면(편집기) A안을 2026-12-17 사용자 참고 화면 배치로 다시 그림:
+  탭 줄 아래 도구 줄(프로젝트·프리셋 · 되돌리기 · 빠른 서식 · 편집 패널 토글 · 내 템플릿으로 저장 · 출력) /
+  왼쪽 AI 패널(300px, 전체 높이, 맨 아래 입력 고정) · 가운데 캔버스 · 오른쪽 편집 패널(300px, 위 요소 목록·아래 속성, 도구 줄 `편집` 토글로 접으면 캔버스가 넓어짐).
+  AI 패널 틀(CSS · 머리 · 입력 카드와 카드 밖 줄 · 메뉴 스크립트)은 v2-generate.html 과 글자까지 같다: aipanel:start~aipanel:end 4곳. 화면마다 다른 값은 AIP 에.
+  상태 주소: ?state=empty|chat|noside, ?theme=light|dark, ?pop=font|conn|model|eff (스크린샷용, eff = 모델 메뉴 + 추론 강도 하위 메뉴). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  문구 변경: `되돌리기`·`최신 프리셋 다시 적용` 글자 단추 → 도구 줄 아이콘 단추(이름 같음), 제안은 누르면 바로 보내지 않고 입력칸에 채움, 제안 `로고를 오른쪽 위로` 뺌,
+    오른쪽 단 이름 `편집`, 입력칸 아래 글자 수(n/1000) 추가, 상태줄에 `요소 7개`·확대 비율, 새 문구 `AI로 포스터 다듬기`·소개 2줄·`/ 스킬 불러오기`·`AI 패널 접기`.
+  장면은 1080×1920 좌표로 그리고 transform 으로 줄여 보인다. 데이터는 모두 가짜.
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); --shadow-card:0 2px 8px rgba(0,0,0,.24); --well:#262627; accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --well:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); --shadow-card:0 2px 8px rgba(0,0,0,.06); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; } ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; } h2 { font-size:16px; line-height:24px; font-weight:600; } h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); } .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; } .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; } .btn:disabled, .selbox:disabled, input:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; } input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:32px; padding:3px; cursor:pointer; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template:"tool tool tool" 40px "ai stage side" minmax(0,1fr) / var(--aiw) minmax(0,1fr) 300px; }
+  main.noside { grid-template-columns:var(--aiw) minmax(0,1fr) 0; }
+  #tool { grid-area:tool; display:flex; align-items:center; gap:4px; min-width:0; padding:0 8px 0 16px; border-bottom:1px solid var(--line); }
+  #tool h1 { font-size:16px; white-space:nowrap; } #tool > small { min-width:40px; margin-left:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #tool .sep { flex:none; width:1px; height:20px; margin:0 4px; background:var(--line); } #tool .grow { flex:1; } #tool > .btn:not(.icon) { margin-left:4px; }
+  #tool .selbox { flex:none; width:136px; } #tSize { flex:none; width:64px; } #tool [aria-pressed=true] { background:var(--raise); color:var(--acc-text); }
+  #statusBar > span:first-child { display:flex; gap:16px; } #zoom { display:flex; align-items:center; gap:4px; } #zoomR { width:96px; height:auto; padding:0; border:0; } #zoomV { min-width:40px; text-align:right; }
+
+  #stage { grid-area:stage; position:relative; min-width:0; overflow:hidden; background:var(--well); user-select:none; }
+  #canvas { position:absolute; width:1080px; height:1920px; overflow:hidden; transform-origin:0 0; background:#fff; box-shadow:0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.2); }
+  .el { position:absolute; cursor:move; white-space:pre-wrap; line-height:1.15; font-family:Pretendard,"Malgun Gothic","Noto Sans KR",sans-serif; }
+  #selBox { position:absolute; pointer-events:none; border:2px solid var(--acc-text); }
+  #selBox i { position:absolute; width:8px; height:8px; background:#fff; border:1.5px solid var(--acc-text); }
+  .nw { left:-5px; top:-5px } .n { left:calc(50% - 4px); top:-5px } .ne { right:-5px; top:-5px } .e { right:-5px; top:calc(50% - 4px) }
+  .se { right:-5px; bottom:-5px } .s { left:calc(50% - 4px); bottom:-5px } .sw { left:-5px; bottom:-5px } .w { left:-5px; top:calc(50% - 4px) }
+
+  #side { grid-area:side; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); }
+  .head { display:flex; align-items:baseline; justify-content:space-between; padding:12px 16px 4px; }
+  #layers { flex:none; max-height:192px; overflow-y:auto; padding-bottom:8px; }
+  #layers button { display:flex; align-items:center; gap:12px; width:100%; height:32px; padding:0 16px; border:0; background:none; text-align:left; cursor:pointer; }
+  #layers button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #layers button:hover { background:var(--raise); } #layers button:focus-visible { outline-offset:-2px; }
+  #layers button[aria-pressed=true] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); font-weight:600; }
+  #props { flex:1; min-height:0; overflow-y:auto; border-top:1px solid var(--line); }
+  .grp { display:grid; gap:8px; padding:8px 16px 16px; } .grp + .grp { border-top:1px solid var(--line); } .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .f { display:flex; align-items:center; gap:4px; min-width:0; } .f > label { flex:none; width:40px; }
+  .selbox { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); cursor:pointer; }
+  .selbox span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  /* aipanel:start */
+  main { --aiw:300px; } main.fold { --aiw:48px; }
+  #ai { grid-area:ai; display:flex; flex-direction:column; min-width:0; min-height:0; border-right:1px solid var(--line); }
+  #aiHead { flex:none; display:flex; align-items:center; gap:8px; height:40px; padding:0 4px 0 16px; border-bottom:1px solid var(--line); } #aiHead h2 { flex:1; font-size:14px; white-space:nowrap; }
+  .fold #aiHead { padding:0 8px; } .fold #aiHead > :not(#fold), .fold #ai > :not(#aiHead) { display:none; } .fold #fold svg { transform:scaleX(-1); }
+  #aiBody { flex:1; min-height:0; overflow-y:auto; overflow-wrap:anywhere; }
+  #intro { display:grid; gap:8px; padding:24px 16px 12px; text-align:center; } #intro h3 { font-size:16px; } #intro p { font-size:12px; line-height:16px; color:var(--dim); word-break:keep-all; }
+  #sugg { display:grid; gap:8px; margin-top:8px; } #sugg span { flex:1; } #sugg svg { color:var(--dim); } #sugg button:hover { border-color:var(--field); }
+  #sugg button { display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 8px 8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); text-align:left; cursor:pointer; }
+  #skillLoad { justify-self:center; height:28px; padding:0 8px; border:0; border-radius:4px; background:none; font-size:12px; color:var(--dim); cursor:pointer; } #skillLoad:hover { background:var(--raise); color:var(--text); }
+  #msgs { display:flex; flex-direction:column; gap:12px; padding:16px; } #msgs:empty { display:none; } #msgs small { display:block; font-weight:600; }
+  #msgs .me { align-self:flex-end; max-width:85%; padding:4px 8px; border-radius:4px; background:var(--raise); }
+  #ask { flex:none; padding:8px 16px 12px; } #askLbl { display:block; margin-bottom:4px; }
+  #card { display:grid; gap:4px; padding:8px; border:1px solid var(--field); border-radius:16px; background:var(--bg); box-shadow:var(--shadow-card); } #card:focus-within { outline:2px solid var(--acc-text); outline-offset:1px; }
+  #card textarea { height:64px; padding:4px; border:0; background:none; } #card textarea:focus-visible { outline:0; } #card textarea::placeholder { color:var(--dim); }
+  .skill { justify-self:start; display:inline-flex; align-items:center; height:28px; padding-left:8px; border:1px solid var(--line); border-radius:4px; font-size:12px; }
+  .skill button { width:28px; height:26px; display:flex; align-items:center; justify-content:center; border:0; border-radius:4px; background:none; cursor:pointer; } .skill button:hover { background:var(--raise); }
+  .tools { display:flex; align-items:center; gap:4px; } #len { margin-left:auto; padding-right:4px; font-variant-numeric:tabular-nums; } #send { width:32px; padding:0; border-radius:50%; }
+  #pick { display:flex; justify-content:space-between; gap:8px; margin-top:8px; } #pick .btn { min-width:0; height:28px; gap:4px; padding:0 8px; font-size:12px; } #pick .btn span { overflow:hidden; text-overflow:ellipsis; }
+  .val { flex:none; font-size:12px; font-weight:400; color:var(--dim); }
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  .opt { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; cursor:pointer; }
+  .opt:hover, .opt[aria-expanded=true] { background:var(--raise); } .opt:focus-visible { outline-offset:-2px; } .opt[aria-checked=true] { font-weight:600; }
+  .opt .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .opt .ck { visibility:hidden; color:var(--acc-text); } .opt[aria-checked=true] .ck { visibility:visible; }
+  .menu { width:232px; padding:4px 0; } .menu.sub { width:176px; } .menu h3 { padding:4px 12px 0; font-size:12px; color:var(--dim); } .menu hr { margin:4px 0; border:0; border-top:1px solid var(--line); }
+  .menu .opt { color:var(--text); text-decoration:none; } .menu .note { padding:4px 12px; font-size:12px; color:var(--dim); }
+  /* aipanel:end */
+  .pop .q { display:grid; gap:4px; padding:12px 12px 8px; } .empty { padding:8px 12px; color:var(--dim); }
+  .tag { flex:none; padding:0 4px; border:1px solid var(--line); border-radius:4px; font-size:12px; line-height:18px; font-weight:400; color:var(--dim); }
+  #fontPop { width:288px; } #fontList { flex:1; min-height:0; overflow-y:auto; padding-bottom:8px; } #fontList h3 { font-size:12px; line-height:24px; color:var(--dim); }
+  #fontList .gh { display:flex; align-items:center; justify-content:space-between; min-height:32px; padding:4px 4px 0 12px; } #fontList .gh + small { display:block; padding:0 12px 4px; }
+  #fontList .gh .btn { height:28px; padding:0 8px; font-size:12px; color:var(--acc-text); }
+
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 2.5 2.5 5.5l3 3M2.5 5.5h7a4 4 0 0 1 0 8H6"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 5V3h10v2M8 3v10M6 13h4"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></symbol><symbol id="i-line" viewBox="0 0 16 16"><path d="M2.5 13.5 13.5 2.5"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1"/></symbol><symbol id="i-minus" viewBox="0 0 16 16"><path d="M3 8h10"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM6 2.5v11M11 6 9 8l2 2"/></symbol><symbol id="i-panel" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM10 2.5v11"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 16 16"><path d="M13 8a5 5 0 0 1-9 3M3 8a5 5 0 0 1 9-3M12 2v3H9M4 14v-3h3"/></symbol>
+  <symbol id="i-bold" viewBox="0 0 16 16"><path d="M4.5 2.5h4.25a2.75 2.75 0 0 1 0 5.5H4.5zM4.5 8h5a2.75 2.75 0 0 1 0 5.5h-5z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol><symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" type="button" data-state="empty">대화 없음</button><button class="btn" type="button" data-state="chat">대화 있음</button><button class="btn" type="button" data-state="noside">편집 패널 닫힘</button>
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button><button class="btn" type="button" data-mock="font">폰트 목록 열기</button>
+  <button class="btn" type="button" data-mock="conn">연결 메뉴 열기</button><button class="btn" type="button" data-mock="model">모델 메뉴 열기</button><button class="btn" type="button" data-mock="eff">추론 강도 메뉴 열기</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 편집</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="v2-home.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="v2-projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="v2-presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="v2-generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html" aria-current="page"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="v2-export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="v2-settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <div id="tool">
+      <h1>봄 첫 세일</h1><small title="크리스마스, 1080×1920">크리스마스, 1080×1920</small>
+      <button class="btn ghost icon" type="button" aria-label="최신 프리셋 다시 적용" title="최신 프리셋 다시 적용"><svg class="ic"><use href="#i-sync"/></svg></button>
+      <span class="sep"></span>
+      <button class="btn ghost icon" type="button" disabled aria-label="되돌리기" title="AI 수정 직전으로 되돌립니다"><svg class="ic"><use href="#i-undo"/></svg></button>
+      <span class="sep"></span>
+      <button class="selbox" id="tFont" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="폰트" title="폰트"><span id="tFontName"></span><svg class="ic"><use href="#i-down"/></svg></button>
+      <input type="number" id="tSize" aria-label="글자 크기" title="글자 크기">
+      <button class="btn ghost icon" id="tBold" type="button" aria-pressed="false" aria-label="굵게" title="굵게"><svg class="ic"><use href="#i-bold"/></svg></button>
+      <span class="grow"></span>
+      <button class="btn ghost" id="sideBtn" type="button" aria-pressed="true" aria-controls="side" title="편집 패널 열기·닫기"><svg class="ic"><use href="#i-panel"/></svg>편집</button>
+      <button class="btn" type="button">내 템플릿으로 저장</button>
+      <a class="btn pri" href="v2-export.html">출력</a>
+    </div>
+
+    <section id="ai" aria-labelledby="aiTitle">
+      <!-- aipanel:start -->
+      <div id="aiHead"><svg class="ic"><use href="#i-spark"/></svg><h2 id="aiTitle"></h2>
+        <button class="btn ghost icon" id="fold" type="button" aria-expanded="true" aria-label="AI 패널 접기" title="AI 패널 접기"><svg class="ic"><use href="#i-fold"/></svg></button></div>
+      <!-- aipanel:end -->
+      <div id="aiBody">
+        <div id="intro"><h3>AI로 포스터 다듬기</h3><p>고칠 곳을 적거나 바로 물어볼 수 있습니다.<br>요소를 고르면 그 요소부터 고칩니다.</p>
+          <div id="sugg"></div><button id="skillLoad" type="button">/ 스킬 불러오기</button></div>
+        <div id="msgs" aria-live="polite"></div>
+      </div>
+      <div id="ask">
+        <!-- aipanel:start -->
+        <label for="prompt" id="askLbl"></label>
+        <div id="card">
+          <span class="skill" id="skill"><span id="skillName"></span><button type="button" id="skillX" aria-label="스킬 빼기" title="스킬 빼기"><svg class="ic"><use href="#i-x"/></svg></button></span>
+          <textarea id="prompt"></textarea>
+          <div class="tools">
+            <button class="btn ghost icon" id="attach" type="button"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <small id="len"></small>
+            <button class="btn pri" id="send" type="button"><svg class="ic"><use href="#i-up"/></svg></button>
+          </div>
+        </div>
+        <div id="pick">
+          <button class="btn ghost" id="connBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="연결"><span id="connText"></span><svg class="ic"><use href="#i-down"/></svg></button>
+          <button class="btn ghost" id="modelBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="모델·추론 강도"><span id="modelText"></span><span class="val" id="effText"></span><svg class="ic"><use href="#i-down"/></svg></button>
+        </div>
+        <!-- aipanel:end -->
+      </div>
+    </section>
+
+    <div id="stage"><div id="canvas"></div><div id="selBox"><i class="nw"></i><i class="n"></i><i class="ne"></i><i class="e"></i><i class="se"></i><i class="s"></i><i class="sw"></i><i class="w"></i></div></div>
+
+    <aside id="side" aria-label="편집">
+      <div class="head"><h2>요소</h2><small>7개</small></div>
+      <ul id="layers" aria-label="요소 목록"></ul>
+      <section id="props" aria-labelledby="propsTitle">
+        <div class="head"><h2 id="propsTitle">속성</h2><small id="selName"></small></div>
+        <div class="grp" id="gText"><h3><label for="pText" style="font:inherit;color:inherit">텍스트</label></h3><textarea id="pText" maxlength="500"></textarea></div>
+        <div class="grp"><h3>위치·크기</h3>
+          <div class="pair"><div class="f"><label for="pX">X</label><input type="number" id="pX"></div><div class="f"><label for="pY">Y</label><input type="number" id="pY"></div></div>
+          <div class="pair"><div class="f"><label for="pW">너비</label><input type="number" id="pW"></div><div class="f"><label for="pH">높이</label><input type="number" id="pH"></div></div>
+        </div>
+        <div class="grp" id="gFont"><h3>글자</h3>
+          <div class="f"><label for="fontBtn">폰트</label><button class="selbox" id="fontBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span id="fontName"></span><svg class="ic"><use href="#i-down"/></svg></button></div>
+          <div class="pair" style="grid-template-columns:3fr 2fr"><div class="f"><label for="pWeight">굵기</label><select id="pWeight"><option value="400">Regular</option><option value="500">Medium</option><option value="700">Bold</option><option value="800">ExtraBold</option></select></div>
+            <div class="f"><label for="pSize">크기</label><input type="number" id="pSize"></div></div>
+        </div>
+        <div class="grp"><h3>색</h3>
+          <div class="f"><label for="pHex" id="hexLabel">글자 색</label><input type="color" id="pSwatch" aria-labelledby="hexLabel"><input id="pHex" maxlength="7"></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="statusBar">
+    <span><span>자동 저장됨 오전 8:22</span><span>요소 7개</span></span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="v2-settings-ai.html" title="AI 설정 열기">
+      <span>기본 AI: Codex</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+    <span id="zoom" role="group" aria-label="확대 비율"><button class="flat" id="zOut" type="button" aria-label="축소" title="축소"><svg class="ic"><use href="#i-minus"/></svg></button>
+      <input type="range" id="zoomR" min="10" max="200" aria-label="확대 비율"><button class="flat" id="zIn" type="button" aria-label="확대" title="확대"><svg class="ic"><use href="#i-plus"/></svg></button><output id="zoomV"></output></span>
+  </footer>
+</div>
+
+<div class="pop" id="fontPop" role="dialog" aria-label="폰트 고르기" hidden>
+  <div class="q"><label for="fontQ">폰트 검색</label><input id="fontQ" type="search" placeholder="이름 일부"></div>
+  <div id="fontList"></div>
+</div>
+
+<div class="pop menu" id="connMenu" role="menu" aria-label="연결" hidden></div>
+<div class="pop menu" id="modelMenu" role="menu" aria-label="모델" hidden></div>
+<div class="pop menu sub" id="effMenu" role="menu" aria-label="추론 강도" hidden></div>
+<div class="pop menu sub" id="moreMenu" role="menu" aria-label="더 많은 모델" hidden></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+  // 장면: 1080×1920 기준 px, 배열 뒤쪽이 위에 겹친다
+  const els = [
+    { id:'circle', name:'원', type:'circle', x:-60, y:-260, w:1200, h:1200, color:'#f6b3c3', css:'border-radius:50%' },
+    { id:'line', name:'선', type:'line', x:90, y:1400, w:140, h:8, color:'#2b1d22' },
+    { id:'rect', name:'사각형', type:'rect', x:90, y:1600, w:620, h:170, color:'#d6406a', css:'border-radius:12px' },
+    { id:'title', name:'봄 첫 세일', type:'text', x:90, y:1050, w:900, h:190, text:'봄 첫 세일', color:'#2b1d22', size:160, weight:800, font:'Pretendard' },
+    { id:'sub', name:'봄 신상품 첫 할인', type:'text', x:90, y:1260, w:900, h:90, text:'봄 신상품 첫 할인', color:'#c23a5f', size:64, weight:700, font:'Pretendard' },
+    { id:'body', name:'가볍고 산뜻한 봄 신상품을', type:'text', x:90, y:1440, w:900, h:130, text:'가볍고 산뜻한 봄 신상품을\n지금 첫 할인가로 만나 보세요', color:'#4a3a40', size:46, weight:400, font:'Pretendard' },
+    { id:'price', name:'최대 30% 할인', type:'text', x:130, y:1632, w:560, h:110, text:'최대 30% 할인', color:'#ffffff', size:84, weight:800, font:'Pretendard' },
+  ];
+  let sel = 'title', scale = 1, zoom = 0; // zoom 0 = 화면에 맞춤
+  const find = id => els.find(e => e.id === id);
+
+  function render() {
+    $('canvas').innerHTML = els.map(e => `<div class="el" data-id="${e.id}" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;${e.type === 'text'
+      ? `color:${e.color};font-size:${e.size}px;font-weight:${e.weight};font-family:'${e.font}','Malgun Gothic',sans-serif` : `background:${e.color};${e.css || ''}`}">${e.text || ''}</div>`).join('');
+    $('layers').innerHTML = els.toReversed().map(e => `<li><button type="button" data-id="${e.id}" aria-pressed="${e.id === sel}">${icon('i-' + e.type)}<span>${e.name}</span></button></li>`).join('');
+    place();
+  }
+  function place() { // 선택 테두리는 캔버스 밖에 그려 축소돼도 2px 로 보인다
+    const e = find(sel), c = $('canvas');
+    Object.assign($('selBox').style, { left:c.offsetLeft + e.x * scale + 'px', top:c.offsetTop + e.y * scale + 'px', width:e.w * scale + 'px', height:e.h * scale + 'px' });
+  }
+  function fit() {
+    const { clientWidth:w, clientHeight:h } = $('stage');
+    scale = zoom ? zoom / 100 : Math.min((w - 48) / 1080, (h - 48) / 1920);
+    Object.assign($('canvas').style, { transform:`scale(${scale})`, left:Math.round((w - 1080 * scale) / 2) + 'px', top:Math.round((h - 1920 * scale) / 2) + 'px' });
+    $('zoomR').value = Math.round(scale * 100); $('zoomV').textContent = Math.round(scale * 100) + '%';
+    place();
+  }
+  const setZoom = z => { zoom = Math.max(10, Math.min(200, z)); fit(); };
+  $('zoomR').oninput = () => setZoom(+$('zoomR').value);
+  $('zIn').onclick = () => setZoom(Math.round(scale * 100) + 10);
+  $('zOut').onclick = () => setZoom(Math.round(scale * 100) - 10);
+  function fill() { // 속성 칸을 고른 요소 값으로
+    const e = find(sel), text = e.type === 'text';
+    $('selName').textContent = e.name;
+    $('gText').hidden = $('gFont').hidden = !text;
+    $('hexLabel').textContent = text ? '글자 색' : '채우기';
+    Object.entries({ pX:'x', pY:'y', pW:'w', pH:'h', pSize:'size', tSize:'size', pWeight:'weight', pText:'text' }).forEach(([id, k]) => $(id).value = e[k] ?? '');
+    $('fontName').textContent = $('tFontName').textContent = e.font || '';
+    $('pSwatch').value = e.color; $('pHex').value = e.color.toUpperCase();
+    for (const b of [$('tFont'), $('tSize'), $('tBold')]) b.disabled = !text; // 도구 줄 빠른 서식은 글자 요소에만
+    $('tBold').setAttribute('aria-pressed', text && e.weight >= 700);
+  }
+  function select(id) { sel = id; render(); fill(); }
+  $('layers').onclick = ev => { const b = ev.target.closest('button'); if (b) select(b.dataset.id); };
+  $('stage').onpointerdown = ev => { const d = ev.target.closest('.el'); if (d) select(d.dataset.id); };
+  $('props').oninput = $('tool').oninput = ev => { // 올바른 값만 바로 캔버스에 반영(목업)
+    const k = { pX:'x', pY:'y', pW:'w', pH:'h', pSize:'size', tSize:'size', pWeight:'weight', pText:'text', pSwatch:'color', pHex:'color' }[ev.target.id], v = ev.target.value;
+    if (!k || (k === 'color' && !/^#[0-9a-f]{6}$/i.test(v)) || (k !== 'text' && k !== 'color' && !/^-?\d+$/.test(v))) return;
+    find(sel)[k] = k === 'text' || k === 'color' ? v : +v;
+    render(); fill();
+  };
+  $('tBold').onclick = () => { const e = find(sel); e.weight = e.weight >= 700 ? 400 : 700; render(); fill(); };
+
+  function openFont(kind, p, r, f) { // 속성의 폰트 칸이면 편집 패널 왼쪽, 도구 줄이면 단추 아래. 창 아래 상태줄을 넘지 않게
+    if (find(sel).type !== 'text') select('title');
+    const side = kind === 'font', top = side ? f.top + 80 : r.bottom + 4, hgt = Math.min(448, f.bottom - 29 - 8 - top);
+    Object.assign(p.style, { height:hgt + 'px', left:(side ? $('side').getBoundingClientRect().left - 288 - 8 : r.left) + 'px',
+      top:(side ? Math.max(top, Math.min(r.top - 48, f.bottom - 29 - 8 - hgt)) : top) + 'px' });
+    paintFonts(); $('fontQ').focus();
+  }
+
+  // 폰트 목록: 내장 → 내 폰트 → PC 폰트(한글 되는 것 먼저, 그 안은 이름순). 값 [이름, 한글 지원]
+  const FONTS = [['내장', '', [['Pretendard', 1], ['Noto Sans KR', 1]]], ['내 폰트', '', [['BrandSans', 0]]],
+    ['PC 폰트', '폰트 라이선스는 사용자 책임', [['굴림', 1], ['나눔고딕', 1], ['나눔명조', 1], ['맑은 고딕', 1], ['바탕', 1], ['Arial', 0], ['Calibri', 0], ['Segoe UI', 0], ['Times New Roman', 0], ['Verdana', 0]]]];
+  function paintFonts() {
+    const s = $('fontQ').value.trim().toLowerCase(), cur = find(sel).font;
+    const html = FONTS.map(([g, note, list]) => {
+      const rows = list.filter(([n]) => n.toLowerCase().includes(s));
+      const refresh = note ? '<button class="btn ghost" type="button" data-refresh>새로 고침</button>' : '';
+      return rows.length ? `<div class="gh"><h3>${g}</h3>${refresh}</div>${note ? `<small>${note}</small>` : ''}` + rows.map(([n, ko]) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${n === cur}" data-font="${n}">
+        <span class="nm">${n}</span>${ko ? '<span class="tag">한글</span>' : ''}<span class="ck">${icon('i-check')}</span></button>`).join('') : '';
+    }).join('');
+    $('fontList').innerHTML = html || '<p class="empty">맞는 폰트가 없습니다.</p>';
+  }
+  $('fontQ').oninput = paintFonts;
+  $('fontList').onclick = ev => {
+    const r = ev.target.closest('[data-refresh]'), b = ev.target.closest('[data-font]');
+    if (r) { // PC 폰트를 다시 읽는 동안은 앞 목록을 그대로 둔다(목업은 시간만 흉내)
+      r.disabled = true; r.textContent = '읽는 중…';
+      setTimeout(() => { paintFonts(); $('fontList').querySelector('[data-refresh]')?.focus(); }, 800);
+    }
+    if (b) { find(sel).font = b.dataset.font; render(); fill(); closePops(true); }
+  };
+
+  const AIP = { title:'AI 대화', label:'수정 요청', ph:'어디를 고칠까요?', max:1000, skill:'포스터 다듬기', attach:'파일 첨부', send:'보내기',
+    sugg:['제목을 더 크게', '가격을 눈에 띄게 강조', '배경과 글자 대비 높이기'], pick:{ conn:'codex', model:0, eff:'보통' },
+    pops:{ font:['fontPop', 'fontBtn'], tfont:['fontPop', 'tFont'] }, openPop:openFont };
+
+  // aipanel:start — 두 화면 공통: 머리·입력 카드·카드 밖 줄(연결·모델 메뉴). 화면마다 다른 값은 AIP
+  $('aiTitle').textContent = AIP.title; $('askLbl').textContent = AIP.label; $('skillName').textContent = AIP.skill;
+  Object.assign($('prompt'), { placeholder:AIP.ph, maxLength:AIP.max });
+  for (const [id, t] of [['attach', AIP.attach], ['send', AIP.send]]) { $(id).title = t; $(id).setAttribute('aria-label', t); }
+  $('sugg').innerHTML = AIP.sugg.map(s => `<button type="button"><span>${s}</span>${icon('i-right')}</button>`).join('');
+  const fillPrompt = v => { $('prompt').value = v; $('prompt').focus(); $('prompt').dispatchEvent(new Event('input')); };
+  $('sugg').onclick = ev => { const b = ev.target.closest('button'); if (b) fillPrompt(b.textContent); };
+  $('skillLoad').onclick = () => fillPrompt('/');
+  $('skillX').onclick = () => { $('skill').hidden = true; $('prompt').focus(); };
+  $('fold').onclick = () => {
+    const f = $('ai').parentElement.classList.toggle('fold'), t = f ? 'AI 패널 펼치기' : 'AI 패널 접기';
+    $('fold').title = t; $('fold').setAttribute('aria-label', t); $('fold').setAttribute('aria-expanded', !f);
+  };
+  // 입력 카드 밖 아래 줄: 왼쪽 연결 메뉴, 오른쪽 모델 메뉴(모델 앞 MAX 개 + 추론 강도 > + 목록이 길면 더 많은 모델 >). 모델 값 [이름, 지원 강도]
+  const LV = ['낮음', '보통', '높음', '매우 높음'], L3 = LV.slice(0, 3), MAX = 4;
+  const CONN = {
+    claude:{ grp:'구독', name:'Claude 구독', state:'연결됨', eff:'높음', models:[['Sonnet', L3], ['Opus', L3], ['Haiku', L3]] },
+    codex:{ grp:'구독', name:'Codex 구독', state:'연결됨', eff:'보통', models:[['Luna', LV], ['Astra', LV], ['Luna mini', L3], ['Luna Codex', LV]] },
+    agy:{ grp:'구독', name:'Antigravity 구독', state:'로그인 필요', eff:'보통', models:[['Gemini 4 Hydrogen', LV], ['Gemini 4 Hydrogen Flash', L3], ['Gemini 4 Helium', LV],
+      ['Gemini 4 Helium Flash', L3], ['Gemini 3.5 Pro', L3], ['Gemini 3.5 Flash', ['낮음']]] },
+    oai:{ grp:'API 키', name:'OpenAI API 키', state:'키 저장됨', eff:'보통', models:[['GPT-6.3 Luna', LV], ['GPT-6.3 Astra', LV]] },
+    or:{ grp:'무료', name:'OpenRouter 무료', state:'사용 가능', eff:null, models:['DeepSeek V4', 'Qwen 4 32B', 'Llama 5 70B', 'Mistral Small 4', 'Gemma 4 27B', 'Phi 5', 'GLM 5 Air', 'Kimi K3'].map(n => [n, []]) },
+  };
+  const pick = AIP.pick;
+  const fitEff = lv => lv.includes(pick.eff) ? pick.eff : lv.filter(l => LV.indexOf(l) < LV.indexOf(pick.eff)).pop() || lv[0] || null;
+  const row = (data, name, val, on) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${on}" ${data}><span class="nm">${name}</span>${val ? `<span class="val">${val}</span>` : ''}<span class="ck">${icon('i-check')}</span></button>`;
+  const subRow = (id, name, val) => `<button class="opt" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-sub="${id}"><span class="nm">${name}</span>${val ? `<span class="val">${val}</span>` : ''}${icon('i-right')}</button>`;
+  function paintMenus() {
+    const c = CONN[pick.conn], m = c && c.models[pick.model];
+    $('connText').textContent = c ? c.name : '기본 AI 없음'; $('modelBtn').hidden = !c;
+    let g = '';
+    $('connMenu').innerHTML = Object.entries(CONN).map(([id, v]) => (v.grp !== g ? `<h3>${g = v.grp}</h3>` : '') + row(`data-conn="${id}"`, v.name, v.state, id === pick.conn)).join('')
+      + '<hr><a class="opt" role="menuitem" href="v2-settings-ai.html"><span class="nm">모델 관리…</span></a>';
+    if (!c) return;
+    $('modelText').textContent = m[0]; $('effText').textContent = pick.eff || '';
+    $('modelMenu').innerHTML = '<h3>모델</h3>' + c.models.slice(0, MAX).map(([n], i) => row(`data-model="${i}"`, n, '', i === pick.model)).join('') + '<hr>'
+      + (m[1].length ? subRow('eff', '추론 강도', pick.eff) : '') + (c.models.length > MAX ? subRow('more', '더 많은 모델', pick.model >= MAX ? m[0] : '') : '')
+      + '<p class="note">이번 요청에만 적용됩니다.</p>';
+    $('effMenu').innerHTML = m[1].map(l => row(`data-eff="${l}"`, l, '', l === pick.eff)).join('');
+    $('moreMenu').innerHTML = c.models.slice(MAX).map(([n], i) => row(`data-model="${i + MAX}"`, n, '', i + MAX === pick.model)).join('');
+  }
+  const onPick = ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sub) return openSub(b, ev.detail === 0);
+    if (b.dataset.conn) { pick.conn = b.dataset.conn; pick.model = 0; pick.eff = CONN[pick.conn].eff; }
+    if (b.dataset.model) { pick.model = +b.dataset.model; pick.eff = fitEff(CONN[pick.conn].models[pick.model][1]); }
+    if (b.dataset.eff) pick.eff = b.dataset.eff;
+    paintMenus(); closePops(true); AIP.onPick?.();
+  };
+  // 팝오버: 여는 단추 옆에 붙이고, 밖을 누르거나 Esc 면 닫고 여는 단추로 포커스를 돌린다
+  const MENUS = { conn:['connMenu', 'connBtn'], model:['modelMenu', 'modelBtn'] }, POPS = { ...MENUS, ...AIP.pops };
+  function closeSubs() {
+    for (const s of ['effMenu', 'moreMenu']) $(s).hidden = true;
+    document.querySelectorAll('[data-sub]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+  function closePops(focus) {
+    closeSubs();
+    for (const [pop, btn] of Object.values(POPS)) if ($(btn).getAttribute('aria-expanded') === 'true') { $(pop).hidden = true; $(btn).setAttribute('aria-expanded', 'false'); if (focus) $(btn).focus(); }
+  }
+  const focusIn = m => (m.querySelector('[aria-checked=true]') || m.querySelector('.opt')).focus();
+  function openPop(kind) {
+    closePops();
+    const [pop, btn] = POPS[kind], r = $(btn).getBoundingClientRect(), f = $('winFrame').getBoundingClientRect(), p = $(pop);
+    p.hidden = false; $(btn).setAttribute('aria-expanded', 'true');
+    if (!MENUS[kind]) return AIP.openPop(kind, p, r, f);
+    paintMenus(); // 버튼 아래가 상태줄에 걸리면 위로 연다(입력칸이 창 아래에 있다). 연결은 왼쪽, 모델은 오른쪽 끝을 맞춘다
+    const below = r.bottom + 4 + p.offsetHeight <= f.bottom - 29;
+    Object.assign(p.style, { left:(kind === 'conn' ? r.left : r.right - p.offsetWidth) + 'px', top:(below ? r.bottom + 4 : r.top - 4 - p.offsetHeight) + 'px' });
+    focusIn(p);
+  }
+  function openSub(b, focus) { // 하위 메뉴는 부모 메뉴 오른쪽에, 창 아래를 넘지 않게
+    closeSubs();
+    const s = $(b.dataset.sub + 'Menu'), r = b.getBoundingClientRect(), f = $('winFrame').getBoundingClientRect();
+    s.hidden = false; b.setAttribute('aria-expanded', 'true');
+    Object.assign(s.style, { left:b.parentElement.getBoundingClientRect().right + 4 + 'px', top:Math.min(r.top - 5, f.bottom - 29 - 8 - s.offsetHeight) + 'px' });
+    if (focus) focusIn(s);
+  }
+  function show(kind) { openPop(kind === 'eff' ? 'model' : kind); if (kind === 'eff') openSub($('modelMenu').querySelector('[data-sub=eff]'), true); }
+  for (const [k, [, btn]] of Object.entries(POPS)) $(btn).onclick = () => $(btn).getAttribute('aria-expanded') === 'true' ? closePops(true) : openPop(k);
+  for (const id of ['connMenu', 'modelMenu', 'effMenu', 'moreMenu']) $(id).onclick = onPick;
+  $('modelMenu').onpointerover = ev => { const b = ev.target.closest('.opt'); if (b && b.dataset.sub) { if (b.getAttribute('aria-expanded') !== 'true') openSub(b); } else if (b) closeSubs(); };
+  document.querySelectorAll('[data-mock]').forEach(b => b.onclick = () => show(b.dataset.mock));
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.pop, [aria-haspopup], #mock')) closePops(); });
+  document.addEventListener('keydown', ev => { // 메뉴: ↑↓ 이동, Enter 고름, → 하위 메뉴 열기, ←·Esc 하위 메뉴 닫기
+    const m = ev.target.closest('.menu'), sub = m && m.classList.contains('sub');
+    if (sub && (ev.key === 'Escape' || ev.key === 'ArrowLeft')) { ev.preventDefault(); closeSubs(); $('modelMenu').querySelector(`[data-sub=${m.id.slice(0, -4)}]`).focus(); return; }
+    if (ev.key === 'Escape') return closePops(true);
+    if (!m) return;
+    const its = [...m.querySelectorAll('.opt')], i = its.indexOf(ev.target);
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); its[(i + (ev.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length].focus(); }
+    if (ev.key === 'ArrowRight' && ev.target.dataset.sub) { ev.preventDefault(); openSub(ev.target, true); }
+  });
+  // aipanel:end
+
+  // 수정 요청: 빈 칸이면 보내기 끔. Enter 보내기(한글 조합 중 무시), Shift+Enter 줄바꿈
+  const sync = () => { $('send').disabled = !$('prompt').value.trim(); $('len').textContent = `${$('prompt').value.length}/1000`; };
+  function send(text) {
+    if (!text.trim()) return;
+    const c = CONN[pick.conn];
+    $('intro').hidden = true;
+    $('msgs').append(Object.assign(document.createElement('p'), { className:'me', textContent:text.trim() }));
+    $('msgs').insertAdjacentHTML('beforeend', `<p><small>${c.name.split(' ')[0]} · ${c.models[pick.model][0]}</small>요청을 반영했습니다.</p>`);
+    $('aiBody').scrollTop = $('aiBody').scrollHeight; $('prompt').value = ''; sync();
+  }
+  $('prompt').oninput = sync;
+  $('prompt').onkeydown = ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); send($('prompt').value); } };
+  $('send').onclick = () => send($('prompt').value);
+
+  // 목업 상태: 대화 없음(소개·제안) / 대화 있음 / 편집 패널 닫힘
+  const CHAT = `<p class="me">제목을 더 크게</p><p><small>Codex · Luna</small>제목 글자 크기를 120px에서 160px로 키웠습니다.</p>
+    <p class="me">원 색을 연한 분홍으로 바꿔 줘</p><p><small>Codex · Luna</small>원 색을 #F6B3C3 으로 바꿨습니다.</p>`;
+  const setSide = on => { $('side').hidden = !on; $('ai').parentElement.classList.toggle('noside', !on); $('sideBtn').setAttribute('aria-pressed', on); };
+  $('sideBtn').onclick = () => setSide($('side').hidden);
+  function mock(k) { closePops(); $('intro').hidden = k !== 'empty'; $('msgs').innerHTML = k === 'empty' ? '' : CHAT; setSide(k !== 'noside'); }
+  document.querySelectorAll('[data-state]').forEach(b => b.onclick = () => mock(b.dataset.state));
+
+  new ResizeObserver(fit).observe($('stage'));
+  paintMenus(); sync(); select(sel); mock(['chat', 'noside'].includes(q.get('state')) ? q.get('state') : 'empty');
+  if (POPS[q.get('pop')] || q.get('pop') === 'eff') requestAnimationFrame(() => show(q.get('pop')));
+</script>
+</body>
+</html>

@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 출력</title>
+<!--
+  버리는 GUI 목업. v0.2.0 출력 화면, 편집기 A안(v2-editor-a.html)과 같은 껍데기·색 변수·칸·버튼.
+  배치 판단: 왼쪽 넓은 미리보기 + 오른쪽 설정 패널(묶음 제목 h3 + 구분선) + 패널 아래 고정 주 버튼.
+    - 디자인 앱의 내보내기 화면이 대개 이 꼴이고, 편집기 A안의 오른쪽 속성 패널과 같은 자리·같은 묶음 모양이라 화면을 옮겨도 눈이 덜 움직인다.
+    - 결과(진행·완료 파일 목록·실패)는 주 버튼 바로 위에 둔다. 누른 자리에서 결과를 보고, 패널이 길어 스크롤돼도 가려지지 않는다.
+    - 비디오월 분할은 미리보기 위에 칸 선과 파일 접미사(r1c1)를 겹쳐, 완료 목록의 타일 파일과 바로 맞춰 볼 수 있게 했다.
+    - 인쇄는 내보내기와 따로 하는 일이라 패널 맨 아래 자기 묶음(인쇄 크기 + 인쇄 버튼)으로 둔다. 화면의 주 버튼은 내보내기 하나.
+  상태 주소: ?theme=light|dark, ?state=idle|run|done|fail|nodir (스크린샷용). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  파일은 만들지 않는다. 실제 앱의 폴더 고르기·인쇄는 OS 창. 데이터는 모두 가짜.
+  문구 변경:
+    - 저장 폴더 `바꾸기`(앱 L_EXPORT_FOLDER_CHANGE) → `폴더 바꾸기`
+    - 묶음 제목 `출력 설정` 아래를 `형식`·`품질`·`비디오월 분할`·`저장`·`인쇄` 로 나눔(옛 목업 `출력 설정` 한 묶음의 dl 표 → 묶음별 줄)
+    - E_SAVE 한 줄 `저장하지 못했습니다: {path} — 디스크 공간·권한을 확인하세요` → 제목 `저장하지 못했습니다` / 경로 / `디스크 공간·권한을 확인하세요.` / 다음 행동 `폴더를 바꾸거나 다시 내보내세요.`
+    - 실패 때 파일 목록 제목 `만든 파일 {n}개`, 완료 때 `저장한 파일 {n}개`(앱 `저장한 파일` + 개수)
+    - 새 문구: `PDF 페이지 {w}×{h} mm`, `실제 크기 {w}×{h} mm`, `분할 선 보기`, `한 칸 {w}×{h} px`, `PNG·JPG 는 전체 1장과 칸마다 1장씩 저장합니다.`, `같은 이름이 있으면 번호를 올립니다.`, 진행 `{i}/{n}`
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; }
+  ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=checkbox] { flex:none; width:16px; height:16px; margin:0; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template:"bar bar" 48px "stage side" minmax(0,1fr) / minmax(0,1fr) 336px; }
+  #bar { grid-area:bar; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar small { flex:1; margin-left:4px; white-space:nowrap; }
+
+  #stage { grid-area:stage; position:relative; min-width:0; overflow:hidden; background:var(--bg); user-select:none; }
+  #canvas { position:absolute; width:1080px; height:1920px; overflow:hidden; transform-origin:0 0; background:#fff; box-shadow:0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.2); }
+  .el { position:absolute; white-space:pre-wrap; line-height:1.15; font-family:Pretendard,"Malgun Gothic","Noto Sans KR",sans-serif; }
+  #tiles { position:absolute; pointer-events:none; }
+  #tiles i { position:absolute; background:var(--acc); }
+  #tiles b { position:absolute; padding:0 4px; border-radius:4px; background:var(--acc); color:var(--on-acc); font-size:12px; line-height:20px; font-weight:600; }
+
+  #side { grid-area:side; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); }
+  .head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 16px 4px; }
+  .head .btn { color:var(--acc-text); padding:0 8px; }
+  #set { flex:1; min-height:0; overflow-y:auto; border-top:1px solid var(--line); }
+  #set input:disabled { opacity:.5; }
+  .grp { display:grid; gap:8px; padding:8px 16px 16px; }
+  .grp + .grp { border-top:1px solid var(--line); }
+  .grp > small { display:block; }
+  .fmt { display:flex; align-items:center; gap:8px; height:32px; margin:0 -8px; padding:0 8px; border-radius:4px; font-size:14px; color:var(--text); cursor:pointer; }
+  .fmt:hover { background:var(--raise); }
+  .fmt b { width:40px; font-weight:600; }
+  .fmt span { flex:1; min-width:0; font-size:12px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .fld { display:grid; gap:4px; align-content:start; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .err::before { content:""; display:inline-block; width:8px; height:8px; margin-right:4px; border-radius:50%; box-shadow:inset 0 0 0 1.5px currentColor; }
+  .kv { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .kv > span:first-child { color:var(--dim); }
+  .kv > span:last-child { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+  .chk { display:flex; align-items:center; gap:8px; height:28px; font-size:14px; color:var(--text); cursor:pointer; }
+  .dir { display:flex; align-items:flex-start; gap:8px; }
+  .dir p { flex:1; min-width:0; display:flex; gap:8px; padding:6px 0; overflow-wrap:anywhere; line-height:20px; }
+  .dir p svg { margin-top:2px; color:var(--dim); }
+  .note { display:flex; gap:8px; font-size:12px; line-height:16px; }
+  .note svg { margin-top:0; }
+  .note.warn svg { color:var(--warn); }
+  #nameEx { overflow-wrap:anywhere; font-weight:600; }
+  .seg { display:flex; gap:4px; }
+  .seg button { flex:1; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); cursor:pointer; }
+  .seg button[aria-pressed=true] { background:var(--acc); border-color:var(--acc); color:var(--on-acc); font-weight:600; }
+  #print { justify-self:start; }
+
+  #foot { flex:none; display:grid; gap:12px; padding:12px 16px 16px; border-top:1px solid var(--line); }
+  #result { display:grid; gap:8px; }
+  .rhead { display:flex; align-items:center; gap:8px; font-weight:600; }
+  .rhead.ok svg { color:var(--ok); }
+  .rhead.bad svg { color:var(--bad); }
+  .rhead small { margin-left:auto; font-weight:400; font-variant-numeric:tabular-nums; }
+  .meter { height:4px; border-radius:2px; background:var(--raise); overflow:hidden; }
+  .meter i { display:block; height:100%; background:var(--acc-text); }
+  #files { max-height:120px; overflow-y:auto; margin:0 -4px; padding:0 4px; }
+  #files li { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:2px 0; overflow-wrap:anywhere; }
+  #files small { flex:none; font-variant-numeric:tabular-nums; }
+  #failText { display:grid; gap:4px; }
+  #failPath { font-size:12px; line-height:16px; color:var(--dim); overflow-wrap:anywhere; }
+  .acts { display:flex; gap:8px; }
+  #go { width:100%; }
+  #toast { position:fixed; z-index:5; padding:8px 16px; border:1px solid var(--line); border-radius:4px; background:var(--panel); box-shadow:var(--shadow-pop); }
+
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="m5.25 8.25 2 2 3.5-3.75"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.75v3.75M8 10.75v.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.25"/></symbol>
+  <symbol id="i-print" viewBox="0 0 16 16"><path d="M4.5 6V1.75h7V6M4.5 11.5h-2.75V6h12.5v5.5H11.5M4.5 9.5h7v4.75h-7z"/></symbol>
+  <symbol id="i-run" viewBox="0 0 16 16"><path d="M8 1.75a6.25 6.25 0 1 1-6.25 6.25"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+  <button class="btn" type="button" data-state="idle">처음</button>
+  <button class="btn" type="button" data-state="run">내보내는 중</button>
+  <button class="btn" type="button" data-state="done">완료</button>
+  <button class="btn" type="button" data-state="fail">실패</button>
+  <button class="btn" type="button" data-state="nodir">폴더 없음</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 출력</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="v2-export.html" aria-current="page"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <div id="bar">
+      <h1>봄 첫 세일</h1>
+      <small>크리스마스, 1080×1920</small>
+      <a class="btn" href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집으로 돌아가기</a>
+    </div>
+
+    <div id="stage" role="img" aria-label="시안 미리보기"><div id="canvas"></div><div id="tiles"></div></div>
+
+    <aside id="side">
+      <div class="head"><h2>출력 설정</h2><a class="btn ghost" href="presets.html">프리셋 수정</a></div>
+      <div id="set">
+        <section class="grp" aria-labelledby="gFmt">
+          <h3 id="gFmt">형식</h3>
+          <div>
+            <label class="fmt"><input type="checkbox" value="png" checked><b>PNG</b><span>손실 없는 그림 파일</span></label>
+            <label class="fmt"><input type="checkbox" value="jpg"><b>JPG</b><span>작은 용량, 품질 조절 가능</span></label>
+            <label class="fmt"><input type="checkbox" value="pdf" checked><b>PDF</b><span>벡터, 텍스트 유지</span></label>
+            <label class="fmt"><input type="checkbox" value="ai"><b>.ai</b><span>PDF 호환, 벡터 편집 프로그램용</span></label>
+          </div>
+          <p class="err" id="fmtErr" role="alert" hidden>형식을 하나 이상 고르세요.</p>
+        </section>
+
+        <section class="grp" aria-labelledby="gSave">
+          <h3 id="gSave">저장</h3>
+          <div class="dir"><p><svg class="ic"><use href="#i-folder"/></svg><span id="dirPath"></span></p><button class="btn" id="folder" type="button">폴더 바꾸기</button></div>
+          <p class="note warn" id="dirReset" role="status" hidden><svg class="ic"><use href="#i-warn"/></svg>이전 폴더를 찾을 수 없어 기본 폴더로 바꿨습니다.</p>
+          <div class="fld"><small>파일 이름</small><p id="nameEx"></p><small>규칙 {project}_{preset}_{n}. 같은 이름이 있으면 번호를 올립니다.</small></div>
+        </section>
+
+        <section class="grp" aria-labelledby="gQual">
+          <h3 id="gQual">품질</h3>
+          <div class="pair">
+            <div class="fld"><label for="dpi">DPI (72~600)</label><input type="number" id="dpi" min="72" max="600" value="150" aria-describedby="dpiErr dpiHint">
+              <p class="err" id="dpiErr" role="alert" hidden></p><small id="dpiHint">이번 출력에만 적용됩니다.</small></div>
+            <div class="fld"><label for="jpgq">JPG 품질 (50~100)</label><input type="number" id="jpgq" min="50" max="100" value="90" aria-describedby="jpgqErr jpgqHint">
+              <p class="err" id="jpgqErr" role="alert" hidden></p></div>
+          </div>
+          <small id="jpgqHint">JPG를 고르면 바꿀 수 있습니다.</small>
+          <div class="kv" id="pdfSize"><span>PDF 페이지</span><span id="pdfMm"></span></div>
+        </section>
+
+        <section class="grp" aria-labelledby="gSplit">
+          <h3 id="gSplit">비디오월 분할</h3>
+          <div class="kv"><span>2열 × 2행</span><span>한 칸 540×960 px</span></div>
+          <small>PNG·JPG 는 전체 1장과 칸마다 1장씩 저장합니다.</small>
+          <label class="chk"><input type="checkbox" id="showTiles" checked>분할 선 보기</label>
+        </section>
+
+        <section class="grp" aria-labelledby="gPrint">
+          <h3 id="gPrint">인쇄</h3>
+          <div class="fld"><small id="psLabel">인쇄 크기</small>
+            <div class="seg" role="group" aria-labelledby="psLabel"><button type="button" data-fit="fit" aria-pressed="true">용지에 맞춤</button><button type="button" data-fit="actual" aria-pressed="false">실제 크기</button></div></div>
+          <div class="kv"><span>실제 크기</span><span id="actMm"></span></div>
+          <p class="note warn" id="clipNote" hidden><svg class="ic"><use href="#i-warn"/></svg>용지보다 커서 왼쪽 위부터 한 장만 찍히고 나머지는 잘립니다.</p>
+          <button class="btn" id="print" type="button"><svg class="ic"><use href="#i-print"/></svg>인쇄</button>
+        </section>
+      </div>
+
+      <div id="foot">
+        <div id="result" aria-live="polite" hidden>
+          <div class="rhead" id="rHead"></div>
+          <div class="meter" id="meter" role="progressbar" aria-label="내보내기 진행" aria-valuemin="0"><i></i></div>
+          <div id="failText" hidden><p id="failPath"></p><p>디스크 공간·권한을 확인하세요.</p><p>폴더를 바꾸거나 다시 내보내세요.</p></div>
+          <ul id="files" aria-label="파일 목록"></ul>
+          <div class="acts"><button class="btn" id="openDir" type="button"><svg class="ic"><use href="#i-folder"/></svg>폴더 열기</button><button class="btn" id="failFolder" type="button">폴더 바꾸기</button></div>
+        </div>
+        <button class="btn pri" id="go" type="button">내보내기</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer id="statusBar">
+    <span>자동 저장됨 오전 8:22</span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="settings-ai.html" title="AI 설정 열기">
+      <span>기본 AI: Codex</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+  // 미리보기: 편집기 A안과 같은 장면(1080×1920 px)
+  const W = 1080, H = 1920, COLS = 2, ROWS = 2;
+  const els = [
+    { x:-60, y:-260, w:1200, h:1200, color:'#f6b3c3', css:'border-radius:50%' },
+    { x:90, y:1400, w:140, h:8, color:'#2b1d22' },
+    { x:90, y:1600, w:620, h:170, color:'#d6406a', css:'border-radius:12px' },
+    { x:90, y:1050, w:900, h:190, text:'봄 첫 세일', color:'#2b1d22', size:160, weight:800 },
+    { x:90, y:1260, w:900, h:90, text:'봄 신상품 첫 할인', color:'#c23a5f', size:64, weight:700 },
+    { x:90, y:1440, w:900, h:130, text:'가볍고 산뜻한 봄 신상품을\n지금 첫 할인가로 만나 보세요', color:'#4a3a40', size:46, weight:400 },
+    { x:130, y:1632, w:560, h:110, text:'최대 30% 할인', color:'#ffffff', size:84, weight:800 },
+  ];
+  $('canvas').innerHTML = els.map(e => `<div class="el" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px;${e.text
+    ? `color:${e.color};font-size:${e.size}px;font-weight:${e.weight}` : `background:${e.color};${e.css || ''}`}">${e.text || ''}</div>`).join('');
+
+  function fit() { // 분할 선은 캔버스 밖에 그려 축소돼도 1px 로 보인다
+    const { clientWidth:w, clientHeight:h } = $('stage'), s = Math.min((w - 48) / W, (h - 48) / H);
+    const L = Math.round((w - W * s) / 2), T = Math.round((h - H * s) / 2), tw = W * s / COLS, th = H * s / ROWS;
+    Object.assign($('canvas').style, { transform:`scale(${s})`, left:L + 'px', top:T + 'px' });
+    Object.assign($('tiles').style, { left:L + 'px', top:T + 'px', width:W * s + 'px', height:H * s + 'px' });
+    let html = '';
+    for (let c = 1; c < COLS; c++) html += `<i style="left:${c * tw}px;top:0;width:1px;height:100%"></i>`;
+    for (let r = 1; r < ROWS; r++) html += `<i style="top:${r * th}px;left:0;height:1px;width:100%"></i>`;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) html += `<b style="left:${c * tw + 4}px;top:${r * th + 4}px">r${r + 1}c${c + 1}</b>`;
+    $('tiles').innerHTML = html;
+  }
+  $('showTiles').onchange = () => $('tiles').hidden = !$('showTiles').checked;
+
+  // 설정
+  const boxes = [...document.querySelectorAll('.fmt input')];
+  const picked = () => boxes.filter(b => b.checked).map(b => b.value);
+  const DEF_DIR = 'C:\\Users\\me\\Documents\\popEditor', DIRS = [DEF_DIR, 'D:\\공유\\홍보물\\2027 봄 행사'];
+  let dir = DEF_DIR, n = 1, fitMode = 'fit', state = 'idle', timer;
+  const mm = (px, dpi) => Math.round(px / dpi * 25.4);
+  function check(id) { // 범위 밖이면 그 칸 아래에 알리고 넣은 값은 그대로 둔다
+    const i = $(id), bad = !i.disabled && !(/^\d+$/.test(i.value) && i.checkValidity());
+    $(id + 'Err').textContent = `${i.min}~${i.max} 정수를 입력하세요.`;
+    $(id + 'Err').hidden = !bad;
+    i.setAttribute('aria-invalid', bad);
+    return !bad;
+  }
+  function sync() {
+    const p = picked(), dpiOk = check('dpi'), dpi = +$('dpi').value, size = dpiOk ? `${mm(W, dpi)}×${mm(H, dpi)} mm` : '—';
+    $('fmtErr').hidden = !!p.length;
+    $('jpgq').disabled = !p.includes('jpg');
+    $('jpgqHint').hidden = !$('jpgq').disabled;
+    check('jpgq');
+    $('pdfSize').hidden = !p.some(f => f === 'pdf' || f === 'ai');
+    $('pdfMm').textContent = $('actMm').textContent = size;
+    $('clipNote').hidden = !(fitMode === 'actual' && dpiOk && (mm(W, dpi) > 210 || mm(H, dpi) > 297)); // A4 세로 기준(목업)
+    $('nameEx').textContent = `봄 첫 세일_크리스마스_${n}.${p[0] || 'png'}`;
+    $('dirPath').textContent = dir;
+    $('go').disabled = !p.length || state === 'run';
+  }
+  boxes.forEach(b => b.onchange = sync);
+  $('dpi').oninput = $('jpgq').oninput = sync;
+  document.querySelector('.seg').onclick = ev => {
+    const b = ev.target.closest('[data-fit]');
+    if (!b) return;
+    fitMode = b.dataset.fit;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    sync();
+  };
+  $('folder').onclick = () => { // 실제 앱은 OS 폴더 고르기 창. 목업은 가짜 경로를 번갈아 보인다
+    dir = DIRS[(DIRS.indexOf(dir) + 1) % DIRS.length];
+    $('dirReset').hidden = true; sync();
+  };
+  $('failFolder').onclick = () => { $('folder').click(); $('failPath').textContent = dir; };
+
+  // 만들 파일: PNG·JPG 는 전체 + 칸마다 1장, PDF·.ai 는 전체 1장. 값 [이름, 크기]
+  const SIZE = { png:['2.4 MB', '640 KB'], jpg:['780 KB', '210 KB'], pdf:['1.1 MB'], ai:['1.1 MB'] };
+  function plan() {
+    const base = `봄 첫 세일_크리스마스_${n}`, out = [];
+    for (const f of picked()) {
+      out.push([`${base}.${f}`, SIZE[f][0]]);
+      if (f === 'png' || f === 'jpg') for (let r = 1; r <= ROWS; r++) for (let c = 1; c <= COLS; c++) out.push([`${base}_r${r}c${c}.${f}`, SIZE[f][1]]);
+    }
+    return out;
+  }
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const listFiles = rows => $('files').innerHTML = rows.map(([nm, sz]) => `<li><span>${nm}</span><small>${sz}</small></li>`).join('');
+
+  function show(st, step) { // 상태: idle 처음 · run 내보내는 중 · done 완료 · fail 실패 · nodir 폴더 없음(처음 + 안내)
+    clearInterval(timer);
+    state = st;
+    const files = plan(), r = $('result');
+    r.hidden = st === 'idle' || st === 'nodir';
+    $('meter').hidden = st !== 'run';
+    $('failText').hidden = st !== 'fail';
+    $('openDir').parentNode.hidden = !(st === 'done' || st === 'fail');
+    $('failFolder').hidden = st !== 'fail';
+    $('go').textContent = st === 'run' ? '내보내는 중…' : '내보내기';
+    $('folder').disabled = $('print').disabled = st === 'run';
+    boxes.concat($('dpi'), $('jpgq')).forEach(i => i.closest('section').inert = st === 'run');
+    if (st === 'nodir') { dir = DEF_DIR; $('dirReset').hidden = false; }
+    if (st === 'run') {
+      const i = step ?? 0;
+      $('rHead').className = 'rhead'; $('rHead').innerHTML = `${icon('i-run')}내보내는 중…<small>${i}/${files.length}</small>`;
+      $('meter').setAttribute('aria-valuemax', files.length); $('meter').setAttribute('aria-valuenow', i);
+      $('meter').firstElementChild.style.width = i / files.length * 100 + '%';
+      listFiles(files.slice(0, i));
+    }
+    if (st === 'done') {
+      $('rHead').className = 'rhead ok'; $('rHead').innerHTML = `${icon('i-ok')}저장한 파일 ${files.length}개`;
+      listFiles(files);
+    }
+    if (st === 'fail') {
+      $('rHead').className = 'rhead bad'; $('rHead').innerHTML = `${icon('i-bad')}저장하지 못했습니다`;
+      $('failPath').textContent = dir;
+      listFiles(files.slice(0, 2));
+      $('files').insertAdjacentHTML('afterbegin', '<li><small>만든 파일 2개</small></li>');
+    }
+    sync();
+  }
+  $('go').onclick = () => { // 내보내는 중엔 버튼만 끄고 취소 없음(명세 F9 메인 결정)
+    const bad = ['dpi', 'jpgq'].filter(id => !check(id));
+    if (bad.length) return $(bad[0]).focus();
+    const total = plan().length;
+    const step = i => { if (i > total) { show('done'); n++; sync(); return; } show('run', i); timer = setTimeout(step, 400, i + 1); };
+    step(0);
+  };
+  let toastTimer;
+  function toast(msg) {
+    const g = $('go').getBoundingClientRect(), t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    Object.assign(t.style, { left:g.left - t.offsetWidth - 16 + 'px', top:g.top + 'px' });
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4000);
+  }
+  $('openDir').onclick = () => toast('저장 폴더를 열었습니다.');
+  // 인쇄: 실제 앱은 PDF 와 같은 그림으로 OS 인쇄 창을 연다(목업은 동작 없음)
+
+  document.querySelectorAll('[data-state]').forEach(b => b.onclick = () => show(b.dataset.state, 3));
+  new ResizeObserver(fit).observe($('stage'));
+  fit();
+  show(['run', 'done', 'fail', 'nodir'].includes(q.get('state')) ? q.get('state') : 'idle', 3);
+</script>
+</body>
+</html>

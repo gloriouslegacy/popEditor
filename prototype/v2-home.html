@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 홈</title>
+<!--
+  버리는 GUI 목업. v0.2.0 화면 재검토(편집기 A안과 같은 디자인 언어)의 홈 + 상태줄 사용량 팝업.
+  홈: 제목·주 버튼 · 작업 흐름 4단계 · 최근 프로젝트 4개(0개 상태) · 기본 AI 없음일 때 위 안내 띠.
+  상태줄은 A안 그대로. 배지 3가지: 기본 AI: Claude / 기본 AI 없음 / AI 연결 안 됨(연결이 없으면 사용량 단추도 숨김).
+  상태 주소: ?theme=light|dark, ?ai=claude|none|nocon, ?empty=1, ?pop=usage (스크린샷용). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  문구 변경: 사용량 팝업 아래 `표시 설정` 링크(설정 AI 절 사용량 묶음으로 감) — 새 문구.
+  문구 변경: 최근 프로젝트 0개 `아직 프로젝트가 없습니다.` / `새 시안을 만들면 여기에 표시됩니다.` — 새 문구.
+  데이터는 모두 가짜.
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; }
+  ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; }
+  .btn:disabled { opacity:.5; cursor:default; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; overflow-y:auto; word-break:keep-all; }
+  #notice { display:flex; align-items:center; gap:12px; padding:8px 16px; border-bottom:1px solid var(--line); background:var(--raise); }
+  #notice > svg { color:var(--acc-text); }
+  #notice > span { flex:1; font-weight:600; }
+  #notice .btn { background:var(--panel); }
+  #notice .btn:hover { background:var(--bg); }
+  .page { display:grid; gap:32px; padding:24px; }
+  .head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .head a:not(.btn) { display:flex; align-items:center; height:28px; color:var(--acc-text); }
+  section > .head { margin-bottom:8px; }
+
+  #flow { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); margin:0; padding:0; list-style:none; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+  #flow li { min-width:0; }
+  #flow li + li { border-left:1px solid var(--line); }
+  #flow a { display:grid; grid-template-columns:16px minmax(0,1fr); gap:4px 8px; align-items:start; align-content:start; height:100%; padding:12px 16px; color:var(--text); text-decoration:none; }
+  #flow a > svg { margin-top:3px; }
+  #flow a:hover { background:var(--raise); }
+  #flow a:focus-visible { outline-offset:-2px; }
+  #flow b { font-weight:600; }
+  #flow p { grid-column:2; font-size:12px; line-height:16px; color:var(--dim); }
+
+  #recent { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; }
+  .card { display:block; min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:8px; color:var(--text); text-decoration:none; }
+  .card:hover { border-color:var(--field); }
+  .thumb { display:flex; align-items:center; justify-content:center; height:168px; border-bottom:1px solid var(--line); background:var(--bg); }
+  .art { position:relative; overflow:hidden; box-shadow:0 0 0 1px var(--line); }
+  .art i { position:absolute; display:block; }
+  .info { display:grid; gap:4px; padding:12px; }
+  .info > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .info b { font-weight:600; }
+  #empty { display:grid; justify-items:center; gap:4px; padding:48px 16px; border:1px dashed var(--line); border-radius:8px; text-align:center; }
+  #empty > svg { width:32px; height:32px; margin-bottom:8px; color:var(--dim); stroke-width:1; }
+  #empty .btn { margin-top:12px; }
+
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  #usagePop { width:448px; max-height:calc(100vh - 112px); }
+  #usagePop:focus { outline:0; }
+  #usagePop > header { display:flex; align-items:center; justify-content:space-between; padding:8px 8px 8px 16px; border-bottom:1px solid var(--line); }
+  #usageList { min-height:0; overflow-y:auto; padding:0 16px; }
+  #usageList > li { display:grid; gap:4px; padding:12px 0; }
+  #usageList > li + li { border-top:1px solid var(--line); }
+  .who { display:flex; align-items:center; gap:8px; }
+  .who b { font-weight:600; }
+  .who small:last-child { margin-left:auto; }
+  .win { display:grid; grid-template-columns:80px minmax(0,1fr) 40px 136px; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+  .win > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .win i { height:8px; border-radius:4px; overflow:hidden; background:var(--line); }
+  .win i::before { content:""; display:block; width:var(--p); height:100%; background:var(--c, var(--acc-text)); }
+  .win .pct { text-align:right; color:var(--c, inherit); }
+  .win small { text-align:right; }
+  .win.warn { --c:var(--warn); } .win.bad { --c:var(--bad); }
+  .win:is(.warn, .bad) .pct { font-weight:600; }
+  .note { display:flex; align-items:center; gap:4px; font-size:12px; line-height:16px; color:var(--dim); }
+  .note svg { color:var(--warn); }
+  #usagePop > footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; border-top:1px solid var(--line); }
+  #usagePop > footer .btn { padding:0 8px; color:var(--acc-text); }
+
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  #mock [aria-pressed=true] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.01"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.25 8A5.25 5.25 0 1 1 11.5 4.1M11.75 1.5v2.75H9"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+  <symbol id="c-or" viewBox="0 0 16 16"><path d="M2 8a6 6 0 0 1 12 0zM2 11.5h12"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+  <button class="btn" type="button" data-ai="claude">기본 AI 있음</button>
+  <button class="btn" type="button" data-ai="none">기본 AI 없음</button>
+  <button class="btn" type="button" data-ai="nocon">AI 연결 안 됨</button>
+  <button class="btn" id="mEmpty" type="button" aria-pressed="false">최근 프로젝트 0개</button>
+  <button class="btn" id="mPop" type="button">사용량 팝업 열기</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 홈</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="v2-home.html" aria-current="page"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="v2-projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <div id="notice" role="status" hidden>
+      <svg class="ic"><use href="#i-info"/></svg>
+      <span>설정에서 기본 AI 를 고르세요</span>
+      <a class="btn" href="settings-ai.html">설정 열기</a>
+    </div>
+    <div class="page">
+      <div class="head"><h1>홈</h1><a class="btn pri" href="generate.html"><svg class="ic"><use href="#i-plus"/></svg>새 시안 만들기</a></div>
+
+      <section aria-labelledby="flowTitle">
+        <div class="head"><h2 id="flowTitle">작업 흐름</h2></div>
+        <ol id="flow">
+          <li><a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg><b>프리셋 고르기</b><p>화면 크기와 브랜드 규칙을 고릅니다.</p></a></li>
+          <li><a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg><b>시안 생성</b><p>요청을 적고 AI가 만든 시안을 비교합니다.</p></a></li>
+          <li><a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg><b>편집</b><p>AI 대화나 직접 편집으로 고칩니다.</p></a></li>
+          <li><a href="export.html"><svg class="ic"><use href="#i-out"/></svg><b>출력</b><p>PNG, JPG, PDF, .ai 파일로 내보냅니다.</p></a></li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="recentTitle">
+        <div class="head"><h2 id="recentTitle">최근 프로젝트</h2><a id="allLink" href="v2-projects.html">모든 프로젝트 보기</a></div>
+        <div id="recent"></div>
+        <div id="empty" hidden>
+          <svg class="ic"><use href="#i-folder"/></svg>
+          <h3>아직 프로젝트가 없습니다.</h3>
+          <small>새 시안을 만들면 여기에 표시됩니다.</small>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="statusBar">
+    <span></span>
+    <button class="flat" id="usageBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%, OpenRouter 값 없음" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span><span><svg class="ic"><use href="#c-or"/></svg>--</span>
+    </button>
+    <a class="flat" id="badge" href="settings-ai.html" title="AI 설정 열기">
+      <span id="badgeText">기본 AI: Claude</span>
+      <span id="badgeDots" role="img"></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+
+<div class="pop" id="usagePop" role="dialog" aria-labelledby="usageTitle" tabindex="-1" hidden>
+  <header><h2 id="usageTitle">AI 사용량</h2><button class="btn ghost icon" type="button" aria-label="사용량 새로고침" title="사용량 새로고침"><svg class="ic"><use href="#i-refresh"/></svg></button></header>
+  <ul id="usageList"></ul>
+  <footer><a class="btn ghost" href="#" id="usageLink">Anthropic 키 사용량 페이지 열기</a><a class="btn ghost" href="settings-ai.html">표시 설정</a></footer>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+  // 최근 프로젝트 4개(프로젝트 목록 가짜 데이터 앞쪽과 같은 값). w·h 는 프리셋 해상도(썸네일 비율), bg·acc 는 썸네일 도형 색
+  const RECENT = [
+    { name:'봄 첫 세일', preset:'본관 1F 세로 DID', at:'2026-12-17 08:22', w:1080, h:1920, bg:'#f6b3c3', acc:'#d6406a' },
+    { name:'겨울 신상품 에스컬레이터 상행 구간 양면 배너 최종 수정본', preset:'에스컬레이터 가로', at:'2026-12-16 17:15', w:1920, h:1080, bg:'#1d3557', acc:'#e9f1f7' },
+    { name:'아트리움 크리스마스', preset:'아트리움 비디오월 2×2', at:'2026-12-15 11:08', w:3840, h:2160, bg:'#14532d', acc:'#ef4444' },
+    { name:'가을 정기세일 본관 1F', preset:'본관 1F 세로 DID', at:'2026-12-04 09:42', w:1080, h:1920, bg:'#7a1020', acc:'#f5c542' },
+  ];
+  function thumb(p) {
+    const s = Math.min(200 / p.w, 136 / p.h);
+    return `<div class="thumb"><div class="art" style="width:${Math.round(p.w * s)}px;height:${Math.round(p.h * s)}px;background:${p.bg}">` +
+      `<i style="left:12%;top:12%;width:60%;height:9%;background:#fff"></i><i style="right:10%;top:38%;height:34%;aspect-ratio:1;border-radius:50%;background:${p.acc}"></i>` +
+      `<i style="left:12%;bottom:10%;width:76%;height:7%;background:${p.acc}"></i></div></div>`;
+  }
+  function paintRecent(empty) {
+    $('recent').innerHTML = empty ? '' : RECENT.map(p => `<a class="card" href="v2-editor-a.html">${thumb(p)}<div class="info">` +
+      `<b title="${esc(p.name)}">${esc(p.name)}</b><small>${esc(p.preset)}</small><small>${p.at} 수정</small></div></a>`).join('');
+    $('recent').hidden = $('allLink').hidden = empty;
+    $('empty').hidden = !empty;
+    $('mEmpty').setAttribute('aria-pressed', empty);
+  }
+  $('mEmpty').onclick = () => paintRecent($('mEmpty').getAttribute('aria-pressed') !== 'true');
+
+  // 상태줄 배지 3가지. 점은 Claude·Codex·Antigravity 구독 순서(색만으로 알리지 않게 화면 읽기 이름에 상태 글자)
+  const ON = ['Claude 연결됨', 'Codex 연결됨', 'Antigravity 로그인 필요'];
+  const AI = {
+    claude: ['기본 AI: Claude', [1, 1, 0], ON],
+    none: ['기본 AI 없음', [1, 1, 0], ON],
+    nocon: ['AI 연결 안 됨', [0, 0, 0], ['Claude 로그인 필요', 'Codex 설치되지 않음', 'Antigravity 로그인 필요']],
+  };
+  function setAi(k) {
+    const [text, dots, names] = AI[k];
+    $('badgeText').textContent = text;
+    $('badgeDots').innerHTML = dots.map(d => `<i class="dot${d ? '' : ' off'}"></i>`).join('');
+    $('badgeDots').setAttribute('aria-label', names.join(', '));
+    $('notice').hidden = k !== 'none';
+    $('usageBtn').hidden = k === 'nocon'; // 연결이 하나도 없으면 사용량 묶음 전체를 숨긴다
+    if (k === 'nocon') closePop();
+    document.querySelectorAll('[data-ai]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ai === k));
+  }
+  document.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => setAi(b.dataset.ai));
+
+  // 사용량 팝업: 창 한 줄 = [이름, 사용 %, 초기화까지]. 80 이상 노랑, 90 이상 빨강(색과 함께 굵기도 바꾼다)
+  const USAGE = [
+    { logo:'c-claude', name:'Claude', plan:'Max', age:'3분 전 갱신', rows:[['5시간', 42, '3시간 12분'], ['주간', 35, '4일 6시간'], ['주간(Opus)', 84, '4일 6시간']] },
+    { logo:'c-codex', name:'Codex', plan:'Pro', age:'3분 전 갱신', rows:[['5시간', 18, '1시간 40분'], ['주간', 12, '2일 3시간']] },
+    { logo:'c-agy', name:'Antigravity', plan:'Pro', age:'3분 전 갱신', rows:[['5시간', 7, '2시간 5분'], ['주간', 3, '5일 1시간']] },
+    { logo:'c-or', name:'OpenRouter', plan:'무료', fail:'사용량을 읽지 못했습니다' },
+  ];
+  const win = ([n, p, left]) => `<div class="win ${p >= 90 ? 'bad' : p >= 80 ? 'warn' : ''}" style="--p:${p}%"><span title="${n}">${n}</span><i></i><span class="pct">${p}%</span><small>${left} 뒤 초기화</small></div>`;
+  $('usageList').innerHTML = USAGE.map(c => `<li><div class="who">${icon(c.logo)}<b>${c.name}</b><small>${c.plan}</small>${c.age ? `<small>${c.age}</small>` : ''}</div>` +
+    (c.fail ? `<p class="note">${icon('i-warn')}${c.fail}</p>` : c.rows.map(win).join('')) + '</li>').join('');
+
+  // 팝업은 여는 단추 위에 붙이고 창 오른쪽을 넘지 않게 민다. 밖을 누르거나 Esc 면 닫고 단추로 포커스를 돌린다
+  function openPop() {
+    const p = $('usagePop'), r = $('usageBtn').getBoundingClientRect(), f = $('winFrame').getBoundingClientRect();
+    p.hidden = false; $('usageBtn').setAttribute('aria-expanded', 'true');
+    Object.assign(p.style, { left:Math.min(r.left, f.right - p.offsetWidth - 8) + 'px', bottom:innerHeight - r.top + 4 + 'px' });
+    p.focus();
+  }
+  function closePop(focus) {
+    if ($('usagePop').hidden) return;
+    $('usagePop').hidden = true; $('usageBtn').setAttribute('aria-expanded', 'false');
+    if (focus) $('usageBtn').focus();
+  }
+  $('usageBtn').onclick = () => $('usagePop').hidden ? openPop() : closePop(true);
+  $('mPop').onclick = () => { if (!$('usageBtn').hidden) openPop(); };
+  $('usageLink').onclick = ev => ev.preventDefault();
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.pop, #usageBtn, #mock')) closePop(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closePop(true); });
+
+  paintRecent(q.has('empty'));
+  setAi(AI[q.get('ai')] ? q.get('ai') : 'claude');
+  if (q.get('pop') === 'usage') requestAnimationFrame(() => $('mPop').onclick());
+</script>
+</body>
+</html>

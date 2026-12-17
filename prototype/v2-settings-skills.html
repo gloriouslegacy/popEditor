@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 설정</title>
+<!--
+  버리는 GUI 목업. v0.2.0 재검토(편집기 A안 디자인 언어): 편집 화면 위에 연 큰 설정 창의 '스킬' 절 + 수정 요청 입력칸 맨 앞 / 로 여는 스킬 고르기 팝업.
+  색 변수·공통 컨트롤·앱 창 껍데기는 v2-editor-a.html 에서 글자까지 그대로 옮겼다. 뒤 앱 창(#bgApp 안)은 편집 화면을 줄여 그린 것.
+  설정 창 틀(setwin 표시 세 곳: CSS·마크업·스크립트)은 v2-settings-general.html·v2-settings-ai.html 과 글자까지 같다.
+  상태 주소: ?theme=light|dark|system, ?mock=pop|zero|empty(스킬 팝업 / 맞는 스킬 0개 / 빈 검색 결과). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  스킬 팝업: 설정 창을 닫고 입력칸에 / 를 친 상태. 뒤 글자로 제목·이름을 거르고 위아래·Enter·Esc, 고르면 입력칸 위 칩. 맞는 스킬이 0개면 팝업을 닫고 친 글자는 그대로 둔다(명세 그대로).
+  새 스킬·편집·복제 창과 글 붙여넣기·링크 창은 settings-skills.html 그대로라 다시 그리지 않았다(새 스킬·편집·복제는 모양만, 가져오기는 결과 안내만).
+  문구 변경: '추가 ▾'(주 버튼)·'새로 만들기' → '가져오기 ▾'·'새 스킬'(주 버튼)
+  문구 변경: 줄마다 붙던 표지 '기본'·'내 스킬' → 묶음 제목 '기본 스킬'·'내 스킬' + 개수, 줄의 영문 이름과 '쓰는 곳:' 줄은 뺌(제목·설명 한 줄·쓰는 방식만)
+  문구 변경: 스킬 팝업 줄 '제목 + 영문 이름' → '제목 + 설명', '찾는 스킬이 없습니다.' 아래 '검색어 지우기' 버튼 추가
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; }
+  ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  textarea { height:56px; padding:4px 8px; resize:none; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template:"bar bar bar" 48px "chat stage side" minmax(0,1fr) / 300px minmax(0,1fr) 300px; }
+  #bar { grid-area:bar; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar small { flex:1; margin-left:4px; white-space:nowrap; }
+  #chat { grid-area:chat; display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  #chat > h2 { padding:12px 16px 4px; }
+  #msgs { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding:8px 16px; overflow-wrap:anywhere; }
+  #msgs .me { align-self:flex-end; max-width:85%; padding:4px 8px; border-radius:4px; background:var(--raise); }
+  #msgs small { display:block; font-weight:600; }
+  #ask { padding:0 16px 16px; }
+  #ask > label { display:block; margin-bottom:4px; }
+  #card { display:grid; gap:4px; padding:4px; border:1px solid var(--field); border-radius:8px; background:var(--bg); }
+  #card:focus-within { outline:2px solid var(--acc-text); outline-offset:1px; }
+  #card textarea { height:56px; border:0; background:none; }
+  #card textarea:focus-visible { outline:0; }
+  #card textarea::placeholder { color:var(--dim); }
+  #card > small { padding:0 8px; }
+  .skill { justify-self:start; display:inline-flex; align-items:center; height:28px; padding-left:8px; border:1px solid var(--line); border-radius:4px; font-size:12px; }
+  .skill button { width:28px; height:26px; display:flex; align-items:center; justify-content:center; border:0; border-radius:4px; background:none; cursor:pointer; }
+  .skill button:hover { background:var(--raise); }
+  .tools { display:flex; align-items:center; gap:4px; }
+  #chip { max-width:200px; padding:0 8px; font-size:12px; }
+  #send { margin-left:auto; width:32px; padding:0; border-radius:50%; }
+  #stage { grid-area:stage; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; background:var(--bg); }
+  #poster { position:relative; height:calc(100% - 48px); aspect-ratio:9/16; overflow:hidden; container-type:size; background:#fff; box-shadow:0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.2); }
+  #poster i { position:absolute; font:normal 800 8.3cqh/1.15 Pretendard,"Malgun Gothic","Noto Sans KR",sans-serif; color:#2b1d22; white-space:nowrap; }
+  #side { grid-area:side; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); }
+  .head { display:flex; align-items:baseline; justify-content:space-between; padding:12px 16px 4px; }
+  #layers li { display:flex; align-items:center; gap:12px; height:32px; padding:0 16px; }
+
+  /* setwin:start */
+  /* 설정 창 틀(v2-settings-* 파일 같은 블록): 흐린 가림막, 창, 왼쪽 절 목록. 색·버튼은 v2-editor-a.html 값, 절 목록 고른 표시는 A안 연결 팝업 왼쪽 목록과 같다 */
+  #veil { position:fixed; inset:0; z-index:2; background:rgba(0,0,0,.5); backdrop-filter:blur(2px); }
+  #settings { position:fixed; inset:0; z-index:3; width:960px; height:680px; max-width:calc(100vw - 32px); max-height:calc(min(800px, 100vh) - 64px); margin:auto; padding:0;
+    overflow:hidden; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:var(--shadow-pop);
+    grid-template:"head head" 48px "nav main" minmax(0,1fr) / 192px minmax(0,1fr); }
+  #settings[open] { display:grid; }
+  .sw-head { grid-area:head; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 16px; border-bottom:1px solid var(--line); }
+  .sw-head h1 { font-size:16px; }
+  .sw-nav { grid-area:nav; display:grid; align-content:start; gap:4px; padding:8px; border-right:1px solid var(--line); }
+  .sw-nav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 8px; border-radius:4px; color:var(--text); text-decoration:none; }
+  .sw-nav a:hover { background:var(--raise); }
+  .sw-nav a:focus-visible { outline-offset:-2px; }
+  .sw-nav a[aria-current] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); font-weight:600; }
+  .sw-main { grid-area:main; display:grid; grid-template-rows:auto minmax(0,1fr); min-width:0; }
+  .sw-title { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:64px; padding:16px 24px 8px; }
+  .sw-title h2 { font-size:20px; }
+  .sw-title > div { display:flex; gap:8px; }
+  .sw-scroll { overflow:auto; display:grid; align-content:start; gap:8px; padding:0 24px 24px; word-break:keep-all; }
+  .sw-scroll > h3:not(:first-child) { margin-top:16px; }
+  /* setwin:end */
+
+  .lead { color:var(--dim); }
+  .find { display:grid; gap:4px; max-width:320px; margin-top:8px; }
+  #note { display:flex; align-items:center; gap:8px; }
+  #note svg { color:var(--ok); }
+  .grp { display:grid; gap:8px; margin-top:16px; }
+  .ghead { display:flex; align-items:baseline; gap:8px; }
+  .box { border:1px solid var(--line); border-radius:8px; }
+  .box > li { display:grid; grid-template-columns:minmax(0,1fr) 96px 44px 32px; align-items:center; gap:16px; min-height:56px; padding:8px 8px 8px 16px; }
+  .box > li + li { border-top:1px solid var(--line); }
+  .info { display:grid; min-width:0; }
+  .info b, .info small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .info b { font-weight:600; }
+  .when { display:flex; align-items:center; gap:4px; font-size:12px; line-height:16px; color:var(--dim); white-space:nowrap; }
+  .sw { position:relative; flex:none; width:44px; height:28px; padding:0; border:0; border-radius:14px; background:none; cursor:pointer; }
+  .sw::before { content:""; position:absolute; inset:4px; border:1px solid var(--field); border-radius:10px; background:var(--bg); }
+  .sw::after { content:""; position:absolute; top:8px; left:8px; width:12px; height:12px; border-radius:50%; background:var(--dim); }
+  .sw[aria-checked=true]::before { border-color:var(--acc); background:var(--acc); }
+  .sw[aria-checked=true]::after { left:24px; background:var(--on-acc); }
+  #none { display:grid; justify-items:start; gap:8px; margin-top:16px; padding:24px 16px; border:1px solid var(--line); border-radius:8px; }
+  #none p { color:var(--dim); }
+
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  .opt { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; cursor:pointer; }
+  .opt:hover { background:var(--raise); }
+  .opt:focus-visible { outline-offset:-2px; }
+  .opt.danger { color:var(--bad); }
+  #menu { min-width:160px; padding:4px 0; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; }
+  .chips:empty { display:none; }
+  #skPop { width:360px; max-height:248px; overflow-y:auto; padding:4px 0; }
+  #skPop [role=option] { display:grid; min-height:44px; padding:4px 12px; cursor:pointer; }
+  #skPop [role=option]:hover { background:var(--raise); }
+  #skPop [aria-selected=true] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); }
+  #skPop b, #skPop small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #skPop b { font-weight:600; }
+  #askDlg { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:var(--shadow-pop); }
+  #askDlg::backdrop { background:rgba(0,0,0,.5); }
+  #askDlg form { display:grid; gap:16px; }
+  #askDlg .row { display:flex; justify-content:flex-end; gap:8px; }
+  #askDlg .danger { color:var(--bad); font-weight:600; }
+
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 5V3h10v2M8 3v10M6 13h4"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></symbol>
+  <symbol id="i-rect" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 16 16"><path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71M12.25 1.75v2.75H9.5"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+  <a class="btn" href="v2-settings-ai.html">AI 절</a><button class="btn" type="button" data-mock="set">스킬 절</button>
+  <a class="btn" href="v2-settings-general.html#general">일반 절</a><a class="btn" href="v2-settings-general.html#about">정보 절</a>
+  <button class="btn" type="button" data-mock="empty">빈 검색 결과</button><button class="btn" type="button" data-mock="pop">스킬 팝업 열기</button><button class="btn" type="button" data-mock="zero">맞는 스킬 0개</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 편집</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html" aria-current="page"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="v2-settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main id="bgApp">
+    <div id="bar">
+      <h1>봄 첫 세일</h1>
+      <small>크리스마스, 1080×1920</small>
+      <button class="btn">최신 프리셋 다시 적용</button>
+      <button class="btn">내 템플릿으로 저장</button>
+      <a class="btn pri" href="export.html">출력</a>
+    </div>
+    <section id="chat" aria-labelledby="chatTitle">
+      <h2 id="chatTitle">AI 대화</h2>
+      <div id="msgs" aria-live="polite">
+        <p class="me">제목을 더 크게</p>
+        <p><small>Codex · Luna</small>제목 글자 크기를 120px에서 160px로 키웠습니다.</p>
+      </div>
+      <div id="ask">
+        <label for="say">수정 요청</label>
+        <div id="card">
+          <div class="chips" id="chips"></div>
+          <textarea id="say" maxlength="1000" placeholder="어디를 고칠까요?" aria-describedby="sayHint" role="combobox" aria-autocomplete="list" aria-controls="skPop" aria-expanded="false"></textarea>
+          <small id="sayHint">맨 앞에 / 나 $ 를 치면 스킬</small>
+          <div class="tools">
+            <button class="btn ghost icon" type="button" aria-label="파일 첨부" title="파일 첨부"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="btn ghost" id="chip" type="button" title="이번 요청에 쓸 AI"><span>Codex · Luna · 보통</span><svg class="ic"><use href="#i-down"/></svg></button>
+            <button class="btn pri" id="send" type="button" aria-label="보내기" title="보내기" disabled><svg class="ic"><use href="#i-up"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="stage"><div id="poster">
+      <i style="left:-6%;top:-14%;width:111%;aspect-ratio:1;border-radius:50%;background:#f6b3c3"></i>
+      <i style="left:8%;top:55%">봄 첫 세일</i><i style="left:8%;top:66%;font-size:3.3cqh;color:#c23a5f">봄 신상품 첫 할인</i>
+      <i style="left:8%;top:83%;width:57%;height:9%;border-radius:4px;background:#d6406a"></i>
+    </div></div>
+    <aside id="side">
+      <div class="head"><h2>요소</h2><small>4개</small></div>
+      <ul id="layers"><li><svg class="ic"><use href="#i-text"/></svg>봄 첫 세일</li><li><svg class="ic"><use href="#i-text"/></svg>봄 신상품 첫 할인</li>
+        <li><svg class="ic"><use href="#i-rect"/></svg>사각형</li><li><svg class="ic"><use href="#i-circle"/></svg>원</li></ul>
+    </aside>
+  </main>
+
+  <footer id="statusBar">
+    <span>자동 저장됨 오전 8:22</span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="v2-settings-ai.html" title="AI 설정 열기">
+      <span>기본 AI: Codex</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+<div class="pop" id="skPop" role="listbox" aria-label="스킬" hidden></div>
+
+<!-- setwin:start -->
+<div id="veil" hidden></div>
+<dialog id="settings" aria-labelledby="setTitle">
+  <svg hidden>
+    <symbol id="i-chip" viewBox="0 0 16 16"><path d="M3.75 3.75h8.5v8.5h-8.5zM6.25 6.25h3.5v3.5h-3.5zM6 1.75v2M10 1.75v2M6 12.25v2M10 12.25v2M1.75 6h2M1.75 10h2M12.25 6h2M12.25 10h2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5v9A1.5 1.5 0 0 0 6.5 12h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5v9a1.5 1.5 0 0 1 1.5-1.5h4z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2 4.5h6.75M12.25 4.5H14M2 11.5h1.75M7.25 11.5H14"/><circle cx="10.5" cy="4.5" r="1.75"/><circle cx="5.5" cy="11.5" r="1.75"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 7.25v4M8 4.75v.01"/></symbol>
+  </svg>
+  <div class="sw-head"><h1 id="setTitle">설정</h1><button class="btn ghost icon" type="button" id="close" aria-label="닫기" title="닫기"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <nav class="sw-nav" aria-label="설정 절">
+    <a href="v2-settings-ai.html" data-sec="ai"><svg class="ic"><use href="#i-chip"/></svg>AI</a>
+    <a href="v2-settings-skills.html" data-sec="skills"><svg class="ic"><use href="#i-book"/></svg>스킬</a>
+    <a href="v2-settings-general.html#general" data-sec="general"><svg class="ic"><use href="#i-sliders"/></svg>일반</a>
+    <a href="v2-settings-general.html#about" data-sec="about"><svg class="ic"><use href="#i-info"/></svg>정보</a>
+  </nav>
+<!-- setwin:end -->
+  <div class="sw-main">
+    <div class="sw-title"><h2>스킬</h2>
+      <div><button class="btn" type="button" id="impBtn" aria-haspopup="menu" aria-expanded="false">가져오기<svg class="ic"><use href="#i-down"/></svg></button>
+        <button class="btn pri" type="button"><svg class="ic"><use href="#i-plus"/></svg>새 스킬</button></div></div>
+    <div class="sw-scroll">
+      <p class="lead">스킬은 AI에게 주는 작업 설명서입니다.<br>켜 둔 스킬은 시안 생성 프롬프트나 대화 수정 입력칸 맨 앞에서 / 또는 $를 쳐서 부릅니다.<br>켜 둔 '스스로 쓰기' 스킬은 쓰는 곳(시안 생성·대화 수정)의 요청에 늘 들어갑니다.</p>
+      <div class="find"><label for="q">찾기</label><input type="search" id="q" placeholder="제목, 이름, 설명" autocomplete="off"></div>
+      <p id="note" role="status" hidden><svg class="ic"><use href="#i-check"/></svg><span></span></p>
+      <section class="grp" id="gBase"><div class="ghead"><h3>기본 스킬</h3><small id="nBase"></small></div><ul class="box" id="lBase"></ul></section>
+      <section class="grp" id="gMine"><div class="ghead"><h3>내 스킬</h3><small id="nMine"></small></div><ul class="box" id="lMine"></ul></section>
+      <div id="none" hidden><p>찾는 스킬이 없습니다.</p><button class="btn" type="button" id="clearQ">검색어 지우기</button></div>
+    </div>
+  </div>
+  <div class="pop" id="menu" role="menu" hidden></div>
+</dialog>
+
+<dialog id="askDlg" aria-labelledby="aHead"><form method="dialog">
+  <h2 id="aHead">스킬 삭제</h2><p id="aBody"></p>
+  <div class="row"><button class="btn" value="no">취소</button><button class="btn danger" value="ok">삭제</button></div>
+</form></dialog>
+
+<script>
+  // setwin:start
+  const $ = id => document.getElementById(id), root = document.documentElement, dlg = $('settings'), q = new URLSearchParams(location.search);
+  const osDark = matchMedia('(prefers-color-scheme: dark)');
+  let theme = q.get('theme') || localStorage.getItem('pe_theme') || 'dark';
+  function setTheme(t, keep) { // 시스템 설정은 OS 밝기를 따른다. keep 이면 다른 설정 목업과 localStorage 'pe_theme' 로 나눈다
+    theme = t;
+    if (keep) localStorage.setItem('pe_theme', t);
+    root.dataset.theme = t === 'system' ? (osDark.matches ? 'dark' : 'light') : t;
+    $('mTheme').textContent = root.dataset.theme === 'light' ? '다크로 보기' : '라이트로 보기';
+  }
+  osDark.onchange = () => { if (theme === 'system') setTheme('system'); };
+  $('mTheme').onclick = () => setTheme(root.dataset.theme === 'light' ? 'dark' : 'light', true);
+  function showSec(sec) { // 왼쪽 절 목록의 현재 절 표시
+    dlg.querySelectorAll('.sw-nav a').forEach(a => a.dataset.sec === sec ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
+  function openSettings() { $('veil').hidden = false; if (!dlg.open) dlg.show(); }
+  dlg.onclose = () => { $('veil').hidden = true; };
+  $('veil').onclick = $('close').onclick = () => dlg.close();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open && !document.querySelector('.pop:not([hidden]), :modal')) dlg.close(); });
+  document.querySelector('#topNav a:last-child').onclick = e => { e.preventDefault(); openSettings(); };
+  setTheme(theme);
+  // setwin:end
+
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  // 가짜 스킬: 기본 4개 + 내 스킬 2개. auto = 스스로 쓰기, where: gen 시안 생성 · edit 대화 수정
+  const SK = [
+    { name:'copy-polish', title:'카피 다듬기', desc:'제목과 문구를 짧고 또렷하게 고칩니다.', base:true },
+    { name:'sale-copy', title:'세일/할인 문구', desc:'할인율, 가격, 기간을 빠짐없이 눈에 띄게 씁니다.', base:true },
+    { name:'event-notice', title:'행사 안내문', desc:'일시, 장소, 대상, 문의처를 순서대로 담습니다.', base:true },
+    { name:'english-polish', title:'영어 문구 다듬기', desc:'영어 문구를 자연스럽고 짧게 고칩니다.', base:true },
+    { name:'brand-tone', title:'우리 매장 말투', desc:'매장 말투와 쓰지 않는 표현을 지킵니다.', auto:true, where:['gen'] },
+    { name:'store-guide-2026-floor-parking-holiday', title:'층별 안내·주차·휴무일 기준 (본관·신관 공통, 2026년 개정판)',
+      desc:'층별 매장 배치, 주차 요금과 무료 주차 조건, 정기 휴무일과 명절 영업시간을 안내문에 쓸 때 지킬 기준입니다.' },
+  ].map(s => ({ on:true, where:['gen', 'edit'], ...s }));
+  const byName = n => SK.find(s => s.name === n);
+
+  const row = s => `<li data-name="${s.name}"><div class="info"><b>${s.title}</b><small>${s.desc}</small></div>` +
+    `<span class="when">${s.auto ? icon('i-auto') + '스스로 쓰기' : '부를 때만'}</span>` +
+    `<button class="sw" type="button" role="switch" data-act="on" aria-checked="${s.on}" aria-label="${s.title} 켜기"></button>` +
+    `<button class="btn ghost icon" type="button" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="${s.title} 더 보기" title="더 보기">${icon('i-dots')}</button></li>`;
+  function render() { // 찾기는 제목·이름·설명. 맞는 줄이 없는 묶음은 감춘다
+    const k = $('q').value.trim().toLowerCase();
+    let n = 0;
+    for (const [g, base] of [['Base', true], ['Mine', false]]) {
+      const list = SK.filter(s => !!s.base === base && `${s.title} ${s.name} ${s.desc}`.toLowerCase().includes(k));
+      $('l' + g).innerHTML = list.map(row).join('');
+      $('n' + g).textContent = list.length + '개';
+      $('g' + g).hidden = !list.length;
+      n += list.length;
+    }
+    $('none').hidden = n > 0;
+  }
+  const note = text => { $('note').hidden = false; $('note').lastChild.textContent = text; };
+
+  // ⋯·가져오기 메뉴: 누른 단추 아래 오른쪽 끝에 맞추고, 아래 자리가 모자라면 위로 연다. Esc·밖 누르기로 닫고 여는 단추로 포커스
+  const menu = $('menu');
+  let opener = null, target = null;
+  function closeMenu(focus) {
+    if (!opener) return;
+    opener.setAttribute('aria-expanded', 'false'); menu.hidden = true;
+    if (focus) opener.focus();
+    opener = null;
+  }
+  function openMenu(btn, items) {
+    opener = btn; btn.setAttribute('aria-expanded', 'true');
+    menu.innerHTML = items.map(([t, m, cls = '']) => `<button class="opt ${cls}" type="button" role="menuitem" data-m="${m}">${t}</button>`).join('');
+    menu.hidden = false;
+    const r = btn.getBoundingClientRect(), h = menu.offsetHeight;
+    Object.assign(menu.style, { top:(r.bottom + 4 + h > innerHeight ? r.top - 4 - h : r.bottom + 4) + 'px', left:r.right - menu.offsetWidth + 'px' });
+    menu.querySelector('button').focus();
+  }
+  const IMPORT = [['폴더 고르기', 'imp'], ['zip 파일 고르기', 'imp'], ['글 붙여넣기', 'imp'], ['공개 GitHub 스킬 폴더 링크', 'imp']];
+  const ACT = {
+    imp: () => { // 가져오기 결과 흉내: 같은 가짜 스킬 하나
+      if (!byName('menu-board')) SK.push({ name:'menu-board', title:'메뉴판 문구', desc:'메뉴 이름과 가격을 줄을 맞춰 씁니다.', on:true, where:['gen', 'edit'] });
+      render(); note("'메뉴판 문구' 스킬을 가져왔습니다.");
+    },
+    edit: () => {}, copy: () => {},
+    export: s => note(`'${s.title}' 스킬을 ${s.name}.zip 파일로 내보냈습니다.`),
+    del: s => {
+      $('aBody').textContent = `'${s.title}' 스킬을 지울까요? 지운 스킬은 되돌릴 수 없습니다.`;
+      $('askDlg').onclose = () => {
+        if ($('askDlg').returnValue !== 'ok') return;
+        SK.splice(SK.indexOf(s), 1); render(); note(`'${s.title}' 스킬을 지웠습니다.`);
+      };
+      $('askDlg').returnValue = ''; $('askDlg').showModal();
+    },
+  };
+  dlg.onclick = e => {
+    const b = e.target.closest('button'), was = opener;
+    if (b?.dataset.m) { closeMenu(true); return ACT[b.dataset.m](target); }
+    closeMenu();
+    if (!b || b === was) return;
+    if (b.id === 'impBtn') return openMenu(b, IMPORT);
+    if (b.id === 'clearQ') { $('q').value = ''; render(); return $('q').focus(); }
+    const s = target = byName(b.closest('[data-name]')?.dataset.name);
+    if (b.dataset.act === 'more') openMenu(b, s.base ? [['복제', 'copy'], ['내보내기', 'export']] : [['편집', 'edit'], ['복제', 'copy'], ['내보내기', 'export'], ['삭제', 'del', 'danger']]);
+    if (b.dataset.act === 'on') { s.on = !s.on; b.setAttribute('aria-checked', s.on); }
+  };
+  document.addEventListener('pointerdown', e => { if (opener && !e.target.closest('#menu') && e.target.closest('button') !== opener) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && opener) closeMenu(true); });
+  $('q').oninput = render;
+
+  // 스킬 고르기 팝업: 입력칸 맨 앞 / 또는 $ 뒤 글자로 켜진 대화 수정 스킬을 거른다. 0개면 닫고 글자는 그대로
+  const ta = $('say'), pop = $('skPop');
+  let hits = [], sel = 0;
+  function paintPop() {
+    const m = /^[/$](\S*)$/.exec(ta.value), k = m?.[1].toLowerCase();
+    hits = m ? SK.filter(s => s.on && s.where.includes('edit') && `${s.title} ${s.name}`.toLowerCase().includes(k)) : [];
+    pop.hidden = !hits.length;
+    ta.setAttribute('aria-expanded', !pop.hidden);
+    if (pop.hidden) return ta.removeAttribute('aria-activedescendant');
+    sel = Math.min(sel, hits.length - 1);
+    pop.innerHTML = hits.map((s, i) => `<div role="option" id="o_${i}" data-i="${i}" aria-selected="${i === sel}"><b>${s.title}</b><small>${s.desc}</small></div>`).join('');
+    ta.setAttribute('aria-activedescendant', 'o_' + sel);
+    const r = $('card').getBoundingClientRect();
+    Object.assign(pop.style, { left:r.left + 'px', bottom:innerHeight - r.top + 4 + 'px' });
+    $('o_' + sel).scrollIntoView({ block:'nearest' });
+  }
+  function pick(s) { // 고른 스킬은 입력칸 위 칩, 친 / 와 거른 글자는 지운다
+    $('chips').insertAdjacentHTML('beforeend', `<span class="skill">${s.title}<button type="button" aria-label="스킬 빼기: ${s.title}" title="스킬 빼기">${icon('i-x')}</button></span>`);
+    ta.value = ''; paintPop(); ta.focus();
+  }
+  ta.oninput = () => { sel = 0; paintPop(); $('send').disabled = !ta.value.trim(); };
+  ta.onkeydown = e => {
+    if (pop.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; paintPop(); }
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pick(hits[sel]); }
+    if (e.key === 'Escape') { pop.hidden = true; ta.setAttribute('aria-expanded', 'false'); }
+  };
+  ta.onblur = () => { pop.hidden = true; ta.setAttribute('aria-expanded', 'false'); };
+  pop.onpointerdown = e => e.preventDefault();
+  pop.onclick = e => { const o = e.target.closest('[role=option]'); if (o) pick(hits[+o.dataset.i]); };
+  $('chips').onclick = e => { const x = e.target.closest('button'); if (x) { x.parentElement.remove(); ta.focus(); } };
+
+  const MOCK = {
+    set: () => openSettings(),
+    empty: () => { openSettings(); $('q').value = '포스터 크기'; render(); },
+    pop: () => { dlg.close(); ta.value = '/'; ta.focus(); ta.oninput(); },
+    zero: () => { dlg.close(); ta.value = '/9.99'; ta.focus(); ta.oninput(); },
+  };
+  document.querySelectorAll('[data-mock]').forEach(b => b.onclick = () => MOCK[b.dataset.mock]());
+  render(); showSec('skills'); openSettings();
+  document.activeElement.blur();
+  if (MOCK[q.get('mock')]) MOCK[q.get('mock')]();
+</script>
+</body>
+</html>

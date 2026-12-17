@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 프리셋</title>
+<!--
+  버리는 GUI 목업. v0.2.0 프리셋 화면, 편집기 A안(v2-editor-a.html)과 같은 디자인 언어(색 변수·탭 줄·상태줄·폰트 팝오버를 그 파일에서 복사).
+  왼쪽 목록(260px) · 위 막대(이름·크기·삭제·복제·저장) · 가운데 편집(이름 → 절 이동 → 묶음마다 제목 + 테두리 상자, 왼쪽 이름·오른쪽 값 줄) · 오른쪽 늘 보이는 미리보기.
+  프리셋마다 다른 값은 이름·크기·분할뿐이고 나머지 칸은 함께 쓴다(가짜 데이터). 상태 주소: ?theme=light|dark, ?tab=res|out|brand|safe, ?pop=font, ?state=err|empty. 창 밖 조작 단추는 화면이 창보다 클 때만.
+  문구 변경: `로고 파일 교체` → `로고 추가`(0~5개) · 안전 여백 한 칸 → `위`·`아래`·`왼쪽`·`오른쪽`(F3) · 로고 고정 위치에 `없음`(F3 기본값) · 필수 문구 한 칸 → 줄마다 하나 + `문구 추가` ·
+    DPI 고르기 → 숫자 칸 `72~600`(F3) · 빈 목록 `아직 프리셋이 없습니다.` · `저장하는 중…` · 저장 토스트 → 상태줄 `프리셋을 저장했습니다 <시각>` · 묶음 제목 `크기`·`비디오월 분할`·`형식`·`파일 이름`·`폰트`·`배치 규칙` 새로 씀
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; } [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; } ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; } h2 { font-size:16px; line-height:24px; font-weight:600; } h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; } .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; } .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  input[type=number] { appearance:textfield; font-variant-numeric:tabular-nums; } input[type=number]::-webkit-inner-spin-button { display:none; }
+  input[type=color] { flex:none; width:32px; padding:3px; cursor:pointer; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; } .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); } #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; } #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); } .flat:focus-visible { outline-offset:-2px; } .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); } .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template:"list bar bar" 48px "list edit prev" minmax(0,1fr) / 260px minmax(0,1fr) clamp(240px, 22vw, 300px); }
+  #list { grid-area:list; display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  #list > header { flex:none; display:flex; align-items:center; justify-content:space-between; height:48px; padding:0 8px 0 16px; border-bottom:1px solid var(--line); }
+  #items { flex:1; min-height:0; overflow-y:auto; padding:4px 0; }
+  #items button { display:block; width:100%; height:52px; padding:0 16px; border:0; background:none; text-align:left; cursor:pointer; }
+  #items button:hover { background:var(--raise); } #items button:focus-visible { outline-offset:-2px; }
+  #items button[aria-pressed=true] { background:var(--raise); box-shadow:inset 3px 0 0 var(--acc-text); font-weight:600; }
+  #items span, #items small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #items small { font-weight:400; }
+  #listEmpty { display:grid; gap:4px; padding:16px; } #listEmpty p { color:var(--text); }
+  #noSel { grid-row:1 / 3; grid-column:2 / 4; display:grid; place-content:center; gap:4px; text-align:center; }
+  #bar { grid-area:bar; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid var(--line); }
+  #bar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #bar small { flex:1; margin-left:4px; white-space:nowrap; }
+  .danger { color:var(--bad) !important; }
+
+  #edit { grid-area:edit; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #head { flex:none; display:grid; gap:4px; max-width:448px; padding:16px 24px 12px; }
+  /* 절 이동: 세그먼트. 예전 밑줄 탭은 안 고른 글자가 보조색(--dim)이고 고른 것도 2px 밑줄뿐이라 차이가 작았다.
+     여기서는 안 고른 것도 본문 글자색 14px·높이 32, 고른 것은 올린 면 + 강조색 테두리 + 굵게 — 색을 빼도 면·테두리·굵기로 구분된다.
+     강조 채움(--acc)은 위 탭 줄의 현재 화면과 저장 버튼이 쓰므로 여기서는 쓰지 않는다(주 버튼과 헷갈리지 않게). */
+  #tabs { flex:none; display:flex; align-self:flex-start; gap:4px; margin:0 24px 16px; padding:3px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  #tabs button { height:32px; padding:0 12px; border:0; border-radius:4px; background:none; white-space:nowrap; cursor:pointer; } #tabs button:hover { background:var(--raise); }
+  #tabs [aria-selected=true] { background:var(--raise); box-shadow:inset 0 0 0 1px var(--acc-text); font-weight:600; }
+  #panes { flex:1; min-height:0; overflow-y:auto; padding:0 24px 24px; border-top:1px solid var(--line); }
+  .pane { display:grid; gap:24px; max-width:640px; padding-top:16px; } .sec > h3 { margin-bottom:8px; } .box { border:1px solid var(--line); border-radius:8px; }
+  .row { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:start; gap:4px 16px; min-height:48px; padding:8px 12px; } .row + .row { border-top:1px solid var(--line); }
+  .row > label, .row > .nm { font-size:14px; line-height:32px; color:var(--text); }
+  .ctl { display:grid; gap:4px; min-width:0; } .val { line-height:32px; } .num { max-width:120px; }
+  .line { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; } .pair > div { display:grid; gap:4px; align-content:start; }
+  .chip { height:32px; padding:0 12px; border:1px solid var(--field); border-radius:4px; background:none; cursor:pointer; font-variant-numeric:tabular-nums; } .chip:hover { background:var(--raise); }
+  .chip[aria-pressed=true] { background:var(--raise); border-color:var(--acc-text); box-shadow:inset 0 0 0 1px var(--acc-text); font-weight:600; }
+  .check { display:inline-flex; align-items:center; gap:8px; height:32px; font-size:14px; color:var(--text); cursor:pointer; } .check input { width:16px; height:16px; margin:0; }
+  .err { display:flex; align-items:flex-start; gap:4px; font-size:12px; line-height:16px; color:var(--bad); overflow-wrap:anywhere; }
+  .err.warn { color:var(--warn); } [aria-invalid=true] { border-color:var(--bad); }
+  .item { display:flex; align-items:center; gap:8px; min-width:0; } .item .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #palette { display:flex; flex-wrap:wrap; gap:8px 16px; }
+  #palette label { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--text); font-variant-numeric:tabular-nums; }
+  .pick { display:grid; grid-template-columns:minmax(0,1fr) 112px; gap:8px; }
+  .selbox { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); cursor:pointer; }
+  .selbox span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #fprev { overflow-wrap:anywhere; }
+
+  #prev { grid-area:prev; display:flex; flex-direction:column; min-height:0; overflow-y:auto; border-left:1px solid var(--line); }
+  .head { display:flex; align-items:baseline; justify-content:space-between; padding:12px 16px 4px; }
+  #pstage { flex:none; display:flex; align-items:center; justify-content:center; height:344px; margin:4px 16px 12px; border-radius:4px; background:var(--raise); }
+  #pbox { position:relative; background:#fff; box-shadow:0 0 0 1px var(--line); }
+  #tiles { position:absolute; inset:0; display:grid; } #tiles i { border:1px dashed #8e8e95; } #safeIn { position:absolute; border:1.5px dashed #b06f00; }
+  #logoMark { position:absolute; width:40px; height:16px; border-radius:2px; background:var(--acc); color:var(--on-acc); font-size:12px; line-height:16px; text-align:center; }
+  #mustMark { position:absolute; height:6px; border-radius:3px; background:#6e6e75; }
+  #pinfo { display:grid; gap:4px; padding:0 16px 16px; } #legend { display:grid; gap:4px; margin-top:8px; }
+  #legend span { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); } #legend i { flex:none; width:24px; height:12px; }
+
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  .pop .q { display:grid; gap:4px; padding:12px 12px 8px; }
+  .opt { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; cursor:pointer; }
+  .opt:hover { background:var(--raise); } .opt:focus-visible { outline-offset:-2px; }
+  .opt .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .opt[aria-checked=true] { font-weight:600; } .opt .ck { visibility:hidden; color:var(--acc-text); } .opt[aria-checked=true] .ck { visibility:visible; }
+  .tag { flex:none; padding:0 4px; border:1px solid var(--line); border-radius:4px; font-size:12px; line-height:18px; font-weight:400; color:var(--dim); }
+  #fontPop { width:288px; } #fontList { flex:1; min-height:0; overflow-y:auto; padding-bottom:8px; }
+  #fontList h3 { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 0; font-size:12px; line-height:24px; color:var(--dim); }
+  #fontList h3 + small { display:block; padding:0 12px 4px; }
+  #fontList h3 .btn { height:28px; padding:0 8px; font-size:12px; font-weight:400; color:var(--acc-text); }
+
+  dialog { width:400px; padding:24px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:var(--shadow-pop); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; overflow-wrap:anywhere; } dialog .acts { display:flex; justify-content:flex-end; gap:8px; }
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol><symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol><symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3V2.5h-8v8H3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.75 9.5h6.5L12 4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.5v3h-3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75v3.75M8 10.75v.5"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol><symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button><button class="btn" id="mTab" type="button">다음 절 보기</button><button class="btn" id="mFont" type="button">폰트 목록 열기</button>
+  <button class="btn" id="mErr" type="button">저장 실패 보기</button><button class="btn" id="mEmpty" type="button">빈 목록 보기</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 프리셋</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="index.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="projects.html"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="v2-presets.html" aria-current="page"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <section id="list" aria-labelledby="listTitle">
+      <header><h2 id="listTitle">프리셋</h2><button class="btn ghost" id="add" type="button"><svg class="ic"><use href="#i-plus"/></svg>새 프리셋</button></header>
+      <ul id="items" aria-label="프리셋 목록"></ul>
+      <div id="listEmpty" hidden><p>아직 프리셋이 없습니다.</p><small>새 프리셋을 눌러 화면 크기와 출력 방식을 정하세요.</small></div>
+    </section>
+    <div id="noSel" hidden><h2>고른 프리셋이 없습니다</h2><small>왼쪽 위 새 프리셋으로 시작하세요.</small></div>
+
+    <div id="bar">
+      <h1 id="barName"></h1><small id="barSize"></small>
+      <button class="btn ghost danger" id="del" type="button"><svg class="ic"><use href="#i-trash"/></svg>삭제</button>
+      <button class="btn" id="dup" type="button"><svg class="ic"><use href="#i-copy"/></svg>복제</button>
+      <a class="btn" href="generate.html">이 프리셋으로 시안 만들기</a><button class="btn pri" id="save" type="button">저장</button>
+    </div>
+
+    <section id="edit" aria-label="프리셋 편집">
+      <div id="head"><label for="pname">이름</label><input id="pname" maxlength="60" autocomplete="off"><p class="err" data-err="pname" role="alert" hidden></p></div>
+      <div id="tabs" role="tablist" aria-label="프리셋 절">
+        <button type="button" role="tab" aria-controls="res">해상도·방향</button><button type="button" role="tab" aria-controls="out">출력</button>
+        <button type="button" role="tab" aria-controls="brand">브랜드 킷</button><button type="button" role="tab" aria-controls="safe">안전 여백·배치 규칙</button>
+      </div>
+      <div id="panes">
+        <div class="pane" id="res" role="tabpanel" aria-label="해상도·방향">
+          <div class="sec"><h3>크기</h3><div class="box">
+            <div class="row"><span class="nm" id="chipLabel">자주 쓰는 크기</span><div class="ctl line" id="resChips" role="group" aria-labelledby="chipLabel">
+              <button class="chip" type="button" data-w="1080" data-h="1920">1080×1920</button><button class="chip" type="button" data-w="1920" data-h="1080">1920×1080</button>
+              <button class="chip" type="button" data-w="3840" data-h="2160">3840×2160</button><button class="chip" type="button" data-w="3840" data-h="2160" data-c="2" data-r="2">비디오월 2×2</button></div></div>
+            <div class="row"><span class="nm">너비·높이</span><div class="ctl pair">
+              <div><label for="w">너비 (px)</label><input type="number" id="w"><p class="err" data-err="w" role="alert" hidden></p></div>
+              <div><label for="h">높이 (px)</label><input type="number" id="h"><p class="err" data-err="h" role="alert" hidden></p></div></div></div>
+            <div class="row"><span class="nm">방향</span><div class="ctl val" id="orient"></div></div>
+          </div></div>
+          <div class="sec"><h3>비디오월 분할</h3><div class="box">
+            <div class="row"><span class="nm">열·행</span><div class="ctl"><div class="pair">
+              <div><label for="cols">열</label><input type="number" id="cols"><p class="err" data-err="cols" role="alert" hidden></p></div>
+              <div><label for="rows">행</label><input type="number" id="rows"><p class="err" data-err="rows" role="alert" hidden></p></div></div>
+              <small>1~8. 1×1 이면 나누지 않습니다.</small></div></div>
+          </div></div>
+        </div>
+
+        <div class="pane" id="out" role="tabpanel" aria-label="출력" hidden>
+          <div class="sec"><h3>형식</h3><div class="box">
+            <div class="row"><span class="nm" id="fmtLabel">기본 형식</span><div class="ctl"><div class="line" id="formats" role="group" aria-labelledby="fmtLabel">
+              <label class="check"><input type="checkbox" value="png" checked>PNG</label><label class="check"><input type="checkbox" value="jpg">JPG</label>
+              <label class="check"><input type="checkbox" value="pdf" checked>PDF</label><label class="check"><input type="checkbox" value="ai">.ai (PDF 호환)</label></div>
+              <p class="err" data-err="formats" role="alert" hidden></p></div></div>
+            <div class="row"><label for="dpi">DPI</label><div class="ctl"><input class="num" type="number" id="dpi" value="72"><small>72~600</small><p class="err" data-err="dpi" role="alert" hidden></p></div></div>
+            <div class="row"><span class="nm">색공간</span><div class="ctl val">sRGB</div></div>
+          </div></div>
+          <div class="sec"><h3>파일 이름</h3><div class="box">
+            <div class="row"><label for="fname">파일명 규칙</label><div class="ctl"><input id="fname" value="{project}_{preset}_{n}" autocomplete="off">
+              <p class="err" data-err="fname" role="alert" hidden></p><p id="fprev"></p><small>{project} 프로젝트, {preset} 프리셋, {date} 날짜, {n} 번호로 바뀝니다.</small></div></div>
+          </div></div>
+        </div>
+
+        <div class="pane" id="brand" role="tabpanel" aria-label="브랜드 킷" hidden>
+          <div class="sec"><h3>로고</h3><div class="box">
+            <div class="row"><span class="nm">파일</span><div class="ctl"><ul id="logos" class="ctl" aria-label="로고 파일"></ul>
+              <div class="line"><button class="btn" id="logoAdd" type="button"><svg class="ic"><use href="#i-plus"/></svg>로고 추가</button><small>PNG, JPG, SVG 파일, 10MB 이하, 5개까지</small></div></div></div>
+          </div></div>
+          <div class="sec"><h3>색 팔레트</h3><div class="box"><div class="row"><span class="nm">색</span><div class="ctl"><div id="palette"></div><small>12개까지</small></div></div></div></div>
+          <div class="sec"><h3>폰트</h3><div class="box">
+            <div class="row"><label for="titleFontBtn">제목 폰트</label><div class="ctl pick"><button class="selbox" id="titleFontBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span><svg class="ic"><use href="#i-down"/></svg></button>
+              <select id="titleWeight" aria-label="제목 폰트 굵기"></select></div></div>
+            <div class="row"><label for="bodyFontBtn">본문 폰트</label><div class="ctl pick"><button class="selbox" id="bodyFontBtn" type="button" aria-haspopup="dialog" aria-expanded="false"><span></span><svg class="ic"><use href="#i-down"/></svg></button>
+              <select id="bodyWeight" aria-label="본문 폰트 굵기"></select></div></div>
+          </div></div>
+          <div class="sec"><h3>필수 문구</h3><div class="box">
+            <div class="row"><span class="nm">문구</span><div class="ctl"><ul id="must" class="ctl" aria-label="필수 문구"></ul><p class="err" data-err="must" role="alert" hidden></p>
+              <div class="line"><button class="btn" id="mustAdd" type="button"><svg class="ic"><use href="#i-plus"/></svg>문구 추가</button><small>한 줄에 100자, 5개까지</small></div></div></div>
+            <div class="row"><label for="mustPos">위치</label><div class="ctl"><select id="mustPos"><option value="bottom">아래 여백 안</option><option value="side">로고 옆</option></select></div></div>
+          </div></div>
+        </div>
+
+        <div class="pane" id="safe" role="tabpanel" aria-label="안전 여백·배치 규칙" hidden>
+          <div class="sec"><h3>안전 여백 (px)</h3><div class="box">
+            <div class="row"><span class="nm">위·아래</span><div class="ctl pair">
+              <div><label for="mT">위</label><input type="number" id="mT" value="80"><p class="err" data-err="mT" role="alert" hidden></p></div>
+              <div><label for="mB">아래</label><input type="number" id="mB" value="120"><p class="err" data-err="mB" role="alert" hidden></p></div></div></div>
+            <div class="row"><span class="nm">왼쪽·오른쪽</span><div class="ctl pair">
+              <div><label for="mL">왼쪽</label><input type="number" id="mL" value="60"><p class="err" data-err="mL" role="alert" hidden></p></div>
+              <div><label for="mR">오른쪽</label><input type="number" id="mR" value="60"><p class="err" data-err="mR" role="alert" hidden></p></div></div></div>
+          </div></div>
+          <div class="sec"><h3>배치 규칙</h3><div class="box">
+            <div class="row"><label for="logoPos">로고 고정 위치</label><div class="ctl"><select id="logoPos"><option value="">없음</option><option value="tl">왼쪽 위</option><option value="tr" selected>오른쪽 위</option>
+              <option value="bl">왼쪽 아래</option><option value="br">오른쪽 아래</option><option value="bc">아래 가운데</option></select></div></div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="prev" aria-labelledby="prevTitle">
+      <div class="head"><h2 id="prevTitle">미리보기</h2><small id="pratio"></small></div>
+      <div id="pstage"><div id="pbox"><div id="tiles"></div><div id="safeIn"></div><div id="mustMark"></div><div id="logoMark">로고</div></div></div>
+      <div id="pinfo"><p id="psize"></p><small id="pwall"></small><p class="err warn" id="puneven" hidden></p>
+        <div id="legend"><span><i style="border:1.5px dashed #b06f00"></i>안전 영역(점선 안쪽)</span><span><i style="background:var(--acc);border-radius:2px"></i>로고 자리</span>
+          <span><i style="height:6px;border-radius:3px;background:#6e6e75"></i>필수 문구 자리</span></div></div>
+    </aside>
+  </main>
+
+  <footer id="statusBar">
+    <span id="statusLeft"></span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="settings-ai.html" title="AI 설정 열기">
+      <span>기본 AI: Codex</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+
+<div class="pop" id="fontPop" role="dialog" aria-label="폰트 고르기" hidden>
+  <div class="q"><label for="fontQ">폰트 검색</label><input id="fontQ" type="search" placeholder="이름 일부"></div>
+  <div id="fontList"></div>
+</div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog">
+  <h2 id="dlgTitle"></h2><p>이 프리셋으로 만든 프로젝트는 그대로 남습니다.</p>
+  <div class="acts"><button class="btn" autofocus>취소</button><button class="btn danger" value="ok">삭제</button></div>
+</form></dialog>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  document.querySelectorAll('.err').forEach(e => e.innerHTML = icon('i-alert') + '<span></span>');
+
+  let presets = [
+    { name:'본관 1F 세로 DID', w:1080, h:1920, cols:1, rows:1 }, { name:'에스컬레이터 가로', w:1920, h:1080, cols:1, rows:1 },
+    { name:'아트리움 비디오월 2×2', w:3840, h:2160, cols:2, rows:2 }, { name:'식품관 4K', w:3840, h:2160, cols:1, rows:1 },
+    { name:'정문 옥외 전광판 가로형 봄 시즌 행사용 대형 화면', w:1920, h:640, cols:3, rows:1 },
+  ];
+  const logos = ['logo_dept_white.svg', 'logo_dept_black_horizontal_2026_spring.png'], colors = ['#C8102E', '#1B1B1B', '#F5EFE6', '#B08D57'], must = ['* 일부 품목 제외, 행사 기간 내 한정 수량'];
+  let cur = 0;
+  const P = () => presets[cur];
+  const orient = p => p.h > p.w ? '세로' : p.h < p.w ? '가로' : '정사각';
+  const uniq = base => { let name = base, n = 1; while (presets.some(p => p.name === name)) name = `${base} ${++n}`; return name; };
+
+  // 저장 때 값 검사: 칸마다 오류 문구(없으면 빈 글자). 문구는 명세 공통 표 꼴
+  const num = (label, min, max) => v => !v ? `${label}을(를) 입력하세요` : /^\d+$/.test(v) && +v >= min && +v <= max() ? '' : `${label}은(는) ${min}~${max()} 사이여야 합니다`;
+  const BAD_CHAR = '파일명에 쓸 수 없는 문자가 있습니다', half = k => () => Math.floor(+$(k).value / 2) || 0;
+  const CHECK = {
+    pname: v => !v ? '이름을(를) 입력하세요' : v.length > 40 ? '이름은(는) 1~40자여야 합니다' : presets.some((p, i) => i !== cur && p.name === v) ? '같은 이름이 이미 있습니다'
+      : /[\\/:*?"<>|\x00-\x1f]|\.$|^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(v) ? BAD_CHAR : '',
+    w: num('너비', 16, () => 16384), h: num('높이', 16, () => 16384), cols: num('열', 1, () => 8), rows: num('행', 1, () => 8),
+    formats: () => $('formats').querySelector(':checked') ? '' : '기본 형식을 하나 이상 고르세요',
+    dpi: num('DPI', 72, () => 600),
+    fname: v => {
+      const token = (v.match(/\{[^}]*\}/g) || []).find(t => !['{project}', '{preset}', '{date}', '{n}'].includes(t));
+      return !v ? '파일명 규칙을(를) 입력하세요' : v.length > 100 ? '파일명 규칙은(는) 1~100자여야 합니다' : token ? `${token}은(는) 쓸 수 없는 토큰입니다` : /[\\/:*?"<>|]/.test(v) ? BAD_CHAR : '';
+    },
+    must: () => must.some(m => !m.trim()) ? '빈 문구가 있습니다. 내용을 쓰거나 줄을 지우세요' : '',
+    mT: num('위 여백', 0, half('h')), mB: num('아래 여백', 0, half('h')), mL: num('왼쪽 여백', 0, half('w')), mR: num('오른쪽 여백', 0, half('w')),
+  };
+  const focusOf = id => ['formats', 'must'].includes(id) ? $(id).querySelector('input') : $(id);
+  const showErrors = clear => Object.keys(CHECK).filter(id => { // 첫 오류 칸의 id 를 돌려준다
+    const msg = clear ? '' : CHECK[id](($(id).value ?? '').trim()), p = document.querySelector(`[data-err=${id}]`);
+    p.lastChild.textContent = msg; p.hidden = !msg; $(id).setAttribute('aria-invalid', !!msg);
+    return msg;
+  })[0];
+
+  function paintList() {
+    $('items').innerHTML = presets.map((p, i) => `<li><button type="button" data-i="${i}" aria-pressed="${i === cur}" title="${esc(p.name)}"><span>${esc(p.name)}</span>` +
+      `<small>${p.w}×${p.h} ${orient(p)}${p.cols * p.rows > 1 ? `, ${p.cols}×${p.rows} 분할` : ''}</small></button></li>`).join('');
+    const none = !presets.length;
+    $('listEmpty').hidden = $('noSel').hidden = !none;
+    ['items', 'bar', 'edit', 'prev'].forEach(id => $(id).hidden = none);
+    $('statusLeft').textContent = `프리셋 ${presets.length}개`;
+  }
+  function paintPrev() { // 크기·분할·안전 여백·로고·필수 문구 자리. 범위 밖 칸 값은 그리기에서만 안으로 맞춘다
+    const p = P(), st = $('pstage'), s = Math.min((st.clientWidth - 32) / p.w, (st.clientHeight - 32) / p.h), box = $('pbox');
+    box.style.width = p.w * s + 'px'; box.style.height = p.h * s + 'px';
+    $('barName').textContent = p.name; $('barSize').textContent = $('psize').textContent = `${p.w}×${p.h} ${orient(p)}`;
+    $('orient').textContent = orient(p);
+    $('tiles').style.grid = `repeat(${p.rows}, 1fr) / repeat(${p.cols}, 1fr)`;
+    $('tiles').innerHTML = p.cols * p.rows > 1 ? '<i></i>'.repeat(p.cols * p.rows) : '';
+    const m = (k, full) => Math.min(Math.max(0, +$(k).value || 0), full / 2) * s, [t, b, l, r] = [m('mT', p.h), m('mB', p.h), m('mL', p.w), m('mR', p.w)];
+    Object.assign($('safeIn').style, { top:t + 'px', bottom:b + 'px', left:l + 'px', right:r + 'px' });
+    const [y, x] = $('logoPos').value, auto = (on, v) => on ? v + 'px' : 'auto';
+    $('logoMark').hidden = !y;
+    Object.assign($('logoMark').style, { top:auto(y === 't', t), bottom:auto(y === 'b', b), left:x === 'c' ? 'calc(50% - 20px)' : auto(x === 'l', l), right:auto(x === 'r', r) });
+    const side = $('mustPos').value === 'side' && y && x !== 'c'; // 로고 옆: 로고와 같은 높이, 안쪽으로 붙임
+    $('mustMark').hidden = !must.length;
+    Object.assign($('mustMark').style, side ? { top:auto(y === 't', t + 5), bottom:auto(y === 'b', b + 5), left:auto(x === 'l', l + 48), right:auto(x === 'r', r + 48), width:'30%' }
+      : { top:'auto', bottom:b + 4 + 'px', left:l + 4 + 'px', right:r + 4 + 'px', width:'auto' });
+    $('pratio').textContent = `비율 ${(p.w / p.h).toFixed(3)}`;
+    const n = p.cols * p.rows;
+    $('pwall').textContent = n > 1 ? `출력할 때 ${Math.floor(p.w / p.cols)}×${Math.floor(p.h / p.rows)} ${n}장으로 나눕니다.` : '나누지 않고 한 장으로 출력합니다.';
+    $('puneven').hidden = !(p.w % p.cols || p.h % p.rows);
+    $('puneven').lastChild.textContent = '타일 크기가 고르지 않습니다(나머지 px 는 마지막 열·행에 더함)';
+    const chips = [...$('resChips').children], hit = chips.find(c => +c.dataset.w === p.w && +c.dataset.h === p.h && +(c.dataset.c || 1) === p.cols && +(c.dataset.r || 1) === p.rows);
+    chips.forEach(c => c.setAttribute('aria-pressed', c === hit));
+    const values = { '{project}':'봄세일', '{preset}':$('pname').value.trim(), '{date}':'20261217', '{n}':'1' };
+    $('fprev').textContent = `예: ${$('fname').value.trim().replace(/\{\w+\}/g, k => values[k] ?? k)}.${$('formats').querySelector(':checked')?.value || 'png'}`;
+  }
+  function paintKit() { // 로고·색·필수 문구 줄
+    const del = (attr, i, name) => `<button class="btn ghost icon" type="button" ${attr}="${i}" aria-label="${name} 빼기" title="빼기">${icon('i-x')}</button>`;
+    $('logos').innerHTML = logos.map((n, i) => `<li class="item"><span class="nm" title="${esc(n)}">${esc(n)}</span>${del('data-logo', i, '로고 ' + esc(n))}</li>`).join('') || '<li><small>로고가 없습니다.</small></li>';
+    $('logoAdd').disabled = logos.length >= 5;
+    $('palette').innerHTML = colors.map((c, i) => `<label><input type="color" data-i="${i}" value="${c}" aria-label="색 ${i + 1}"><span>${c}</span></label>`).join('') +
+      `<button class="btn" type="button" id="colorAdd" ${colors.length >= 12 ? 'disabled' : ''}>${icon('i-plus')}색 추가</button>`;
+    $('must').innerHTML = must.map((m, i) => `<li class="item"><input data-must="${i}" maxlength="100" value="${esc(m)}" aria-label="필수 문구 ${i + 1}">${del('data-mdel', i, '필수 문구 ' + (i + 1))}</li>`).join('')
+      || '<li><small>필수 문구가 없습니다.</small></li>';
+    $('mustAdd').disabled = must.length >= 5;
+  }
+  function load() {
+    paintList(); if (!P()) return;
+    Object.entries({ pname:'name', w:'w', h:'h', cols:'cols', rows:'rows' }).forEach(([id, k]) => $(id).value = P()[k]); showErrors(true); paintPrev();
+  }
+  function showTab(id) {
+    for (const t of $('tabs').children) { const pane = t.getAttribute('aria-controls'), on = pane === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $(pane).hidden = !on; }
+    $('panes').scrollTop = 0;
+  }
+
+  $('items').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; load(); $('items').querySelectorAll('button')[cur].focus(); } };
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.getAttribute('aria-controls')); };
+  $('tabs').onkeydown = e => { const d = { ArrowLeft:-1, ArrowRight:1 }[e.key], tabs = [...$('tabs').children];
+    if (d) { const t = tabs.at((tabs.indexOf(e.target) + d) % tabs.length); t.click(); t.focus(); } };
+  $('resChips').onclick = e => { const c = e.target.closest('button')?.dataset; if (!c) return;
+    Object.assign(P(), { w:+c.w, h:+c.h, cols:+(c.c || 1), rows:+(c.r || 1) }); ['w', 'h', 'cols', 'rows'].forEach(k => $(k).value = P()[k]); paintList(); paintPrev(); };
+  $('edit').addEventListener('input', e => { // 올바른 크기·분할만 바로 미리보기에 반영. 오류가 보이는 동안은 고치는 즉시 다시 판정
+    const k = e.target.id, d = e.target.dataset;
+    if (['w', 'h', 'cols', 'rows'].includes(k) && !CHECK[k](e.target.value.trim())) { P()[k] = +e.target.value; paintList(); }
+    if (d.must) must[d.must] = e.target.value;
+    if (d.i) e.target.nextSibling.textContent = colors[d.i] = e.target.value.toUpperCase();
+    paintPrev();
+    if (document.querySelector('[aria-invalid=true]')) showErrors();
+  });
+  $('edit').addEventListener('change', paintPrev);
+  $('edit').addEventListener('click', e => {
+    const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
+    if (d.logo) logos.splice(d.logo, 1);
+    else if (d.mdel) must.splice(d.mdel, 1);
+    else if (b.id === 'logoAdd') logos.push(`logo_event_${logos.length + 1}.png`);
+    else if (b.id === 'mustAdd') must.push('');
+    else if (b.id === 'colorAdd') colors.push('#FFFFFF');
+    else return;
+    paintKit(); paintPrev();
+    if (b.id === 'mustAdd') $('must').querySelector('li:last-child input').focus();
+  });
+
+  $('save').onclick = () => {
+    const bad = showErrors();
+    if (bad) { const pane = focusOf(bad).closest('.pane'); if (pane) showTab(pane.id); return focusOf(bad).focus(); }
+    $('save').disabled = true; $('save').textContent = '저장하는 중…';
+    setTimeout(() => { // 가짜 저장. 처음 쓴 PC 폰트는 이때 데이터 폴더로 복사돼 내 폰트로 옮겨진다
+      P().name = $('pname').value = $('pname').value.trim();
+      Object.values(fontSel).forEach(([n]) => { const pc = FONTS[2][2], i = pc.findIndex(f => f[0] === n); if (i >= 0) FONTS[1][2].push(...pc.splice(i, 1)); });
+      $('save').disabled = false; $('save').textContent = '저장';
+      load(); $('statusLeft').textContent = `프리셋 ${presets.length}개, 프리셋을 저장했습니다 ${new Date().toTimeString().slice(0, 5)}`;
+    }, 500);
+  };
+  $('dup').onclick = () => { presets.splice(cur + 1, 0, { ...P(), name:uniq(P().name + ' 복사본') }); cur++; load(); };
+  $('del').onclick = () => {
+    $('dlgTitle').textContent = `'${P().name}' 프리셋을 삭제할까요?`; $('dlg').returnValue = '';
+    $('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') { presets.splice(cur, 1); cur = Math.max(0, cur - 1); load(); } };
+    $('dlg').showModal();
+  };
+  $('add').onclick = () => { presets.push({ name:uniq('새 프리셋'), w:1080, h:1920, cols:1, rows:1 }); cur = presets.length - 1; load(); $('items').lastChild.scrollIntoView(); showTab('res'); $('pname').select(); };
+
+  // 폰트 고르기(편집기 속성 패널과 같은 팝오버): 내장 → 내 폰트 → PC 폰트(한글 되는 것 먼저, 그 안은 이름순). 값 [이름, 한글 지원]
+  const FONTS = [['내장', '', [['Pretendard', 1], ['Noto Sans KR', 1]]], ['내 폰트', '', [['BrandSans', 0]]],
+    ['PC 폰트', '폰트 라이선스는 사용자 책임', [['굴림', 1], ['나눔고딕', 1], ['나눔명조', 1], ['맑은 고딕', 1], ['바탕', 1], ['Arial', 0], ['Calibri', 0], ['Segoe UI', 0], ['Times New Roman', 0], ['Verdana', 0]]]];
+  const fontSel = { title:['Pretendard', 'Bold'], body:['Pretendard', 'Regular'] };
+  const weightsOf = n => n === 'Pretendard' ? ['Regular', 'Medium', 'Bold', 'ExtraBold'] : ['Regular', 'Bold'];
+  let fontFor = 'title';
+  const paintFontFields = () => Object.entries(fontSel).forEach(([k, [n, w]]) => {
+    $(k + 'FontBtn').firstElementChild.textContent = n; $(k + 'Weight').innerHTML = weightsOf(n).map(v => `<option ${v === w ? 'selected' : ''}>${v}</option>`).join(''); });
+  function paintFonts() { // PC 묶음은 비어도 제목·새로 고침을 보인다
+    const s = $('fontQ').value.trim().toLowerCase(), cur = fontSel[fontFor][0];
+    $('fontList').innerHTML = FONTS.map(([g, note, list]) => {
+      const rows = list.filter(([n]) => n.toLowerCase().includes(s));
+      const refresh = note ? `<button class="btn ghost" type="button" id="fontRefresh">${icon('i-refresh')}<span>새로 고침</span></button>` : '';
+      return rows.length || note ? `<h3>${g}${refresh}</h3>${note ? `<small>${note}</small>` : ''}` + rows.map(([n, ko]) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${n === cur}" data-font="${n}">
+        <span class="nm">${n}</span>${ko ? '<span class="tag">한글</span>' : ''}<span class="ck">${icon('i-check')}</span></button>`).join('') : '';
+    }).join('');
+  }
+  function closePop(focus) { if ($('fontPop').hidden) return; const b = $(fontFor + 'FontBtn');
+    $('fontPop').hidden = true; b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); }
+  function openPop(kind) { // 단추 아래로 열고, 아래 자리가 모자라면 위로. 창의 탭 줄·상태줄을 넘지 않는다
+    closePop(); fontFor = kind; showTab('brand');
+    const b = $(kind + 'FontBtn'); b.scrollIntoView({ block:'nearest' });
+    const r = b.getBoundingClientRect(), f = $('winFrame').getBoundingClientRect(), below = f.bottom - 37 - r.bottom - 4, above = r.top - 4 - (f.top + 80);
+    const hgt = Math.min(448, Math.max(below, above));
+    Object.assign($('fontPop').style, { height:hgt + 'px', left:r.left + 'px', top:(below >= hgt ? r.bottom + 4 : r.top - 4 - hgt) + 'px' });
+    $('fontPop').hidden = false; b.setAttribute('aria-expanded', 'true');
+    $('fontQ').value = ''; paintFonts(); $('fontQ').focus();
+  }
+  ['title', 'body'].forEach(k => {
+    $(k + 'FontBtn').onclick = () => $('fontPop').hidden || fontFor !== k ? openPop(k) : closePop(true);
+    $(k + 'Weight').onchange = () => fontSel[k][1] = $(k + 'Weight').value;
+  });
+  $('fontQ').oninput = paintFonts;
+  $('fontList').onclick = ev => {
+    const b = ev.target.closest('button');
+    if (b?.id === 'fontRefresh') { // 가짜 다시 읽기: 새로 설치한 폰트 하나가 나타난다
+      b.disabled = true; b.lastChild.textContent = '읽는 중…';
+      setTimeout(() => { const pc = FONTS[2][2]; if (!pc.some(f => f[0] === 'Noto Serif KR')) pc.splice(5, 0, ['Noto Serif KR', 1]); paintFonts(); $('fontRefresh').focus(); }, 600);
+    } else if (b?.dataset.font) {
+      const n = b.dataset.font, ws = weightsOf(n);
+      fontSel[fontFor] = [n, ws.includes(fontSel[fontFor][1]) ? fontSel[fontFor][1] : ws.at(-1)];
+      paintFontFields(); closePop(true);
+    }
+  };
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.pop, .selbox, #mock')) closePop(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closePop(true); });
+
+  // 목업 조작(창 밖)
+  const TABS = ['res', 'out', 'brand', 'safe'];
+  $('mTab').onclick = () => showTab(TABS[(TABS.indexOf($('tabs').querySelector('[aria-selected=true]').getAttribute('aria-controls')) + 1) % 4]);
+  $('mFont').onclick = () => openPop('title');
+  $('mErr').onclick = () => { if (!P()) return; showTab('res'); $('pname').value = presets[(cur + 1) % presets.length].name; $('w').value = '20000'; $('save').click(); };
+  $('mEmpty').onclick = () => { presets = []; cur = 0; load(); };
+
+  new ResizeObserver(() => P() && paintPrev()).observe($('pstage'));
+  paintKit(); paintFontFields(); showTab(TABS.includes(q.get('tab')) ? q.get('tab') : 'res'); load();
+  if (q.get('state') === 'err') $('mErr').click();
+  if (q.get('state') === 'empty') $('mEmpty').click();
+  if (q.get('pop') === 'font') requestAnimationFrame(() => openPop('title'));
+</script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>popEditor - 프로젝트</title>
+<!--
+  버리는 GUI 목업. v0.2.0 화면 재검토(편집기 A안과 같은 디자인 언어)의 프로젝트 목록.
+  검색(이름 일부)·정렬(최근 수정 순·이름 순) · 썸네일 격자(긴 이름은 말줄임 + 마우스 올리면 전체) · 카드 더보기 메뉴(이름 바꾸기·삭제) · 0개·검색 결과 0개 · 삭제 확인.
+  마지막 카드는 손상된 프로젝트: 열기·이름 바꾸기 불가, 삭제만. 동작은 가짜 데이터(새로고침하면 처음으로).
+  상태 주소: ?theme=light|dark, ?empty=1, ?q=<검색어>, ?menu=1, ?dlg=delete|rename (스크린샷용). 창 밖 조작 단추는 화면이 창보다 클 때만 보인다.
+  문구 변경: `이름 변경` → `이름 바꾸기`(더보기 메뉴·대화상자 제목).
+  문구 변경: 위 막대 `최근 수정 순` 글자 → `정렬` 선택 상자(`최근 수정 순`·`이름 순`), `검색` 칸 — 새 문구.
+  문구 변경: 검색 결과 0개 `맞는 프로젝트가 없습니다.` + `검색 지우기` — 새 문구.
+  문구 변경: 삭제 확인 본문 두 줄을 명세 한 문장 `프로젝트를 삭제합니다. 내보낸 파일은 지우지 않습니다.` 로.
+-->
+<style>
+  :root { color-scheme:dark; --bg:#262627; --panel:#323234; --raise:#404043; --text:#f2f2f3; --dim:#bcbcc2; --line:#4a4a4e; --field:#8e8e95;
+    --acc:#2f6bd0; --on-acc:#fff; --acc-text:#8fb8ff; --ok:#4cc38a; --warn:#f0b429; --bad:#ff8a85; --shadow-pop:0 4px 16px rgba(0,0,0,.4); accent-color:var(--acc); }
+  :root[data-theme=light] { color-scheme:light; --bg:#ffffff; --panel:#f5f5f7; --raise:#e4e4e8; --text:#1c1c1e; --dim:#55555c; --line:#d2d2d7; --field:#85858c;
+    --acc-text:#1d5bc4; --ok:#1a7f4b; --warn:#8a5a00; --bad:#c4262e; --shadow-pop:0 4px 16px rgba(0,0,0,.16); }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; height:100vh; display:flex; align-items:center; justify-content:safe center; background:#5f5f63; color:var(--text);
+    font:14px/1.5 system-ui,"Segoe UI","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif; }
+  h1, h2, h3, p, ul { margin:0; }
+  ul { padding:0; list-style:none; }
+  h1 { font-size:20px; line-height:24px; font-weight:600; }
+  h2 { font-size:16px; line-height:24px; font-weight:600; }
+  h3 { font-size:14px; line-height:24px; font-weight:600; }
+  small, label { font-size:12px; line-height:16px; color:var(--dim); }
+  svg.ic { flex:none; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--acc-text); outline-offset:1px; }
+  button, input, select, textarea { font:inherit; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:32px; padding:0 12px; border:0; border-radius:4px;
+    background:var(--raise); color:var(--text); text-decoration:none; white-space:nowrap; cursor:pointer; }
+  .btn:hover:not(:disabled) { background:var(--line); }
+  .btn.pri, .btn.pri:hover:not(:disabled) { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  .btn.ghost { background:none; }
+  .btn.ghost:hover:not(:disabled) { background:var(--raise); }
+  .btn.icon { width:32px; padding:0; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { display:block; width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid var(--field); border-radius:4px; background:var(--bg); }
+  :is(input, select):disabled { opacity:.5; }
+
+  #winFrame { width:min(1280px, 100vw); min-width:1024px; height:min(800px, 100vh); display:grid; overflow:hidden; background:var(--panel); box-shadow:0 8px 32px rgba(0,0,0,.4);
+    grid-template:"title" 32px "nav" 40px "main" minmax(0,1fr) "status" 29px / minmax(0,1fr); }
+  .titlebar { grid-area:title; display:flex; align-items:center; background:var(--bg); font-size:12px; user-select:none; }
+  .titlebar svg.app { margin:0 8px 0 12px; }
+  .titlebar span:first-of-type { flex:1; }
+  .titlebar .cap { width:46px; height:32px; display:flex; align-items:center; justify-content:center; }
+  #topNav { grid-area:nav; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid var(--line); }
+  #topNav a { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:4px; color:var(--text); text-decoration:none; white-space:nowrap; }
+  #topNav a:hover { background:var(--raise); }
+  #topNav a[aria-current] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  #topNav a:last-child { margin-left:auto; }
+  #statusBar { grid-area:status; display:flex; align-items:center; gap:16px; padding:0 12px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; }
+  #statusBar > span:first-child { flex:1; }
+  .flat { display:flex; align-items:center; gap:12px; height:28px; padding:0 4px; border:0; border-radius:4px; background:none; color:inherit; font-size:12px; text-decoration:none; cursor:pointer; }
+  .flat:hover { background:var(--raise); color:var(--text); }
+  .flat:focus-visible { outline-offset:-2px; }
+  .flat > span { display:flex; align-items:center; gap:4px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  .dot.off { background:none; box-shadow:inset 0 0 0 1.5px var(--field); }
+
+  main { grid-area:main; min-width:0; min-height:0; display:grid; grid-template-rows:56px minmax(0,1fr); }
+  #bar { display:flex; align-items:center; gap:8px; padding:0 24px; border-bottom:1px solid var(--line); }
+  #bar > small { flex:1; margin-left:4px; white-space:nowrap; }
+  .f { display:flex; align-items:center; gap:8px; }
+  #q { width:224px; }
+  #sort { width:136px; }
+  #bar .btn.pri { margin-left:8px; }
+  #list { min-height:0; overflow-y:auto; padding:24px; word-break:keep-all; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(216px, 1fr)); gap:16px; }
+  .card { position:relative; min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:8px; }
+  .card:has(.open:hover) { border-color:var(--field); }
+  .open { display:block; color:inherit; text-decoration:none; }
+  .open:focus-visible { outline-offset:-2px; border-radius:8px; }
+  .thumb { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; height:160px; border-bottom:1px solid var(--line); background:var(--bg); }
+  .broken .thumb { color:var(--bad); }
+  .art { position:relative; overflow:hidden; box-shadow:0 0 0 1px var(--line); }
+  .art i { position:absolute; display:block; }
+  .info { display:grid; gap:4px; padding:12px 48px 12px 12px; }
+  .info > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .info b { font-weight:600; }
+  .more { position:absolute; top:172px; right:8px; }
+  .more[aria-expanded=true] { background:var(--raise); }
+  .state { display:grid; justify-items:center; gap:4px; padding:64px 16px; text-align:center; }
+  .state > svg { width:32px; height:32px; margin-bottom:8px; color:var(--dim); stroke-width:1; }
+  .state .btn { margin-top:12px; }
+
+  .pop { position:fixed; z-index:5; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; background:var(--panel); box-shadow:var(--shadow-pop); }
+  #menu { width:176px; padding:4px 0; }
+  .opt { display:flex; align-items:center; gap:8px; width:100%; min-height:32px; padding:4px 12px; border:0; background:none; text-align:left; cursor:pointer; }
+  .opt:hover:not(:disabled) { background:var(--raise); }
+  .opt:focus-visible { outline-offset:-2px; }
+  .opt:disabled { opacity:.5; cursor:default; }
+  .danger { color:var(--bad); }
+  .btn.danger { font-weight:600; }
+
+  dialog { width:400px; padding:0; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); box-shadow:var(--shadow-pop); }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  dialog form { display:grid; gap:16px; padding:24px; }
+  dialog .row { display:flex; justify-content:flex-end; gap:8px; }
+  .field { display:grid; gap:4px; }
+  .err { font-size:12px; line-height:16px; color:var(--bad); }
+  .err:empty { display:none; }
+  #delName { overflow-wrap:anywhere; font-weight:600; }
+
+  #mock { display:none; position:fixed; top:8px; left:8px; z-index:9; gap:8px; }
+  #mock [aria-pressed=true] { background:var(--acc); color:var(--on-acc); font-weight:600; }
+  @media (min-width:1720px), (min-height:896px) { #mock { display:flex; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2.5l6 5M3.5 6.5v7h9v-7M6.5 13.5v-4h3v4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 12.75v-9.5h4.5l1.5 2h6.5v7.5z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><path d="M1.75 2.75h12.5v8.5H1.75zM5.5 13.75h5M8 11.25v2.5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M6.5 3.5 8 7l3.5 1.5L8 10l-1.5 3.5L5 10 1.5 8.5 5 7zM12.5 1.75v3.5M10.75 3.5h3.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 16 16"><path d="m2.5 13.5.75-3.25 7.5-7.5 2.5 2.5-7.5 7.5zM9 4.5 11.5 7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M8 10V2M5 5l3-3 3 3M2.5 9v4.5h11V9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.25h11M6 4V2.5h4V4M3.75 4.25l.75 9.25h7l.75-9.25M6.75 7v4M9.25 7v4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2 14.5 13.5h-13zM8 6.5v3M8 11.5v.01"/></symbol>
+  <symbol id="c-claude" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.25"/></symbol>
+  <symbol id="c-codex" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="c-agy" viewBox="0 0 16 16"><path d="m8 1.75 6.25 6.25L8 14.25 1.75 8z"/></symbol>
+</svg>
+
+<div id="mock" aria-label="목업 조작">
+  <button class="btn" id="mTheme" type="button">라이트로 보기</button>
+  <button class="btn" id="mEmpty" type="button" aria-pressed="false">프로젝트 0개</button>
+</div>
+
+<div id="winFrame">
+  <div class="titlebar">
+    <svg class="app" width="16" height="16"><rect width="16" height="16" rx="3" fill="#2f6bd0"/><path d="M5.5 12.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="#fff" stroke-width="1.5"/></svg>
+    <span>popEditor - 프로젝트</span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 5.5h10" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></span>
+    <span class="cap"><svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg></span>
+  </div>
+  <nav id="topNav" aria-label="화면 이동">
+    <a href="v2-home.html"><svg class="ic"><use href="#i-home"/></svg>홈</a>
+    <a href="v2-projects.html" aria-current="page"><svg class="ic"><use href="#i-folder"/></svg>프로젝트</a>
+    <a href="presets.html"><svg class="ic"><use href="#i-screen"/></svg>프리셋</a>
+    <a href="generate.html"><svg class="ic"><use href="#i-spark"/></svg>시안 생성</a>
+    <a href="v2-editor-a.html"><svg class="ic"><use href="#i-pen"/></svg>편집</a>
+    <a href="export.html"><svg class="ic"><use href="#i-out"/></svg>출력</a>
+    <a href="settings-general.html"><svg class="ic"><use href="#i-gear"/></svg>설정</a>
+  </nav>
+
+  <main>
+    <div id="bar">
+      <h1>프로젝트</h1>
+      <small id="count"></small>
+      <div class="f"><label for="q">검색</label><input id="q" type="search" placeholder="이름 일부" autocomplete="off"></div>
+      <div class="f"><label for="sort">정렬</label><select id="sort"><option value="at">최근 수정 순</option><option value="name">이름 순</option></select></div>
+      <a class="btn pri" id="newProj" href="generate.html"><svg class="ic"><use href="#i-plus"/></svg>새 시안 만들기</a>
+    </div>
+    <div id="list">
+      <div id="grid"></div>
+      <div class="state" id="empty" hidden>
+        <svg class="ic"><use href="#i-folder"/></svg>
+        <h3>프로젝트가 없습니다.</h3>
+        <small>새 시안을 만들면 여기에 표시됩니다.</small>
+      </div>
+      <div class="state" id="noHit" hidden>
+        <svg class="ic"><use href="#i-search"/></svg>
+        <h3>맞는 프로젝트가 없습니다.</h3>
+        <small id="noHitText"></small>
+        <button class="btn" id="clearQ" type="button">검색 지우기</button>
+      </div>
+    </div>
+  </main>
+
+  <footer id="statusBar">
+    <span></span>
+    <button class="flat" type="button" aria-label="AI 사용량: Claude 42%, Codex 18%, Antigravity 7%" title="AI 사용량">
+      <span><svg class="ic"><use href="#c-claude"/></svg>42%</span><span><svg class="ic"><use href="#c-codex"/></svg>18%</span><span><svg class="ic"><use href="#c-agy"/></svg>7%</span>
+    </button>
+    <a class="flat" href="settings-ai.html" title="AI 설정 열기">
+      <span>기본 AI: Claude</span>
+      <span aria-label="Claude 연결됨, Codex 연결됨, Antigravity 로그인 필요" role="img"><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span>
+    </a>
+    <span>v0.2.0</span>
+  </footer>
+</div>
+
+<div class="pop" id="menu" role="menu" aria-label="프로젝트 메뉴" hidden>
+  <button class="opt" id="renameBtn" type="button" role="menuitem"><svg class="ic"><use href="#i-pen"/></svg>이름 바꾸기</button>
+  <button class="opt danger" id="delBtn" type="button" role="menuitem"><svg class="ic"><use href="#i-trash"/></svg>삭제</button>
+</div>
+
+<dialog id="renameDlg" aria-labelledby="renameTitle"><form novalidate>
+  <h2 id="renameTitle">이름 바꾸기</h2>
+  <div class="field">
+    <label for="renameInput">프로젝트 이름</label>
+    <input id="renameInput" maxlength="60" aria-describedby="renameErr renameHint">
+    <small id="renameHint">1~60자</small>
+    <p class="err" id="renameErr" role="alert"></p>
+  </div>
+  <div class="row"><button class="btn" type="button" data-close>취소</button><button class="btn pri">저장</button></div>
+</form></dialog>
+
+<dialog id="delDlg" aria-labelledby="delTitle"><form>
+  <h2 id="delTitle">프로젝트 삭제</h2>
+  <div><p id="delName"></p><p>프로젝트를 삭제합니다. 내보낸 파일은 지우지 않습니다.</p></div>
+  <div class="row"><button class="btn" type="button" data-close>취소</button><button class="btn danger"><svg class="ic"><use href="#i-trash"/></svg>삭제</button></div>
+</form></dialog>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const icon = id => `<svg class="ic"><use href="#${id}"/></svg>`;
+  const esc = t => t.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+  const q = new URLSearchParams(location.search);
+  const setTheme = t => { document.documentElement.dataset.theme = t; $('mTheme').textContent = t === 'light' ? '다크로 보기' : '라이트로 보기'; };
+  setTheme(q.get('theme') === 'light' ? 'light' : 'dark');
+  $('mTheme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+  // 가짜 프로젝트. id 는 내부 ID(같은 이름도 구분), w·h 는 프리셋 해상도(썸네일 비율), bg·acc 는 썸네일 도형 색
+  const ALL = [
+    { id:1, name:'봄 첫 세일', preset:'본관 1F 세로 DID', at:'2026-12-17 08:22', w:1080, h:1920, bg:'#f6b3c3', acc:'#d6406a' },
+    { id:2, name:'겨울 신상품 에스컬레이터 상행 구간 양면 배너 최종 수정본', preset:'에스컬레이터 가로', at:'2026-12-16 17:15', w:1920, h:1080, bg:'#1d3557', acc:'#e9f1f7' },
+    { id:3, name:'아트리움 크리스마스', preset:'아트리움 비디오월 2×2', at:'2026-12-15 11:08', w:3840, h:2160, bg:'#14532d', acc:'#ef4444' },
+    { id:4, name:'가을 정기세일 본관 1F', preset:'본관 1F 세로 DID', at:'2026-12-04 09:42', w:1080, h:1920, bg:'#7a1020', acc:'#f5c542' },
+    { id:5, name:'식품관 연말 선물세트', preset:'식품관 4K', at:'2026-11-28 14:30', w:3840, h:2160, bg:'#f5efe6', acc:'#b08d57' },
+    { id:6, name:'신관 엘리베이터 층별 안내', preset:'엘리베이터 세로', at:'2026-11-24 10:05', w:1080, h:1920, bg:'#e9f1f7', acc:'#1d3557' },
+    { id:7, name:'봄 브랜드 위크 (구버전)', at:'2026-11-20 18:05', broken:true },
+  ];
+  let projects = q.has('empty') ? [] : ALL.slice(), target = null; // target: 메뉴·대화상자가 다루는 프로젝트
+
+  function thumb(p) {
+    if (p.broken) return `<div class="thumb">${icon('i-warn')}열 수 없음</div>`;
+    const s = Math.min(184 / p.w, 128 / p.h);
+    return `<div class="thumb"><div class="art" style="width:${Math.round(p.w * s)}px;height:${Math.round(p.h * s)}px;background:${p.bg}">` +
+      `<i style="left:12%;top:12%;width:60%;height:9%;background:#fff"></i><i style="right:10%;top:38%;height:34%;aspect-ratio:1;border-radius:50%;background:${p.acc}"></i>` +
+      `<i style="left:12%;bottom:10%;width:76%;height:7%;background:${p.acc}"></i></div></div>`;
+  }
+  function render() {
+    const s = $('q').value.trim().toLowerCase();
+    const list = projects.filter(p => p.name.toLowerCase().includes(s))
+      .sort((a, b) => $('sort').value === 'name' ? a.name.localeCompare(b.name, 'ko') : b.at.localeCompare(a.at));
+    $('grid').innerHTML = list.map(p => {
+      const body = `${thumb(p)}<div class="info"><b title="${esc(p.name)}">${esc(p.name)}</b>` +
+        `<small>${p.broken ? '파일이 손상되었습니다.' : esc(p.preset)}</small><small>${p.at} 수정</small></div>`;
+      return `<div class="card${p.broken ? ' broken' : ''}">${p.broken ? body : `<a class="open" href="v2-editor-a.html">${body}</a>`}` +
+        `<button class="btn ghost icon more" type="button" data-id="${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(p.name)} 더보기" title="더보기">${icon('i-more')}</button></div>`;
+    }).join('');
+    $('empty').hidden = projects.length > 0;
+    $('noHit').hidden = !projects.length || list.length > 0;
+    $('noHitText').textContent = `'${$('q').value.trim()}' 이(가) 들어간 이름이 없습니다.`;
+    $('q').disabled = $('sort').disabled = !projects.length;
+    $('count').textContent = `${projects.length}개`;
+    $('mEmpty').setAttribute('aria-pressed', !projects.length);
+  }
+  $('q').oninput = $('sort').onchange = render;
+  $('clearQ').onclick = () => { $('q').value = ''; render(); $('q').focus(); };
+  $('mEmpty').onclick = () => { projects = projects.length ? [] : ALL.slice(); render(); };
+
+  // 더보기 메뉴: 단추 아래 오른쪽 끝에 맞추고, 상태줄에 닿으면 위로 연다. 밖을 누르거나 Esc 면 닫고 단추로 포커스를 돌린다
+  const opener = () => document.querySelector(`.more[data-id="${target?.id}"]`);
+  function openMenu(btn) {
+    closeMenu();
+    target = projects.find(p => p.id === +btn.dataset.id);
+    $('renameBtn').disabled = !!target.broken;
+    const m = $('menu'), r = btn.getBoundingClientRect();
+    m.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    const up = r.bottom + 4 + m.offsetHeight > $('statusBar').getBoundingClientRect().top;
+    Object.assign(m.style, { left:r.right - m.offsetWidth + 'px', top:(up ? r.top - 4 - m.offsetHeight : r.bottom + 4) + 'px' });
+    m.querySelector('.opt:not(:disabled)').focus();
+  }
+  function closeMenu(focus) {
+    if ($('menu').hidden) return;
+    $('menu').hidden = true; opener()?.setAttribute('aria-expanded', 'false');
+    if (focus) opener()?.focus();
+  }
+  $('grid').onclick = ev => { const b = ev.target.closest('.more'); if (b) b.getAttribute('aria-expanded') === 'true' ? closeMenu(true) : openMenu(b); };
+  $('list').onscroll = () => closeMenu();
+  document.addEventListener('pointerdown', ev => { if (!ev.target.closest('#menu, .more, #mock')) closeMenu(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeMenu(true); });
+
+  // 대화상자: 저장·삭제 뒤 목록을 다시 그리므로 포커스를 그 카드 더보기(지웠으면 새 시안 만들기)로 돌린다
+  const done = dlg => { dlg.close(); render(); (opener() || $('newProj')).focus(); };
+  function openRename() {
+    closeMenu();
+    $('renameInput').value = target.name; $('renameErr').textContent = '';
+    $('renameDlg').showModal(); $('renameInput').select();
+  }
+  function openDelete() { closeMenu(); $('delName').textContent = target.name; $('delDlg').showModal(); }
+  $('renameBtn').onclick = openRename;
+  $('delBtn').onclick = openDelete;
+  $('renameDlg').onsubmit = ev => {
+    ev.preventDefault();
+    const v = $('renameInput').value.trim();
+    if (!v) { $('renameErr').textContent = '이름을 입력하세요'; $('renameInput').focus(); return; } // 60자 상한은 입력칸 maxlength
+    target.name = v; done($('renameDlg'));
+  };
+  $('delDlg').onsubmit = ev => { ev.preventDefault(); projects = projects.filter(p => p !== target); done($('delDlg')); };
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('dialog').close(); opener()?.focus(); });
+  document.querySelectorAll('dialog').forEach(d => d.onmousedown = ev => { if (ev.target === d) d.close(); });
+
+  $('q').value = q.get('q') || '';
+  render();
+  if (q.has('menu')) requestAnimationFrame(() => openMenu(document.querySelectorAll('.more')[1]));
+  if (q.get('dlg')) { target = projects[1]; (q.get('dlg') === 'rename' ? openRename : openDelete)(); }
+</script>
+</body>
+</html>
