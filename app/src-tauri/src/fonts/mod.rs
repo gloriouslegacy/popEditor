@@ -3,6 +3,8 @@ mod builtin;
 mod cache;
 mod check;
 mod layout;
+mod pc;
+mod pc_commands;
 mod store;
 
 use std::time::Instant;
@@ -14,6 +16,8 @@ use tauri::State;
 
 use crate::error::{AppError, ErrorCode};
 pub(crate) use layout::*; // fonts_layout(+ tauri 명령 매크로)·layout_bundle·LayoutBundle·UsedFont
+pub(crate) use pc::PcFonts;
+pub(crate) use pc_commands::*; // fonts_list_pc·fonts_copy_pc(+ tauri 명령 매크로)
 pub(crate) use store::FontStore;
 use store::UploadOutcome;
 

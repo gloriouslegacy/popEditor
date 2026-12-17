@@ -79,6 +79,7 @@ pub(crate) struct SubDotDto {
 /// models = `model::models`: 고정 목록 순서 그대로 + 고정 목록에 없는 조회 모델(HTTP 연결 이름순, V-9), CLI 연결은
 /// 읽은 목록이 있으면 그 목록만(CLI 출력 순서). shorts = models 중 고정 모델 → 짧은 이름(catalog.json), CLI 가 준
 /// 표시 이름(agy·codex)이 앞선다. 없는 ID 는 화면이 ID 를 쓴다(F12).
+/// effortsByModel = models 각각의 지원 강도(키 집합 = models, F18). `efforts` 는 화면이 옮겨 갈 때까지 둔다.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChoiceDto {
@@ -87,6 +88,7 @@ pub(crate) struct ChoiceDto {
     pub(super) effort: Option<Effort>,
     pub(super) models: Vec<&'static str>,
     pub(super) efforts: &'static [Effort],
+    pub(super) efforts_by_model: BTreeMap<&'static str, Vec<Effort>>,
     pub(super) shorts: BTreeMap<&'static str, String>,
 }
 
@@ -95,19 +97,33 @@ pub(super) fn choice_dto(id: &str, prefs: &Prefs) -> ChoiceDto {
     let mut shorts: BTreeMap<_, _> = (catalog::models(id).iter())
         .map(|m| (m.id, m.short.to_owned()))
         .collect();
+    let mut read = BTreeMap::new();
     // 등록부가 없는 연결은 읽지 않는다(build 가 연결마다 등록부를 한 번만 읽게).
     if fetched::listed(id) {
         shorts.extend(fetched::names(id));
         shorts.retain(|m, _| models.contains(m));
+        read = fetched::efforts(id);
     }
     ChoiceDto {
         model: now.model,
         cli_default: model::cli_default(id),
         effort: now.effort,
+        efforts_by_model: efforts_by_model(id, &models, &read),
         models,
         efforts: model::catalog(id).efforts,
         shorts,
     }
+}
+
+/// 모델별 강도(F18): 규칙은 `model::model_efforts`(저장·요청 경계와 같은 원천).
+pub(super) fn efforts_by_model(
+    id: &str,
+    models: &[&'static str],
+    read: &BTreeMap<&str, Vec<Effort>>,
+) -> BTreeMap<&'static str, Vec<Effort>> {
+    (models.iter())
+        .map(|&m| (m, model::model_efforts(id, Some(m), read)))
+        .collect()
 }
 
 pub(super) fn state_str(s: SubState) -> &'static str {

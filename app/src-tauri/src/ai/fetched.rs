@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use popeditor_core::limits;
 
+use super::agy_split::{split, Base};
 use super::catalog;
 use super::conn::{Conn, Group, Transport, CONNS};
 use super::discover;
@@ -146,19 +147,67 @@ fn total_max() -> usize {
         .sum()
 }
 
-/// 그 연결의 등록된 조회 모델(HTTP 이름순, CLI 는 CLI 출력 순서). 등록부가 없는 연결은 빈 목록.
+/// 나눠 보이는 연결(spec F18 'Antigravity 나누기'): 등록부엔 CLI id 그대로 두고 읽을 때 바탕으로 묶는다.
+const SPLIT: &str = "agy";
+
+/// 나눠 보이는 연결이면 등록부 목록을 바탕으로 묶은 것. 이름 없는 id 는 빈 이름(빈 바탕 이름은 `names` 가 뺀다).
+fn bases<'n>(s: &'n State, id: &str) -> Option<Vec<Base<'static, 'n>>> {
+    if id != SPLIT {
+        return None;
+    }
+    let names = s.names.get(id);
+    let rows: Vec<_> = (s.lists.get(id).into_iter().flatten())
+        .map(|&i| (i, names.and_then(|n| n.get(i)).map_or("", String::as_str)))
+        .collect();
+    Some(split(&rows))
+}
+
+/// 그 연결의 등록된 조회 모델(HTTP 이름순, CLI 는 CLI 출력 순서, agy 는 바탕). 등록부가 없는 연결은 빈 목록.
 pub(crate) fn ids(id: &str) -> Vec<&'static str> {
-    with(|s| s.lists.get(id).cloned().unwrap_or_default())
+    with(|s| match bases(s, id) {
+        Some(b) => b.iter().map(|b| b.base).collect(),
+        None => s.lists.get(id).cloned().unwrap_or_default(),
+    })
 }
 
-/// 그 연결의 조회 모델 ID → 표시 이름(CLI 가 준 것만, HTTP 연결은 빈 맵).
+/// 그 연결의 조회 모델 ID(agy 는 바탕) → 표시 이름(CLI 가 준 것만, HTTP 연결은 빈 맵).
 pub(crate) fn names(id: &str) -> BTreeMap<&'static str, String> {
-    with(|s| s.names.get(id).cloned().unwrap_or_default())
+    with(|s| match bases(s, id) {
+        Some(b) => (b.into_iter())
+            .filter(|b| !b.label.is_empty())
+            .map(|b| (b.base, b.label.to_owned()))
+            .collect(),
+        None => s.names.get(id).cloned().unwrap_or_default(),
+    })
 }
 
-/// 그 연결의 조회 모델 ID → 지원 강도(CLI 가 준 것만, 빈 목록인 모델과 HTTP 연결은 빠짐).
+/// 그 연결의 조회 모델 ID(agy 는 바탕) → 지원 강도(CLI 가 준 것만, 빈 목록인 모델과 HTTP 연결은 빠짐).
 pub(crate) fn efforts(id: &str) -> BTreeMap<&'static str, Vec<Effort>> {
-    with(|s| s.efforts.get(id).cloned().unwrap_or_default())
+    with(|s| match bases(s, id) {
+        Some(b) => (b.into_iter())
+            .filter(|b| !b.efforts.is_empty())
+            .map(|b| (b.base, b.efforts.iter().map(|&(e, _)| e).collect()))
+            .collect(),
+        None => s.efforts.get(id).cloned().unwrap_or_default(),
+    })
+}
+
+/// 바탕·강도 → 원래 CLI id(`fetched` 거르기 통과분, 실행 인자로 감). 그 바탕·강도가 없거나 나눠 보이지 않는 연결은 None.
+pub(crate) fn cli_id(conn: &str, base: &str, effort: Option<Effort>) -> Option<&'static str> {
+    with(|s| {
+        bases(s, conn)?
+            .iter()
+            .find(|b| b.base == base)?
+            .cli_id(effort)
+    })
+}
+
+/// 등록부에 둔 그대로의 ID·표시 이름(마지막 조회값 파일용 — agy 도 CLI id 그대로 두고 읽을 때 다시 나눈다).
+pub(crate) fn stored(id: &str) -> (Vec<&'static str>, BTreeMap<&'static str, String>) {
+    with(|s| {
+        let list = s.lists.get(id).cloned().unwrap_or_default();
+        (list, s.names.get(id).cloned().unwrap_or_default())
+    })
 }
 
 /// 원문 ID 목록을 걸러 그 연결 등록부를 바꾼다(조회 결과·마지막 조회값 파일 공용). HTTP 는 거르기 전 원소 수가

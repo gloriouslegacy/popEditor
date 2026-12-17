@@ -219,6 +219,7 @@ fn over_limits_change_nothing() {
 // spec F2(2026-12-16): agy 모델 목록은 CLI 에서 읽는다.
 
 pub(super) const HYDROGEN: &str = "gemini-4-hydrogen-medium";
+pub(super) const HYDROGEN_BASE: &str = "gemini-4-hydrogen";
 
 /// CLI 출력 순서 유지, id `[A-Za-z0-9._-]` 1~64자·`-` 시작 아님·`gemini-` 시작·`orchestrator` 없음 밖은 그 줄만 버림,
 /// 200개까지(규칙 밖 줄은 200개에 세지 않음).
@@ -240,7 +241,7 @@ fn agy_registry_keeps_cli_order_and_drops_bad_ids() {
         "gemini-4-neon-low",
         &edge,
     ];
-    let want = ["gemini-4-neon-low", edge.as_str()];
+    let want = ["gemini-4-neon", edge.as_str()];
     assert_eq!(put_ok("agy", &raw), want);
     let mut many: Vec<_> = (0..250).map(|i| format!("gemini-m-{i}")).collect();
     many.insert(0, "gemini-pro-orchestrator".to_owned());
@@ -263,9 +264,9 @@ fn agy_names_kept_with_ids_and_bad_names_drop_the_line() {
         named("gemini-edge", Some(&edge)),
     ];
     assert_eq!(put_named("agy", raw), Ok(3));
-    assert_eq!(ids("agy"), [HYDROGEN, "gemini-no-name", "gemini-edge"]);
+    assert_eq!(ids("agy"), [HYDROGEN_BASE, "gemini-no-name", "gemini-edge"]);
     let want = BTreeMap::from([
-        (HYDROGEN, "Gemini 4 Hydrogen".to_owned()),
+        (HYDROGEN_BASE, "Gemini 4 Hydrogen".to_owned()),
         ("gemini-edge", edge),
     ]);
     assert_eq!(names("agy"), want);
@@ -276,8 +277,8 @@ fn agy_names_kept_with_ids_and_bad_names_drop_the_line() {
     assert!(names("openai").is_empty());
 }
 
-/// 목록을 읽었으면 `CLI 기본값` 이 없고 저장값 없음·목록 밖은 기본 모델(없으면 목록 첫 모델), 비었으면 CLI 기본값.
-/// validate 의 null 도 같은 값(화면 선택값 = 실행 인자). 강도는 늘 지원 안 함.
+/// 목록을 읽었으면 `CLI 기본값` 이 없고 저장값 없음·목록 밖은 기본 바탕(없으면 목록 첫 바탕), 비었으면 CLI 기본값.
+/// validate 의 모델 null 도 같은 값(화면 선택값 = 실행 인자). 강도는 그 바탕에 있는 것만(T18.3).
 #[test]
 fn agy_default_model_when_listed() {
     assert_eq!(model::normalize("agy", None, None).model, None);
@@ -285,22 +286,73 @@ fn agy_default_model_when_listed() {
     put_ok("agy", &["gemini-4-neon-low", "gemini-4-carbon-low"]);
     assert_eq!(
         model::normalize("agy", None, None).model,
-        Some("gemini-4-neon-low")
+        Some("gemini-4-neon")
     );
     assert!(!model::cli_default("agy"));
     put_ok("agy", &["gemini-4-neon-low", HYDROGEN]);
-    let null = model::validate("agy", None, None).expect("null is the default");
-    assert_eq!(null.model, Some(HYDROGEN));
-    let picked = model::normalize("agy", Some("gemini-4-neon-low"), None);
-    assert_eq!(picked.model, Some("gemini-4-neon-low"));
-    let none = model::normalize("agy", None, Some("low"));
-    assert_eq!((none.model, none.effort), (Some(HYDROGEN), None));
+    let null = model::validate("agy", None, Some("medium")).expect("null is the default");
+    assert_eq!(null.model, Some(HYDROGEN_BASE));
+    let picked = model::normalize("agy", Some("gemini-4-neon"), None);
+    assert_eq!(picked.model, Some("gemini-4-neon"));
+    let low = model::normalize("agy", None, Some("low"));
+    let medium = Some(model::Effort::Medium);
+    assert_eq!((low.model, low.effort), (Some(HYDROGEN_BASE), medium));
     assert_eq!(
         model::normalize("agy", Some("gone"), None).model,
-        Some(HYDROGEN)
+        Some(HYDROGEN_BASE)
     );
     assert!(model::cli_default("anthropic"));
     put_ok("agy", &[]);
     assert_eq!(model::validate("agy", None, None).unwrap().model, None);
     assert!(model::cli_default("agy"));
+}
+
+/// T18.3: agy 등록부는 CLI id 그대로 두고 ids·names·efforts 는 바탕으로(CLI 출력 순), `cli_id` 는 원래 id,
+/// `stored`(캐시 파일용)는 CLI id·이름 그대로. 다른 연결은 나누지 않는다.
+#[test]
+fn t18_3_agy_registry_reads_as_bases_and_keeps_cli_ids() {
+    use model::Effort::{High, Low, Medium};
+    let named = |id: &str, n: &str| (id.to_owned(), Some(n.to_owned()));
+    let raw = vec![
+        named("gemini-4-carbon-high", "Gemini 4 Carbon (High)"),
+        named("gemini-flash", "Gemini Flash"),
+        named("gemini-4-carbon-low", "Gemini 4 Carbon (Low)"),
+        ("gemini-4-neon-medium".to_owned(), None),
+    ];
+    assert_eq!(put_named("agy", raw), Ok(4));
+    assert_eq!(
+        ids("agy"),
+        ["gemini-4-carbon", "gemini-flash", "gemini-4-neon"]
+    );
+    let want = BTreeMap::from([
+        ("gemini-4-carbon", "Gemini 4 Carbon".to_owned()),
+        ("gemini-flash", "Gemini Flash".to_owned()),
+    ]);
+    assert_eq!(names("agy"), want);
+    let want = BTreeMap::from([
+        ("gemini-4-carbon", vec![Low, High]),
+        ("gemini-4-neon", vec![Medium]),
+    ]);
+    assert_eq!(efforts("agy"), want);
+    let carbon_low = cli_id("agy", "gemini-4-carbon", Some(Low));
+    assert_eq!(carbon_low, Some("gemini-4-carbon-low"));
+    assert_eq!(cli_id("agy", "gemini-4-carbon", Some(Medium)), None);
+    assert_eq!(cli_id("agy", "gemini-4-carbon", None), None);
+    assert_eq!(cli_id("agy", "gemini-flash", None), Some("gemini-flash"));
+    assert_eq!(cli_id("agy", "gemini-4-carbon-high", Some(High)), None);
+    let (list, stored_names) = stored("agy");
+    let cli = [
+        "gemini-4-carbon-high",
+        "gemini-flash",
+        "gemini-4-carbon-low",
+        "gemini-4-neon-medium",
+    ];
+    assert_eq!(list, cli);
+    assert_eq!(
+        stored_names["gemini-4-carbon-high"],
+        "Gemini 4 Carbon (High)"
+    );
+    assert_eq!(stored_names.len(), 3);
+    assert_eq!(put_ok("openai", &["gpt-7-zeta-high"]), ["gpt-7-zeta-high"]);
+    assert_eq!(cli_id("openai", "gpt-7-zeta", Some(High)), None);
 }

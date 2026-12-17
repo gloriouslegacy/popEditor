@@ -1,4 +1,4 @@
-/* 설정 창 스킬 절: 모양은 prototype/settings-skills.html(.find·.box·.nm·.tag·#menu)을 손으로 옮김 */
+/* 설정 창 스킬 절: 모양은 prototype/settings-skills.html(.find·.box·.nm·.tag)을 손으로 옮김 */
 .section {
   display: grid;
   align-content: start;
@@ -182,10 +182,6 @@
   background: var(--hover);
 }
 
-.more {
-  position: relative;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -212,43 +208,6 @@
 .icon {
   width: var(--control-height);
   padding: 0;
-}
-
-.menu {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
-  z-index: 1;
-  min-width: 160px;
-  margin: 0;
-  padding: var(--space-1);
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-pop);
-}
-
-.up {
-  top: auto;
-  bottom: calc(100% + var(--space-1));
-}
-
-.menu button {
-  display: block;
-  width: 100%;
-  height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.menu button:hover {
-  background: var(--hover);
 }
 
 .danger {

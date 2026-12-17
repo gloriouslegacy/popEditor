@@ -45,6 +45,10 @@
 
   /* 팝업·메뉴 그림자 */
   --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.24); /* AI 입력 카드만 */
+
+  /* 편집기 캔버스 둘레 바탕 */
+  --well: #262627;
 }
 
 /* 라이트 테마. data-theme 은 shell 의 useGeneralAttrs 가 OS 설정까지 풀어서 dark·light 로 단다. */
@@ -64,6 +68,8 @@
   --warn: #8a5a00;
   --bad: #c4262e;
   --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.16);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --well: #e4e4e8; /* 흰 캔버스가 --bg 에 묻히지 않게 따로 둠 */
 }
 
 :root[data-chat-font="small"] {

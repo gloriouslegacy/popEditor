@@ -2,10 +2,10 @@ import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from "re
 import { Icon } from "../../../ui/Icon";
 import { Modal } from "../../../ui/Modal";
 import { format } from "../../../ui/messages";
+import { useMenuButton } from "../../../ui/useMenuButton";
 import type { ImportFlow, ImportWindow } from "./importFlow";
 import styles from "./Skills.module.css";
 import { errorText, SameName } from "./skillsUi";
-import { useMenuButton } from "./useMenuButton";
 
 type Item = [key: string, run: () => void];
 

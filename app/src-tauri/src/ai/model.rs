@@ -1,5 +1,6 @@
 // ai model: 제공자별 고정 모델·추론 강도 카탈로그와 선택값 검사·정규화(spec F2 가정 "모델·추론 강도 전달(2026-12-09)").
 // argv 로 가는 값이라 카탈로그 안 값(&'static str)과 열거형만 통과한다(자유 문자열 금지). CLI 인자 모양은 제공자 파일.
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::sync::LazyLock;
 
@@ -57,8 +58,7 @@ struct ConnList {
 
 // 연결 7종 모두 catalog.json 고정 목록(CLI 는 argv 로 감). claude 는 전체 ID 만(별칭은 사용자 env 로 다른 모델이 될 수
 // 있음), codex 는 예비 목록, agy 는 빈 목록. HTTP 연결과 agy 는 조회 등록부(`fetched`)도 허용(V-9, agy 는 F2 2026-12-16).
-// 강도 = 목록의 모든 모델이 지원하는 것(모델 None 이어도 안전한 값만).
-// shortcut: HTTP 연결도 모델별이 아니라 공통 강도만 받는다(google 은 low~high), P14 에서 모델별 강도 표로 바꿀 때 다시 본다.
+// 공통 강도 = 목록의 모든 모델이 지원하는 것(모델 None·카탈로그에 없는 등록부 모델에 쓰는 안전한 값).
 static LISTS: LazyLock<Vec<ConnList>> = LazyLock::new(|| {
     CONNS
         .iter()
@@ -87,7 +87,7 @@ pub(crate) struct ModelChoice {
     pub effort: Option<Effort>,
 }
 
-/// 저장 경계 검사: 목록 밖 모델, 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
+/// 저장 경계 검사: 목록 밖 모델, 그 모델이 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
 /// 모델 null 은 `CLI 기본값`, codex·목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
 /// claude 는 `CLI 기본값` 이 없고 null 도 E_FORMAT(spec F18 무결성).
 pub(crate) fn validate(
@@ -95,7 +95,6 @@ pub(crate) fn validate(
     model: Option<&str>,
     effort: Option<&str>,
 ) -> Result<ModelChoice, AppError> {
-    let cat = catalog(id);
     let format = |field, example| {
         AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
     };
@@ -104,16 +103,13 @@ pub(crate) fn validate(
         None => default_model(id),
         Some(m) => Some(find_model(id, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?),
     };
+    let levels = efforts_of(id, model);
     let effort = match effort {
-        None if cat.efforts.is_empty() => None,
+        None if levels.is_empty() => None,
         e => {
-            let example = if cat.efforts.is_empty() {
-                "null"
-            } else {
-                "low"
-            };
+            let example = levels.first().map_or("null", |l| l.as_str());
             Some(
-                e.and_then(|e| find_effort(cat, e))
+                e.and_then(|e| find_effort(&levels, e))
                     .ok_or_else(|| format("effort", example))?,
             )
         }
@@ -121,12 +117,12 @@ pub(crate) fn validate(
     Ok(ModelChoice { model, effort })
 }
 
-/// 기본 모델·강도가 정해진 연결(spec F2: agy 2026-12-16·codex 2026-12-17, F18: claude 2026-12-17 사용자 확정).
+/// 기본 모델·강도가 정해진 연결(spec F2: codex 2026-12-17, F18: claude·agy 바탕 2026-12-17 사용자 확정).
 /// 그 밖은 `CLI 기본값`·낮음.
 const LISTED_DEFAULTS: [(&str, &str, Effort); 3] = [
     ("claude", "claude-sonnet-5-5", Effort::High),
     ("codex", "gpt-6-luna", Effort::Medium),
-    ("agy", "gemini-4-hydrogen-medium", Effort::Low),
+    ("agy", "gemini-4-hydrogen", Effort::Medium),
 ];
 
 /// 표의 연결이면 기본 모델(`models` 에 없으면 그 첫 모델, 비면 None), 아니면 None(`CLI 기본값`).
@@ -143,15 +139,31 @@ pub(crate) fn cli_default(id: &str) -> bool {
 }
 
 /// 읽기 정규화(오류 없음): 비었거나 목록 밖 모델은 `default_model`(대개 CLI 기본값).
-/// 비었거나 지원하지 않는 강도는 기본(표의 값, 없으면 낮음 — 그 연결이 지원할 때만, 아니면 None).
+/// 비었거나 그 모델이 지원하지 않는 강도는 기본(표의 값, 없으면 낮음 — 그 모델에 없으면 `lowered`, 강도가 없으면 None).
+/// 옛 agy 저장값(원래 CLI id `<바탕>-<강도>`)은 바탕 + 그 강도(그 바탕에 없으면 `lowered`, spec F18).
 pub(crate) fn normalize(id: &str, model: Option<&str>, effort: Option<&str>) -> ModelChoice {
-    let cat = catalog(id);
     let want = (LISTED_DEFAULTS.iter().find(|(c, ..)| *c == id)).map_or(Effort::Low, |d| d.2);
-    let default = cat.efforts.contains(&want).then_some(want);
+    let stored = model.and_then(|m| stored_model(id, m));
+    let model = stored.map(|s| s.0).or_else(|| default_model(id));
+    let levels = efforts_of(id, model);
+    let fit = |e| (!levels.is_empty()).then(|| lowered(&levels, e));
+    let old = stored.and_then(|s| s.1).and_then(fit);
     ModelChoice {
-        model: (model.and_then(|m| find_model(id, m))).or_else(|| default_model(id)),
-        effort: effort.and_then(|e| find_effort(cat, e)).or(default),
+        model,
+        effort: old
+            .or_else(|| effort.and_then(|e| find_effort(&levels, e)))
+            .or_else(|| fit(want)),
     }
+}
+
+/// 읽은 모델: 목록에 있으면 그대로, agy 의 옛 CLI id 면 목록에 있는 바탕과 끝 낱말 강도.
+fn stored_model(id: &str, m: &str) -> Option<(&'static str, Option<Effort>)> {
+    if let Some(found) = find_model(id, m) {
+        return Some((found, None));
+    }
+    let (base, effort) = super::agy_split::parse(m);
+    let effort = effort.filter(|_| id == "agy")?;
+    Some((find_model(id, base)?, Some(effort)))
 }
 
 /// 고를 수 있는 모델: 고정 목록 순서 다음 고정 목록에 없는 등록부 모델. CLI 연결은 읽은 목록이 있으면 그것만
@@ -179,30 +191,63 @@ fn find_model(id: &str, m: &str) -> Option<&'static str> {
     models(id).into_iter().find(|&x| x == m)
 }
 
-fn find_effort(cat: Catalog, e: &str) -> Option<Effort> {
-    cat.efforts.iter().copied().find(|x| x.as_str() == e)
+fn find_effort(levels: &[Effort], e: &str) -> Option<Effort> {
+    levels.iter().copied().find(|x| x.as_str() == e)
+}
+
+/// 그 모델의 강도(spec F18, 화면 effortsByModel·저장·요청 경계·실행 낮춤의 단일 원천): CLI 가 준 강도(`read` — agy
+/// 바탕·codex) → 고정 목록의 그 모델 강도 → 연결 공통 강도(모델 None·카탈로그에 없는 등록부 모델). agy 는 고정
+/// 목록·공통 강도가 비어 강도 없는 바탕 = 빈 목록. codex 예비 목록의 강도는 쓰지 않는다(모르면 공통).
+pub(crate) fn model_efforts(
+    id: &str,
+    model: Option<&str>,
+    read: &BTreeMap<&str, Vec<Effort>>,
+) -> Vec<Effort> {
+    let fixed = if id == "codex" {
+        &[][..]
+    } else {
+        fixed::models(id)
+    };
+    let own = model.and_then(|m| {
+        (read.get(m).cloned())
+            .or_else(|| fixed.iter().find(|e| e.id == m).map(|e| e.efforts.clone()))
+    });
+    own.unwrap_or_else(|| catalog(id).efforts.to_vec())
+}
+
+/// 저장·요청 경계·읽기 정규화의 강도. codex 는 공통 강도를 받고 실행 때 낮춘다(spec F2 66행 — CLI 가 준 강도를 안 봄).
+fn efforts_of(id: &str, model: Option<&str>) -> Vec<Effort> {
+    let read = if id == "codex" {
+        BTreeMap::new()
+    } else {
+        fetched::efforts(id)
+    };
+    model_efforts(id, model, &read)
 }
 
 /// 그 제공자의 모델·강도 CLI 인자. 선택값을 인자로 받아 호출자(jobs)가 요청마다 덮어쓸 수 있다.
+/// 강도는 그 모델이 지원하지 않으면 `lowered`(codex 는 CLI 가 준 강도 기준). agy 는 바탕·강도를 원래 CLI id 하나로
+/// 되돌린다(강도 없는 바탕은 강도 무시).
 pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
+    let levels = model_efforts(id, choice.model, &fetched::efforts(id));
+    let fit = ModelChoice {
+        effort: (choice.effort).map(|e| lowered(&levels, e)),
+        ..*choice
+    };
     match id {
-        "claude" => super::claude::model_args(choice),
-        "codex" => super::codex::model_args(&ModelChoice {
-            effort: (choice.effort).map(|e| lowered(&supported(id, choice.model), e)),
-            ..*choice
-        }),
-        "agy" => super::agy::model_args(choice),
+        "claude" => super::claude::model_args(&fit),
+        "codex" => super::codex::model_args(&fit),
+        "agy" => super::agy::model_args(
+            choice
+                .model
+                .and_then(|m| fetched::cli_id(id, m, fit.effort.filter(|_| !levels.is_empty()))),
+        ),
         _ => Vec::new(),
     }
 }
 
-/// CLI 가 준 그 모델의 지원 강도. 예비 고정 목록 모델·재시작 뒤 아직 안 읽음이면 빈 목록(강도 정보 없음).
-fn supported(id: &str, model: Option<&str>) -> Vec<Effort> {
-    (model.and_then(|m| fetched::efforts(id).remove(m))).unwrap_or_default()
-}
-
-/// 화면 강도 칸은 모든 모델에 공통이라, 모델이 지원하지 않는 강도는 지원 강도 중 그보다 낮은 것 가운데 가장 높은 값
-/// (없으면 지원 강도 첫 값)으로 보낸다. 강도 정보가 없으면 그대로(spec F2 2026-12-17).
+/// 모델이 지원하지 않는 강도는 지원 강도 중 그보다 낮은 것 가운데 가장 높은 값(없으면 지원 강도 첫 값 — agy 는
+/// 낮음→높음 순이라 가장 낮은 값)으로 보낸다. 강도 정보가 없으면 그대로(spec F2 2026-12-17·F18).
 fn lowered(levels: &[Effort], e: Effort) -> Effort {
     if levels.contains(&e) {
         return e;

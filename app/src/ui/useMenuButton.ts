@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import styles from "./Skills.module.css";
+import styles from "./Menu.module.css";
 
 /**
  * 단추 + 메뉴 하나: 열면 첫 항목으로, ↑↓ 로 돌고, Esc·고르기는 닫고 단추로, Tab·바깥 누르기는 닫기만. busy 면 열리지 않는다.

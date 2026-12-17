@@ -1,10 +1,10 @@
 import type { skills } from "../../../ipc";
 import { Icon } from "../../../ui/Icon";
 import { format } from "../../../ui/messages";
+import { useMenuButton } from "../../../ui/useMenuButton";
 import sections from "../Sections.module.css";
 import { shownDescription, shownTitle } from "./skillRules";
 import styles from "./Skills.module.css";
-import { useMenuButton } from "./useMenuButton";
 
 /** 메뉴 항목: 글자 키·동작·위험 표시. */
 export type MenuItem = [key: string, run: () => void, danger?: boolean];

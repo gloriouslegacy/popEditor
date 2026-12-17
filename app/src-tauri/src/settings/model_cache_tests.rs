@@ -200,6 +200,7 @@ fn cli_unknown_and_bad_entries_skipped_per_conn() {
 }
 
 /// spec F2: 저장된 agy 목록도 `gemini-` 시작·`orchestrator` 없음만 남고, codex·HTTP 연결 목록은 그대로.
+/// 등록부는 agy CLI id 그대로 두고 `ids` 는 바탕으로 보인다(F18).
 #[test]
 fn agy_cache_drops_non_gemini_and_orchestrator_only_for_agy() {
     let d = TempDir::new("agy-orch");
@@ -219,7 +220,8 @@ fn agy_cache_drops_non_gemini_and_orchestrator_only_for_agy() {
     }});
     fs::write(d.cache(), body.to_string()).expect("write");
     load(&d.0);
-    assert_eq!(fetched::ids("agy"), ["gemini-4-neon-high"]);
+    assert_eq!(fetched::stored("agy").0, ["gemini-4-neon-high"]);
+    assert_eq!(fetched::ids("agy"), ["gemini-4-neon"]);
     assert_eq!(fetched::ids("codex"), codex);
     assert_eq!(fetched::ids("openai"), openai);
 }

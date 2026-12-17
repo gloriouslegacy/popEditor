@@ -21,5 +21,7 @@ export default defineConfig({
     setupFiles: ["src/test/setup.ts"],
     // scripts/ 아래 시험은 node 내장 시험(node --test)이라 vitest 가 모으지 않는다.
     exclude: [...configDefaults.exclude, "scripts/**/*.test.mjs"],
+    // vitest 는 CSS 를 빈 글로 바꾼다. 토큰 시험(ui/tokens.test.ts)이 원문을 읽도록 이 import 만 살린다.
+    css: { include: [/\/ui\/tokens\.css\?raw$/] },
   },
 });

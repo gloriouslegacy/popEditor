@@ -153,12 +153,15 @@ fn check_lengths(
 /// PC 폰트를 훑을 OS 폰트 폴더(F20). Linux 는 fontconfig 기본 4곳 고정(홈을 못 구하면 홈 쪽 둘은 뺌), Windows 는
 /// 시스템 폰트 폴더·`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, 그 밖 OS 는 빈 목록. 없거나 못 읽는 폴더는 거르지
 /// 않는다(훑는 쪽이 건너뜀). 같은 경로는 처음 한 번만.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "PC 폰트 훑기(F20)가 아직 부르지 않는다")
-)]
 pub(crate) fn font_dirs() -> Vec<PathBuf> {
     unique(imp::font_dirs())
+}
+
+/// PC 폰트 파일을 읽기 전용으로 연다(F20). 호출자는 이 핸들의 `metadata()` 로 일반 파일·크기를 본다(경로를 본 뒤
+/// 다시 여는 사이의 바꿔치기 방지). Unix 는 `O_NONBLOCK`(FIFO·장치에서 멈추지 않음)·`O_NOFOLLOW`(마지막 조각이
+/// 링크면 실패 — 링크는 호출자가 실제 경로를 넘긴다)·`O_CLOEXEC`, Windows 는 보통 열기(링크 정책은 호출자의 실제 경로 확인).
+pub(crate) fn open_font_file(path: &Path) -> std::io::Result<std::fs::File> {
+    imp::open_font_file(path)
 }
 
 fn unique(mut dirs: Vec<PathBuf>) -> Vec<PathBuf> {

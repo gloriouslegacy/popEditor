@@ -321,13 +321,18 @@ fn before_first_check_conn_badge_and_conns_are_checking() {
     assert_eq!(ov["auto"], serde_json::Value::Null);
     let order = serde_json::json!(["claude", "codex", "agy"]);
     assert_eq!(ov["order"], order);
+    let all = serde_json::json!(["low", "medium", "high", "xhigh", "max"]);
     let first = serde_json::json!({
         "id": "claude", "group": "sub", "transport": "cli", "state": "checking", "lamp": "gray",
         "auto": false, "direct": false, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": "claude-sonnet-5-5", "cliDefault": false, "effort": "high",
             "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
-            "efforts": ["low", "medium", "high", "xhigh", "max"],
+            "efforts": all,
+            "effortsByModel": {
+                "claude-opus-5-5": all, "claude-sonnet-5-5": all,
+                "claude-haiku-5-5": all, "claude-fable-5-2": all,
+            },
             "shorts": {
                 "claude-opus-5-5": "Opus", "claude-sonnet-5-5": "Sonnet",
                 "claude-haiku-5-5": "Haiku", "claude-fable-5-2": "Fable",
@@ -413,8 +418,8 @@ fn t2_9_overview_conns_carry_choice_and_catalog() {
     let f = Fixture::new("model-overview");
     let ov = current(&f.ctx()).expect("overview");
     let agy = serde_json::to_value(&conn(&ov, "agy").choice).unwrap();
-    let none =
-        json!({"model":null,"cliDefault":true,"effort":null,"models":[],"efforts":[],"shorts":{}});
+    let none = json!({"model":null,"cliDefault":true,"effort":null,"models":[],"efforts":[],
+        "effortsByModel":{},"shorts":{}});
     assert_eq!(agy, none);
     let sonnet = Some("claude-sonnet-5-5");
     let ov = model_commands::set_model(&f.ctx(), "claude", sonnet, Some("high")).expect("saved");

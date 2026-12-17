@@ -19,6 +19,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         fonts::fonts_upload,
         fonts::fonts_delete,
         fonts::fonts_layout,
+        fonts::fonts_list_pc,
+        fonts::fonts_copy_pc,
         jobs::jobs_generate,
         jobs::jobs_edit,
         jobs::jobs_cancel,

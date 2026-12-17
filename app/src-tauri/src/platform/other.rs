@@ -150,6 +150,16 @@ pub(super) fn font_dirs() -> Vec<PathBuf> {
     Vec::new()
 }
 
+/// O_NONBLOCK 은 일반 파일 읽기에는 영향이 없어 연 뒤 그대로 둔다.
+pub(super) fn open_font_file(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+}
+
 pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {
     let name = path.file_name().unwrap_or_default();
     super::check_lengths(

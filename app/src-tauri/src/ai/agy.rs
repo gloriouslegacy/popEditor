@@ -5,7 +5,6 @@ use std::ffi::OsString;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 
-use super::model::ModelChoice;
 use super::provider::{
     classify_failure, CliOutput, Login, Phrases, Plan, Provider, ProviderSpec, RunErrorKind,
     RunRequest,
@@ -22,11 +21,9 @@ pub(super) fn models(stdout: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// `--model <id>`(1.5.31 실측). 강도는 id 에 들어 있어 따로 넘기지 않는다.
-pub(super) fn model_args(choice: &ModelChoice) -> Vec<OsString> {
-    choice
-        .model
-        .map_or_else(Vec::new, |m| vec!["--model".into(), m.into()])
+/// `--model <id>`(1.5.31 실측). id 는 바탕·강도를 합친 원래 CLI id(`model::args`), 강도는 따로 넘기지 않는다.
+pub(super) fn model_args(cli_id: Option<&str>) -> Vec<OsString> {
+    cli_id.map_or_else(Vec::new, |m| vec!["--model".into(), m.into()])
 }
 
 pub(super) struct Agy;
@@ -151,13 +148,9 @@ mod tests {
 
     #[test]
     fn model_args_only_when_model_set() {
-        let pick = |model| ModelChoice {
-            model,
-            effort: None,
-        };
         let want = ["--model", "gemini-4-neon-low"].map(OsString::from);
-        assert_eq!(model_args(&pick(Some("gemini-4-neon-low"))), want);
-        assert!(model_args(&pick(None)).is_empty());
+        assert_eq!(model_args(Some("gemini-4-neon-low")), want);
+        assert!(model_args(None).is_empty());
     }
 
     #[test]

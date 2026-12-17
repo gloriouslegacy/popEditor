@@ -1,7 +1,7 @@
 use super::*;
 use Effort::{High, Low, Medium, Xhigh};
 
-fn base<'a>(base: &'a str, label: &'a str, efforts: &[(Effort, &'a str)]) -> Base<'a> {
+fn base<'a>(base: &'a str, label: &'a str, efforts: &[(Effort, &'a str)]) -> Base<'a, 'a> {
     Base {
         base,
         label,
@@ -128,22 +128,6 @@ fn t18_2_dash_only_or_leading_dash_is_not_split() {
 #[test]
 fn t18_2_empty_input() {
     assert!(split(&[]).is_empty());
-}
-
-#[test]
-fn t18_3_fit_lowers_to_highest_below_or_lowest() {
-    let carbon = base(
-        "c",
-        "C",
-        &[(Low, "c-low"), (Medium, "c-medium"), (High, "c-high")],
-    );
-    assert_eq!(carbon.fit(Xhigh), Some(High));
-    assert_eq!(carbon.fit(Effort::Max), Some(High));
-    assert_eq!(carbon.fit(Medium), Some(Medium));
-    let upper = base("u", "U", &[(High, "u-high"), (Xhigh, "u-xhigh")]);
-    assert_eq!(upper.fit(Low), Some(High));
-    assert_eq!(upper.fit(Medium), Some(High));
-    assert_eq!(base("p", "P", &[]).fit(High), None);
 }
 
 #[test]

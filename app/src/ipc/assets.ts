@@ -40,6 +40,9 @@ export const paste = (remaining: number, nextIndex: number, language: "ko" | "en
 /** tmp 첨부 비우기(생성 화면 이탈 때). */
 export const clearTmp = (): Promise<null> => call<null>("assets_clear_tmp");
 
+/** tmp 첨부 중 `keep` 키만 남기고 지운다(F19). 개수(≤50)·키 형식은 백엔드가 검사하고, 어긋나면 하나도 지우지 않는다. */
+export const retainTmp = (keep: string[]): Promise<null> => call<null>("assets_retain_tmp", { keep });
+
 /** popasset 영역(design-format F3). project 는 `project/<프로젝트 id>`. */
 export type AssetArea = "preset" | "fonts" | "builtin-fonts" | "tmp" | `project/${string}`;
 

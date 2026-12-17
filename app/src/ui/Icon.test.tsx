@@ -4,7 +4,8 @@ import { Icon, type IconName } from "./Icon";
 
 const MENU: IconName[] = ["home", "projects", "presets", "generate", "editor", "export", "settings"];
 const ACTIONS: IconName[] = ["up", "down", "plus", "close", "warning", "right", "dots", "info", "book", "chevron-down"];
-const NAMES = [...MENU, ...ACTIONS];
+const EDITOR: IconName[] = ["stop", "fold", "panel", "sync", "undo", "bold", "check", "spark"];
+const NAMES = [...MENU, ...ACTIONS, ...EDITOR];
 
 const draw = (name: IconName) => render(<Icon name={name} />).container.querySelector("svg")!;
 
@@ -19,8 +20,15 @@ describe("Icon", () => {
     expect(svg.querySelector("path")?.getAttribute("d")).toBeTruthy();
   });
 
-  it("아이콘마다 모양이 다르다", () => {
-    const shapes = NAMES.map((name) => draw(name).innerHTML);
-    expect(new Set(shapes).size).toBe(17);
+  it("spark 는 generate 와 같은 모양이고 나머지는 아이콘마다 모양이 다르다", () => {
+    expect(draw("spark").innerHTML).toBe(draw("generate").innerHTML);
+    const shapes = NAMES.filter((name) => name !== "spark").map((name) => draw(name).innerHTML);
+    expect(new Set(shapes).size).toBe(24);
+  });
+
+  it("stop 만 칠해서 그린다", () => {
+    const filled = NAMES.filter((name) => draw(name).querySelector("path")?.getAttribute("fill"));
+    expect(filled).toEqual(["stop"]);
+    expect(draw("stop").querySelector("path")).toHaveAttribute("fill", "currentColor");
   });
 });

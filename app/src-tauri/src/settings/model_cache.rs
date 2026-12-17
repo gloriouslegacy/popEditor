@@ -139,11 +139,10 @@ pub(super) fn save(dir: &Path, conn: &str) {
             return;
         }
     };
-    let ids = fetched::ids(conn);
+    let (ids, names) = fetched::stored(conn);
     let n = ids.len();
     let at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
     let mut entry = json!({ "at": at, "ids": ids });
-    let names = fetched::names(conn);
     if !names.is_empty() {
         entry["names"] = json!(names);
     }

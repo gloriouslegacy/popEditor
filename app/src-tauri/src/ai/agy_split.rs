@@ -9,26 +9,17 @@ const SUFFIXES: [(&str, Effort); 4] = [
 ];
 
 /// 바탕 하나: 표시 이름과 낮음→높음 순 강도별 원래 CLI id. 강도가 없으면 `base` 가 원래 id.
+/// id(`'i`)와 이름(`'n`)의 수명이 다르다: 등록부는 id 만 'static 으로 고정한다.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Base<'a> {
-    pub(crate) base: &'a str,
-    pub(crate) label: &'a str,
-    pub(crate) efforts: Vec<(Effort, &'a str)>,
+pub(crate) struct Base<'i, 'n> {
+    pub(crate) base: &'i str,
+    pub(crate) label: &'n str,
+    pub(crate) efforts: Vec<(Effort, &'i str)>,
 }
 
-impl<'a> Base<'a> {
-    /// 고른 강도를 이 바탕에 맞춘다: 있으면 그대로, 없으면 더 낮은 것 중 가장 높은 값 → 가장 낮은 값.
-    pub(crate) fn fit(&self, chosen: Effort) -> Option<Effort> {
-        let levels = self.efforts.iter().map(|&(e, _)| e);
-        levels
-            .clone()
-            .filter(|&e| e <= chosen)
-            .max()
-            .or_else(|| levels.min())
-    }
-
+impl<'i> Base<'i, '_> {
     /// 실행 인자로 갈 원래 CLI id. 강도 없는 바탕은 `None` 일 때만, 강도 있는 바탕은 있는 강도일 때만.
-    pub(crate) fn cli_id(&self, effort: Option<Effort>) -> Option<&'a str> {
+    pub(crate) fn cli_id(&self, effort: Option<Effort>) -> Option<&'i str> {
         match effort {
             None => self.efforts.is_empty().then_some(self.base),
             Some(e) => self
@@ -41,8 +32,8 @@ impl<'a> Base<'a> {
 }
 
 /// CLI 출력 순서의 (id, 표시 이름) 목록을 바탕별로 묶는다(바탕 순서 = 처음 나온 순).
-pub(crate) fn split<'a>(rows: &[(&'a str, &'a str)]) -> Vec<Base<'a>> {
-    let mut out: Vec<Base<'a>> = Vec::new();
+pub(crate) fn split<'i, 'n>(rows: &[(&'i str, &'n str)]) -> Vec<Base<'i, 'n>> {
+    let mut out: Vec<Base<'i, 'n>> = Vec::new();
     for &(id, name) in rows {
         let (base, effort) = parse(id);
         let i = match out.iter().position(|b| b.base == base) {
@@ -70,7 +61,7 @@ pub(crate) fn split<'a>(rows: &[(&'a str, &'a str)]) -> Vec<Base<'a>> {
     out
 }
 
-fn parse(id: &str) -> (&str, Option<Effort>) {
+pub(super) fn parse(id: &str) -> (&str, Option<Effort>) {
     let Some((base, last)) = id.rsplit_once('-').filter(|(b, _)| !b.is_empty()) else {
         return (id, None);
     };

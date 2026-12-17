@@ -19,6 +19,7 @@ mod scene_types;
 mod svg_clean;
 mod svg_css;
 mod svg_limits;
+pub mod ttc_face;
 
 pub use font_info::{font_info, Embedding, FontError, FontInfo};
 pub use image_fit::{image_fit, FitError, ImageKind};

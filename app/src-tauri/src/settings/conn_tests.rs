@@ -225,13 +225,15 @@ fn board_states_and_badge_in_dto() {
     let subs = ["claude", "codex", "agy"];
     let rest = ["anthropic", "openai", "google", "openrouter"];
     assert_eq!(ids, [&subs[..], &rest].concat());
+    let all = json!(["low", "medium", "high", "xhigh", "max"]);
     let codex = json!({
         "id": "codex", "group": "sub", "transport": "cli", "state": "connected", "lamp": "green",
         "auto": true, "direct": true, "keyLast4": null, "keyLocked": false, "imageInput": true,
         "choice": {
             "model": "gpt-6-luna", "cliDefault": false, "effort": "medium",
             "models": ["gpt-6-luna", "gpt-6.2-astra", "gpt-6.3-astra"],
-            "efforts": ["low", "medium", "high", "xhigh", "max"],
+            "efforts": all,
+            "effortsByModel": {"gpt-6-luna": all, "gpt-6.2-astra": all, "gpt-6.3-astra": all},
             "shorts": {"gpt-6-luna": "Luna", "gpt-6.2-astra": "Astra", "gpt-6.3-astra": "6.3 Astra"},
         },
     });

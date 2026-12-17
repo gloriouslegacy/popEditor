@@ -114,6 +114,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 /// 데이터 폴더 기반 상태 manage + 시작 정리(tmp·프로젝트 `.new-*`·참조 없는 로고). 등록 순서는 boot 순서 그대로.
 fn manage_stores(app: &tauri::App, dir: &Path) {
     app.manage(fonts::FontStore::new(dir));
+    app.manage(fonts::PcFonts::new());
     app.manage(presets::PresetStore::new(dir));
     app.manage(templates::TemplateStore::new(dir));
     app.manage(settings::SettingsStore::load(dir));

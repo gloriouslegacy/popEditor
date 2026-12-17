@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-use super::super::tests::{kind, put_ok, HYDROGEN};
-use super::super::{efforts, ids, names, refresh};
+use super::super::tests::{kind, put_ok, HYDROGEN, HYDROGEN_BASE};
+use super::super::{efforts, ids, names, refresh, stored};
 use super::*;
 use crate::ai::run::RunInput;
 use crate::ai::{discover, fake_cli, model};
@@ -34,8 +34,8 @@ fn agy_models_from_fake_cli_with_fixed_args_and_no_secret_env() {
         return;
     };
     assert_eq!(read_agy(&dir, SECS), Ok(2));
-    assert_eq!(ids("agy"), [HYDROGEN, "gemini-4-neon-low"]);
-    assert_eq!(names("agy")[HYDROGEN], "Gemini 4 Hydrogen");
+    assert_eq!(ids("agy"), [HYDROGEN_BASE, "gemini-4-neon"]);
+    assert_eq!(names("agy")[HYDROGEN_BASE], "Gemini 4 Hydrogen");
     assert_eq!(fake_cli::record(&dir, "argv.log"), "models\n");
     assert_eq!(fake_cli::record(&dir, "env.log"), "");
 }
@@ -69,7 +69,7 @@ fn agy_keeps_gemini_ids_without_orchestrator_in_cli_order() {
         return;
     };
     assert_eq!(read_agy(&dir, SECS), Ok(1));
-    assert_eq!(ids("agy"), ["gemini-4-neon-high"]);
+    assert_eq!(ids("agy"), ["gemini-4-neon"]);
     let none = "claude-opus-5-5-high\tOpus\nmodel-x\tX\n";
     let Some(dir) = agy_dir("agy-no-gemini", &fake_cli::ok(none)) else {
         return;
@@ -109,7 +109,7 @@ fn agy_read_failures_keep_registry() {
     assert!(start.elapsed() < Duration::from_secs(3));
     let missing = std::env::temp_dir().join("popeditor-fetched-no-agy");
     assert_eq!(read_agy(&missing, SECS), Err(RefreshFail::Fetch));
-    assert_eq!(ids("agy"), [HYDROGEN]);
+    assert_eq!(ids("agy"), [HYDROGEN_BASE]);
 }
 
 /// 등록부에 있는 id 만 `--model <id>` 로, 실행 인자 맨 앞에. 등록부 밖 id 는 E_FORMAT.
@@ -130,7 +130,7 @@ fn agy_run_puts_registered_model_first() {
         stdin: "prompt".into(),
         schema: "{}".into(),
         attachments: Vec::new(),
-        choice: model::validate("agy", Some(HYDROGEN), None).expect("listed"),
+        choice: model::validate("agy", Some(HYDROGEN_BASE), Some("medium")).expect("listed"),
         deadline: SECS,
         cancel: Arc::default(),
     };
@@ -330,7 +330,7 @@ fn real_agy_models() {
         return;
     }
     let n = refresh("agy", &AtomicBool::new(false)).expect("agy models");
-    let hydrogen = names("agy").remove(HYDROGEN);
-    println!("agy models ids={n} {HYDROGEN}={hydrogen:?}");
-    assert_eq!(ids("agy").len(), n);
+    let hydrogen = names("agy").remove(HYDROGEN_BASE);
+    println!("agy models ids={n} {HYDROGEN_BASE}={hydrogen:?}");
+    assert_eq!(stored("agy").0.len(), n);
 }

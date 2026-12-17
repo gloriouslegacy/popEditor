@@ -1,4 +1,5 @@
 // 설정 개요의 조회 모델 목록·조회 실패 연결(spec F12 모델 목록 줄, T12.7, connect.md V-9).
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -188,32 +189,37 @@ fn choice(ov: &AiOverview, id: &str) -> Value {
 }
 
 /// spec F2(2026-12-16): agy 목록·표시 이름도 등록부·마지막 조회값 파일로 가고, 읽기 실패는 조회 실패로 표시하지 않는다.
-/// 목록을 읽었으면 `CLI 기본값` 선택지가 없고 저장값이 없으면 기본 모델, 표시 이름은 shorts 로.
+/// 목록을 읽었으면 `CLI 기본값` 선택지가 없고 저장값이 없으면 기본 바탕·강도, 바탕 표시 이름은 shorts 로(F18).
+/// 마지막 조회값 파일은 CLI id·이름 그대로.
 #[test]
 fn agy_list_and_names_use_registry_flow_and_read_failure_is_not_marked() {
     let dir = TempDir::new("agy");
-    let raw = ["gemini-4-neon-low", HYDROGEN];
-    let named = || raw.map(|i| (i.to_owned(), Some(format!("{i} name"))));
+    let raw = [
+        ("gemini-4-neon-low", "Gemini 4 Neon (Low)"),
+        (HYDROGEN, "Gemini 4 Hydrogen (Medium)"),
+    ];
+    let named = || raw.map(|(i, n)| (i.to_owned(), Some(n.to_owned())));
     let ov = (dir.refresh("agy", |id| fetched::put_named(id, named().to_vec()))).expect("overview");
     let got = choice(&ov, "agy");
+    let bases = json!(["gemini-4-neon", "gemini-4-hydrogen"]);
     assert_eq!(
-        (&got["models"], &got["model"]),
-        (&json!(raw), &json!(HYDROGEN))
+        (&got["models"], &got["model"], &got["effort"]),
+        (&bases, &json!("gemini-4-hydrogen"), &json!("medium"))
     );
     assert_eq!(got["cliDefault"], false);
-    assert_eq!(got["shorts"][HYDROGEN], format!("{HYDROGEN} name"));
+    assert_eq!(got["shorts"]["gemini-4-hydrogen"], "Gemini 4 Hydrogen");
     let cache: Value =
         serde_json::from_slice(&fs::read(dir.path.join("models-cache.json")).expect("cache"))
             .expect("cache json");
-    assert_eq!(cache["lists"]["agy"]["ids"], json!(raw));
+    assert_eq!(cache["lists"]["agy"]["ids"], json!(raw.map(|r| r.0)));
     assert_eq!(
         cache["lists"]["agy"]["names"]["gemini-4-neon-low"],
-        "gemini-4-neon-low name"
+        "Gemini 4 Neon (Low)"
     );
     let ov = (dir.refresh("agy", |_| Err(RefreshFail::Fetch))).expect("overview");
     assert_eq!(
-        choice(&ov, "agy")["shorts"][HYDROGEN],
-        format!("{HYDROGEN} name")
+        choice(&ov, "agy")["shorts"]["gemini-4-hydrogen"],
+        "Gemini 4 Hydrogen"
     );
     assert_eq!(failed(&ov), json!([]));
 }
@@ -232,8 +238,8 @@ fn agy_cache_old_shape_without_names_and_bad_names_dropped() {
         &with_ctx(&dir.path, |c| current(c).expect("overview")),
         "agy",
     );
-    assert_eq!(got["models"], json!([HYDROGEN, "gemini-4-neon-low"]));
-    assert_eq!(got["shorts"], json!({"gemini-4-neon-low": "Neon"}));
+    assert_eq!(got["models"], json!(["gemini-4-hydrogen", "gemini-4-neon"]));
+    assert_eq!(got["shorts"], json!({"gemini-4-neon": "Neon"}));
     let old = json!({"v": 1, "lists": {"agy": {"at": at, "ids": [HYDROGEN]}}});
     fs::write(dir.path.join("models-cache.json"), old.to_string()).expect("write");
     let got = choice(
@@ -242,11 +248,12 @@ fn agy_cache_old_shape_without_names_and_bad_names_dropped() {
     );
     assert_eq!(
         (&got["models"], &got["shorts"]),
-        (&json!([HYDROGEN]), &json!({}))
+        (&json!(["gemini-4-hydrogen"]), &json!({}))
     );
 }
 
-/// 화면 선택값(choice.model)은 늘 실제 실행 인자(`--model <id>`)와 같다: null 저장·목록 밖·고른 값·기본 모델이 없는 목록·빈 목록.
+/// 화면 선택값(choice 의 바탕·강도)의 원래 CLI id 는 늘 실제 실행 인자(`--model <id>`)와 같고, 그 값을 요청으로
+/// 보내도 같다(F18): 저장 없음·고른 값·기본 모델이 없는 목록·빈 목록.
 #[test]
 fn agy_shown_choice_matches_run_args() {
     let dir = TempDir::new("agy-args");
@@ -254,19 +261,25 @@ fn agy_shown_choice_matches_run_args() {
         let check = |ov: Overview| {
             let shown = choice(&ov.expect("overview"), "agy");
             let run = model::args("agy", &c.store.get().choice("agy"));
-            let request = model::args("agy", &model::validate("agy", None, None).unwrap());
-            let args = |m: &Value| {
-                m.as_str()
-                    .map(|m| ["--model", m].map(OsString::from).to_vec())
-            };
-            assert_eq!(args(&shown["model"]).unwrap_or_default(), run, "{shown}");
+            let (m, e) = (shown["model"].as_str(), shown["effort"].as_str());
+            let effort = serde_json::from_value(shown["effort"].clone()).expect("effort");
+            let id = m.and_then(|m| fetched::cli_id("agy", m, effort));
+            let want = id.map(|id| ["--model", id].map(OsString::from).to_vec());
+            assert_eq!(want.unwrap_or_default(), run, "{shown}");
             assert_eq!(shown["cliDefault"], run.is_empty());
-            assert_eq!(request.is_empty(), run.is_empty());
+            let request = model::args("agy", &model::validate("agy", m, e).expect("request"));
+            assert_eq!(request, run, "{shown}");
         };
         check(current(c));
         fetched::put("agy", vec!["gemini-4-neon-low".into(), HYDROGEN.into()]).expect("list");
-        check(set_model(c, "agy", None, None));
-        check(set_model(c, "agy", Some("gemini-4-neon-low"), None));
+        check(current(c));
+        check(set_model(
+            c,
+            "agy",
+            Some("gemini-4-hydrogen"),
+            Some("medium"),
+        ));
+        check(set_model(c, "agy", Some("gemini-4-neon"), Some("low")));
         fetched::put("agy", vec!["gemini-4-carbon-low".into()]).expect("list without default");
         check(current(c));
         fetched::put("agy", Vec::new()).expect("empty list");
@@ -295,6 +308,123 @@ fn t18_1_claude_choice_is_sonnet_high_and_null_rejected() {
     });
     let saved = fs::read_to_string(dir.path.join("settings.json")).expect("read");
     assert_eq!(saved, old.to_string());
+}
+
+/// T18.4(백엔드): 옛 agy 저장값(원래 CLI id·강도 null)은 바탕 + 그 강도(그 바탕에 없으면 낮춤)로 읽고,
+/// agy 목록이 비면 null·null. 읽기는 settings.json 을 다시 쓰지 않는다.
+#[test]
+fn t18_4_agy_old_saved_id_reads_as_base_without_rewrite() {
+    let dir = TempDir::new("agy-old");
+    let cache = |ids: &[&str]| {
+        let body = json!({"v": 1, "lists": {"agy": {"at": "2026-12-17T00:00:00Z", "ids": ids}}});
+        fs::write(dir.path.join("models-cache.json"), body.to_string()).expect("write cache");
+    };
+    let old = json!({"formatVersion": 2, "ai": {"models": {"agy": {"model": "gemini-4-carbon-xhigh", "effort": null}}}});
+    fs::write(dir.path.join("settings.json"), old.to_string()).expect("write");
+    let read = || {
+        choice(
+            &with_ctx(&dir.path, |c| current(c).expect("overview")),
+            "agy",
+        )
+    };
+    cache(&["gemini-4-carbon-low", "gemini-4-carbon-high", HYDROGEN]);
+    let got = read();
+    assert_eq!(
+        (&got["model"], &got["effort"]),
+        (&json!("gemini-4-carbon"), &json!("high"))
+    );
+    cache(&[]);
+    let got = read();
+    assert_eq!(
+        (&got["model"], &got["effort"]),
+        (&Value::Null, &Value::Null)
+    );
+    let saved = fs::read_to_string(dir.path.join("settings.json")).expect("read");
+    assert_eq!(saved, old.to_string());
+}
+
+/// T18.2(DTO): 연결마다 effortsByModel 키 = models. agy 는 바탕마다 그 바탕 강도(강도 없는 바탕 빈 배열)·shorts 는
+/// 꼬리 뗀 바탕 이름, claude·HTTP 는 카탈로그 모델 항목 강도(카탈로그에 없는 등록부 모델은 공통),
+/// codex 는 CLI 가 준 강도·모르면 공통.
+#[test]
+fn t18_2_choice_efforts_by_model_per_connection() {
+    let raw = [
+        ("gemini-4-carbon-low", "Gemini 4 Carbon (Low)"),
+        ("gemini-4-carbon-medium", "Gemini 4 Carbon (Medium)"),
+        ("gemini-4-carbon-high", "Gemini 4 Carbon (High)"),
+        ("gemini-flash", "Gemini Flash"),
+    ];
+    let named = raw.map(|(i, n)| (i.to_owned(), Some(n.to_owned())));
+    fetched::put_named("agy", named.to_vec()).expect("agy list");
+    fetched::put("google", vec!["gemini-9-zeta".into()]).expect("google registry");
+    let ov = overview();
+    for c in CONNS.iter() {
+        let got = choice(&ov, c.id);
+        let keys: Vec<_> = got["effortsByModel"]
+            .as_object()
+            .expect("map")
+            .keys()
+            .collect();
+        let mut models: Vec<_> = got["models"].as_array().expect("models").iter().collect();
+        models.sort_by_key(|m| m.as_str());
+        assert_eq!(json!(keys), json!(models), "{}", c.id);
+    }
+    let (low_high, low_xhigh) = (
+        json!(["low", "medium", "high"]),
+        json!(["low", "medium", "high", "xhigh"]),
+    );
+    let agy = choice(&ov, "agy");
+    let want = json!({"gemini-4-carbon": low_high, "gemini-flash": []});
+    assert_eq!(agy["effortsByModel"], want);
+    assert_eq!(agy["shorts"]["gemini-4-carbon"], "Gemini 4 Carbon");
+    let google = json!({"gemini-4-carbon": low_high, "gemini-4-neon": low_xhigh,
+        "gemini-4-hydrogen": low_xhigh, "gemini-9-zeta": low_high});
+    assert_eq!(choice(&ov, "google")["effortsByModel"], google);
+    let all = json!(["low", "medium", "high", "xhigh", "max"]);
+    assert_eq!(
+        choice(&ov, "claude")["effortsByModel"]["claude-sonnet-5-5"],
+        all
+    );
+    let openrouter = choice(&ov, "openrouter")["effortsByModel"].clone();
+    assert!(openrouter
+        .as_object()
+        .expect("map")
+        .values()
+        .all(|e| e == &json!([])));
+    let codex = choice(&ov, "codex")["effortsByModel"].clone();
+    assert!(codex.as_object().expect("map").values().all(|e| e == &all));
+    use model::Effort::{High, Low};
+    let read = BTreeMap::from([("gpt-6-luna", vec![Low, High])]);
+    let got = super::super::dto::efforts_by_model("codex", &["gpt-6-luna", "gpt-9"], &read);
+    assert_eq!(
+        json!(got),
+        json!({"gpt-6-luna": ["low", "high"], "gpt-9": all})
+    );
+}
+
+/// T18.6: 모든 연결·모델에서 DTO effortsByModel 의 강도 = 저장·요청 경계 validate 가 받는 강도(codex 는 CLI 가 준
+/// 강도가 없을 때 — 있으면 경계는 공통 강도를 받고 실행 때 낮춤, spec F2 66행).
+#[test]
+fn t18_6_efforts_by_model_matches_validate() {
+    let raw = ["gemini-4-neon-low", "gemini-4-neon-xhigh", "gemini-flash"];
+    fetched::put_named("agy", raw.map(|i| (i.to_owned(), None)).to_vec()).expect("agy list");
+    fetched::put("google", vec!["gemini-9-zeta".into()]).expect("google registry");
+    let ov = overview();
+    let all = ["low", "medium", "high", "xhigh", "max"];
+    for c in CONNS.iter() {
+        let got = choice(&ov, c.id)["effortsByModel"].clone();
+        for (m, shown) in got.as_object().expect("map") {
+            for e in all {
+                let ok = model::validate(c.id, Some(m), Some(e)).is_ok();
+                assert_eq!(
+                    ok,
+                    shown.as_array().expect("efforts").contains(&json!(e)),
+                    "{} {m} {e}",
+                    c.id
+                );
+            }
+        }
+    }
 }
 
 #[test]

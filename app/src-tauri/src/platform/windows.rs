@@ -213,6 +213,11 @@ fn known_fonts_dir() -> Option<PathBuf> {
     Some(path)
 }
 
+/// std 기본 공유 모드(읽기·쓰기·삭제 공유)로 연다. 링크는 호출자가 실제 경로를 확인해 넘긴다.
+pub(super) fn open_font_file(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::open(path)
+}
+
 pub(super) fn check_output_path(path: &Path) -> Result<(), super::PathLimit> {
     let units = |s: &OsStr| s.encode_wide().count();
     super::check_lengths(
