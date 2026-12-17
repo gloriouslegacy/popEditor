@@ -1,6 +1,6 @@
 # app/src-tauri/src/fonts — 폰트 목록·업로드·레이아웃 (F11, F8·F9 줄바꿈)
 역할: 내장·업로드 폰트 목록 규칙, 업로드 검증, 폰트 바이트 캐시, 텍스트 레이아웃 명령·출력용 레이아웃 묶음이 바뀔 때 수정된다
-설계: docs/design/render.md R1·R3·R4·R5 · docs/design/design-format.md F3·F4 · docs/design/baseline.md D6-1 · docs/nav-drafts/s6-structure.md §2-2(layout_bundle) · 명세 F11·F8·F9
+설계: docs/design/render.md R1·R3·R4·R5 · docs/design/design-format.md F3·F4 · docs/design/baseline.md D6-1 · docs/nav-drafts/s6-structure.md §2-2(layout_bundle) · docs/nav-drafts/s8-structure.md §4(PC 폰트 F20) · 명세 F11·F8·F9 · docs/spec/v020.md F20
 
 공개 진입점: 명령 `fonts_list` · `fonts_upload`(raw 본문 + 헤더 `x-file-name`(퍼센트 인코딩)·`x-overwrite: 1`, 응답 `{status: saved|conflict, family, weight}`) · `fonts_delete({family, weight})` · `fonts_layout(texts[])`(요소마다 줄·fallback) · crate 안 `pub(crate) FontStore`(boot 가 manage)·`FontStore::bytes(family, weight)`·`builtin_file(name)`(popasset)·`builtin_data()`(내장 6종 바이트 — export 의 SVG 글자) · `layout_bundle(&FontStore, &Design) -> LayoutBundle{layouts(요소 순서, 텍스트 아니면 None), fonts: Vec<UsedFont{key, bytes, embeddable}>}`(export 만)
 
@@ -13,7 +13,7 @@
 |---|---|
 | mod.rs | 명령·DTO·업로드 인자(헤더 정리·content-length 사전 거부)·종단 한 줄·layout 재수출 |
 | builtin.rs · check.rs | 내장 폰트 `include_bytes!`(resources/fonts) 목록 / 업로드 검증(크기 → 형식·매직 → font_info → 패밀리 규칙 → 내장 이름)·파일 이름 정리 |
-| store.rs | `fonts/index.json`(손상 시 `.corrupt` 보존)·업로드(락 밖 put_asset → 락 안 commit)·삭제 (인라인 테스트 포함 492줄 — 늘릴 때 테스트 분리) |
+| store.rs · store_tests.rs | `fonts/index.json`(손상 시 `.corrupt` 보존)·업로드(락 밖 put_asset → 락 안 commit)·삭제 |
 | cache.rs | 업로드 폰트 바이트 메모리 캐시(업로드·삭제 때 무효화, LRU 상한 없음 — 다시 볼 것) |
 | layout.rs · layout_tests.rs | `fonts_layout`: spawn_blocking 안에서 검사(개수 ≤ elementsMax·글자 ≤ textMaxChars·size·width 는 limits.json) → 내장 6종 + 요청 패밀리 업로드 굵기 바이트(락은 store 안만) → render `layout`. 없는 패밀리는 대체 순서, `fallback=true`. 16ms 넘으면 Debug 한 줄 · `layout_bundle`: 저장된 시안의 텍스트 요소를 같은 검사·같은 함수로(폭 = 요소 w, canvas layoutMemo `inputOf` 와 같은 대응) + 런이 쓴 폰트 바이트(중복 없음)·포함 가능 여부 |
 
