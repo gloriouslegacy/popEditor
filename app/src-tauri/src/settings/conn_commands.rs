@@ -47,6 +47,22 @@ pub(super) fn set_enabled(c: &Ctx, provider: &str, enabled: bool) -> Overview {
     current(c)
 }
 
+/// 기본 AI(F22): provider = 연결 7종 id 또는 null(지움). 7종 밖 E_FORMAT, 쓰기 실패 E_SAVE(메모리 이전 값).
+/// 지금 쓸 수 없는 연결도 저장한다.
+#[tauri::command]
+pub(crate) async fn settings_set_default(app: AppHandle, provider: Option<String>) -> Overview {
+    let ctx = format!("provider={:?}", provider.as_deref().map(short));
+    blocking(app, "set_default", Level::Info, ctx, move |c| {
+        set_default(c, provider.as_deref())
+    })
+    .await
+}
+
+pub(super) fn set_default(c: &Ctx, provider: Option<&str>) -> Overview {
+    c.store.set_default(provider)?;
+    current(c)
+}
+
 pub(super) fn subs() -> impl Iterator<Item = &'static str> {
     (CONNS.iter().filter(|c| c.group == Group::Sub)).map(|c| c.id)
 }

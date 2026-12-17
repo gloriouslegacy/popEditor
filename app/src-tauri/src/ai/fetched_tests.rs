@@ -278,7 +278,7 @@ fn agy_names_kept_with_ids_and_bad_names_drop_the_line() {
 }
 
 /// 목록을 읽었으면 `CLI 기본값` 이 없고 저장값 없음·목록 밖은 기본 바탕(없으면 목록 첫 바탕), 비었으면 CLI 기본값.
-/// validate 의 모델 null 도 같은 값(화면 선택값 = 실행 인자). 강도는 그 바탕에 있는 것만(T18.3).
+/// validate 의 모델 null 은 E_FORMAT(example 기본 바탕, 목록이 없으면 null 만 받음). 강도는 그 바탕에 있는 것만(T18.3).
 #[test]
 fn agy_default_model_when_listed() {
     assert_eq!(model::normalize("agy", None, None).model, None);
@@ -290,8 +290,9 @@ fn agy_default_model_when_listed() {
     );
     assert!(!model::cli_default("agy"));
     put_ok("agy", &["gemini-4-neon-low", HYDROGEN]);
-    let null = model::validate("agy", None, Some("medium")).expect("null is the default");
-    assert_eq!(null.model, Some(HYDROGEN_BASE));
+    let params = [("field", "model"), ("example", HYDROGEN_BASE)];
+    let null = crate::error::AppError::new(crate::error::ErrorCode::Format, &params);
+    assert_eq!(model::validate("agy", None, Some("medium")), Err(null));
     let picked = model::normalize("agy", Some("gemini-4-neon"), None);
     assert_eq!(picked.model, Some("gemini-4-neon"));
     let low = model::normalize("agy", None, Some("low"));

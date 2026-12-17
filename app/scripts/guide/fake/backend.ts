@@ -45,7 +45,7 @@ if (!appVersion) throw new Error("fake backend: no [package] version in src-taur
 
 const EFFORTS: settings.Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
-/** 백엔드 `choice_dto` 와 같은 규칙: 고정 목록(catalog.json) 순서, 강도는 모든 모델이 지원하는 것만. */
+/** 백엔드 `choice_dto` 와 같은 규칙: 고정 목록(catalog.json) 순서, 강도는 모든 모델이 지원하는 것만, 모델별 강도는 그 모델 항목. */
 const choice = (id: keyof typeof catalog, model: string | null, effort: settings.Effort | null): settings.ModelChoice => {
   const list: { id: string; short: string; efforts: string[] }[] = catalog[id];
   return {
@@ -55,6 +55,7 @@ const choice = (id: keyof typeof catalog, model: string | null, effort: settings
     models: list.map((m) => m.id),
     efforts: EFFORTS.filter((e) => list.length > 0 && list.every((m) => m.efforts.includes(e))),
     shorts: Object.fromEntries(list.map((m) => [m.id, m.short])),
+    effortsByModel: Object.fromEntries(list.map((m) => [m.id, EFFORTS.filter((e) => m.efforts.includes(e))])),
   };
 };
 

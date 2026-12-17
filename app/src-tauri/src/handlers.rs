@@ -45,6 +45,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 
         settings::settings_recheck,
         settings::settings_set_order,
         settings::settings_set_enabled,
+        settings::settings_set_default,
         settings::settings_set_model,
         settings::settings_refresh_models,
         settings::settings_set_usage,

@@ -13,7 +13,7 @@ use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
 use crate::ai::http::run::Route;
-use crate::ai::model;
+use crate::ai::model::{self, Effort};
 use crate::ai::run::{run_with, runnable, Attachment, Cause, Http, ImageExt, RunError, RunInput};
 use crate::ai::RunErrorKind;
 use crate::error::{AppError, ErrorCode};
@@ -162,7 +162,7 @@ fn url_has_model_in_path_without_key_query_on_allowed_host() {
 /// 본문은 user 내용 하나, system·생성 설정 칸 없음.
 #[test]
 fn body_has_user_contents_only() {
-    let v: Value = serde_json::from_slice(&body(PROMPT, Vec::new())).unwrap();
+    let v: Value = serde_json::from_slice(&body(None, PROMPT, Vec::new())).unwrap();
     let want = json!({"contents": [{"role": "user", "parts": [{"text": PROMPT}]}]});
     assert_eq!(v, want);
 }
@@ -285,4 +285,41 @@ fn missing_key_is_key_read_without_request() {
 #[test]
 fn google_is_runnable() {
     assert!(runnable("google"));
+}
+
+/// 가짜 서버가 받은 요청 본문(강도 단계가 low~xhigh 인 모델). 본문 원문은 실패 메시지에 싣지 않는다.
+fn sent_body(effort: Option<Effort>) -> Value {
+    let server = FakeServer::start(vec![ok_stream(sse(&[text(PAYLOAD), stop()]))]);
+    let mut req = input();
+    req.choice.model = Some("gemini-4-hydrogen");
+    req.choice.effort = effort;
+    let got = call(&server.url(PATH), &req, key_ok);
+    assert!(got.is_ok(), "run failed");
+    let raw = server.requests().concat();
+    let (_, body) = raw.split_once("\r\n\r\n").expect("request head");
+    serde_json::from_str(body).expect("json body")
+}
+
+/// T18.7: 고른 강도는 `generationConfig.thinkingConfig.thinkingLevel` 에 소문자 이름으로, null 이면 칸 없음.
+/// max 는 모델 목록 안으로 낮춰 xhigh, 문서에 없는 max 를 그대로 받으면 칸 없음.
+#[test]
+fn effort_goes_to_thinking_level_and_null_omits_it() {
+    let rows = [
+        (Effort::Low, "low"),
+        (Effort::Medium, "medium"),
+        (Effort::High, "high"),
+        (Effort::Xhigh, "xhigh"),
+        (Effort::Max, "xhigh"),
+    ];
+    for (e, want) in rows {
+        let config = json!({ "thinkingConfig": { "thinkingLevel": want } });
+        assert_eq!(sent_body(Some(e))["generationConfig"], config, "{e:?}");
+    }
+    let none = sent_body(None);
+    assert!(
+        none.get("generationConfig").is_none(),
+        "config sent for null"
+    );
+    let max: Value = serde_json::from_slice(&body(Some(Effort::Max), PROMPT, Vec::new())).unwrap();
+    assert!(max.get("generationConfig").is_none(), "config sent for max");
 }

@@ -1,6 +1,6 @@
 // settings 연결 명령 테스트(commands_tests.rs 의 하위 모듈 — Fixture·FakeKeys·FakeStatus 를 같이 쓴다).
 // T12.25 우선순위·쓰지 않음·연결별 모델 저장 뒤 get 반영 / T12.26 저장 경계 E_FORMAT / 상태 9종·배지 DTO.
-use super::super::conn_commands::{board_dto, set_enabled, Shown};
+use super::super::conn_commands::{board_dto, set_default, set_enabled, Shown};
 use super::super::dto::{self, ConnRowDto};
 use super::super::model_commands::set_model;
 use super::*;
@@ -159,6 +159,42 @@ fn t12_26_set_model_seven_connections() {
         assert_eq!(err, unknown, "{id}");
     }
     assert_eq!(f.file(), before, "rejections write nothing");
+}
+
+/// T22.1(백엔드): 기본 AI 저장 → 개요 `default` → 새 Store 로 다시 읽어도 유지 · null 은 지움 · 7종 밖 E_FORMAT
+/// (파일 그대로) · 쓸 수 없는 연결도 저장 · E_SAVE 면 메모리 이전 값.
+#[test]
+fn t22_1_set_default_saved_and_shown() {
+    let f = Fixture::new("conn-t22-1");
+    let ov = set_default(&f.ctx(), Some("anthropic")).expect("unusable conn accepted");
+    assert_eq!(ov.default.as_deref(), Some("anthropic"));
+    assert!(!conn(&ov, "anthropic").direct, "no key saved");
+    let ov = set_default(&f.ctx(), Some("codex")).expect("saved");
+    assert_eq!(serde_json::to_value(&ov).unwrap()["default"], "codex");
+    let reloaded = SettingsStore::load(&f.dir);
+    let ctx = Ctx {
+        store: &reloaded,
+        ..f.ctx()
+    };
+    assert_eq!(current(&ctx).unwrap().default.as_deref(), Some("codex"));
+
+    let before = f.file();
+    for id in ["auto", "chatgpt", "", "CODEX", "x"] {
+        let err = set_default(&f.ctx(), Some(id)).expect_err("not a connection");
+        assert_eq!(err, format_error("provider", "claude"), "{id:?}");
+        assert_eq!(err.level(), Level::Info);
+    }
+    assert_eq!(f.file(), before, "rejections write nothing");
+
+    let ov = set_default(&f.ctx(), None).expect("cleared");
+    assert_eq!(serde_json::to_value(&ov).unwrap()["default"], json!(null));
+    assert_eq!(SettingsStore::load(&f.dir).get().default_ai, None);
+
+    set_default(&f.ctx(), Some("google")).expect("saved");
+    f.break_dir();
+    let err = set_default(&f.ctx(), Some("agy")).expect_err("write fails");
+    assert_eq!(err, save_failed());
+    assert_eq!(f.store.get().default_ai.as_deref(), Some("google"));
 }
 
 /// 키 명령은 API 키 연결 id 도 받고(끝 4자리는 그 연결 행에), 키를 갖지 않는 연결 id 는 E_FORMAT.

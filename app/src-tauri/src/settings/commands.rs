@@ -221,6 +221,7 @@ fn build(c: &Ctx, rows: Option<&[StatusRow]>) -> Overview {
     Ok(AiOverview {
         board: conn_commands::board_dto(&prefs, rows, &keyed, c.logins.logging_in()),
         order: prefs.order,
+        default: prefs.default_ai,
         usage: prefs.usage.clone(),
         general: prefs.general,
         models_failed: model_commands::models_failed(),

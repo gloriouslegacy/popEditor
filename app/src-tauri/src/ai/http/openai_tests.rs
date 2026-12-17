@@ -12,7 +12,7 @@ use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
 use crate::ai::http::run::Route;
-use crate::ai::model;
+use crate::ai::model::{self, Effort};
 use crate::ai::run::{run_with, runnable, Attachment, Cause, Http, ImageExt, RunError, RunInput};
 use crate::ai::RunErrorKind;
 use crate::error::{AppError, ErrorCode};
@@ -174,7 +174,7 @@ fn generates_payload_from_stream_with_bearer_header_only() {
 /// 본문은 `store: false` 를 보내고 system 역할·instructions·금지 칸이 없다.
 #[test]
 fn body_sends_store_false_without_forbidden_fields() {
-    let v: Value = serde_json::from_slice(&body("m", PROMPT, Vec::new())).unwrap();
+    let v: Value = serde_json::from_slice(&body("m", None, PROMPT, Vec::new())).unwrap();
     assert_eq!(v["store"], false);
     assert_eq!(v["stream"], true);
     for field in ["instructions", "temperature", "top_p", "max_output_tokens"] {
@@ -318,4 +318,38 @@ fn missing_key_is_key_read_without_request() {
 #[test]
 fn openai_is_runnable() {
     assert!(runnable("openai"));
+}
+
+/// 가짜 서버가 받은 요청 본문. 본문 원문은 실패 메시지에 싣지 않는다.
+fn sent_body(effort: Option<Effort>) -> Value {
+    let server = FakeServer::start(vec![ok_stream(sse(&[text(PAYLOAD), completed()]))]);
+    let mut req = input();
+    req.choice.effort = effort;
+    let got = call(&server.url("/v1/responses"), &req, key_ok);
+    assert!(got.is_ok(), "run failed");
+    let raw = server.requests().concat();
+    let (_, body) = raw.split_once("\r\n\r\n").expect("request head");
+    serde_json::from_str(body).expect("json body")
+}
+
+/// T18.7: 고른 강도는 `reasoning.effort` 에 앱 이름 그대로, null 이면 칸 없음.
+#[test]
+fn effort_goes_to_reasoning_and_null_omits_it() {
+    for e in [
+        Effort::Low,
+        Effort::Medium,
+        Effort::High,
+        Effort::Xhigh,
+        Effort::Max,
+    ] {
+        assert_eq!(
+            sent_body(Some(e))["reasoning"],
+            json!({ "effort": e.as_str() })
+        );
+    }
+    let none = sent_body(None);
+    assert!(
+        none.get("reasoning").is_none(),
+        "reasoning sent for null effort"
+    );
 }

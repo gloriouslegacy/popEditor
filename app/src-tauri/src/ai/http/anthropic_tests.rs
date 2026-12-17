@@ -11,7 +11,7 @@ use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
 use crate::ai::http::run::Route;
-use crate::ai::model;
+use crate::ai::model::{self, Effort};
 use crate::ai::run::{run_with, runnable, Attachment, Cause, Http, ImageExt, RunError, RunInput};
 use crate::ai::RunErrorKind;
 use crate::error::{AppError, ErrorCode};
@@ -277,4 +277,52 @@ fn unknown_conn_is_no_provider_without_key_read() {
     assert_eq!(user(got), Err(AppError::new(ErrorCode::NoProvider, &[])));
     assert_eq!(server.requests().len(), 0);
     assert!(!runnable("nope") && runnable("anthropic"));
+}
+
+/// 가짜 서버가 받은 요청 본문. 본문 원문은 실패 메시지에 싣지 않는다.
+fn sent_body(effort: Option<Effort>) -> Value {
+    let server = FakeServer::start(vec![ok_stream(sse(&[text(PAYLOAD), stop()]))]);
+    let mut req = input();
+    req.choice.effort = effort;
+    let got = call(&server.url("/v1/messages"), &req, key_ok);
+    assert!(got.is_ok(), "run failed");
+    let raw = server.requests().concat();
+    let (_, body) = raw.split_once("\r\n\r\n").expect("request head");
+    serde_json::from_str(body).expect("json body")
+}
+
+/// T18.7: 고른 강도는 `output_config.effort` 에 앱 이름 그대로, null 이면 칸 없음.
+#[test]
+fn effort_goes_to_output_config_and_null_omits_it() {
+    for e in [
+        Effort::Low,
+        Effort::Medium,
+        Effort::High,
+        Effort::Xhigh,
+        Effort::Max,
+    ] {
+        assert_eq!(
+            sent_body(Some(e))["output_config"],
+            json!({ "effort": e.as_str() })
+        );
+    }
+    let none = sent_body(None);
+    assert!(
+        none.get("output_config").is_none(),
+        "output_config sent for null effort"
+    );
+}
+
+/// T18.7 낮춤(방언 공용 `run::effort`): 그 모델 목록 밖 강도는 목록 안 낮은 값, 강도 없는 모델·null 은 싣지 않음.
+/// anthropic·openai 고정 목록은 모두 다섯 값이라 목록이 짧은 google 모델로 낮춤을 본다.
+#[test]
+fn effort_is_lowered_into_model_list_or_dropped() {
+    use crate::ai::http::run::effort;
+    let carbon = effort("google", "gemini-4-carbon", Some(Effort::Max));
+    assert_eq!(carbon, Some(Effort::High));
+    let opus = effort("anthropic", "claude-opus-5-5", Some(Effort::Max));
+    assert_eq!(opus, Some(Effort::Max));
+    let free = model::catalog("openrouter").models[0];
+    assert_eq!(effort("openrouter", free, Some(Effort::High)), None);
+    assert_eq!(effort("anthropic", "claude-opus-5-5", None), None);
 }

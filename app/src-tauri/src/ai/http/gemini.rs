@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use super::classify::{classify, HttpFail, UNKNOWN_DETAIL};
 use super::sse::SseEvent;
+use crate::ai::model::Effort;
 
 const MODELS: &str = "https://generativelanguage.googleapis.com/v1beta/models/";
 
@@ -18,13 +19,25 @@ pub(super) fn url(model: &str) -> Option<String> {
 
 /// 프롬프트는 user 내용 하나. system 칸은 쓰지 않는다.
 /// 이미지 조각(`image::parts`)은 같은 `parts` 에 글보다 앞에 싣는다 [추정 — P30 실제 확인].
-// shortcut: 추론 강도·출력 토큰 상한은 보내지 않는다, P14 모델별 표에서 다시 본다.
-pub(super) fn body(prompt: &str, images: Vec<Value>) -> Vec<u8> {
+/// 강도는 `generationConfig.thinkingConfig.thinkingLevel`(값은 `level`). None 이면 칸 없이 모델 기본값(spec F18).
+// shortcut: 출력 토큰 상한은 보내지 않는다, P14 모델별 표에서 다시 본다.
+pub(super) fn body(effort: Option<Effort>, prompt: &str, images: Vec<Value>) -> Vec<u8> {
     let mut parts = images;
     parts.push(json!({ "text": prompt }));
-    json!({ "contents": [{ "role": "user", "parts": parts }] })
-        .to_string()
-        .into_bytes()
+    let mut body = json!({ "contents": [{ "role": "user", "parts": parts }] });
+    if let Some(level) = effort.and_then(level) {
+        body["generationConfig"] = json!({ "thinkingConfig": { "thinkingLevel": level } });
+    }
+    body.to_string().into_bytes()
+}
+
+/// 앱 강도 → thinkingLevel(회사 문서 thinking 안내의 generateContent 판: minimal·low·medium·high·xhigh, 소문자).
+/// 문서에 max 단계가 없어 max 는 칸 없이 보낸다.
+fn level(effort: Effort) -> Option<&'static str> {
+    match effort {
+        Effort::Max => None,
+        e => Some(e.as_str()),
+    }
 }
 
 /// 키는 `x-goog-api-key` 헤더에만.

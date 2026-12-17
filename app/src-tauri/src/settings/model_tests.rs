@@ -427,6 +427,31 @@ fn t18_6_efforts_by_model_matches_validate() {
     }
 }
 
+/// T18.6(저장 경계): agy 는 목록에 있는 바탕·그 바탕의 강도만, 목록이 없으면 null·null 만 — 그 밖 E_FORMAT.
+#[test]
+fn t18_6_set_model_agy_rejects_effort_outside_base_and_base_outside_list() {
+    let dir = TempDir::new("agy-set");
+    with_ctx(&dir.path, |c| {
+        let carbon = Some("gemini-4-carbon");
+        let model = ("model", "L_AI_MODEL_DEFAULT");
+        let effort = ("effort", "low");
+        let check = |m: Option<&str>, e: Option<&str>, want: Option<(&str, &str)>| {
+            let got = set_model(c, "agy", m, e).err();
+            assert_eq!(got, want.map(|(f, x)| format_error(f, x)), "{m:?} {e:?}");
+        };
+        fetched::put("agy", Vec::new()).expect("empty list");
+        check(None, None, None);
+        check(carbon, None, Some(model));
+        check(None, Some("high"), Some(("effort", "null")));
+        let raw = ["low", "medium", "high"].map(|e| format!("gemini-4-carbon-{e}"));
+        fetched::put("agy", raw.to_vec()).expect("carbon list");
+        check(carbon, Some("xhigh"), Some(effort));
+        check(carbon, None, Some(effort));
+        check(Some("gemini-4-neon"), Some("low"), Some(model));
+        check(carbon, Some("high"), None);
+    });
+}
+
 #[test]
 fn refresh_without_request_is_not_a_failure() {
     let dir = TempDir::new("skipped");

@@ -1,4 +1,6 @@
 // ai http run: HTTP 연결 생성 한 번(connect.md V-5) — 방언 본문 → client 스트림 → SSE → 방언이 모은 글(payload).
+use std::collections::BTreeMap;
+
 use popeditor_render::FitError;
 use reqwest::Method;
 use serde_json::Value;
@@ -9,7 +11,7 @@ use super::image::{self, ImageError, Shape};
 use super::sse::{Parser, SseEvent};
 use super::{anthropic, gemini, openai, openrouter};
 use crate::ai::conn::{Conn, Group};
-use crate::ai::model;
+use crate::ai::model::{self, Effort};
 use crate::ai::run::{Cause, Fail, RunInput, MAX_OUTPUT};
 use crate::ai::RunErrorKind as K;
 use crate::error::AppError;
@@ -74,29 +76,32 @@ pub(in crate::ai) fn run(
     // shortcut: 기본 모델(None)은 고정 목록 첫 모델, 연결별 기본 모델이 정해지면 다시 본다.
     let fixed = || model::catalog(conn.id).models[0];
     let model = input.choice.model.unwrap_or_else(fixed);
+    let effort = effort(conn.id, model, input.choice.effort);
     let prompt = &input.stdin;
     match dialect {
         Dialect::Anthropic => {
-            let text = anthropic::body(model, prompt, Vec::new());
-            let body = anthropic::body(model, prompt, images(input, Shape::Anthropic, &text)?);
+            let text = anthropic::body(model, effort, prompt, Vec::new());
+            let parts = images(input, Shape::Anthropic, &text)?;
+            let body = anthropic::body(model, effort, prompt, parts);
             let headers = anthropic::headers(key);
             let req = request(conn, input, route, anthropic::URL, &headers, &body);
             use anthropic::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::OpenAi => {
-            let text = openai::body(model, prompt, Vec::new());
-            let body = openai::body(model, prompt, images(input, Shape::OpenAi, &text)?);
+            let text = openai::body(model, effort, prompt, Vec::new());
+            let parts = images(input, Shape::OpenAi, &text)?;
+            let body = openai::body(model, effort, prompt, parts);
             let headers = openai::headers(key);
             let req = request(conn, input, route, openai::URL, &headers, &body);
             use openai::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
         Dialect::Gemini => {
-            let text = gemini::body(prompt, Vec::new());
+            let text = gemini::body(effort, prompt, Vec::new());
             let (headers, body) = (
                 gemini::headers(key),
-                gemini::body(prompt, images(input, Shape::Gemini, &text)?),
+                gemini::body(effort, prompt, images(input, Shape::Gemini, &text)?),
             );
             let Some(url) = gemini::url(model) else {
                 let why = format!("gemini model id rejected model={model:?}");
@@ -108,12 +113,22 @@ pub(in crate::ai) fn run(
         }
         Dialect::OpenRouter => {
             // 첨부는 보내지 않는다: 무료 연결은 jobs 가 글 설명으로 대체한다(spec F12).
-            let (headers, body) = (openrouter::headers(key), openrouter::body(model, prompt));
+            let headers = openrouter::headers(key);
+            let body = openrouter::body(model, effort, prompt);
             let req = request(conn, input, route, openrouter::URL, &headers, &body);
             use openrouter::Collect as C;
             collect(&req, C::new(MAX_OUTPUT), C::event, C::finish)
         }
     }
+}
+
+/// 요청에 실을 강도(spec F18): 그 모델 강도 목록 안으로 `model::lowered` 한 값, 목록이 비면(강도 없는 모델) None.
+/// HTTP 연결은 등록부에 강도가 없어 빈 표를 넘긴다.
+pub(super) fn effort(conn: &str, model: &str, chosen: Option<Effort>) -> Option<Effort> {
+    let levels = model::model_efforts(conn, Some(model), &BTreeMap::new());
+    chosen
+        .filter(|_| !levels.is_empty())
+        .map(|e| model::lowered(&levels, e))
 }
 
 /// 첨부 이미지 조각. `ImageExt::inline` 이 아닌 것(SVG)은 본문에 싣지 않는다(글 설명으로 대체, connect.md V-8). `text` 는 이미지 없이 만든 본문.

@@ -272,10 +272,13 @@ fn user_content(body: &[u8], pointer: &str) -> serde_json::Value {
 #[test]
 fn anthropic_body_puts_images_before_text() {
     use super::super::anthropic::body;
-    let plain = user_content(&body("m", PROMPT, Vec::new()), "/messages");
+    let plain = user_content(&body("m", None, PROMPT, Vec::new()), "/messages");
     assert_eq!(plain, json!([{ "role": "user", "content": PROMPT }]));
     let imgs = two_parts(Shape::Anthropic, "body-anthropic");
-    let got = user_content(&body("m", PROMPT, imgs.clone()), "/messages/0/content");
+    let got = user_content(
+        &body("m", None, PROMPT, imgs.clone()),
+        "/messages/0/content",
+    );
     let text = json!({ "type": "text", "text": PROMPT });
     assert_eq!(got, json!([imgs[0], imgs[1], text]));
 }
@@ -283,10 +286,10 @@ fn anthropic_body_puts_images_before_text() {
 #[test]
 fn openai_body_puts_input_text_before_images() {
     use super::super::openai::body;
-    let plain = user_content(&body("m", PROMPT, Vec::new()), "/input");
+    let plain = user_content(&body("m", None, PROMPT, Vec::new()), "/input");
     assert_eq!(plain, json!([{ "role": "user", "content": PROMPT }]));
     let imgs = two_parts(Shape::OpenAi, "body-openai");
-    let got = user_content(&body("m", PROMPT, imgs.clone()), "/input/0/content");
+    let got = user_content(&body("m", None, PROMPT, imgs.clone()), "/input/0/content");
     let text = json!({ "type": "input_text", "text": PROMPT });
     assert_eq!(got, json!([text, imgs[0], imgs[1]]));
 }
@@ -294,11 +297,11 @@ fn openai_body_puts_input_text_before_images() {
 #[test]
 fn gemini_body_puts_inline_data_before_text() {
     use super::super::gemini::body;
-    let plain = user_content(&body(PROMPT, Vec::new()), "/contents");
+    let plain = user_content(&body(None, PROMPT, Vec::new()), "/contents");
     let text = json!({ "text": PROMPT });
     assert_eq!(plain, json!([{ "role": "user", "parts": [text] }]));
     let imgs = two_parts(Shape::Gemini, "body-gemini");
-    let got = user_content(&body(PROMPT, imgs.clone()), "/contents/0/parts");
+    let got = user_content(&body(None, PROMPT, imgs.clone()), "/contents/0/parts");
     assert_eq!(got, json!([imgs[0], imgs[1], text]));
 }
 

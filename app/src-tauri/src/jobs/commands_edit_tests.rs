@@ -390,6 +390,10 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
             format("effort", "low"),
         ),
         (pick("claude", sonnet, None), format("effort", "low")),
+        (
+            pick("claude", None, Some("high")),
+            format("model", "claude-sonnet-5-5"),
+        ),
         (pick("codex", None, None), format("provider", "claude")),
         (pick("nope", None, None), format("provider", "claude")),
     ];
@@ -408,6 +412,11 @@ fn edit_choice_outside_catalog_or_other_provider_is_format_error_without_slot() 
     let job = accept_edit(&store, &req).expect("agy default accepted, no slot taken before");
     let default = crate::ai::model::normalize("agy", None, None);
     assert_eq!(job.choice, Some(default));
+    let raw = ["low", "medium", "high"].map(|e| format!("gemini-4-carbon-{e}"));
+    crate::ai::fetched::put("agy", raw.to_vec()).expect("carbon list");
+    req.choice = pick("agy", Some("gemini-4-carbon"), Some("xhigh"));
+    let got = accept_edit(&store, &req).map(|j| j.slot.id);
+    assert_eq!(got, Err(format("effort", "low")), "T18.6");
 }
 
 /// F13(T13.3·T13.6): 401 로 쉬던 사용량 자동 조회는 그 연결로 생성·수정이 성공하면 풀리고(다음 조회가 바로 돈다),

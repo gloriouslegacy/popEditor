@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use super::classify::{classify, HttpFail, UNKNOWN_DETAIL};
 use super::sse::SseEvent;
+use crate::ai::model::Effort;
 
 pub(super) const URL: &str = "https://api.anthropic.com/v1/messages";
 const VERSION: &str = "2023-06-01";
@@ -11,8 +12,14 @@ const MAX_TOKENS: u32 = 32_000;
 
 /// 프롬프트는 user 메시지 하나. 구조화 출력 칸은 쓰지 않는다(프롬프트 문서에 스키마가 들어 있다).
 /// 이미지 조각(`image::parts`)이 있으면 content 를 블록 배열로 바꿔 이미지 → 글 순서로 싣는다(회사 문서 권장 순서).
-// shortcut: 추론 강도는 요청 칸이 확인되지 않아 보내지 않는다, 회사 문서로 칸을 확인하면 다시 본다.
-pub(super) fn body(model: &str, prompt: &str, images: Vec<Value>) -> Vec<u8> {
+/// 강도는 `output_config.effort`, 값 이름은 앱 강도와 같다(low·medium·high·xhigh·max — 회사 문서 effort 페이지).
+/// None 이면 칸 없이 모델 기본값(spec F18).
+pub(super) fn body(
+    model: &str,
+    effort: Option<Effort>,
+    prompt: &str,
+    images: Vec<Value>,
+) -> Vec<u8> {
     let content = if images.is_empty() {
         json!(prompt)
     } else {
@@ -20,14 +27,16 @@ pub(super) fn body(model: &str, prompt: &str, images: Vec<Value>) -> Vec<u8> {
         blocks.push(json!({ "type": "text", "text": prompt }));
         Value::Array(blocks)
     };
-    json!({
+    let mut body = json!({
         "model": model,
         "max_tokens": MAX_TOKENS,
         "stream": true,
         "messages": [{ "role": "user", "content": content }],
-    })
-    .to_string()
-    .into_bytes()
+    });
+    if let Some(e) = effort {
+        body["output_config"] = json!({ "effort": e.as_str() });
+    }
+    body.to_string().into_bytes()
 }
 
 /// 키는 `x-api-key` 헤더에만.

@@ -177,6 +177,34 @@ describe("AiSection 조작", () => {
     expect(options("agy")).toEqual([["agy-1", "Agy One"], ["agy-2", "Agy Two"]]);
     expect(screen.getByTestId("model_agy")).toHaveValue("agy-2");
   });
+
+  it("강도 칸 = 고른 모델의 강도, 모델을 바꾸면 맞춘 강도를 함께 한 번 저장 — 강도 없는 바탕은 null (T18.3)", async () => {
+    const byModel: Record<string, settings.Effort[]> = { hydrogen: ["low", "medium", "high", "xhigh"], carbon: ["low", "medium", "high"], plain: [] };
+    const agy = (model: string, effort: settings.Effort | null) => ({
+      choice: { model, cliDefault: false, effort, models: ["hydrogen", "carbon", "plain"], efforts: byModel.hydrogen, effortsByModel: byModel },
+    });
+    await open(ov({ agy: agy("hydrogen", "xhigh") }));
+    const options = () => [...(screen.getByTestId("effort_agy") as HTMLSelectElement).options].map((o) => o.value);
+    expect(options()).toEqual(["low", "medium", "high", "xhigh"]);
+    let done!: (v: AiOverview) => void;
+    m.setModel.mockReturnValueOnce(new Promise((r) => (done = r)));
+    await userEvent.selectOptions(screen.getByTestId("model_agy"), "carbon");
+    expect(m.setModel).toHaveBeenCalledExactlyOnceWith("agy", "carbon", "high");
+    expect(options()).toEqual(["low", "medium", "high"]);
+    expect(screen.getByTestId("effort_agy")).toHaveValue("high");
+    await act(async () => done(ov({ agy: agy("carbon", "high") })));
+
+    m.setModel.mockResolvedValueOnce(ov({ agy: agy("plain", null) }));
+    await userEvent.selectOptions(screen.getByTestId("model_agy"), "plain");
+    expect(m.setModel).toHaveBeenLastCalledWith("agy", "plain", null);
+    expect(m.setModel).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("effort_agy")).toBeDisabled();
+
+    m.setModel.mockResolvedValueOnce(ov({ agy: agy("carbon", "medium") }));
+    await userEvent.selectOptions(screen.getByTestId("model_agy"), "carbon");
+    expect(m.setModel).toHaveBeenLastCalledWith("agy", "carbon", "medium");
+    expect(m.setModel).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("모델 목록 새로 고침(F2 2026-12-16)", () => {

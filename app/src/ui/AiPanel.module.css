@@ -1,0 +1,85 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+
+.folded {
+  width: 48px;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.folded .head {
+  padding: 0 var(--space-2);
+}
+
+.headIcon {
+  display: flex;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: var(--hover);
+}
+
+.folded .fold svg {
+  transform: scaleX(-1);
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.headIcon[hidden],
+.content[hidden] {
+  display: none;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}

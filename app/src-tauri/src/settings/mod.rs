@@ -127,10 +127,6 @@ impl SettingsStore {
     }
 
     /// 연결 7종 id 또는 None(안 고름)만, 그 밖 = E_FORMAT(쓰지 않음). 지금 쓸 수 없는 연결도 받는다(F22 무결성).
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "settings_set_default 명령(F22)이 부름")
-    )]
     pub(crate) fn set_default(&self, id: Option<&str>) -> Result<(), AppError> {
         if id.is_some_and(|id| !CONNS.iter().any(|c| c.id == id)) {
             return Err(format_error("provider", "claude"));

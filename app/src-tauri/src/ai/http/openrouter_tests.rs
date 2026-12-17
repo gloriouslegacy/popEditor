@@ -12,7 +12,7 @@ use crate::ai::http::classify::UNKNOWN_DETAIL;
 use crate::ai::http::client::Timing;
 use crate::ai::http::fake_server::{FakeServer, Step};
 use crate::ai::http::run::Route;
-use crate::ai::model;
+use crate::ai::model::{self, Effort};
 use crate::ai::run::{run_with, runnable, Attachment, Cause, Http, ImageExt, RunError, RunInput};
 use crate::ai::RunErrorKind;
 use crate::error::{AppError, ErrorCode};
@@ -150,10 +150,10 @@ fn generates_payload_with_bearer_header_only_and_no_attachment() {
     assert!(!conn.image_input, "jobs replaces images with text");
 }
 
-/// 본문은 모델·스트림·user 메시지만, 강도·출력 상한은 보내지 않는다.
+/// 강도가 없으면 본문은 모델·스트림·user 메시지만, 출력 상한은 보내지 않는다.
 #[test]
 fn body_has_only_model_stream_and_user_message() {
-    let v: Value = serde_json::from_slice(&body("m/x:free", PROMPT)).unwrap();
+    let v: Value = serde_json::from_slice(&body("m/x:free", None, PROMPT)).unwrap();
     let keys: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
     assert_eq!(keys, ["messages", "model", "stream"]);
     assert_eq!(v["model"], "m/x:free");
@@ -259,4 +259,36 @@ fn missing_key_is_key_read_without_request() {
 #[test]
 fn openrouter_is_runnable() {
     assert!(runnable("openrouter"));
+}
+
+/// T18.7: 강도는 `reasoning.effort` 에 앱 이름 그대로.
+#[test]
+fn effort_goes_to_reasoning_effort() {
+    for e in [
+        Effort::Low,
+        Effort::Medium,
+        Effort::High,
+        Effort::Xhigh,
+        Effort::Max,
+    ] {
+        let v: Value = serde_json::from_slice(&body("m/x:free", Some(e), PROMPT)).unwrap();
+        assert_eq!(v["reasoning"], json!({ "effort": e.as_str() }), "{e:?}");
+    }
+}
+
+/// T18.7: 고정 무료 모델은 강도 목록이 비어 고른 강도가 null 로 낮춰지고, 가짜 서버가 받은 본문에 칸이 없다.
+#[test]
+fn chosen_effort_on_model_without_efforts_omits_reasoning() {
+    for effort in [Some(Effort::High), None] {
+        let stream = format!("{}{DONE}", sse(&[text(PAYLOAD), stop()]));
+        let server = FakeServer::start(vec![ok_stream(stream)]);
+        let mut req = input();
+        req.choice.effort = effort;
+        let got = call(&server.url(PATH), &req, key_ok);
+        assert!(got.is_ok(), "run failed");
+        let raw = server.requests().concat();
+        let (_, body) = raw.split_once("\r\n\r\n").expect("request head");
+        let v: Value = serde_json::from_str(body).expect("json body");
+        assert!(v.get("reasoning").is_none(), "reasoning sent {effort:?}");
+    }
 }

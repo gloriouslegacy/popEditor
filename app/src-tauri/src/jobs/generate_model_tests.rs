@@ -4,7 +4,7 @@
 use super::tests::{designs, preset, request, Env};
 use super::*;
 use crate::ai::model::Effort;
-use crate::ai::Login;
+use crate::ai::{Login, Plan, StatusRow};
 use std::cell::RefCell;
 
 /// 설정값: claude 는 sonnet·높음, codex 는 읽기 정규화 기본값.
@@ -95,6 +95,11 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
         ),
         (sonnet, Some("ultra"), format_error("effort", "low")),
         (sonnet, None, format_error("effort", "low")),
+        (
+            None,
+            Some("high"),
+            format_error("model", "claude-sonnet-5-5"),
+        ),
     ];
     for (model, effort, want) in cases {
         let pick = pick("claude", model, effort);
@@ -107,6 +112,42 @@ fn request_choice_outside_catalog_is_format_error_without_running() {
         assert_eq!(result.err(), want, "{model:?} {effort:?}");
         assert!(seen.is_empty(), "CLI must not run");
     }
+}
+
+/// T18.6(요청 경계): agy 바탕에 없는 강도(carbon·xhigh)는 E_FORMAT, 실행 0회.
+#[test]
+fn t18_6_agy_choice_effort_outside_base_is_format_error_without_running() {
+    let row = StatusRow {
+        id: "agy",
+        installed: true,
+        login: Login::LoggedIn,
+        plan: Plan::Paid,
+        image_input: true,
+    };
+    let board = crate::ai::board(&crate::ai::Inputs {
+        rows: Some(&[row]),
+        keys: &BTreeMap::new(),
+        non_sub: &[],
+        logging_in: None,
+        disabled: &[],
+        order: &["agy".to_owned()],
+    });
+    let raw = ["low", "medium", "high"].map(|e| format!("gemini-4-carbon-{e}"));
+    crate::ai::fetched::put("agy", raw.to_vec()).expect("carbon list");
+    let (p, runs) = (preset(), RefCell::new(0));
+    let pick = pick("agy", Some("gemini-4-carbon"), Some("xhigh"));
+    let req = Request {
+        provider: "agy",
+        choice: Some(&pick),
+        ..request(&p)
+    };
+    let run = |input: &RunInput| {
+        *runs.borrow_mut() += 1;
+        Ok(designs(&input.stdin, 3, None))
+    };
+    let result = generate(req, &Providers { board: &board }, &run, &mut |_| {});
+    assert_eq!(result.err(), format_error("effort", "low"));
+    assert_eq!(runs.into_inner(), 0);
 }
 
 /// 자동: claude 로그인 만료로 codex 가 실행 대상이면 codex 의 설정값. 화면이 claude 값을 보여 준 choice 는 버린다.

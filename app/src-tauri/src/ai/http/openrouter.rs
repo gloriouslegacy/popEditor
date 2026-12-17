@@ -3,20 +3,25 @@ use serde_json::{json, Value};
 
 use super::classify::{classify, HttpFail, UNKNOWN_DETAIL};
 use super::sse::SseEvent;
+use crate::ai::model::Effort;
 
 pub(super) const URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 
 /// 프롬프트는 user 메시지 하나, 모델 ID 는 본문 칸으로만(주소 경로에 넣지 않는다).
 /// 첨부 이미지는 넣지 않는다 — 무료 연결은 jobs 가 이미지 설명 글로 바꾼 프롬프트만 보낸다(명세 F12 텍스트 대체).
-// shortcut: 추론 강도·출력 토큰 상한은 보내지 않는다, P14 모델별 표에서 다시 본다.
-pub(super) fn body(model: &str, prompt: &str) -> Vec<u8> {
-    json!({
+/// 강도는 `reasoning.effort`, 값 이름은 앱 강도와 같다(low·medium·high·xhigh·max — 회사 Chat Completions 참조).
+/// None 이면 칸 없이 모델 기본값(spec F18).
+// shortcut: 출력 토큰 상한은 보내지 않는다, P14 모델별 표에서 다시 본다.
+pub(super) fn body(model: &str, effort: Option<Effort>, prompt: &str) -> Vec<u8> {
+    let mut body = json!({
         "model": model,
         "stream": true,
         "messages": [{ "role": "user", "content": prompt }],
-    })
-    .to_string()
-    .into_bytes()
+    });
+    if let Some(e) = effort {
+        body["reasoning"] = json!({ "effort": e.as_str() });
+    }
+    body.to_string().into_bytes()
 }
 
 /// 키는 `Authorization: Bearer` 헤더에만.

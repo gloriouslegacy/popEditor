@@ -16,6 +16,8 @@ use crate::settings::{General, Prefs, UsagePrefs};
 pub(crate) struct AiOverview {
     /// 구독 우선순위 3개.
     pub(super) order: Vec<String>,
+    /// 기본 AI(연결 7종 id, 안 골랐으면 null, F22).
+    pub(super) default: Option<String>,
     pub(super) usage: UsagePrefs,
     pub(super) general: General,
     /// 이번 세션에 모델 목록 조회가 실패한 연결 id(연결 표 순서). 화면은 그 연결 목록에 회색 안내.

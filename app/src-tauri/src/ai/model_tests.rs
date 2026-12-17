@@ -353,7 +353,6 @@ fn t18_3_agy_default_is_hydrogen_medium_or_first_base_lowered() {
     let hydrogen = pick("gemini-4-hydrogen", Some(Medium));
     assert_eq!(normalize("agy", None, None), hydrogen);
     assert_eq!(normalize("agy", Some("gone"), Some("ultra")), hydrogen);
-    assert_eq!(validate("agy", None, Some("medium")), Ok(hydrogen));
     let want = ["--model", "gemini-4-hydrogen-medium"];
     assert_eq!(strs(args("agy", &hydrogen)), want);
     let neon = normalize("agy", Some("gemini-4-neon"), Some("high"));
@@ -368,6 +367,32 @@ fn t18_3_agy_default_is_hydrogen_medium_or_first_base_lowered() {
     assert_eq!(first, pick("gemini-4-carbon", Some(High)));
     read_agy(&["gemini-flash", "gemini-4-carbon-low"]);
     assert_eq!(normalize("agy", None, None), pick("gemini-flash", None));
+}
+
+/// T18.6: agy 목록이 있으면 저장·요청 경계의 모델 null 은 E_FORMAT(claude 와 같은 꼴, example = 기본 바탕, 없으면 첫
+/// 바탕 — 메인 결정 2026-12-17), 목록이 없으면 null·null 그대로 성공. 읽기 경계 normalize 는 기본 바탕 그대로.
+#[test]
+fn t18_6_agy_validate_rejects_null_model_when_listed() {
+    let err = |example| {
+        let params = [("field", "model"), ("example", example)];
+        Err(AppError::new(ErrorCode::Format, &params))
+    };
+    let none = ModelChoice {
+        model: None,
+        effort: None,
+    };
+    read_agy(&[]);
+    assert_eq!(validate("agy", None, None), Ok(none));
+    read_agy(&["gemini-4-neon-low", "gemini-4-hydrogen-medium"]);
+    assert_eq!(validate("agy", None, None), err("gemini-4-hydrogen"));
+    assert_eq!(
+        validate("agy", None, Some("medium")),
+        err("gemini-4-hydrogen")
+    );
+    let hydrogen = pick("gemini-4-hydrogen", Some(Effort::Medium));
+    assert_eq!(normalize("agy", None, None), hydrogen);
+    read_agy(&["gemini-4-neon-low", "gemini-4-neon-high"]);
+    assert_eq!(validate("agy", None, None), err("gemini-4-neon"));
 }
 
 /// T18.4: 옛 저장값 원래 CLI id `<바탕>-<강도>` 는 바탕 + 그 강도(없으면 낮춤), 강도 null 은 기본 강도,

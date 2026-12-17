@@ -1,0 +1,73 @@
+/* AI 입력 카드(ui.md `AI 입력 카드`): 모서리 16 = --radius-lg 두 배. */
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--field);
+  border-radius: calc(var(--radius-lg) * 2);
+  background: var(--bg);
+  box-shadow: var(--shadow-card);
+}
+
+.card:focus-within {
+  outline: 2px solid var(--acc-text);
+  outline-offset: 1px;
+}
+
+.input {
+  height: 64px;
+  padding: var(--space-1);
+  border: 0;
+  background: none;
+  font-size: var(--chat-font);
+  resize: none;
+}
+
+.input:focus-visible {
+  outline: 0;
+}
+
+.input::placeholder {
+  color: var(--dim);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.left {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.count {
+  padding-right: var(--space-1);
+  color: var(--dim);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-acc);
+  cursor: pointer;
+}
+
+.send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

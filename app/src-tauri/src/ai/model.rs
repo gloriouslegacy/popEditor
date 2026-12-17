@@ -88,8 +88,8 @@ pub(crate) struct ModelChoice {
 }
 
 /// 저장 경계 검사: 목록 밖 모델, 그 모델이 지원하지 않는 강도, 강도를 지원하는데 비운 값 = E_FORMAT.
-/// 모델 null 은 `CLI 기본값`, codex·목록을 읽은 agy 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
-/// claude 는 `CLI 기본값` 이 없고 null 도 E_FORMAT(spec F18 무결성).
+/// 모델 null 은 `CLI 기본값`, codex 는 `CLI 기본값` 이 없어 기본 모델(`normalize` 와 같은 값).
+/// claude·목록을 읽은 agy 는 `CLI 기본값` 이 없고 null 도 E_FORMAT, example 은 기본 모델(spec F18 무결성).
 pub(crate) fn validate(
     id: &str,
     model: Option<&str>,
@@ -99,7 +99,10 @@ pub(crate) fn validate(
         AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
     };
     let model = match model {
-        None if id == "claude" => return Err(format("model", "claude-sonnet-5-5")),
+        None if matches!(id, "claude" | "agy") => match default_model(id) {
+            Some(example) => return Err(format("model", example)),
+            None => None,
+        },
         None => default_model(id),
         Some(m) => Some(find_model(id, m).ok_or_else(|| format("model", "L_AI_MODEL_DEFAULT"))?),
     };
@@ -248,7 +251,7 @@ pub(crate) fn args(id: &str, choice: &ModelChoice) -> Vec<OsString> {
 
 /// 모델이 지원하지 않는 강도는 지원 강도 중 그보다 낮은 것 가운데 가장 높은 값(없으면 지원 강도 첫 값 — agy 는
 /// 낮음→높음 순이라 가장 낮은 값)으로 보낸다. 강도 정보가 없으면 그대로(spec F2 2026-12-17·F18).
-fn lowered(levels: &[Effort], e: Effort) -> Effort {
+pub(crate) fn lowered(levels: &[Effort], e: Effort) -> Effort {
     if levels.contains(&e) {
         return e;
     }
