@@ -1,5 +1,10 @@
 // ai: AI CLI 제공자(인프라층). 기능 표와 제공자별 상태 판별(spec F2, design/ai-cli.md).
 mod agy;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "agy 등록부 저장·실행 인자(F18)가 부름")
+)]
+mod agy_split;
 pub(crate) mod auth;
 pub(crate) mod catalog;
 mod claude;
