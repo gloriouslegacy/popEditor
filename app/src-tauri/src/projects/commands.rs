@@ -6,6 +6,7 @@ use log::Level;
 use popeditor_core::{
     refit, validate_design, validate_file_safe_name, validate_preset, Design, Preset, ProjectMeta,
 };
+use serde_json::value::RawValue;
 use tauri::{AppHandle, Manager};
 
 use super::create::{create, CreateRequest};
@@ -28,14 +29,15 @@ pub(crate) async fn projects_create(
 }
 
 /// 자동 저장. 시안을 그 프로젝트의 프리셋 복사본으로 검사한다. 없는 id·형식 밖 id = null.
+/// 시안은 RawValue 로 받는다 — 타입 인자면 모양이 틀린 값이 E_IPC 가 되므로 경계에서 E_RANGE·E_FORMAT 으로 거부(F24 T24.5).
 #[tauri::command]
 pub(crate) async fn projects_save_design(
     app: AppHandle,
     id: String,
-    design: Design,
+    design: Box<RawValue>,
 ) -> Result<Option<ProjectMeta>, AppError> {
     let ctx = format!("id={:?}", id6(&id));
-    let run = move |s: &ProjectStore| save_design(s, &id, &design, &now());
+    let run = move |s: &ProjectStore| save_design(s, &id, &parse_design(&design)?, &now());
     blocking(app, "save_design", Level::Debug, ctx, run, found).await
 }
 
@@ -102,6 +104,19 @@ fn save_design(
     now: &str,
 ) -> Result<Option<ProjectMeta>, AppError> {
     store.save_design(id, design, now, |meta| check_design(design, &meta.preset))
+}
+
+/// 바이트 상한(`designFileMaxBytes`)을 넘으면 파싱 전에 E_RANGE, 모양이 틀리면 E_FORMAT(원인에 serde 위치).
+fn parse_design(raw: &RawValue) -> Result<Design, AppError> {
+    let len = raw.get().len();
+    let max = popeditor_core::limits::get().design_file_max_bytes;
+    if len > max {
+        let max = max.to_string();
+        let params = [("field", "design"), ("min", "1"), ("max", &*max)];
+        return Err(AppError::new(ErrorCode::Range, &params).with_cause(format!("bytes={len}")));
+    }
+    serde_json::from_str(raw.get())
+        .map_err(|e| format_error("design", "Design").with_cause(format!("input {e:?}")))
 }
 
 /// trim 뒤 빈칸 E_REQUIRED · 60자 초과 E_RANGE · 파일명 규칙 E_FILENAME. 어긋나면 쓰지 않는다.

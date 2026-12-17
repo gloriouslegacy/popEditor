@@ -108,5 +108,6 @@
   "pcFontFilesMax": 10000,
   "ttcFacesMax": 64,
   "pcFontDirDepthMax": 8,
-  "fontFileMaxBytes": 31457280
+  "fontFileMaxBytes": 31457280,
+  "noticesMaxBytes": 4194304
 }

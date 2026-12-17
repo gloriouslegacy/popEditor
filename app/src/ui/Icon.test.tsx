@@ -5,7 +5,8 @@ import { Icon, type IconName } from "./Icon";
 const MENU: IconName[] = ["home", "projects", "presets", "generate", "editor", "export", "settings"];
 const ACTIONS: IconName[] = ["up", "down", "plus", "close", "warning", "right", "dots", "info", "book", "chevron-down"];
 const EDITOR: IconName[] = ["stop", "fold", "panel", "sync", "undo", "bold", "check", "spark"];
-const NAMES = [...MENU, ...ACTIONS, ...EDITOR];
+const V030: IconName[] = ["minus", "search", "align-left", "align-center", "align-right"];
+const NAMES = [...MENU, ...ACTIONS, ...EDITOR, ...V030];
 
 const draw = (name: IconName) => render(<Icon name={name} />).container.querySelector("svg")!;
 
@@ -23,7 +24,7 @@ describe("Icon", () => {
   it("spark 는 generate 와 같은 모양이고 나머지는 아이콘마다 모양이 다르다", () => {
     expect(draw("spark").innerHTML).toBe(draw("generate").innerHTML);
     const shapes = NAMES.filter((name) => name !== "spark").map((name) => draw(name).innerHTML);
-    expect(new Set(shapes).size).toBe(24);
+    expect(new Set(shapes).size).toBe(29);
   });
 
   it("stop 만 칠해서 그린다", () => {

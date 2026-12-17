@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use serde_json::value::to_raw_value;
 use serde_json::{json, Value};
 
 use super::super::create::default_name;
@@ -323,6 +324,41 @@ fn save_design_rejects_values_that_skipped_screen_checks() {
         );
     }
     assert_eq!(design_json(&dir.0, &meta.id), original, "nothing written");
+}
+
+/// T24.5: 저장 경계가 받은 JSON — 목록 밖 정렬 `justify` 는 E_FORMAT(design), 상한+1 바이트는 파싱 전 E_RANGE,
+/// 정확히 상한·정상 시안은 통과하고 정상 시안은 그대로 저장된다.
+#[test]
+fn t24_5_save_boundary_rejects_out_of_format_and_oversized_json() {
+    let (dir, store) = setup("t24_5");
+    let meta = created(&store);
+    let original = design_json(&dir.0, &meta.id);
+    let raw = |v: &Value| to_raw_value(v).unwrap();
+    let mut bad = original.clone();
+    bad["elements"][2]["align"] = json!("justify");
+    let err = parse_design(&raw(&bad)).unwrap_err();
+    assert_eq!(err, format("design", "Design"));
+    assert!(err.cause().is_some_and(|c| c.contains("justify")));
+    // 객체 안 공백으로 길이를 맞춘다(끝 공백은 RawValue 가 잘라낸다).
+    let text = serde_json::to_string(&original).unwrap();
+    let padded = |len: usize| {
+        let body = format!("{{{}{}", " ".repeat(len - text.len()), &text[1..]);
+        RawValue::from_string(body).unwrap()
+    };
+    let max = popeditor_core::limits::get().design_file_max_bytes;
+    let range = AppError::new(
+        ErrorCode::Range,
+        &[("field", "design"), ("min", "1"), ("max", &max.to_string())],
+    );
+    assert_eq!(parse_design(&padded(max + 1)).unwrap_err(), range);
+    assert!(parse_design(&padded(max)).is_ok(), "exactly max accepted");
+    let mut changed = original.clone();
+    changed["canvas"]["background"] = json!("#112233");
+    let design = parse_design(&raw(&changed)).expect("valid design parses");
+    save_design(&store, &meta.id, &design, LATER)
+        .unwrap()
+        .expect("exists");
+    assert_eq!(design_json(&dir.0, &meta.id), changed);
 }
 
 /// T10.2 백엔드: design.json 을 쓸 수 없으면 E_SAVE(데이터 폴더 상대 경로), project.json 은 그대로.

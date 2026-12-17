@@ -31,6 +31,11 @@ const PATHS = {
   bold: "M4.5 2.5h4.25a2.75 2.75 0 0 1 0 5.5H4.5zM4.5 8h5a2.75 2.75 0 0 1 0 5.5h-5z",
   check: "m3 8.5 3 3 7-7",
   spark: SPARK,
+  minus: "M3 8h10",
+  search: "M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.25 10.25l3.25 3.25",
+  "align-left": "M2.5 4h11M2.5 8h7M2.5 12h9",
+  "align-center": "M2.5 4h11M4.5 8h7M3.5 12h9",
+  "align-right": "M2.5 4h11M6.5 8h7M4.5 12h9",
 };
 
 const FILLED: ReadonlySet<string> = new Set(["stop"]);

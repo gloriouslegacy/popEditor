@@ -1,4 +1,5 @@
 export { ConnBadge } from "./ConnBadge";
+export { aiLead } from "./aiLead";
 export { SettingsWindow } from "./SettingsWindow";
 export { load as loadAiOverview, useAiOverview } from "./aiStore";
 export { setGeneral, useGeneral } from "./generalStore";

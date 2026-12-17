@@ -1,5 +1,6 @@
 import type { settings } from "../../ipc";
 import { format } from "../../ui/messages";
+import { aiLead } from "./aiLead";
 import { useAiOverview } from "./aiStore";
 import { shortName, statusKey } from "./connText";
 import styles from "./Settings.module.css";
@@ -25,7 +26,8 @@ function linked(ov: settings.AiOverview): Conn[] {
 /** 배지 앞 글자(F22): 확인 중 / 기본 AI 가 있으면 늘 그 이름(못 쓰면 상태 점 + title 상태 글자) /
  * 기본 AI 없이 쓸 수 있는 연결이 있으면 `기본 AI 없음` / 둘 다 없으면 회색 점 + `AI 연결 안 됨`. bare = 연결된 것 점이 없음. */
 function Lead({ ov, bare }: { ov: settings.AiOverview | null; bare: boolean }) {
-  if (!ov || ov.connBadge.state === "checking") {
+  const lead = aiLead(ov);
+  if (lead === "checking") {
     return (
       <span>
         {bare && <Dot lamp="gray" />}
@@ -33,7 +35,7 @@ function Lead({ ov, bare }: { ov: settings.AiOverview | null; bare: boolean }) {
       </span>
     );
   }
-  const def = ov.conns.find((c) => c.id === ov.default);
+  const def = ov?.conns.find((c) => c.id === ov.default);
   if (def) {
     const status = def.direct ? undefined : format(statusKey(def));
     return (
@@ -43,7 +45,7 @@ function Lead({ ov, bare }: { ov: settings.AiOverview | null; bare: boolean }) {
       </span>
     );
   }
-  if (ov.connBadge.state === "conn") return <span>{format("L_AI_NO_DEFAULT")}</span>;
+  if (lead === "noDefault") return <span>{format("L_AI_NO_DEFAULT")}</span>;
   return (
     <span>
       <Dot lamp="gray" />

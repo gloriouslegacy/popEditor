@@ -183,6 +183,8 @@ pub struct Limits {
     pub pc_font_dir_depth_max: usize,
     /// 폰트 파일 하나의 바이트 상한 — 업로드(F11)·PC 폰트(F20) 공통.
     pub font_file_max_bytes: usize,
+    /// 묶인 오픈 소스 고지 파일 바이트 상한(F27). 넘으면 E_FILE_SIZE.
+    pub notices_max_bytes: usize,
 }
 
 /// 지시문 문서 상한(jobs 지시문의 256KiB 와 같은 값). 스킬 합계 상한은 이보다 작아야 한다.

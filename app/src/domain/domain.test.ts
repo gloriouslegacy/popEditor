@@ -115,6 +115,7 @@ const RUST_LIMIT_KEYS = [
   "ttcFacesMax",
   "pcFontDirDepthMax",
   "fontFileMaxBytes",
+  "noticesMaxBytes",
 ];
 
 const KINDS: ReadonlySet<Element["kind"]> = new Set(["text", "image", "shape"]);

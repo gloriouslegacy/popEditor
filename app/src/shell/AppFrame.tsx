@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { SaveStatus } from "../features/editor";
-import { ConnBadge, SettingsWindow, UsageStatus, loadAiOverview, useAiOverview } from "../features/settings";
+import { SettingsWindow, loadAiOverview, useAiOverview } from "../features/settings";
 import { app, smoke, update } from "../ipc";
-import { format, useLanguage } from "../ui/messages";
+import { useLanguage } from "../ui/messages";
 import { NoProject } from "../ui/NoProject";
+import { FrameStatus } from "./FrameStatus";
 import { SCREENS, type ScreenId } from "./screens";
-import { StatusBar } from "./StatusBar";
 import { TopNav } from "./TopNav";
 import { UpdateBar } from "./UpdateBar";
 import { useGeneralAttrs } from "./useGeneralAttrs";
@@ -124,16 +123,10 @@ export function AppFrame() {
         <Screen title={current.label} projectId={projectId} navigate={navigate} openSettings={openSettings} />
       </main>
       <div className={styles.status}>
-        <StatusBar
-          left={
-            <>
-              <SaveStatus />
-              {updateCheck?.status === "failed" && <span>{format("I_UPDATE_CHECK_FAILED")}</span>}
-            </>
-          }
+        <FrameStatus
+          updateFailed={updateCheck?.status === "failed"}
           version={version}
-          usage={<UsageStatus />}
-          connBadge={<ConnBadge onClick={() => openSettings()} />}
+          onBadgeClick={() => openSettings()}
         />
       </div>
       <SettingsWindow

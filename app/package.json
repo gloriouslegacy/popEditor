@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:scripts": "node --test scripts/latest-json.test.mjs scripts/guide/check.test.mjs",
+    "test:scripts": "node --test scripts/latest-json.test.mjs scripts/guide/check.test.mjs scripts/notices/notices.test.mjs",
     "guide:shots": "node scripts/guide/capture.mjs",
     "guide:check": "node scripts/guide/check.mjs",
     "guide:browser": "node scripts/guide/browser.mjs",

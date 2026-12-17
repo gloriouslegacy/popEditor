@@ -73,6 +73,7 @@ fn check_all_passes_for_embedded_file() {
     assert_eq!(get().ttc_faces_max, 64);
     assert_eq!(get().pc_font_dir_depth_max, 8);
     assert_eq!(get().font_file_max_bytes, 30 << 20);
+    assert_eq!(get().notices_max_bytes, 4 << 20);
 }
 
 #[test]
