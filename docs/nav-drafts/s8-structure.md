@@ -256,3 +256,179 @@ R4~R7 은 같은 파일 묶음이라 한 발주로 합쳐도 된다(메인 판�
 - 차가운 디스크·Windows 에서의 훑기 시간·파일 수(Windows 머신 실측 없음).
 - 쓰는 곳 없는 문구 키를 막는 시험이 있는지(DF0 를 따로 둘 수 있는지).
 - 가변 폰트 기본 인스턴스의 `wght` 좌표와 OS/2 usWeightClass 가 다른 폰트에서 화면(FontFace weight 서술자)과 출력 모양이 어긋나는지.
+
+## 11. F21 화면 배치 — 구현 분할 (architect 2026-12-17)
+
+근거: 명세 v020.md F21(93·97행)·F18·F22·F7(160행 "선택한 요소 우선 전달", 예시 버튼은 채우기만)·F8(183행 "확대·축소 범위 밖") · ui.md · 목업 `v2-editor-a`·`v2-generate`(aipanel 공통 블록)·`v2-home`·`v2-projects`·`v2-presets`·`v2-export`·`v2-settings-{ai,general,skills}` 머리 주석 · features·chip·shell·ui 안내 파일 · 코드 줄 수 [실측 wc]. 위 §0~§10 은 고치지 않았다.
+
+### 11-0. 결론 (메인이 읽을 칸)
+- **새 모듈 없음.** 공용 부품은 두 자리로 나눈다 [제안]: ① 업무 규칙 없는 틀 = `ui/`(AiPanel·PromptCard·useMenuButton — ui 규칙 "두 화면 이상에서 쓰일 때만 올린다"에 맞음) ② 연결·모델 고르기 = `features/settings/chip/`(ConnMenu·ModelMenu·AiPick 이 **ConnChip·ConnPopover 를 대체**, 규칙 connChoice·providerError·aiStore 를 그대로 씀). settings index 의 공개 이름이 `ConnChip` → `AiPick` 으로 바뀜(공개 진입점 변경 — Q11).
+- **§7 과 합치는 것**: A8(칩 팝업 강도 버튼 T18.5) → VM2 로, DF2(칩 자동 줄 없음 T22.2) → VM1 로 흡수(곧 지울 ConnPopover 를 두 번 고치지 않음). DF3·DF4·DF8 은 남기되 ConnChip 대신 AiPick 이 들어간 뒤(VM4·VM5) 실행.
+- **선행**: ui.md 갱신(F21 절차 3 "승인 → ui.md 갱신 → 구현", 지금 ui.md 는 2026-12-10 배치 그대로 [실측]) = W0 documenter. 문구는 §11-4 키를 DF0 에 합침(새 키만, 기존 키 값 변경은 그 화면 발주에서 시험과 함께).
+- 발주 **41건**(documenter 1 · 공용 V 5 · 메뉴 VM 6 · 편집기 VE 6 · 시안 생성 VG 6 · 설정 VS 7 · 홈·프로젝트·프리셋·출력 8 · 마감 VZ 2), §7 에서 2건 흡수(A8·DF2), DF0 은 §7 것을 넓힘. Q7 이 "넣음"이면 +8~10.
+- 가장 비싼 문제: ① 목업에만 있고 F 에 없는 동작 10가지(확대·축소는 F8 사용자 확정과 충돌, 편집기 `+` 첨부는 F7 "이미지 파일을 보내지 않음"과 충돌) — Q7~Q10 답 전에는 그 줄을 발주하지 않는다 ② 칩 시험(T5.11·T7.9·T12.20·T12.21)이 `connChip` 단추에 묶여 있어 VM4·VM5 에서 다시 씀 ③ 350줄·CSS 300줄 넘을 파일 9개(§11-3).
+
+### 11-1. 공용 부품 자리
+| 부품 | 자리 | 무엇이 바뀔 때 수정되는가 | 대체·관계 |
+|---|---|---|---|
+| `AiPanel`(+module.css) | `ui/` 새 | AI 패널 틀(머리 아이콘·제목·접기 단추 `aria-expanded`, 본문만 스크롤, 맨 아래 고정 칸 slot) 모양 | 지금 ChatPane `.chat`·GenerateForm `.ask` 틀. 접힘 상태는 컴포넌트 메모리(저장 없음) [제안] |
+| `PromptCard`(+module.css) | `ui/` 새 | 입력 카드 모양: 위 slot(스킬 칩)·여러 줄 입력(ref·props 통과 — 스킬 comboProps 를 부른 쪽이 넘김)·아래 줄 왼쪽 slot(`+`)·글자 수 `n/max`·오른쪽 보내기/멈춤(`busy` 면 멈춤 아이콘·이름 = `stopLabel`) | 지금 Composer·PromptField 의 입력 상자. ipc·업무 규칙 없음 |
+| `useMenuButton`(+Menu.module.css·test) | `ui/` 로 옮김 (지금 `settings/skills/useMenuButton.ts` [실측]) | 단추+메뉴 키보드·위로 열기·닫힘 포커스 | 쓰는 곳: 스킬 가져오기(지금)·구독 카드 `⋯`·키 카드 `⋯`·연결·모델 메뉴·(Q7 이면) 프로젝트 카드 `⋯`. CSS 가 Skills.module.css 에 묶여 있어 떼어 옮김 |
+| `ConnMenu` | `settings/chip/` 새 | 연결 메뉴: 묶음 제목 구독·API 키·무료, 7종 모두 보이고 못 쓰는 연결은 회색(`aria-disabled`)+상태 글자, ✓, `모델 관리…`. 자동 줄 없음 | ConnPopover 의 연결 묶음 대체. 판정은 connChoice 새 `menuRows(ov)`(7종 + usable + 상태 키) |
+| `ModelMenu` | `settings/chip/` 새 | 모델 메뉴: `모델` 앞 4개 ✓ → `추론 강도 >`(그 모델이 지원하는 것만, `modelRules.effortsFor`) → 목록이 4개 넘으면 `더 많은 모델 >` → `이번 요청에만 적용됩니다.`. 하위 메뉴 →·← 키는 이 파일 안(쓰는 곳 하나라 ui 로 안 올림) | ConnPopover 의 모델 줄·EffortRow 대체 |
+| `AiPick`(+module.css) | `settings/chip/` 새 | 카드 밖 아래 줄: 왼쪽 `<연결> ▾`·오른쪽 `<모델> <강도> ▾`, 값 맞추기(`fitValue` — ConnChip 에서 옮김)·열 때 `refreshModels()` | **ConnChip 대체**(settings index 에서 `AiPick` 재수출, `ConnValue` 타입은 connChoice.ts 로) |
+| `EditorToolbar` | `editor/` 새 | 위 얇은 도구 줄 구성(이름·프리셋·다시 적용·되돌리기·빠른 서식·편집 토글·템플릿 저장·출력) | EditorScreen `.bar` 를 뗌(240줄 [실측]) |
+| `ChatComposer` | `editor/` 새 | 편집기 입력 규칙(1000자·providerError·스킬·보내기) | ChatPane 안 Composer 를 뗌(217줄 [실측]) |
+| `useAttachments`·`AttachList` | `generate/` 새 | 첨부 가져오기·붙여넣기·남기기(규칙) / 입력 위 작은 목록·빼기(모양) | Attachments.tsx(306줄 [실측]) 를 둘로 |
+| `GenerateTalk` | `generate/` 새 | AI 패널 대화 줄(보낸 프롬프트 + 상태 답 `시안을 만들고 있습니다.` 등) — 작업 상태에서 계산, 저장 없음 | 새 |
+| `subActions.ts`(+test) | `settings/` 새, 순수 | F21 표: 구독 상태 9종 → 주 버튼 하나·`⋯` 항목 | SubCard 안 분기 대체 |
+
+포기하는 것: 틀(ui)과 고르기(chip)가 나뉘어 두 화면이 각자 "AiPanel + PromptCard + AiPick" 을 조립한다(조립 코드 두 벌, 각 30줄 안팎 [추정]). 대신 생성(프리셋·시안 수·첨부 줄·시안 만들기=보내기·멈춤=취소)과 편집기(1000자·선택 요소·대화 기록)의 차이를 각 화면이 가진다.
+
+**대안 B — 새 feature `features/aiPanel/`** 이 틀·카드·스킬 칩·AiPick 을 모두 조립하고 generate·editor 가 내용만 넘김. 얻는 것: 조립 한 벌, 두 화면 모양이 어긋날 여지 없음. 포기: 새 모듈 경계(사용자 확인), aiPanel → settings 간선, 두 화면 차이(첨부·옵션 줄·바쁨 처리·글자 수)를 props 로 다 받아 인터페이스가 넓어짐(두 번째 구현체가 없는 추상화). → 권장 A.
+
+### 11-2. 발주 표
+열: 이름 · Files(수정·새, ≤5) · T · 앞. `med` = 기계적. 새 T 제안: **T21.7** AI 패널 틀(머리·접기·본문만 스크롤·입력 맨 아래 고정) / **T21.8** 입력 카드(칩·글자 수·`+`·보내기↔멈춤 이름) / **T21.9** 연결 메뉴(7종·회색·상태 글자·✓·모델 관리…) / **T21.10** 모델 메뉴(✓·추론 강도 하위·더 많은 모델·이번 요청에만·키보드 →←Esc) / **T21.11** 시안 생성 보내기 = 만들기, 멈춤 = 취소 하나(진행 상자 취소 없음) / **T21.12** 편집기 도구 줄(아이콘 단추 이름·편집 패널 토글 `aria-pressed`·주 버튼 출력 하나) / **T21.13** 빠른 서식(글자 요소에서만, 속성 패널과 같은 범위 규칙, 굵게 400↔700) / **T21.14** 구독 카드 상태별 주 버튼·`⋯`(F21 표). 화면 대조는 T21.2(<화면>).
+
+#### 선행·공용
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| W0 documenter | docs/design/ui.md | F21 절차 3(배치·AI 패널·메뉴·도구 줄·새 토큰·바뀐 문구 날짜) | Q7~Q11 답 |
+| DF0(확장) | shared/messages.ko.json · messages.en.json | T14.1 — §7 DF0 키 + §11-4 새 키 | Q7~Q10 답(Q 에 걸린 키는 뺌) |
+| V0 | ui/tokens.css · ui/global.css | T21.4(새 토큰 `--well`·`--shadow-card` 두 테마 대비 — 목업 값) | W0 |
+| V1 med | ui/Icon.tsx · ui/Icon.test.tsx | 준비(아이콘 추가: stop·fold·panel·sync·undo·bold·check·spark, 개수 시험 갱신) | — |
+| V2 med | 새 ui/useMenuButton.ts · 새 ui/useMenuButton.test.tsx · 새 ui/Menu.module.css · settings/skills/ImportMenu.tsx · settings/skills/Skills.module.css | 준비(옮김, 스킬 시험 그대로 통과 — 옛 파일 삭제 포함) | — |
+| V3 | 새 ui/AiPanel.tsx · 새 AiPanel.module.css · 새 AiPanel.test.tsx | T21.7(틀) | V0·V1 |
+| V4 | 새 ui/PromptCard.tsx · 새 PromptCard.module.css · 새 PromptCard.test.tsx | T21.8 | V0·V1 |
+
+#### 연결·모델 메뉴 (§7 A8·DF2 흡수)
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VM1 | chip/connChoice.ts · chip/connChoice.test.ts · 새 chip/ConnMenu.tsx · 새 chip/ConnMenu.test.tsx · 새 chip/AiPick.module.css | T21.9 + T22.2(칩 자동 줄 없음) | DF1·V2·DF0 |
+| VM2 | 새 chip/ModelMenu.tsx · 새 chip/ModelMenu.test.tsx · chip/AiPick.module.css | T21.10 + T18.5(강도 = 그 모델 것만, null = 맞춘 값 ✓) | A7·VM1 |
+| VM3 | 새 chip/AiPick.tsx · 새 chip/AiPick.test.tsx · chip/connChoice.ts(`ConnValue` 옮김) · settings/index.ts | T12.20 대체(값 맞추기 — 없을 때만 기본, 고른 연결 유지, 사라진 모델·강도 null) | VM2 |
+| VM4 | generate/GenerateForm.tsx · generate/model.test.tsx · generate/provider.test.tsx | T21.5(T5.11·T12.21 이 AiPick 으로 통과) | VM3 |
+| VM5 | editor/ChatPane.tsx · editor/chip.test.tsx · editor/chat.test.tsx | T21.5(T7.9·T7.12 이 AiPick 으로 통과) | VM3 |
+| VM6 med | chip/ConnChip.tsx · chip/ConnPopover.tsx · chip/ConnPopover.test.tsx · chip/Chip.module.css · settings/index.ts | 준비(쓰는 곳 0 → 삭제) | VM4·VM5 |
+
+이어서 §7 의 DF3(Files 그대로, 칩 = AiPick)·DF4·DF8 을 실행한다(VM4·VM5 뒤).
+
+#### 편집기
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VE1 med | editor/EditorScreen.tsx · 새 editor/EditorToolbar.tsx | 준비(막대 떼기, editor·undo 시험 통과) | — |
+| VE2 | editor/EditorToolbar.tsx · editor/EditorScreen.tsx · editor/Editor.module.css · 새 editor/toolbar.test.tsx | T21.12(편집 패널 접으면 캔버스 맞춤 배율 다시 계산) | VE1·V1 |
+| VE3 | editor/EditorToolbar.tsx · editor/fieldRules.ts · editor/toolbar.test.tsx | T21.13(폰트 = fontPick 의 FontPicker) | VE2·P8·P10 |
+| VE4a med | editor/ChatPane.tsx · 새 editor/ChatComposer.tsx | 준비(Composer 떼기, chat·chip·skills 시험 통과) | VM5·DF4 |
+| VE4b | editor/ChatPane.tsx · editor/ChatComposer.tsx · editor/Chat.module.css · editor/EditProgress.tsx · 새 editor/panel.test.tsx | T21.7(편집기 — 소개 제목·2줄·제안 3개 채우기만·`/ 스킬 불러오기`·대화·맨 아래 카드) | VE4a·V3·V4 |
+| VE5 | editor/LayersList.tsx · editor/PropsPanel.tsx · editor/Panels.module.css · editor/props.test.tsx | T21.2(편집기 오른쪽 `편집` 패널 — 요소 n개·묶음 텍스트·위치·크기·글자·색) | P10·VE2 |
+
+#### 시안 생성
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VG0 med | generate/Attachments.tsx · 새 generate/useAttachments.ts · 새 generate/AttachList.tsx | 준비(규칙·모양 떼기, Attachments 시험 통과) | R3 |
+| VG1 | generate/GenerateScreen.tsx · generate/GenerateForm.tsx · 새 generate/GeneratePanel.module.css · generate/Generate.module.css · generate/screen.test.tsx | T21.7(시안 생성 — 머리·소개·제안 3개·옵션 줄 프리셋·시안 수·첨부 사진·카드·연결 줄·안내) | VG0·V3·V4·DF3·R8 |
+| VG2 | generate/GenerateForm.tsx · generate/AttachList.tsx · generate/useAttachments.ts · generate/Attachments.test.tsx | T5.14·F5 끌어 놓기 유지(`+` 메뉴 = 파일에서 추가… · 클립보드에서 붙여넣기, 끌어 놓기 = AI 패널) | VG1·V2 |
+| VG3 | generate/GenerateForm.tsx · generate/JobArea.tsx · generate/ProgressPanel.tsx · generate/job.test.tsx | T21.11 | VG1 |
+| VG4 | 새 generate/GenerateTalk.tsx · 새 generate/talk.test.tsx · generate/GenerateForm.tsx | T21.2(시안 생성 대화 줄 — 보낸 프롬프트·진행·성공 n개·실패 답) | VG3 |
+| VG5 | generate/ResultGallery.tsx · generate/TemplateGallery.tsx · generate/FailPanel.tsx · generate/ResultGallery.module.css · generate/TemplateGallery.module.css | T21.2(시안 생성 오른쪽 — `시안 비교` 머리 + `이 시안으로 편집` 주 버튼·고른 안 글·빈 상태·실패 상자·템플릿) | R7·R8·VG1 |
+
+#### 설정
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VS1 | 새 settings/subActions.ts · 새 settings/subActions.test.ts | T21.14(규칙 표) | — |
+| VS2 | settings/SubCard.tsx · settings/SubCard.module.css · 새 settings/SubCard.menu.test.tsx | T21.14(화면 — 한 줄 이름·상태·주 버튼·`⋯`, 아래 줄 모델·강도) | VS1·V2·DF6 |
+| VS3 | settings/KeyCard.tsx · settings/FreeCard.tsx · settings/SubCard.module.css · 새 settings/keyDelete.test.tsx | T21.2(설정 AI 키 카드 — `⋯` `키 삭제…` → 줄 안 `삭제할까요?`·삭제·취소) | VS2 |
+| VS4 | settings/AiSection.tsx · settings/DefaultAiPick.tsx · settings/Settings.module.css · settings/AiSection.test.tsx | T21.2(설정 AI — 기본 AI 회색 줄 `모델 · 추론 강도`·연결 이름 `<이름> 구독` 등) | DF5·VS3 |
+| VS5 | settings/GeneralSection.tsx · settings/AboutSection.tsx · settings/Sections.module.css · settings/sections.test.tsx · settings/AboutSection.test.tsx | T21.2(설정 일반·정보 — 묶음 모양·AI 대화·업데이트·오픈 소스) | DF0 |
+| VS6 | settings/skills/SkillsSection.tsx · skills/SkillRow.tsx · skills/skillsUi.tsx · 새 skills/SkillList.module.css · skills/SkillsSection.test.tsx | T21.2(설정 스킬 — `가져오기 ▾`·`새 스킬` 주 버튼·묶음 제목+개수·줄 단순화·`검색어 지우기`) — 스킬 팝업 줄 `제목 + 설명` 은 skillPick/SkillPopup.tsx 한 줄이라 여기 묶지 말고 VS6b(SkillPopup.tsx·Pick.module.css·SkillPick.test.tsx) | V2 |
+
+#### 홈·프로젝트·프리셋·출력
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VH1 | home/HomeScreen.tsx · home/RecentProjects.tsx · home/Home.module.css · home/HomeScreen.test.tsx | T21.2(홈 — 0개 두 줄) | DF0 |
+| VJ1 | projects/ProjectsScreen.tsx · projects/ProjectCard.tsx · projects/RenameDialog.tsx · projects/Projects.module.css · 새 projects/cardMenu.test.tsx | T21.2(프로젝트 — 카드 `⋯` 이름 바꾸기·삭제, 손상 카드 삭제만, 삭제 확인 한 문장) | V2 |
+| VP1 | presets/PresetsScreen.tsx · presets/PresetList.tsx · presets/PresetForm.tsx · presets/PresetForm.module.css · 새 presets/PresetTabs.module.css | T21.2(프리셋 — 위 막대·절 이동 탭 가독성·빈 목록) | P9·FontList 삭제(아래 주) |
+| VP2 | presets/FormFields.tsx · presets/BrandKit.tsx · presets/BrandKit.module.css · presets/presets.test.tsx | T21.2(프리셋 묶음 — 묶음 제목 상자·`로고 추가`·`문구 추가`·`저장하는 중…`) | VP1 |
+| VX1 med | features/export/Export.module.css · 새 export/ExportPanel.module.css · export/ExportScreen.tsx | 준비(CSS 나누기 286줄 [실측]) | — |
+| VX2 | export/ExportScreen.tsx · export/FormatPicker.tsx · export/OutputFields.tsx · export/PrintPanel.tsx · export/ExportPanel.module.css | T21.2(출력 — 왼쪽 미리보기·오른쪽 묶음 형식·품질·비디오월 분할·저장·인쇄·아래 고정 주 버튼) | VX1 |
+| VX3 | export/FileList.tsx · export/ExportScreen.tsx · export/exportRules.ts · export/screen.test.tsx | T21.2(출력 결과 — 저장 실패 상자 제목·경로·안내·다음 행동, `만든 파일 n개`·`저장한 파일 n개`) | VX2 |
+| VX4 | export/ExportScreen.tsx · export/exportRules.ts · 새 export/preview.test.tsx · export/Export.module.css | T21.2(출력 미리보기 — `PDF 페이지 mm`·`실제 크기 mm`·`분할 선 보기`·`한 칸 px`) | VX2 |
+
+#### 마감
+| 이름 | Files | T | 앞 |
+|---|---|---|---|
+| VZ1 | 새 src/test/keyboard.test.tsx(화면별 Tab 순서·메뉴 →←Esc) | T21.3 | 화면 발주 모두 |
+| VZ2 runner | (쓰기 없음) `guide:shots` 다시 찍기·en 1024×700 캡처 확인 | T21.6·T21.2(가이드 캡처) | VZ1 |
+
+주: F20 "프리셋 화면의 폰트 표는 없앰"(v020.md 65행)은 §7 에 발주가 없다 [실측 §7 표] — P9 뒤 `presets/FontList.tsx`·`FontList.test.tsx`·`FontList.module.css` 삭제 발주(med)를 메인이 §7 F20 에 더해야 VP1 이 옛 표를 다시 다듬지 않는다.
+
+#### 순서·병합 (§7 과 겹치는 파일)
+| 파일 | §7 발주 | §11 발주 | 순서 |
+|---|---|---|---|
+| chip/ConnPopover.tsx·test | A8·DF2 | VM1·VM2·VM6 | **A8·DF2 를 VM1·VM2 로 흡수**(실행하지 않음) |
+| chip/connChoice.ts·test | DF1 | VM1·VM3 | DF1 → VM1 → VM3 |
+| settings/index.ts | DF2(autoTarget 삭제) | VM3·VM6 | DF1 에 autoTarget 재수출 삭제를 옮기거나 VM6 에서 함께 |
+| generate/GenerateForm.tsx | DF3 | VM4·VG1~VG4 | VM4 → DF3 → R8 → VG1 → VG2·VG3 → VG4 |
+| generate/JobArea.tsx | DF3·R8 | VG3 | DF3 → R8 → VG3 |
+| generate/ResultGallery·VariantCard | R4~R7 | VG5 | R7 뒤 |
+| generate/Attachments.tsx | R3 | VG0 | R3 → VG0 |
+| editor/ChatPane.tsx·chip.test·chat.test | DF4·DF8 | VM5·VE4a·VE4b | VM5 → DF4 → DF8 → VE4a |
+| editor/PropsPanel.tsx | P10 | VE5 | P10 → VE5 |
+| editor/EditorToolbar(폰트 칸) | P8 | VE3 | P8 → VE3 |
+| settings/SubCard.tsx·test | DF6 | VS2 | DF6 → VS2 |
+| settings/AiSection·DefaultAiPick | DF5·A9 | VS4 | DF5·A9 → VS4 |
+| settings/ConnBadge(상태줄) | DF7 | — | F21 은 모양 바꿀 것 없음(목업 배지 = DF7 규칙) |
+| presets/FontField·BrandKit·PresetForm | P9 | VP1·VP2 | P9 → FontList 삭제 → VP1 → VP2 |
+| shared/messages.*.json | DF0 | DF0(확장) | 한 번에. 기존 키 **값** 변경은 그 화면 발주에서 시험과 함께 |
+| 병렬 줄기 | — | V1·V2·VE1·VS1·VX1 은 서로·§7 과 파일이 안 겹쳐 바로 시작 가능 | — |
+
+### 11-3. 350줄(CSS 300) 넘을 파일 — 사전 분할
+| 파일 | 지금 [실측] | 조치 |
+|---|---|---|
+| editor/EditorScreen.tsx | 240 | VE1 — 도구 줄을 EditorToolbar.tsx 로(빠른 서식·토글이 +80 [추정]) |
+| editor/ChatPane.tsx | 217 | VE4a — ChatComposer.tsx 로 |
+| generate/Attachments.tsx | 306 | VG0 — useAttachments.ts·AttachList.tsx 로(`+` 메뉴·끌어 놓기 자리 변경이 더해짐) |
+| generate/Generate.module.css | 270 | VG1 — 패널 규칙은 새 GeneratePanel.module.css, 옛 폼·goBar 규칙 삭제 |
+| features/export/Export.module.css | 286 | VX1 — 오른쪽 패널을 ExportPanel.module.css 로 |
+| settings/skills/Skills.module.css | 289 | V2 에서 메뉴 규칙을 ui/Menu.module.css 로 빼고, VS6 목록 규칙은 SkillList.module.css |
+| presets/PresetForm.module.css | 227 | VP1 — 탭·위 막대는 PresetTabs.module.css |
+| settings/SubCard.tsx | 243 | DF6(↑↓ 삭제) 뒤 VS2 가 +`⋯` 메뉴 — 300 넘으면 로그인 코드 칸을 `SubLogin.tsx` 로 [추정, VS2 반환 때 판정] |
+| 시험: editor.test 354·undo.test 369·Attachments.test 389·KeyCard.test 358·SubCard.test 343·projects.test 314 | — | 새 시험은 새 파일(toolbar·panel·cardMenu·keyDelete·SubCard.menu·talk·preview) |
+
+### 11-4. 새 문구 키 초안 (DF0 용, ko / en — 키 이름은 [제안], en 은 ui.md English 규칙)
+새 키 — 공통 AI 패널: `L_AIP_FOLD` AI 패널 접기 / Collapse AI panel · `L_AIP_UNFOLD` AI 패널 펼치기 / Expand AI panel · `L_AIP_SKILL_LOAD` / 스킬 불러오기 / / Load a skill · `L_AIP_CONN` 연결 / Connection · `L_AIP_MODEL` 모델·추론 강도 / Model and effort · `L_AIP_MODELS` 모델 / Models · `L_AIP_MORE_MODELS` 더 많은 모델 / More models · `L_AIP_ATTACH_FILE` 파일에서 추가… / Add from file… · `L_AIP_ATTACH_PASTE` 클립보드에서 붙여넣기 / Paste from clipboard (`+` 메뉴 — 메인 결정 후보). `이번 요청에만 적용됩니다.` 는 기존 `L_CONN_NOTE_ONCE` 재사용 [실측].
+- 편집기: `L_EDIT_INTRO_TITLE` AI로 포스터 다듬기 / Refine the poster with AI · `I_EDIT_INTRO` 고칠 곳을 적거나 바로 물어볼 수 있습니다. / Describe what to change, or just ask. · `I_EDIT_INTRO_SEL` 요소를 고르면 그 요소부터 고칩니다. / Select a layer to change it first.(F7 160행 "선택한 요소 우선 전달"과 맞음 [실측]) · `L_EDITOR_SIDE` 편집 / Edit panel · `L_EDITOR_SIDE_TITLE` 편집 패널 열기·닫기 / Show or hide the edit panel · `L_EDITOR_FONT_SIZE` 글자 크기 / Font size · `L_EDITOR_BOLD` 굵게 / Bold · 속성 묶음 `L_PROPS_GROUP_TEXT` 텍스트 / Text · `L_PROPS_GROUP_BOX` 위치·크기 / Position and size · `L_PROPS_GROUP_FONT` 글자 / Type · `L_PROPS_GROUP_COLOR` 색 / Color(이미 있는 키는 재사용 [모름 — DF0 에서 grep]).
+- 시안 생성: `L_GEN_INTRO_TITLE` AI로 시안 만들기 / Create designs with AI · `I_GEN_INTRO` 만들 홍보물을 적으면 시안을 여러 개 만듭니다. / Describe the promo to get several designs. · `I_GEN_INTRO_PHOTO` AI는 사진을 만들지 않으니 상품 사진을 넣어 주세요. / AI doesn't create photos. Add your product photos. · `L_GEN_SUGG_XMAS` 크리스마스 할인 포스터, 세로형 / Christmas sale poster, portrait · `L_GEN_SUGG_SPRING` 봄 신상품 입고 안내 포스터 / Spring new arrivals poster · `L_GEN_SUGG_WEEKEND` 주말 한정 특가, 가격을 크게 / Weekend-only deal, big price · `L_GEN_ATTACH_PHOTOS` 첨부 사진 / Photos · `I_GEN_TALK_RUNNING` 시안을 만들고 있습니다. / Creating designs. · `I_GEN_TALK_DONE` 시안 {n}개를 만들었습니다. 오른쪽에서 편집할 시안을 고르세요. / Designs created: {n}. Select one on the right to edit. · `I_GEN_TALK_FAIL` 시안을 만들지 못했습니다. 오른쪽에서 이유를 확인하세요. / Couldn't create designs. Check the reason on the right. · `I_RESULT_PICKED` {name}안을 골랐습니다. / Selected: {name} · `I_GEN_EMPTY_TITLE` 아직 만든 시안이 없습니다 / No designs yet.
+- 설정 AI: `L_AI_DEFAULT` 기본 AI / Default AI · `I_AI_DEFAULT_DESC` 시안 생성과 편집기가 처음에 쓰는 AI 입니다. / The AI that Generate and Editor start with. · `L_AI_DEFAULT_PH` 기본 AI 를 고르세요 / Select a default AI · `I_AI_DEFAULT_OFF` 고를 때까지 시안 만들기와 보내기가 꺼집니다. / Generate and Send stay off until you select one. · `L_AI_DEFAULT_DETAIL` 모델 {model} · 추론 강도 {effort} / Model {model}, effort {effort} · `L_CONN_NAME_SUB` {name} 구독 / {name} subscription · `L_CONN_NAME_KEY` {name} API 키 / {name} API key · `L_CONN_NAME_FREE` OpenRouter 무료 / OpenRouter free · `L_CONN_WITH_STATE` {name} ({status}) / {name} ({status}) · `L_SUB_LOGIN_FAILED` 로그인하지 못했습니다 / Couldn't log in · `L_SUB_MORE` {name} 더 보기 / {name} options · `L_KEY_DELETE_MENU` 키 삭제… / Delete key… · `I_KEY_DELETE_ASK` 삭제할까요? / Delete? (F22 키와 겹치면 §7 DF0 쪽 이름을 씀)
+- 설정 일반·정보: `L_GENERAL_GROUP_LOOK` 모양 / Appearance · `L_GENERAL_GROUP_CHAT` AI 대화 / AI chat · `L_GENERAL_GROUP_UPDATE` 업데이트 / Updates · `L_GENERAL_GROUP_SOURCE` 오픈 소스 / Open source · `I_UPDATE_CHECK_FAIL_NEXT` 인터넷 연결을 확인한 뒤 다시 확인하세요. / Check your internet connection, then check again. · `I_UPDATE_NEW` 새 버전 {version} 이 있습니다. / Version {version} is available.
+- 설정 스킬: `L_SKILL_GROUP_BUILTIN` 기본 스킬 / Built-in skills · `L_SKILL_GROUP_MINE` 내 스킬 / My skills · `L_SKILL_SEARCH_CLEAR` 검색어 지우기 / Clear search.
+- 홈: `I_HOME_EMPTY` 아직 프로젝트가 없습니다. / No projects yet. · `I_HOME_EMPTY_HINT` 새 시안을 만들면 여기에 표시됩니다. / New designs appear here.
+- 프로젝트: `L_PROJECT_MORE` {name} 더 보기 / {name} options.
+- 프리셋: `L_REQUIRED_TEXT_ADD` 문구 추가 / Add text · `I_PRESETS_EMPTY` 아직 프리셋이 없습니다. / No presets yet. · `L_PRESET_SAVING` 저장하는 중… / Saving… · 묶음 `L_PRESET_GROUP_SIZE` 크기 / Size · `_SPLIT` 비디오월 분할 / Video wall split · `_FORMAT` 형식 / Format · `_FILENAME` 파일 이름 / File name · `_FONTS` 폰트 / Fonts · `_LAYOUT` 배치 규칙 / Layout rules.
+- 출력: `L_EXPORT_SAVE_FAIL` 저장하지 못했습니다 / Couldn't save · `I_EXPORT_SAVE_FAIL_HINT` 디스크 공간·권한을 확인하세요. / Check disk space and permissions. · `I_EXPORT_SAVE_FAIL_NEXT` 폴더를 바꾸거나 다시 내보내세요. / Change the folder or export again. · `L_EXPORT_MADE` 만든 파일 {n}개 / Files created: {n} · `L_EXPORT_PDF_PAGE` PDF 페이지 {w}×{h} mm / PDF page {w}×{h} mm · `L_EXPORT_REAL_SIZE` 실제 크기 {w}×{h} mm / Actual size {w}×{h} mm · `L_EXPORT_SPLIT_LINES` 분할 선 보기 / Show split lines · `L_EXPORT_TILE` 한 칸 {w}×{h} px / Tile {w}×{h} px · `I_EXPORT_TILES` PNG·JPG 는 전체 1장과 칸마다 1장씩 저장합니다. / PNG and JPG save one full image plus one per tile. · `I_EXPORT_NAME_BUMP` 같은 이름이 있으면 번호를 올립니다. / If the name exists, a number is added. · 묶음 형식·품질·비디오월 분할·저장·인쇄(프리셋 묶음 키 재사용, `품질` 만 새 `L_EXPORT_GROUP_QUALITY` / Quality).
+- **값만 바뀌는 기존 키**(그 화면 발주에서 시험과 함께, DF0 에 넣지 않음): `L_GEN_RETRY_OTHER` → 다른 AI 로 다시 ({provider}) / Retry with {provider} · `I_RESULT_PICK` → 편집할 시안을 고르세요. · `I_GEN_KEPT` → …첨부 사진은 그대로 있습니다. · `L_AI_KEY_INTRO`·`L_AI_FREE_INTRO` → 앞 문장만(`L_CONN_NOTE_KEY`·`_FREE` 와 같아짐 — 하나로 합칠지는 메인) · `L_GENERAL_CHAT_FONT` → 글자 크기 · `L_GENERAL_SPELLCHECK` → 맞춤법 검사 · `L_SKILL_ADD` 추가 → 가져오기 / Import · `L_SKILL_NEW` → 새 스킬 / New skill · `L_RENAME` → 이름 바꾸기 · `L_EXPORT_FOLDER_CHANGE` → 폴더 바꾸기 / Change folder · `L_EXPORT_FILES` → 저장한 파일 {n}개 / Files saved: {n} · `L_LOGO_UPLOAD` → 로고 추가 / Add logo · 편집기 예시 3개 값·`L_EDIT_EX_LOGO` 삭제 · `L_EDIT_UNDO_TITLE` → AI 수정 직전으로 되돌립니다 · 프로젝트 삭제 확인 본문 → 한 문장.
+- **바꾸지 않음**: `E_SAVE`(백엔드 `error::text_in` 과 다른 화면이 함께 씀 — 출력 실패 상자는 새 키 3개로 나눠 보임).
+- Q7~Q10 에 걸린 키(확대 비율·요소 n개·검색·정렬·고지 보기·표시 설정·기본 AI 없음 띠·`프리셋을 저장했습니다 {time}`·사진 첨부 in 편집기)는 답 뒤에 더한다.
+
+### 11-5. 메인 결정 후보 (사용자에게 묻지 않아도 되는 것, 권장)
+- 모델 메뉴에 `기본` 줄 없음 — 값 null 이면 그 연결 설정값(강도는 F18 맞춘 값)에 ✓. 포기: "설정값 따르기"로 되돌리는 줄이 없어짐(값은 이번 요청에만이라 영향 작음).
+- 편집기도 바쁠 때 카드 보내기 자리 = 멈춤(= 취소), EditProgress 는 경과 초만(시안 생성과 같은 규칙, 목업 공통 블록).
+- `+` = 작은 메뉴(파일에서 추가… · 클립보드에서 붙여넣기) — F5 T5.14 의 붙여넣기 버튼을 지킴. 끌어 놓기 받는 칸 = 시안 생성 AI 패널 전체.
+- 굵게 = 그 패밀리에 700 이 있을 때만 켬(없으면 끔 + title). 도구 줄 크기 칸 범위 = 속성 패널 `fieldRules` 그대로.
+- AI 패널·편집 패널 접힘은 화면 메모리(저장 안 함 — 저장하면 settings.json 칸 추가가 됨).
+
+### 11-6. 사용자에게 물을 것 (권장 답 포함)
+- **Q7 목업에만 있고 F 에 없는 새 동작**(F21 조건 "동작 규칙은 그대로 두고 모양만"과 충돌): 편집기 상태줄 확대·축소 슬라이더(F8 183행 "확대·축소는 범위 밖" 2026-12-10 사용자 확정과 정면 충돌) · 상태줄 `요소 n개` · 프로젝트 검색·정렬 · 홈 `기본 AI 없음` 위 띠 · 사용량 팝업 `표시 설정` 링크(설정 창을 절 안 묶음으로 여는 새 계약 — ui/nav·shell 변경) · 정보 절 `오픈 소스 고지`·`고지 보기`(고지 파일 원천 [모름]) · 프리셋 저장 알림을 상태줄로(프리셋 → shell 새 통로). 권장: **모두 이번에 빼고 v0.2.x 후보로 기록** / 고른 것만 새 F 로 명세 후 넣음 / 모두 새 F 로 넣음(발주 +8~10 [추정]).
+- **Q8 편집기 입력 카드의 `+`(파일 첨부)** — 권장: **편집기에서는 숨김**(F7 "이미지는 파일을 보내지 않음"과 충돌) / 편집 요청에 사진 첨부를 새 F 로.
+- **Q9 Enter 로 보내기**(목업 스크립트, F21 불변 "단축키"와 충돌) — 권장: **넣지 않음**(지금처럼 Enter 줄바꿈·보내기 단추) / Enter 보내기·Shift+Enter 줄바꿈(한글 조합 중·스킬 팝업 열림 땐 무시).
+- **Q10 추론 강도 `최대` 없앰**(설정 AI 목업 주석, F18 불변 "Codex 규칙 F2 66행"과 충돌) — 권장: **그대로 둠** / 없앰(저장된 max 는 읽을 때 매우 높음, F2 66행 바꿈).
+- **Q11 공용 부품 자리**(공개 진입점 변경) — 권장: **A — 틀은 `ui/`(AiPanel·PromptCard·useMenuButton), 고르기는 `settings/chip/`(AiPick 이 ConnChip 대체)** / B — 새 feature `features/aiPanel/` 이 모두 조립.
+
+### 11-7. 손대지 않아도 되는 것
+- 백엔드 전부(F21 은 화면만 — 명령·저장 형식 변경 0), `canvas/`, `ipc/`(VM·VG 는 기존 함수만), `shell/`(탭 줄·상태줄 배치는 목업과 같음 — Q7 이 "넣음"이면 StatusBar·nav 가 바뀜), `settings/usage/`(Q7 링크 제외), `skillPick` 규칙(useSkillField·useSkillTrigger), `connChoice.requestChoice`·`providerError`, `useGenerateJob`·`useEditJob`·`useAutosave`.
+
+### 11-8. [모름]
+- 목업 `setwin` 틀과 지금 SettingsWindow 의 차이(설정 창 틀 자체는 비교하지 않음 — VS5 발주 때 implementer 가 대조).
+- 기존 카탈로그에 속성 묶음·프리셋 묶음 이름 키가 이미 있는지(DF0 에서 grep 후 재사용).
+- `{i}/{n}` 출력 진행 표시는 백엔드가 파일 단위 진행 이벤트를 주는지 확인 전 — 없으면 Q7 묶음(새 동작)으로 옮김.
