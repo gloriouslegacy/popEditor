@@ -1,25 +1,25 @@
 // assets: 첨부 가져오기(명세 F5) — 형식·크기·개수 검사 뒤 tmp(`<데이터>/tmp/assets/<sha256>.<ext>`)에 보관하고
 // 원래 이름·mime·픽셀 크기는 메모리 맵(TmpAssets)에만 둔다. 바이트는 raw invoke 본문으로만 받는다(경로 금지).
 mod clipboard;
+mod commands;
 mod image;
 mod pdf;
 mod pdf_child;
 mod pdfium;
 
+pub(crate) use commands::*; // assets_import·assets_paste·assets_clear_tmp(+ tauri 명령 매크로)
 pub use pdf_child::child_main as pdf_child_main;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::Instant;
 
 use popeditor_core::AssetInfo;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::http::HeaderMap;
-use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Manager};
+use tauri::ipc::InvokeBody;
 
 use crate::error::{AppError, ErrorCode};
 use crate::storage::{self, tmp};
@@ -157,49 +157,6 @@ impl TmpAssets {
     }
 }
 
-/// 첨부 하나 가져오기. 본문 = 파일 바이트(raw), 헤더 = `x-file-name`. 실패는 그 파일만 거부한다.
-#[tauri::command]
-pub(crate) async fn assets_import(
-    app: AppHandle,
-    request: Request<'_>,
-) -> Result<Imported, AppError> {
-    let (name, body) = upload_args(request.headers(), request.body());
-    let size = body.as_ref().map_or(0, |b| b.len());
-    let ctx = format!("name={name:?} bytes={size}");
-    let bytes = match body {
-        Ok(bytes) => bytes.to_vec(),
-        Err(e) => return finish("import", &ctx, Instant::now(), Err(e), |_| String::new()),
-    };
-    let ok = |v: &Imported| {
-        let key = v.key.as_deref().map_or("none", |k| &k[..12]);
-        format!("key={key} mime={} w={} h={}", v.mime, v.w, v.h)
-    };
-    blocking(app, "import", ctx, move |t| import(t, &name, &bytes), ok).await
-}
-
-/// 클립보드 첨부(명세 F5): 인자는 남은 자리 수·다음 그림 번호·그림 기본 이름의 언어(F14), 내용은 백엔드가 OS
-/// 클립보드에서 읽는다.
-#[tauri::command]
-pub(crate) async fn assets_paste(
-    app: AppHandle,
-    remaining: i64,
-    next_index: i64,
-    language: String,
-) -> Result<clipboard::Pasted, AppError> {
-    let ctx = format!("remaining={remaining} next_index={next_index} language={language:?}");
-    let paste = move |t: &TmpAssets| {
-        clipboard::paste(t, clipboard::read_os, remaining, next_index, &language)
-    };
-    blocking(app, "paste", ctx, paste, clipboard::Pasted::summary).await
-}
-
-/// tmp 비우기(생성 화면 이탈).
-#[tauri::command]
-pub(crate) async fn assets_clear_tmp(app: AppHandle) -> Result<(), AppError> {
-    let none = |_: &()| String::new();
-    blocking(app, "clear_tmp", String::new(), TmpAssets::clear, none).await
-}
-
 /// 확장자로 형식 → 크기 → 형식별 검사·변환 → tmp 저장. 확장자 밖 = E_FILE_TYPE, 상한 초과 = E_FILE_SIZE.
 fn import(tmp: &TmpAssets, name: &str, bytes: &[u8]) -> Result<Imported, AppError> {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
@@ -224,47 +181,6 @@ fn import(tmp: &TmpAssets, name: &str, bytes: &[u8]) -> Result<Imported, AppErro
         },
     };
     Ok(imported)
-}
-
-/// 블로킹 스레드에서 실행하고 종단 한 줄(성공 INFO, 실패 `e.level()`·원인, baseline D6-1). 패닉 = E_IPC.
-async fn blocking<T, F>(
-    app: AppHandle,
-    op: &'static str,
-    ctx: String,
-    f: F,
-    ok: impl FnOnce(&T) -> String,
-) -> Result<T, AppError>
-where
-    T: Send + 'static,
-    F: FnOnce(&TmpAssets) -> Result<T, AppError> + Send + 'static,
-{
-    let started = Instant::now();
-    let result = tauri::async_runtime::spawn_blocking(move || f(&app.state::<TmpAssets>()))
-        .await
-        .unwrap_or_else(|e| {
-            let panic = matches!(&e, tauri::Error::JoinError(j) if j.is_panic());
-            let cmd = format!("assets_{op}");
-            Err(AppError::new(ErrorCode::Ipc, &[("cmd", &cmd)])
-                .with_cause(format!("task join failed panic={panic}")))
-        });
-    finish(op, &ctx, started, result, ok)
-}
-
-fn finish<T>(
-    op: &str,
-    ctx: &str,
-    started: Instant,
-    result: Result<T, AppError>,
-    ok: impl FnOnce(&T) -> String,
-) -> Result<T, AppError> {
-    let ms = started.elapsed().as_millis();
-    match &result {
-        Ok(v) => log::info!(target: "assets", "{op} result=ok {ctx} {} ms={ms}", ok(v)),
-        Err(e) => {
-            log::log!(target: "assets", e.level(), "{op} result=rejected {ctx} {} ms={ms}", e.for_log())
-        }
-    }
-    result
 }
 
 /// 헤더·본문 → (정리한 원래 이름, 바이트). 이름을 못 읽으면 `?`. JSON 본문·이름 없음·디코딩 실패 = E_FILE_TYPE.

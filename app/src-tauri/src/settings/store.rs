@@ -1,5 +1,5 @@
 // settings::store: `settings.json` 읽기·원자적 쓰기·정규화(spec F2·F12, design/connect.md V-3).
-// 형식 formatVersion 2 `{ai:{order,disabled,models, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, export:{lastDir}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
+// 형식 formatVersion 2 `{ai:{order,disabled,models,default, 사용량 네 칸(usage_prefs.rs)}, skills:{builtin}, export:{lastDir}, general}` — **되돌리기 어려움**, 모양을 바꾸면 버전을 올린다.
 // 옛 `ai.chatgpt` 칸은 읽지 않아 다음 저장 때 사라진다(칸 제거는 버전 유지, connect.md V-3 2026-12-15).
 // 읽기는 칸마다 관용(깨진 JSON 만 손상), v1 은 migrate 로 옮겨 읽고 다시 쓰지 않는다.
 // 파일 쓰기는 storage::write_atomic 만. 연결 id 는 ai::conn 표.
@@ -48,6 +48,7 @@ struct AiOut<'a> {
     order: &'a [String],
     disabled: &'a [String],
     models: &'a BTreeMap<String, ModelPref>,
+    default: Option<&'a str>,
     #[serde(flatten)]
     usage: &'a UsagePrefs,
 }
@@ -133,7 +134,17 @@ fn from_v2(root: &Value) -> Prefs {
         general: general::from_value(&root["general"]),
         skills: skill_prefs::from_value(&root["skills"]),
         export: export_prefs::from_value(&root["export"]),
+        default_ai: default_ai(&ai["default"]),
     })
+}
+
+/// `ai.default`: 연결 7종 id 만. 칸 없음·null → 없음, 그 밖 → 없음 + WARN 한 줄(값은 남기지 않음).
+fn default_ai(v: &Value) -> Option<String> {
+    let id = (v.as_str().filter(|id| CONNS.iter().any(|c| c.id == *id))).map(str::to_owned);
+    if id.is_none() && !v.is_null() {
+        log::warn!(target: "settings", "settings ai default unknown value, using none field=default");
+    }
+    id
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -177,6 +188,7 @@ pub(super) fn write(dir: &Path, prefs: &Prefs, v1: Option<&[u8]>) -> Result<(), 
             order: &prefs.order,
             disabled: &prefs.disabled,
             models: &prefs.models,
+            default: prefs.default_ai.as_deref(),
             usage: &prefs.usage,
         },
         skills: &prefs.skills,

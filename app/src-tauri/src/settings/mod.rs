@@ -46,6 +46,8 @@ pub(crate) struct Prefs {
     pub(crate) general: General,
     pub(crate) skills: SkillPrefs,
     pub(crate) export: ExportPrefs,
+    /// 기본 AI 연결 id(연결 7종 중 하나, F22). None = 아직 안 고름.
+    pub(crate) default_ai: Option<String>,
 }
 
 /// 파일의 연결 한 칸 `{"model":..,"effort":..}`(null = CLI 기본값·지정 안 함). 문자열 그대로 읽어 손상으로 보지 않고,
@@ -124,6 +126,18 @@ impl SettingsStore {
         })
     }
 
+    /// 연결 7종 id 또는 None(안 고름)만, 그 밖 = E_FORMAT(쓰지 않음). 지금 쓸 수 없는 연결도 받는다(F22 무결성).
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "settings_set_default 명령(F22)이 부름")
+    )]
+    pub(crate) fn set_default(&self, id: Option<&str>) -> Result<(), AppError> {
+        if id.is_some_and(|id| !CONNS.iter().any(|c| c.id == id)) {
+            return Err(format_error("provider", "claude"));
+        }
+        self.update(|p| p.default_ai = id.map(str::to_owned))
+    }
+
     /// 락 안: 사본 변경 → 정규화 → (같으면 끝) → 원자적 쓰기 → 성공 시에만 메모리 반영(실패면 이전 값 유지, E_SAVE).
     fn update(&self, change: impl FnOnce(&mut Prefs)) -> Result<(), AppError> {
         // 쓰기를 락 안에 두는 이유: 쓰기가 성공해야 메모리에 반영하고, 동시 쓰기를 순서대로 직렬화한다(작은 파일).
@@ -148,8 +162,8 @@ impl SettingsStore {
             })
             .collect();
         let (order, disabled, general) = (&next.order, &next.disabled, &next.general);
-        let (usage, skills) = (&next.usage, &next.skills);
-        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} models={models:?} usage={usage:?} general={general:?} skills={skills:?}");
+        let (usage, skills, default) = (&next.usage, &next.skills, &next.default_ai);
+        log::info!(target: "settings", "settings saved order={order:?} disabled={disabled:?} default={default:?} models={models:?} usage={usage:?} general={general:?} skills={skills:?}");
         *prefs = next;
         Ok(())
     }
@@ -158,3 +172,7 @@ impl SettingsStore {
 fn format_error(field: &str, example: &str) -> AppError {
     AppError::new(ErrorCode::Format, &[("field", field), ("example", example)])
 }
+
+#[cfg(test)]
+#[path = "store_default_tests.rs"]
+mod default_tests;
