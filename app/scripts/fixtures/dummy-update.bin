@@ -1,0 +1,1 @@
+popEditor smoke fixture: dummy update payload, not an installer. Signed with a throwaway key so the app must reject it (E_UPDATE_VERIFY).
