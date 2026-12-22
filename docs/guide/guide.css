@@ -1,0 +1,240 @@
+/* 가이드 배치·프롬프트 상자·시뮬레이터. 색·글꼴·밴드·목차·버튼은 theme.css 토큰과 클래스를 쓴다(라이트/다크 자동). */
+:root {
+  --ok: light-dark(#1a7f4b, #5fd39a);
+  --bad: light-dark(#c4262e, #ff8a8a);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 밴드는 화면 폭 전체로 칠하고 글은 .wrap 과 같은 폭 안에 둔다(절마다 감싸는 요소 없이). */
+.band {
+  padding-inline: max(var(--gutter), (100% - var(--wrap)) / 2 + var(--gutter));
+}
+
+.btns + .facts {
+  margin-top: 40px;
+}
+
+h3 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+p, ul, ol, dl {
+  max-width: 45em;
+  margin: 0 0 16px;
+}
+
+section li + li {
+  margin-top: 4px;
+}
+
+.numbered {
+  margin-bottom: 24px;
+}
+
+/* 액자는 모서리·그림자만 — 테두리·여백을 그림에 두지 않아 시뮬레이터 누를 곳 비율 위치가 그대로다. */
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px var(--shadow);
+}
+
+figure, section > img {
+  margin: 24px 0 32px;
+}
+
+figcaption {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* 회색 절 위의 곁 상자는 회색이 겹쳐 사라지지 않게 흰 바탕으로 뒤집는다. */
+.alt .aside {
+  background: var(--bg);
+}
+
+.aside strong {
+  color: var(--acc-text);
+  font-size: 1.125em;
+}
+
+code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.guide-errs > div {
+  margin-bottom: 12px;
+  padding: 16px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.guide-errs dd {
+  margin: 8px 0 0;
+}
+
+.guide-errs code {
+  margin-left: 4px;
+  color: var(--dim);
+}
+
+/* 이름표 글자는 상태 색을 본문 글자 쪽으로 섞어(라이트는 짙게·다크는 밝게) 옅은 배경 위 대비 4.5:1 이상을 지킨다. */
+.guide-errs span {
+  --tag: var(--bad);
+  margin-right: 4px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tag) 12%, transparent);
+  color: color-mix(in srgb, var(--tag) 85%, var(--text));
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.guide-errs dd span {
+  --tag: var(--ok);
+}
+
+.guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-guide-prev]:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--dim);
+  cursor: default;
+}
+
+[data-guide-restart].guide-primary {
+  border-color: var(--acc);
+  background: var(--acc);
+  color: var(--on-acc);
+}
+
+/* 상자 격자(글 | 복사 버튼)에 버튼 줄을 풀어 넣고, 복사 결과 글은 아래 줄 전체 폭에 둔다. */
+[data-guide-prompt] {
+  max-width: 48em;
+  row-gap: 0;
+}
+
+[data-guide-prompt] pre {
+  font: inherit;
+}
+
+[data-guide-prompt] > .guide-row {
+  display: contents;
+}
+
+[data-guide-prompt] [role="status"] {
+  grid-column: 1 / -1;
+}
+
+[data-guide-copy-ok],
+[data-guide-copy-fail] {
+  display: block;
+  margin-top: 8px;
+}
+
+[data-guide-copy-ok] {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+[data-guide-copy-fail] {
+  font-size: 14px;
+}
+
+[data-guide-sim] {
+  margin: 24px 0;
+}
+
+[data-guide-sim-nav] {
+  margin-bottom: 16px;
+}
+
+[data-guide-count] {
+  margin-right: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-guide-hint] {
+  margin: 12px 0 4px;
+  font-weight: 600;
+}
+
+.guide-sim-on [data-guide-step] {
+  margin: 0;
+}
+
+.guide-stage {
+  position: relative;
+}
+
+.guide-stage img {
+  width: 100%;
+}
+
+/* 판정 영역은 ::before 로 최소 24px 까지 넓힌다(보이는 테두리는 그림 비율 그대로). */
+.guide-mark {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(47 107 208 / 0.12);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--acc), 0 0 0 7px var(--bg);
+  cursor: pointer;
+}
+
+.guide-mark::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, 50% - 12px);
+}
+
+.guide-mark:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 9px;
+}
+
+@keyframes guide-miss {
+  50% {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 6px var(--bad), 0 0 0 8px var(--bg);
+  }
+}
+
+.guide-mark.is-miss {
+  animation: guide-miss 0.5s ease-in-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-mark.is-miss {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--bad), 0 0 0 7px var(--bg);
+  }
+}

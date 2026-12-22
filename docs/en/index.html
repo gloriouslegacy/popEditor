@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>popEditor — Posters and banners made with AI</title>
+<meta name="description" content="A Windows and Linux desktop app that makes poster and banner designs with AI. Refine them by chat and by hand, then export.">
+<link rel="stylesheet" href="../guide/theme.css">
+<link rel="stylesheet" href="../site/site.css">
+<script src="../site/site.js" defer></script>
+</head>
+<body>
+<main>
+<section id="intro" data-site-section="1">
+<div class="wrap hero">
+<div>
+<h1 class="title">Poster designs from one line, finished by hand</h1>
+<p class="lead">Write what you want, like “Spring latte poster”, and the AI makes designs. Choose the one you like, refine it by chat and by hand, then export to PNG, JPG, PDF, .ai, or SVG.</p>
+<div class="btns">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+<a class="btn" href="../guide/en/index.html"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></svg>User guide</a>
+</div>
+<ul class="facts">
+<li class="blue"><b>Windows · Linux</b><span>Linux needs Ubuntu 24.04 or later. On Windows, you install without administrator rights</span></li>
+<li class="yellow"><b>Keep your AI plan</b><span>With a Claude, Codex, or Antigravity plan, just log in. Without one, use an API key or a free model</span></li>
+<li class="green"><b>Keys and files stay on your PC</b><span>API keys go to this computer's credential store, and exports go to the save folder you choose</span></li>
+</ul>
+</div>
+<div class="hero-side">
+<div class="poster" role="img" aria-label="A picture of three latte poster designs made by AI, laid on top of each other">
+<div class="sheet yellow"><b>Spring latte</b><span>Design A</span></div>
+<div class="sheet red"><b>Latte for 5.50</b><span>Design B</span></div>
+<div class="sheet green"><b>Only this spring</b><span>Design C</span></div>
+</div>
+<ul class="chips">
+<li class="chip green">Several designs</li>
+<li class="chip yellow">Change by chat</li>
+<li class="chip blue">Edit by hand</li>
+<li class="chip red">PNG, JPG, PDF, .ai, SVG</li>
+</ul>
+</div>
+</div>
+</section>
+
+<nav class="toc" aria-label="On this page">
+<ol>
+<li><a href="index.html#flow">How it works</a></li>
+<li><a href="index.html#ai">Connect AI</a></li>
+<li><a href="index.html#prompts">Prompt examples</a></li>
+<li><a href="index.html#features">Features</a></li>
+<li><a href="index.html#download">Download</a></li>
+<li class="lang"><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
+</ol>
+</nav>
+
+<section id="flow" class="band" data-site-section="2">
+<div class="wrap">
+<h2 class="heading">Six stops to a finished poster</h2>
+<p class="lead">Make a preset once at the start. At the yellow stop, you choose the design you like.</p>
+<ol class="route">
+<li class="blue"><b>Presets</b><p>Save a size you often use with your brand colors, fonts, and logos</p></li>
+<li class="green"><b>Generate</b><p>Write what you want and attach product photos. It usually takes 1–2 minutes</p></li>
+<li class="yellow pick"><b>Choose a design</b><p>Click the design you like on the Compare designs screen</p><span class="tag">You choose</span></li>
+<li class="red"><b>Change by chat</b><p>Write a request like “Make the title larger” and the AI changes the design</p></li>
+<li class="red"><b>Edit by hand</b><p>Select text, a picture, or a shape and change its text, position, and color. Changes are saved automatically</p></li>
+<li class="blue"><b>Export</b><p>Export to PNG, JPG, PDF, .ai, or SVG, or print on paper</p></li>
+</ol>
+<ul class="legend"><li class="blue">Set up and finish</li><li class="green">Make</li><li class="yellow">Choose</li><li class="red">Refine</li></ul>
+</div>
+</section>
+
+<section id="ai" class="band alt" data-site-section="3">
+<div class="wrap two">
+<div>
+<h2 class="heading">Bring the AI you already use</h2>
+<p class="lead">Click “Settings” at the top right. In the window that opens, choose one of three ways in “AI”.</p>
+<ul class="lines">
+<li class="blue"><b>Connect with a subscription</b><span>With a paid plan for Claude, Codex, or Antigravity, log in to that company's CLI (claude, codex, agy). This is the easiest way</span></li>
+<li class="yellow"><b>API key</b><span>If you have no subscription, add an API key from an AI company. You pay for what you use</span></li>
+<li class="green"><b>Try for free (OpenRouter)</b><span>Connect to free models without spending money. They may be slow or have daily limits</span></li>
+</ul>
+<div class="aside">
+<h3>Keys stay on this computer</h3>
+<p>API keys are saved only in this computer's credential store. Do not tell your key to anyone.</p>
+</div>
+</div>
+<figure class="frame"><img src="../guide/img/en/02-settings-ai.webp" alt="The AI section of Settings. It shows the Default AI cards and the subscription rows." width="1280" height="800" loading="lazy"></figure>
+</div>
+</section>
+
+<section id="prompts" class="band" data-site-section="4">
+<div class="wrap">
+<h2 class="heading">Just say it like this</h2>
+<p class="lead">Copy a yellow box and paste it into the Prompt box on the “Generate” tab. Shop names, prices, and dates are examples.</p>
+<p class="vh" role="status" data-copy-status data-ok="Copied" data-fail="Press Ctrl+C to copy"></p>
+<ul class="grid prompts">
+<li class="card"><span class="chip yellow">New cafe menu</span><h3>Strawberry latte poster</h3>
+<div class="prompt"><p>Spring menu poster for a cafe: strawberry latte. Make the price 5.50 large, mostly pink and white.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>Add your product photos with “Add from file…” and select “Place in design”. AI doesn't create photos.</p></li>
+<li class="card"><span class="chip red">Sale</span><h3>Weekend sale banner</h3>
+<div class="prompt"><p>Weekend-only 30% off everything banner. Show the discount first. Dates: December 20 to 21.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>Turn on “Sale copy” in “Skills” in Settings, then type / at the start of the box to call it.</p></li>
+<li class="card"><span class="chip green">Grand opening</span><h3>Bakery opening notice</h3>
+<div class="prompt"><p>Grand opening poster for a neighborhood bakery. Buy one loaf, get one free in the first week. Add the address and opening hours.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>If you leave the number of designs at 3, you get designs A, B, and C. Click the one you like.</p></li>
+<li class="card"><span class="chip blue">Class sign-up</span><h3>Winter break class poster</h3>
+<div class="prompt"><p>Poster for a winter break English class for kids. Calm blue, with the sign-up deadline and phone number large.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>Put your logo and brand colors in a preset, and you don't need to write them for each design.</p></li>
+<li class="card"><span class="chip red">Event notice</span><h3>Christmas flea market notice</h3>
+<div class="prompt"><p>Poster for a Christmas flea market on December 24. Date, place, and how to join in that order, in red and green.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>If required text is missing, “Warnings found” tells you before you export.</p></li>
+<li class="card"><span class="chip green">Use again</span><h3>A new menu on an old layout</h3>
+<div class="prompt"><p>January menu poster: citron tea. Warm yellow, price 4.80.</p><button class="copy" type="button" hidden>Copy</button></div>
+<p>Save a design you like to My templates. On the Generate screen, choose it yourself. It is also a candidate when you leave the template on “Auto”.</p></li>
+</ul>
+</div>
+</section>
+
+<section id="features" class="band alt" data-site-section="5">
+<div class="wrap">
+<h2 class="heading">Keep what you make and use it again</h2>
+<p class="lead">Designs stay as projects, and the layouts and requests you like come back in your next design.</p>
+<ul class="grid feats">
+<li class="card">
+<img src="../guide/img/en/06-projects.webp" alt="The Projects screen. The project cards are shown by last modified." width="1280" height="800" loading="lazy">
+<h3>Projects</h3>
+<p>The designs you make are saved as projects. See them by last modified, open them, rename them, and delete them.</p>
+</li>
+<li class="card">
+<img src="../guide/img/en/07-templates.webp" alt="The screen for choosing a template. Built-in templates and My templates are shown in separate groups." width="1280" height="800" loading="lazy">
+<h3>My templates</h3>
+<p>Save a design you like to My templates and use it again. When you make designs, leave the choice to “Auto” or pick it yourself.</p>
+</li>
+<li class="card">
+<img src="../guide/img/en/08-skills.webp" alt="The Skills section of Settings. It shows the list of built-in skills and the switches to turn them on." width="1280" height="800" loading="lazy">
+<h3>Skills</h3>
+<p>A skill is a task guide for the AI. Polish copy, Sale copy, Event notice, and Polish English copy are built in, and you can make your own.</p>
+</li>
+<li class="card">
+<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+<h3>Two languages</h3>
+<p>Choose Korean or English, or follow the system default. Change it in General in Settings.</p>
+</li>
+<li class="card">
+<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+<h3>Light and dark</h3>
+<p>Choose the theme: System default, Dark, or Light.</p>
+</li>
+</ul>
+</div>
+</section>
+
+<section id="download" class="band" data-site-section="6">
+<div class="wrap">
+<h2 class="heading">Install once, in three steps</h2>
+<p class="lead">The installers are on GitHub Releases. The app checks for a new version when it starts, and you install it with “Restart now”.</p>
+<div class="tabs" role="tablist" aria-label="Your computer" hidden>
+<button type="button" role="tab" id="tab-win" data-tab="windows" aria-selected="true" aria-controls="win-1 win-2">Windows</button>
+<button type="button" role="tab" id="tab-lnx" data-tab="linux" aria-selected="false" aria-controls="lnx-1 lnx-2">Linux</button>
+</div>
+<ol class="numbered">
+<li><h3>Download the installer</h3>
+<p id="win-1" role="tabpanel" aria-labelledby="tab-win" data-pane="windows"><b>Windows</b> In the file list at the bottom of the release page, download the installer whose name ends with <code>-setup.exe</code>.</p>
+<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx" data-pane="linux"><b>Linux</b> Download the file whose name ends with <code>.AppImage</code> and put it in a place you can write to, like your home folder. Later, an update may replace the file. You can use it on Ubuntu 24.04 or later.</p></li>
+<li><h3>First start</h3>
+<p id="win-2" role="tabpanel" aria-labelledby="tab-win" data-pane="windows"><b>Windows</b> Double-click the downloaded file to install. You do not need administrator rights. If a blue window like “Windows protected your PC” (SmartScreen) appears, click “More info”, then “Run anyway”.</p>
+<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx" data-pane="linux"><b>Linux</b> Right-click the file and open “Properties”. On the Permissions tab, turn on “Allow executing file as program”, then double-click the file. If it does not open, follow the FUSE note in the release notes.</p></li>
+<li><h3>Connect AI</h3>
+<p>To make designs, you must connect an AI first. In “AI” in “Settings” at the top right, connect with a subscription, or choose an API key or Try for free (OpenRouter).</p></li>
+</ol>
+<div class="btns dl-btns">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+</div>
+<p class="note">There is no macOS installer yet. The <a href="../guide/en/index.html#install">user guide</a> shows each install step with pictures.</p>
+<footer class="foot">
+<p class="brand">popEditor</p>
+<ul>
+<li><a href="https://github.com/gloriouslegacy/popEditor">GitHub repository</a></li>
+<li><a href="https://github.com/gloriouslegacy/popEditor/releases">Releases</a></li>
+<li><a href="../guide/en/index.html">User guide</a></li>
+<li><a href="https://github.com/gloriouslegacy/popEditor/blob/main/docs/third-party-notices.md">Third-party notices</a></li>
+<li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
+</ul>
+</footer>
+</div>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,222 @@
+/* 첫 화면 배치. 글꼴·색 토큰·밴드·목차·버튼·칩·정보 칸·노선·카드·탭은 ../guide/theme.css 를 함께 쓴다. */
+/* 탭·복사 버튼은 스크립트가 켜야 쓸 수 있어 hidden 으로 두는데, theme 의 display 값이 hidden 을 이기지 않게 한다. */
+[hidden] {
+  display: none !important;
+}
+
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.toc .lang {
+  margin-inline-start: auto;
+}
+
+.ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note {
+  margin: 16px 0 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+.hero {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+  padding-block: 48px 64px;
+}
+
+.hero .btns {
+  margin-bottom: 40px;
+}
+
+.hero-side {
+  display: grid;
+  gap: 16px;
+}
+
+/* 두 칸 절(AI 연결): 좁은 폭은 위아래, 900 이상은 글 | 그림. */
+.two {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+
+/* 회색 절 안에서는 곁 상자를 흰 바탕으로 뒤집어 상자가 보이게 한다. */
+.aside {
+  margin-top: 24px;
+  background: var(--bg);
+}
+
+.aside h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.aside p {
+  margin: 0;
+  color: var(--dim);
+}
+
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    padding-block: 96px;
+  }
+
+  .hero-side .chips {
+    justify-content: flex-end;
+  }
+
+  .two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.prompts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+}
+
+.card .chip + h3 {
+  margin-top: 16px;
+}
+
+.prompts .card > p {
+  font-size: 14px;
+}
+
+/* 좁은 폭에서 카드·노란 상자 안쪽 여백이 겹쳐 프롬프트 줄이 너무 짧아지지 않게 한다. */
+@media (max-width: 767px) {
+  .prompts .card {
+    padding: 16px;
+  }
+}
+
+/* theme 의 .card p(옅은 글자)보다 뒤에 와서 노란 상자 안 프롬프트는 본문 색으로 둔다. */
+.prompt > p {
+  color: var(--text);
+}
+
+.feats img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.feats .ico {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 16px;
+  color: var(--acc-text);
+}
+
+@media (min-width: 768px) {
+  .feats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .feats > li {
+    grid-column: span 2;
+  }
+
+  .feats > li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+.numbered p {
+  max-width: 45em;
+  margin: 0 0 8px;
+  color: var(--dim);
+}
+
+.numbered p b {
+  color: var(--text);
+}
+
+/* 탭이 보이면(스크립트 켬) 고른 OS 글만 남으므로 글 앞 OS 이름은 감춘다. */
+.tabs:not([hidden]) ~ .numbered b {
+  display: none;
+}
+
+.dl-btns {
+  margin-top: 32px;
+}
+
+.dl-btns .btn {
+  min-height: 56px;
+  padding: 0 32px;
+  font-size: 18px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+
+.foot .brand {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* site.js 가 .rv 를 붙인 요소만 숨겼다가 보일 때 .in 으로 떠오른다. 스크립트 끔·동작 줄이기면 처음부터 보임. */
+@media (prefers-reduced-motion: no-preference) {
+  .rv {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .rv:nth-child(2) {
+    transition-delay: 0.08s;
+  }
+
+  .rv:nth-child(3) {
+    transition-delay: 0.16s;
+  }
+
+  .rv.in {
+    opacity: 1;
+    transform: none;
+  }
+}

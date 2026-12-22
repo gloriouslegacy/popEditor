@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>popEditor User Guide</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../guide.css">
+</head>
+<body>
+<header class="band">
+<h1 class="title">popEditor User Guide</h1>
+<p class="lead">From install to printing a poster. Follow the steps from ① in order.</p>
+<p class="btns"><a class="btn" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a><a class="btn" hreflang="ko" href="../index.html">한국어</a></p>
+<ul class="facts">
+<li class="blue"><b>Windows</b><span>You do not need administrator rights.</span></li>
+<li class="yellow"><b>Linux</b><span>You can use it on Ubuntu 24.04 or later.</span></li>
+<li class="green"><b>Connect AI</b><span>Keys are saved in this computer's credential store.</span></li>
+</ul>
+</header>
+<main>
+<nav class="toc" aria-label="Contents">
+<ol>
+<li><a href="index.html#example">Try it first</a></li>
+<li><a href="index.html#install">① Install and first start</a></li>
+<li><a href="index.html#settings">② Settings</a></li>
+<li><a href="index.html#presets">③ Presets</a></li>
+<li><a href="index.html#generate">④ Generate designs</a></li>
+<li><a href="index.html#chat">⑤ Change a design by chat</a></li>
+<li><a href="index.html#edit">⑥ Edit by hand</a></li>
+<li><a href="index.html#export">⑦ Export</a></li>
+<li><a href="index.html#manage">⑧ Projects, templates, and skills</a></li>
+<li><a href="index.html#trouble">⑨ Common problems</a></li>
+</ol>
+</nav>
+
+<section id="example" class="band" data-guide-example>
+<h2 class="heading">Try it first: a spring menu poster for a cafe</h2>
+<p>This is the whole flow of making a spring menu poster for a cafe. Click the marked place on each screen, one step at a time. The real app does not move, so click freely. Actual AI results differ every time.</p>
+<div data-guide-sim="en">
+<div class="guide-row" data-guide-sim-nav hidden>
+<span data-guide-count aria-live="polite"></span>
+<button type="button" class="btn" data-guide-prev>Back</button>
+<button type="button" class="btn" data-guide-restart>Start over</button>
+</div>
+<figure data-guide-step="1" data-guide-target="e1-preset-cafe">
+<img src="../img/en/e1-preset-cafe.webp" alt="The Presets screen. The Brand kit tab shows the cafe logo and two brand colors." width="1280" height="800">
+<p data-guide-hint>When your preset is ready, click the "Generate" tab at the top.</p>
+<figcaption>Step 1. Put the cafe's brand colors, fonts, and logo in a preset.</figcaption>
+</figure>
+<figure data-guide-step="2" data-guide-target="e2-attach-photo">
+<img src="../img/en/e2-attach-photo.webp" alt="The Generate screen. It shows the prompt and an attached latte picture." width="1280" height="800">
+<p data-guide-hint>Write a prompt, attach a photo, and select "Place in design". Then click the arrow button ("Generate") at the bottom right of the input card.</p>
+<figcaption>Step 2. Write what you want and attach a photo. If the photo must appear in the design, switch it to "Place in design".</figcaption>
+</figure>
+<figure data-guide-step="3" data-guide-target="e3-candidates">
+<img src="../img/en/e3-candidates.webp" alt="The Compare designs screen with three designs side by side." width="1280" height="800">
+<p data-guide-hint>Click the card of the design you like, design A.</p>
+<figcaption>Step 3. If you set the number of designs to 3, you get three designs. Clicking a card only selects it. Click "Edit this design" to open the Editor.</figcaption>
+</figure>
+<figure data-guide-step="4" data-guide-target="e4-pick">
+<img src="../img/en/e4-pick.webp" alt="The chosen design open in the Editor. The AI chat is on the left." width="1280" height="800">
+<p data-guide-hint>In the "Edit request" box of the AI chat on the left, write what to change. Then click the arrow button ("Send") at the bottom right of the input card, or press Enter.</p>
+<figcaption>Step 4. The design you chose opens in the Editor. Example: "Make the title larger"</figcaption>
+</figure>
+<figure data-guide-step="5" data-guide-target="e5-chat">
+<img src="../img/en/e5-chat.webp" alt="The design in the Editor, with the title made larger by AI chat." width="1280" height="800">
+<p data-guide-hint>Click the title text on the canvas to select it.</p>
+<figcaption>Step 5. Check the result that the chat changed.</figcaption>
+</figure>
+<figure data-guide-step="6" data-guide-target="e6-edit">
+<img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The text can be changed in Properties on the right." width="1280" height="800">
+<p data-guide-hint>Change it in Properties on the right. Then click the "Export" tab at the top.</p>
+<figcaption>Step 6. You can change the text, position, and color by hand.</figcaption>
+</figure>
+<figure data-guide-step="7">
+<img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800">
+<p data-guide-hint>Choose the formats, then click "Export". That is all.</p>
+<figcaption>Step 7. Export to PNG, JPG, PDF, .ai, or SVG files.</figcaption>
+</figure>
+</div>
+</section>
+
+<section id="install" class="band alt" data-guide-section="1">
+<h2 class="heading">① Install and first start</h2>
+<p>First, download the installer. Download it here: <a href="https://github.com/gloriouslegacy/popEditor/releases/latest">https://github.com/gloriouslegacy/popEditor/releases/latest</a></p>
+<h3>Windows</h3>
+<ol class="numbered">
+<li>In the file list at the bottom of the page, download the installer whose name ends with <code>-setup.exe</code>.</li>
+<li>Double-click the downloaded file to run it. You do not need administrator rights.</li>
+<li>If a blue window like "Windows protected your PC" (SmartScreen) appears, click "More info". Then click "Run anyway".</li>
+<li>Follow the steps in the installer window until it finishes.</li>
+</ol>
+<h3>Linux</h3>
+<p>You can use it on Ubuntu 24.04 or later.</p>
+<ol class="numbered">
+<li>Download the file whose name ends with <code>.AppImage</code> and put it in your home folder. Later, an update may replace the file, so put it in a place you can write to.</li>
+<li>Right-click the file and open "Properties". On the Permissions tab, turn on an option like "Allow executing file as program".</li>
+<li>Double-click the file to run it.</li>
+<li>If the file does not open, follow the FUSE note in the release notes.</li>
+</ol>
+<p>On the first start, the Home screen below opens. Use the tabs at the top to move between screens.</p>
+<img src="../img/en/01-home.webp" alt="The Home screen on first start. It shows the Create a new design and Blank document buttons and the four workflow steps." width="1280" height="800">
+</section>
+
+<section id="settings" class="band" data-guide-section="2">
+<h2 class="heading">② Settings: connect AI and set the screen</h2>
+<p class="aside"><strong>To make designs, you must connect an AI first.</strong> Click "Settings" at the top right. In the window that opens, use "AI" on the left.</p>
+<h3>What should I choose?</h3>
+<ul class="lines">
+<li class="blue">If you have a paid AI plan (a subscription) for Claude, Codex, or Antigravity, log in under "Connect with a subscription". This is the easiest way.</li>
+<li class="yellow">If you have no subscription, you can add an "API key". An API key is a string of letters, like a password, that you get from an AI company. You pay for what you use.</li>
+<li class="green">If you do not want to spend money, use "Try for free (OpenRouter)". Free models may be slow or have daily limits. Connect with the "Connect with OpenRouter" button.</li>
+</ul>
+<p>After you connect, click the AI to use on the "Default AI" cards at the top of the same AI section. AI you have not connected yet appears when you click "Show n more". Claude starts with the Sonnet 5.6 model at "High" effort. Until you choose one, a notice is shown and "Generate" and "Send" stay off. The AI you choose here is the starting value on the Generate screen (the Editor starts with the AI you used last, or the default AI if there is none).</p>
+<img src="../img/en/02-settings-ai.webp" alt="The AI section of Settings. It shows the Default AI cards and the subscription rows." width="1280" height="800">
+<img src="../img/en/03-settings-key.webp" alt="The lower part of the AI section of Settings. It shows down to the API key section." width="1280" height="800">
+<p class="aside">Keys are saved in this computer's credential store. Do not tell your key to anyone.</p>
+<h3>Get ready for a subscription: ask an AI</h3>
+<p>To connect with a subscription, that company's AI tool (CLI) must be on your computer and logged in. A CLI is a program that lets you use AI with text. The way to install it can change, so this guide does not write it. Instead, copy the text below and ask that company's AI (the chat on its website). After installing the CLI, you can also use the <code>Log in</code> button in the app settings.</p>
+<p class="aside">In the text, find "My computer: Windows / Linux". Keep only the one that matches your computer and delete the other. You must log in with a subscription account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
+
+<h3>Claude</h3>
+<div class="prompt" data-guide-prompt="claude">
+<pre data-guide-prompt-text>I am a first-time user of the claude CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
+I need to log in with a subscription account, not with an API key or a console account.
+My computer: Windows / Linux</pre>
+<div class="guide-row">
+<button type="button" class="copy" data-guide-copy hidden>Copy</button>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+</div>
+</div>
+
+<h3>Codex</h3>
+<div class="prompt" data-guide-prompt="codex">
+<pre data-guide-prompt-text>I am a first-time user of the codex CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
+I need to log in with a subscription account, not with an API key or a console account.
+My computer: Windows / Linux</pre>
+<div class="guide-row">
+<button type="button" class="copy" data-guide-copy hidden>Copy</button>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+</div>
+</div>
+
+<h3>Antigravity</h3>
+<div class="prompt" data-guide-prompt="agy">
+<pre data-guide-prompt-text>I am a first-time user of the agy CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
+I need to log in with a subscription account, not with an API key or a console account.
+My computer: Windows / Linux</pre>
+<div class="guide-row">
+<button type="button" class="copy" data-guide-copy hidden>Copy</button>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+</div>
+</div>
+
+<h3>Language and theme</h3>
+<p>In "Settings", open "General". Choose the "Language" (Korean, English, or System default) and the "Theme" (System default, Dark, or Light).</p>
+<img src="../img/en/04-settings-general.webp" alt="The General section of Settings. It shows the boxes for language and theme." width="1280" height="800">
+</section>
+
+<section id="presets" class="band alt" data-guide-section="3">
+<h2 class="heading">③ Presets: brand colors, fonts, and logos</h2>
+<p>A preset is a saved set of a size you often use and your brand rules. Make it once, and then you only need to choose it each time you make designs.</p>
+<ol class="numbered">
+<li>Open the "Presets" tab at the top.</li>
+<li>Click "New preset". The preset screen has the tabs "Size and orientation", "Export", "Brand kit", and "Safe margins and placement".</li>
+<li>On the "Brand kit" tab, set the colors, fonts, and logos (PNG, JPG, or SVG). Then click "Save".</li>
+<li>After you save, it appears in the list. Use "Duplicate" to make a similar preset easily.</li>
+</ol>
+<img src="../img/en/05-preset-list.webp" alt="The preset list. Each preset shows its name, size, and orientation on one line." width="1280" height="800">
+</section>
+
+<section id="generate" class="band" data-guide-section="4">
+<h2 class="heading">④ Generate designs</h2>
+<p>A design is a first draft of a poster that the AI makes for you. Make it in the "Generate" tab at the top.</p>
+<ol class="numbered">
+<li>Choose a preset.</li>
+<li>In the Prompt box, write what you want. A prompt is a request you write to the AI. Example: "Spring latte poster".</li>
+<li>Click "+" at the bottom left of the input card, then choose "Add from file…" or "Paste from clipboard" to attach photos. You can add PNG, JPG, or SVG files, up to 20MB each, up to 10 files.</li>
+<li>Choose a use for each attachment. The starting value, "Reference", guides mood and color only and does not place the picture. For a picture that must appear, such as a product photo, choose "Place in design".</li>
+<li>Choose a template. "Auto" picks one to fit your prompt, and "No template" lets the AI lay it out freely. You can also pick one yourself from the "All", "Store promotions", "Online store", "Seasons", "Months", and "My templates" groups.</li>
+<li>Set the number of designs. If you leave it at 3, you get designs A, B, and C.</li>
+<li>In the AI and model menu below the input card, check which AI will make them. It starts as the Default AI from Settings, and you can change it for this request only.</li>
+<li>Click the arrow button at the bottom right of the input card (named "Generate"; it shows only an icon, no text), or press Enter. It usually takes 1–2 minutes. After 10 minutes it is reported as failed.</li>
+</ol>
+<img src="../img/en/e2-attach-photo.webp" alt="The Generate screen. It shows the Prompt box and an attached latte picture." width="1280" height="800">
+<p>When it is done, click the card of the design you like on the Compare designs screen. This only selects it. Click "Edit this design" to open the Editor.</p>
+</section>
+
+<section id="chat" class="band alt" data-guide-section="5">
+<h2 class="heading">⑤ Change a design by chat</h2>
+<p>The design you chose opens in the Editor. In the "Edit request" box of the AI chat on the left, write what you want to change. Then click the arrow button ("Send") at the bottom right of the input card, or press Enter (Shift+Enter starts a new line). Example: "Make the title larger". The AI changes the design for you. When you select layers, the edit scope above the box changes to "selected" and only those are changed. Click "Whole design" to change the whole design. If you do not like it, just ask again.</p>
+<img src="../img/en/e5-chat.webp" alt="The Editor showing the design with the title made larger by AI chat." width="1280" height="800">
+<img src="../img/en/10-edit-scope.webp" alt="The Editor with the title selected and the edit scope set to 1 selected. A notice in the chat says that changes outside the selection were not applied." width="1280" height="800">
+</section>
+
+<section id="edit" class="band" data-guide-section="6">
+<h2 class="heading">⑥ Edit by hand</h2>
+<p>Click text, a picture, or a shape on the canvas to select it. You can also select it in the "Layers" list on the right. Then change it in Properties on the right. Try changing the text, position, and color. Use "Add" in the toolbar to add text, a rectangle, an ellipse, a line, or an image, and delete with the delete button or the Delete key. Shift-click to select several layers, and change their front-to-back order in the "Layers" list. When nothing is selected, you can change the background color in Properties. Right after adding, deleting, or reordering, click "Undo" in the notice. Your changes are saved automatically.</p>
+<p>You can collapse or expand the "Edit panel" on the right with the "Edit panel" button in the toolbar at the top. In the toolbar, when you select a text element, you can change its font, size, and bold right away. The font list also has "PC fonts"; a font is copied into the app the first time you use it. A tall design opens fitted to the width, so scroll down to see the rest.</p>
+<img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The Properties box on the right shows the text, position, and color." width="1280" height="800">
+<img src="../img/en/11-add-menu.webp" alt="The Editor with the Add menu open in the toolbar. It lists Text, Rectangle, Ellipse, Line, and Image." width="1280" height="800">
+</section>
+
+<section id="export" class="band alt" data-guide-section="7">
+<h2 class="heading">⑦ Export</h2>
+<p>When you are done, open the "Export" tab at the top, or click "Export" on the "Save & export" card on the right of the Editor. Choose the formats (PNG, JPG, PDF, .ai, or SVG) and set the "Save folder". Then click "Export". You can see the saved files at once with "Open folder". To print on paper, click "Print".</p>
+<p class="aside">If "Warnings found" appears, some required text may be missing, something may cross the safe margin, or a fallback font may be used. After you check, you may still click "Export anyway". Text in an SVG looks the same only if the receiving computer has the font, and the photo's capture information (location and device) stays in the file.</p>
+<img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800">
+</section>
+
+<section id="manage" class="band" data-guide-section="8">
+<h2 class="heading">⑧ Projects, My templates, and skills</h2>
+<h3>Projects</h3>
+<p>The designs you make are saved as projects. In the "Projects" tab you can see them by last modified, open them, rename them, and delete them. Click "Blank document" on Home or on this screen, set the preset and name, and start on a white canvas. You do not need to connect an AI.</p>
+<img src="../img/en/06-projects.webp" alt="The Projects screen. The project cards are shown by last modified." width="1280" height="800">
+<h3>My templates</h3>
+<p>A template is a ready-made design layout. On the Generate screen, use "Auto" or choose one yourself. In the Editor, you can save a design you like with "Save to My templates" on the "Save & export" card and use it again.</p>
+<img src="../img/en/07-templates.webp" alt="The screen for choosing a template. Built-in templates and My templates are shown in separate groups." width="1280" height="800">
+<h3>Skills</h3>
+<p>A skill is a task guide for the AI. Turn skills on and off in "Skills" in "Settings". The built-in skills are "Polish copy", "Sale copy", "Event notice", and "Polish English copy". To call a skill that is on, type / or $ at the start of the box. You can also make your own skill with "New skill".</p>
+<img src="../img/en/08-skills.webp" alt="The Skills section of Settings. It shows the list of built-in skills and the switches to turn them on." width="1280" height="800">
+</section>
+
+<section id="trouble" class="band alt" data-guide-section="9">
+<h2 class="heading">⑨ Common problems</h2>
+<p>When something goes wrong, the screen shows a message like the ones below. In the message, the AI name (for example, Claude), the file name, and the numbers change with the situation.</p>
+<img src="../img/en/09-error.webp" alt="The screen with the Couldn't generate designs message. The Try again and Open Settings buttons are shown." width="1280" height="800">
+<dl class="guide-errs">
+<div>
+<dt><span>On screen</span> <strong>Claude login required. Log in from Settings, then try again.</strong> <code>E_LOGIN</code></dt>
+<dd><span>How to fix</span> In Settings, under AI, click "Log in" for that AI. Finish logging in, then try again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Anthropic API key was rejected. Check the key in Settings.</strong> <code>E_KEY</code></dt>
+<dd><span>How to fix</span> The key was pasted wrongly, or it has expired. In Settings, delete the key and add a new one.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude usage limit reached (free account limits included).</strong> <code>E_LIMIT</code></dt>
+<dd><span>How to fix</span> You used up that AI's usage. Wait until the limit is lifted, or switch to another AI and make the designs again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Couldn't connect to the AI server. Check the internet connection.</strong> <code>E_NETWORK</code></dt>
+<dd><span>How to fix</span> Check that your internet is connected. Then click "Try again".</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude AI server is busy. Try again in a moment.</strong> <code>E_AI_BUSY</code></dt>
+<dd><span>How to fix</span> The AI company is busy. Try again in a few minutes, or choose another AI.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Couldn't turn the Claude response into a design.</strong> <code>E_BAD_RESPONSE</code></dt>
+<dd><span>How to fix</span> The AI gave an answer that could not be read. Trying again usually works. If it keeps happening, make your prompt shorter and clearer.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Claude error: Unknown error</strong> <code>E_CLI</code></dt>
+<dd><span>How to fix</span> This error came from the AI tool (CLI). If a reason is written after the error, show that text to an AI and ask about it. In Settings, try "Check again" for the login status.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>photo.jpg: Larger than 20MB.</strong> <code>E_FILE_SIZE</code></dt>
+<dd><span>How to fix</span> The attached file is too big. Make the photo smaller, or use a smaller file, and attach it again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>skill.md: Larger than 64KiB.</strong> <code>E_FILE_SIZE_KIB</code></dt>
+<dd><span>How to fix</span> The file is too big. Make its content shorter and try again.</dd>
+</div>
+<div>
+<dt><span>On screen</span> <strong>Skills exceed 128KB in total. Turn off skills or remove selected ones.</strong> <code>E_SKILL_TOTAL</code></dt>
+<dd><span>How to fix</span> The skills that are on have too much text. Turn off the skills you do not use.</dd>
+</div>
+</dl>
+</section>
+</main>
+<script src="../img/en/targets.js"></script>
+<script src="../guide.js"></script>
+</body>
+</html>
