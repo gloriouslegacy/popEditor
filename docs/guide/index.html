@@ -4,86 +4,123 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>popEditor 사용 가이드</title>
-<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="guide.css">
 </head>
 <body>
-<header class="band">
-<h1 class="title">popEditor 사용 가이드</h1>
-<p class="lead">설치부터 포스터 출력까지, ① 부터 차례로 따라 하면 됩니다.</p>
-<p class="btns"><a class="btn" href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a><a class="btn" hreflang="en" href="en/index.html">English</a></p>
-<ul class="facts">
-<li class="blue"><b>Windows</b><span>관리자 권한은 필요 없습니다.</span></li>
-<li class="yellow"><b>Linux</b><span>Ubuntu 24.04 이상에서 쓸 수 있습니다.</span></li>
-<li class="green"><b>AI 연결</b><span>키는 이 컴퓨터의 암호 저장소에 저장됩니다.</span></li>
+<header class="bar">
+<a class="brand" href="https://gloriouslegacy.github.io/popEditor/">popEditor</a>
+<ul>
+<li class="wide"><a href="#example">튜토리얼</a></li>
+<li class="wide"><a href="#manual">설명</a></li>
+<li><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></li>
+<li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
 </ul>
 </header>
 <main>
-<nav class="toc" aria-label="차례">
-<ol>
-<li><a href="index.html#example">튜토리얼</a></li>
-<li><a href="index.html#install">① 설치와 첫 실행</a></li>
-<li><a href="index.html#settings">② 설정</a></li>
-<li><a href="index.html#presets">③ 프리셋</a></li>
-<li><a href="index.html#generate">④ 시안 생성</a></li>
-<li><a href="index.html#chat">⑤ 대화로 수정</a></li>
-<li><a href="index.html#edit">⑥ 직접 편집</a></li>
-<li><a href="index.html#export">⑦ 출력</a></li>
-<li><a href="index.html#manage">⑧ 프로젝트, 템플릿, 스킬</a></li>
-<li><a href="index.html#trouble">⑨ 자주 겪는 문제</a></li>
-<li><a href="index.html#whats-new">버전별 바뀐 점</a></li>
-</ol>
-</nav>
-
-<section id="example" class="band" data-guide-example>
-<h2 class="heading">튜토리얼: 카페 봄 신메뉴 포스터</h2>
-<p>카페 봄 신메뉴 포스터를 처음부터 끝까지 만들어 봅니다. 화면에 표시된 곳을 차례로 눌러 보세요. 여기서 누르는 것은 실제 앱에 아무 영향이 없습니다. 실제 AI 결과는 매번 다릅니다.</p>
-<div data-guide-sim="ko">
-<div class="guide-row" data-guide-sim-nav hidden>
-<span data-guide-count aria-live="polite"></span>
-<button type="button" class="btn" data-guide-prev>이전</button>
-<button type="button" class="btn" data-guide-restart>처음부터</button>
+<section class="tour" data-guide-example>
+<div class="land" id="example"></div>
+<div class="stage">
+<div class="cover">
+<div class="stripes" aria-hidden="true">
+<div class="stripe blue" style="--i:0;--d:3"><b>1</b><span class="crop" style="--x:272;--y:236;--w:330"><img src="img/ko/e1-preset-cafe.webp" alt="프리셋 화면의 로고와 색"></span></div>
+<div class="stripe green" style="--i:1;--d:0"><b>2</b><span class="crop" style="--x:8;--y:378;--w:284"><img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면의 첨부 사진"></span></div>
+<div class="stripe yellow" style="--i:2;--d:5"><b>3</b><span class="crop" style="--x:507;--y:129;--w:356"><img src="img/ko/e3-candidates.webp" alt="나란히 놓인 시안"></span></div>
+<div class="stripe red" style="--i:3;--d:1"><b>4</b><span class="crop" style="--x:413;--y:105;--w:454"><img src="img/ko/e4-pick.webp" alt="고른 시안"></span></div>
+<div class="stripe pink" style="--i:4;--d:4"><b>5</b><span class="crop" style="--x:8;--y:120;--w:284"><img src="img/ko/e5-chat.webp" alt="AI 대화"></span></div>
+<div class="stripe orange" style="--i:5;--d:0"><b>6</b><span class="crop" style="--x:436;--y:130;--w:410"><img src="img/ko/e6-edit.webp" alt="제목을 고른 시안"></span></div>
+<div class="stripe teal" style="--i:6;--d:3"><b>7</b><span class="crop" style="--x:248;--y:114;--w:448"><img src="img/ko/e7-export.webp" alt="출력할 시안"></span></div>
 </div>
-<figure data-guide-step="1" data-guide-target="e1-preset-cafe">
-<img src="img/ko/e1-preset-cafe.webp" alt="프리셋 화면. 카페 프리셋에 브랜드 색과 로고가 들어 있습니다." width="1280" height="800">
-<p data-guide-hint>프리셋을 만들었으면 위쪽의 "시안 생성" 탭을 누르세요.</p>
+<div class="hero">
+<h1 class="title"><span class="strip">popEditor</span> <span class="strip">사용 가이드</span></h1>
+<div class="panel">
+<h2>튜토리얼: 카페 봄 신메뉴 포스터</h2>
+<p>카페 봄 신메뉴 포스터를 처음부터 끝까지 만들어 봅니다. 화면에 표시된 곳을 차례로 눌러 보세요. 여기서 누르는 것은 실제 앱에 아무 영향이 없습니다. 실제 AI 결과는 매번 다릅니다.</p>
+<div class="btns"><a class="btn primary" href="#example">튜토리얼</a><a class="btn" href="#install">설치와 첫 실행</a></div>
+</div>
+</div>
+</div>
+<div data-guide-sim="ko">
+<div class="tabs" hidden>
+<button type="button" class="blue" style="--i:0">1<span class="vh">단계</span></button>
+<button type="button" class="green" style="--i:1">2<span class="vh">단계</span></button>
+<button type="button" class="yellow" style="--i:2">3<span class="vh">단계</span></button>
+<button type="button" class="red" style="--i:3">4<span class="vh">단계</span></button>
+<button type="button" class="pink" style="--i:4">5<span class="vh">단계</span></button>
+<button type="button" class="orange" style="--i:5">6<span class="vh">단계</span></button>
+<button type="button" class="teal" style="--i:6">7<span class="vh">단계</span></button>
+</div>
+<figure class="band blue" style="--i:0" data-guide-step="1" data-guide-target="e1-preset-cafe">
 <figcaption>1단계. 프리셋에 카페의 브랜드 색, 글꼴, 로고를 넣습니다.</figcaption>
+<p class="hint" data-guide-hint>프리셋을 만들었으면 위쪽의 "시안 생성" 탭을 누르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e1-preset-cafe.webp" alt="프리셋 화면. 카페 프리셋에 브랜드 색과 로고가 들어 있습니다." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="2" data-guide-target="e2-attach-photo">
-<img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 프롬프트와 첨부한 딸기 라테 사진이 보입니다." width="1280" height="800">
-<p data-guide-hint>프롬프트를 쓰고 사진을 첨부해 "시안에 넣기"를 고른 뒤, 입력 카드 오른쪽 아래 화살표 단추("시안 만들기")를 누르세요.</p>
+<figure class="band green" style="--i:1" data-guide-step="2" data-guide-target="e2-attach-photo">
 <figcaption>2단계. 만들고 싶은 내용을 쓰고 사진을 첨부합니다. 사진이 시안에 들어가야 하면 "시안에 넣기"로 바꿉니다.</figcaption>
+<p class="hint" data-guide-hint>프롬프트를 쓰고 사진을 첨부해 "시안에 넣기"를 고른 뒤, 입력 카드 오른쪽 아래 화살표 단추("시안 만들기")를 누르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 프롬프트와 첨부한 딸기 라테 사진이 보입니다." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="3" data-guide-target="e3-candidates">
-<img src="img/ko/e3-candidates.webp" alt="시안 3개가 나란히 보이는 시안 비교 화면." width="1280" height="800">
-<p data-guide-hint>마음에 드는 A안 카드를 누르세요.</p>
+<figure class="band yellow" style="--i:2" data-guide-step="3" data-guide-target="e3-candidates">
 <figcaption>3단계. 시안 수를 3으로 두면 시안 3개가 만들어집니다. 카드를 누르면 고르기만 되고, "이 시안으로 편집" 단추를 누르면 편집 화면이 열립니다.</figcaption>
+<p class="hint" data-guide-hint>마음에 드는 A안 카드를 누르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e3-candidates.webp" alt="시안 3개가 나란히 보이는 시안 비교 화면." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="4" data-guide-target="e4-pick">
-<img src="img/ko/e4-pick.webp" alt="고른 시안이 편집 화면에 열린 모습. 왼쪽에 AI 대화 창이 있습니다." width="1280" height="800">
-<p data-guide-hint>왼쪽 AI 대화의 "수정 요청" 입력칸에 고칠 내용을 쓰고, 입력 카드 오른쪽 아래 화살표 단추("보내기")를 누르거나 Enter를 누르세요.</p>
+<figure class="band red" style="--i:3" data-guide-step="4" data-guide-target="e4-pick">
 <figcaption>4단계. 고른 시안이 편집 화면에 열립니다. 예: "제목을 더 크게 해 주세요"</figcaption>
+<p class="hint" data-guide-hint>왼쪽 AI 대화의 "수정 요청" 입력칸에 고칠 내용을 쓰고, 입력 카드 오른쪽 아래 화살표 단추("보내기")를 누르거나 Enter를 누르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e4-pick.webp" alt="고른 시안이 편집 화면에 열린 모습. 왼쪽에 AI 대화 창이 있습니다." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="5" data-guide-target="e5-chat">
-<img src="img/ko/e5-chat.webp" alt="AI 대화로 제목이 커진 시안." width="1280" height="800">
-<p data-guide-hint>캔버스의 제목 글을 눌러 고르세요.</p>
+<figure class="band pink" style="--i:4" data-guide-step="5" data-guide-target="e5-chat">
 <figcaption>5단계. 대화로 바뀐 결과를 확인합니다.</figcaption>
+<p class="hint" data-guide-hint>캔버스의 제목 글을 눌러 고르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e5-chat.webp" alt="AI 대화로 제목이 커진 시안." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="6" data-guide-target="e6-edit">
-<img src="img/ko/e6-edit.webp" alt="제목을 골라 오른쪽 속성에서 글자를 고치는 편집 화면." width="1280" height="800">
-<p data-guide-hint>오른쪽 속성에서 고친 뒤 위쪽의 "출력" 탭을 누르세요.</p>
+<figure class="band orange" style="--i:5" data-guide-step="6" data-guide-target="e6-edit">
 <figcaption>6단계. 글자, 위치, 색은 직접 고칩니다.</figcaption>
+<p class="hint" data-guide-hint>오른쪽 속성에서 고친 뒤 위쪽의 "출력" 탭을 누르세요.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e6-edit.webp" alt="제목을 골라 오른쪽 속성에서 글자를 고치는 편집 화면." width="1280" height="800"></div></div>
 </figure>
-<figure data-guide-step="7">
-<img src="img/ko/e7-export.webp" alt="출력 화면. 형식과 저장 폴더를 고르고 내보내기를 누릅니다." width="1280" height="800">
-<p data-guide-hint>형식을 고르고 "내보내기"를 누르면 끝입니다.</p>
+<figure class="band teal" style="--i:6" data-guide-step="7">
 <figcaption>7단계. PNG, JPG, PDF, .ai, SVG 파일로 내보냅니다.</figcaption>
+<p class="hint" data-guide-hint>형식을 고르고 "내보내기"를 누르면 끝입니다.</p>
+<div class="shot"><div class="pic"><img src="img/ko/e7-export.webp" alt="출력 화면. 형식과 저장 폴더를 고르고 내보내기를 누릅니다." width="1280" height="800"></div></div>
 </figure>
+<div class="ctrl" data-guide-sim-nav hidden>
+<span class="count" data-guide-count aria-live="polite"></span>
+<button type="button" data-guide-prev>이전</button>
+<button type="button" data-guide-restart>처음부터</button>
+</div>
+</div>
 </div>
 </section>
 
-<section id="install" class="band alt" data-guide-section="1">
-<h2 class="heading">① 설치와 첫 실행</h2>
+<section class="pitch ink">
+<p>설치부터 포스터 출력까지, 1부터 차례로 따라 하면 됩니다.</p>
+<ul class="facts">
+<li><b>Windows</b><span>관리자 권한은 필요 없습니다.</span></li>
+<li><b>Linux</b><span>Ubuntu 24.04 이상에서 쓸 수 있습니다.</span></li>
+<li><b>AI 연결</b><span>키는 이 컴퓨터의 암호 저장소에 저장됩니다.</span></li>
+</ul>
+</section>
+
+<nav class="toc" aria-label="차례">
+<ol>
+<li class="narrow"><a class="blue" href="#example">튜토리얼</a></li>
+<li><a class="blue" href="#install"><b>1</b>설치와 첫 실행</a></li>
+<li><a class="green" href="#settings"><b>2</b>설정</a></li>
+<li><a class="yellow" href="#presets"><b>3</b>프리셋</a></li>
+<li><a class="red" href="#generate"><b>4</b>시안 생성</a></li>
+<li><a class="pink" href="#chat"><b>5</b>대화로 수정</a></li>
+<li><a class="orange" href="#edit"><b>6</b>직접 편집</a></li>
+<li><a class="teal" href="#export"><b>7</b>출력</a></li>
+<li><a class="blue" href="#manage"><b>8</b>프로젝트, 템플릿, 스킬</a></li>
+<li><a class="red" href="#trouble"><b>9</b>자주 겪는 문제</a></li>
+<li><a class="yellow" href="#whats-new">버전별 바뀐 점</a></li>
+</ol>
+</nav>
+
+<div class="manual" id="manual">
+<section id="install" data-guide-section="1">
+<h2 class="head blue"><b>1</b><span>설치와 첫 실행</span></h2>
 <p>먼저 설치 파일을 내려받습니다. 내려받는 곳: <a href="https://github.com/gloriouslegacy/popEditor/releases/latest">https://github.com/gloriouslegacy/popEditor/releases/latest</a></p>
 <h3>Windows</h3>
 <ol class="numbered">
@@ -101,72 +138,75 @@
 <li>파일이 안 열리면 내려받기 페이지의 설치 안내에 있는 FUSE 항목을 따르세요.</li>
 </ol>
 <p>처음 실행하면 아래 홈 화면이 열립니다. 위쪽 탭으로 화면을 옮겨 다닙니다.</p>
-<img src="img/ko/01-home.webp" alt="첫 실행 홈 화면. 새 시안 만들기 단추와 빈 문서 단추, 작업 흐름 4단계가 보입니다." width="1280" height="800">
+<img src="img/ko/01-home.webp" alt="첫 실행 홈 화면. 새 시안 만들기 단추와 빈 문서 단추, 작업 흐름 4단계가 보입니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="settings" class="band" data-guide-section="2">
-<h2 class="heading">② 설정: AI 연결과 화면</h2>
-<p class="aside"><strong>시안을 만들려면 먼저 AI를 연결해야 합니다.</strong> 오른쪽 위 "설정"을 누른 뒤, 열린 창 왼쪽의 "AI"에서 연결합니다.</p>
+<section id="settings" data-guide-section="2">
+<h2 class="head green"><b>2</b><span>설정: AI 연결과 화면</span></h2>
+<p class="big"><strong>시안을 만들려면 먼저 AI를 연결해야 합니다.</strong> 오른쪽 위 "설정"을 누른 뒤, 열린 창 왼쪽의 "AI"에서 연결합니다.</p>
 <h3>무엇을 고르면 되나요</h3>
-<ul class="lines">
-<li class="blue">Claude, Codex, Antigravity 같은 AI의 유료 요금제(구독)가 있으면 "구독으로 연결"에서 로그인하세요. 가장 쉬운 방법입니다.</li>
-<li class="yellow">구독이 없으면 "API 키"를 등록합니다. API 키는 AI 회사에서 받는 비밀번호 같은 글자 묶음입니다. 쓴 만큼 요금이 나갑니다.</li>
-<li class="green">돈을 쓰고 싶지 않으면 "무료로 써 보기 (OpenRouter)"를 씁니다. 무료 모델은 느리거나 하루 한도가 있습니다. "OpenRouter로 연결" 단추로 연결합니다.</li>
+<ul class="ways">
+<li>Claude, Codex, Antigravity 같은 AI의 유료 요금제(구독)가 있으면 <b>"구독으로 연결"</b>에서 로그인하세요.</li>
+<li>구독이 없으면 <b>"API 키"</b>를 등록합니다. API 키는 클라우드 AI에서 받는 비밀번호 같은 글자 묶음입니다. 쓴 만큼 요금이 나갑니다.</li>
+<li>돈을 쓰고 싶지 않으면 <b>"무료로 써 보기 (OpenRouter)"</b>를 씁니다. 무료 모델은 느리거나 하루 한도가 있습니다. "OpenRouter로 연결" 단추로 연결합니다.</li>
 </ul>
-<p>연결을 마쳤으면 같은 AI 절 맨 위의 "기본 AI" 카드에서 쓸 AI를 누릅니다. 아직 연결하지 않은 AI는 "더 보기"를 누르면 보입니다. Claude는 처음에 Sonnet 5.6 모델과 "높음" 강도를 씁니다.</p>
-<p>AI를 고르기 전에는 안내가 보이고 "시안 만들기"와 "보내기"가 꺼져 있습니다. 시안 생성 화면은 여기서 고른 AI로 시작합니다. 편집 화면은 마지막에 쓴 AI로 시작하고, 쓴 적이 없으면 기본 AI로 시작합니다.</p>
-<img src="img/ko/02-settings-ai.webp" alt="설정 창의 AI 절. 기본 AI 카드와 구독으로 연결 줄이 보입니다." width="1280" height="800">
-<img src="img/ko/03-settings-key.webp" alt="설정 창의 AI 절 아래쪽. API 키 절까지 보이는 모습입니다." width="1280" height="800">
-<p class="aside">키는 이 컴퓨터의 암호 저장소에 저장됩니다. 다른 사람에게 키를 알려 주지 마세요.</p>
 <h3>구독 연결 준비: AI에게 물어보기</h3>
-<p>구독으로 연결하려면 그 회사의 AI 도구(CLI)를 내 컴퓨터에 설치하고 로그인해야 합니다. CLI는 글자로 AI를 쓰는 프로그램입니다.</p>
-<p>설치 방법은 바뀌기도 해서 이 가이드에 적지 않았습니다. 대신 아래 글을 복사해 그 회사 웹사이트의 AI 채팅에 물어보세요. CLI를 설치한 뒤의 로그인은 앱 설정의 <code>로그인</code> 버튼으로 해도 됩니다.</p>
-<p class="aside">글 안의 "내 컴퓨터: Windows / Linux"에서 내 컴퓨터에 맞는 쪽만 남기고 지우세요. 구독 계정으로 로그인해야 합니다. API 키나 콘솔 계정으로 로그인하면 앱에 "구독이 아닌 방식으로 로그인됨"이라고 나옵니다.</p>
-
-<h3>Claude</h3>
-<div class="prompt" data-guide-prompt="claude">
+<p>구독으로 연결하려면 클라우드 AI의 도구(CLI)를 내 컴퓨터에 설치하고 로그인해야 합니다. CLI는 글자로 AI를 쓰는 프로그램입니다.</p>
+<p>설치 방법은 바뀌기도 해서 이 가이드에 적지 않았습니다. 대신 아래 글을 복사해 그 AI 웹사이트의 채팅에 물어보세요. CLI를 설치한 뒤의 로그인은 앱 설정의 <code>로그인</code> 버튼으로 해도 됩니다.</p>
+<div class="ask">
+<div class="names" role="tablist" aria-label="AI 이름" hidden>
+<button type="button" role="tab" class="orange" id="tab-claude" aria-controls="ask-claude">Claude</button>
+<button type="button" role="tab" class="blue" id="tab-codex" aria-controls="ask-codex">Codex</button>
+<button type="button" role="tab" class="pink" id="tab-agy" aria-controls="ask-agy">Antigravity</button>
+</div>
+<div class="prompt orange" id="ask-claude" role="tabpanel" aria-labelledby="tab-claude" data-guide-prompt="claude">
+<h4>Claude</h4>
 <pre data-guide-prompt-text>claude CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
 내 컴퓨터: Windows / Linux</pre>
-<div class="guide-row">
+<div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
 </div>
 </div>
-
-<h3>Codex</h3>
-<div class="prompt" data-guide-prompt="codex">
+<div class="prompt blue" id="ask-codex" role="tabpanel" aria-labelledby="tab-codex" data-guide-prompt="codex">
+<h4>Codex</h4>
 <pre data-guide-prompt-text>codex CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
 내 컴퓨터: Windows / Linux</pre>
-<div class="guide-row">
+<div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
 </div>
 </div>
-
-<h3>Antigravity</h3>
-<div class="prompt" data-guide-prompt="agy">
+<div class="prompt pink" id="ask-agy" role="tabpanel" aria-labelledby="tab-agy" data-guide-prompt="agy">
+<h4>Antigravity</h4>
 <pre data-guide-prompt-text>agy CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
 내 컴퓨터: Windows / Linux</pre>
-<div class="guide-row">
+<div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
 </div>
 </div>
-
+</div>
+<p class="aside">글 안의 "내 컴퓨터: Windows / Linux"에서 내 컴퓨터에 맞는 쪽만 남기고 지우세요. 구독 계정으로 로그인해야 합니다. API 키나 콘솔 계정으로 로그인하면 앱에 "구독이 아닌 방식으로 로그인됨"이라고 나옵니다.</p>
+<p>연결을 마쳤으면 같은 AI 절 맨 위의 "기본 AI" 카드에서 쓸 AI를 누릅니다. 아직 연결하지 않은 AI는 "더 보기"를 누르면 보입니다. Claude는 처음에 Sonnet 5.6 모델과 "높음" 강도를 씁니다.</p>
+<p>AI를 고르기 전에는 안내가 보이고 "시안 만들기"와 "보내기"가 꺼져 있습니다. 시안 생성 화면은 여기서 고른 AI로 시작합니다. 편집 화면은 마지막에 쓴 AI로 시작하고, 쓴 적이 없으면 기본 AI로 시작합니다.</p>
+<img src="img/ko/02-settings-ai.webp" alt="설정 창의 AI 절. 기본 AI 카드와 구독으로 연결 줄이 보입니다." width="1280" height="800" loading="lazy">
+<img src="img/ko/03-settings-key.webp" alt="설정 창의 AI 절 아래쪽. API 키 절까지 보이는 모습입니다." width="1280" height="800" loading="lazy">
+<p class="aside">키는 이 컴퓨터의 암호 저장소에 저장됩니다. 다른 사람에게 키를 알려 주지 마세요.</p>
 <h3>화면 언어와 테마</h3>
 <p>"설정"의 "일반"에서 화면 언어와 테마를 고릅니다.</p>
 <ul class="lines">
 <li>"화면 언어": 한국어, English, 시스템 설정</li>
 <li>"테마": 시스템 설정, 다크, 라이트</li>
 </ul>
-<img src="img/ko/04-settings-general.webp" alt="설정 창의 일반 절. 화면 언어와 테마를 고르는 칸이 보입니다." width="1280" height="800">
+<img src="img/ko/04-settings-general.webp" alt="설정 창의 일반 절. 화면 언어와 테마를 고르는 칸이 보입니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="presets" class="band alt" data-guide-section="3">
-<h2 class="heading">③ 프리셋: 브랜드 색, 글꼴, 로고</h2>
+<section id="presets" data-guide-section="3">
+<h2 class="head yellow"><b>3</b><span>프리셋: 브랜드 색, 글꼴, 로고</span></h2>
 <p>프리셋은 자주 쓰는 크기와 브랜드 규칙을 묶어 저장한 것입니다. 한 번 만들어 두면 시안을 만들 때마다 고르기만 하면 됩니다.</p>
 <ol class="numbered">
 <li>위쪽 "프리셋" 탭을 엽니다.</li>
@@ -174,11 +214,11 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li>"브랜드 킷" 탭에서 색, 글꼴, 로고를 정하고 "저장"을 누릅니다. 로고는 PNG, JPG, SVG를 씁니다.</li>
 <li>저장하면 목록에 나타납니다. 비슷한 프리셋은 "복제"로 만드세요.</li>
 </ol>
-<img src="img/ko/05-preset-list.webp" alt="프리셋 목록 화면. 프리셋 이름과 크기, 방향이 한 줄씩 보입니다." width="1280" height="800">
+<img src="img/ko/05-preset-list.webp" alt="프리셋 목록 화면. 프리셋 이름과 크기, 방향이 한 줄씩 보입니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="generate" class="band" data-guide-section="4">
-<h2 class="heading">④ 시안 생성</h2>
+<section id="generate" data-guide-section="4">
+<h2 class="head red"><b>4</b><span>시안 생성</span></h2>
 <p>시안은 AI가 만들어 주는 포스터 초안입니다. 위쪽 "시안 생성" 탭에서 만듭니다.</p>
 <ol class="numbered">
 <li>프리셋을 고릅니다.</li>
@@ -191,21 +231,21 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li>입력 카드 오른쪽 아래 화살표 단추를 누르거나 Enter를 누릅니다. 글자 없이 아이콘만 있는 "시안 만들기" 단추입니다. 보통 1~2분 걸리고, 10분이 지나면 실패로 알려 줍니다.</li>
 </ol>
 <p class="aside">요청에 적지 않은 무게, 가격, 날짜, 전화번호 같은 값은 <code>00kg</code>, <code>00월 00일</code> 같은 빈칸으로 나올 수 있으니 직접 채워 넣으세요. AI가 값을 지어낼 때도 있으니 출력 전에 수치를 꼭 확인하세요.</p>
-<img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 프롬프트 칸과 첨부한 딸기 라테 사진이 보입니다." width="1280" height="800">
+<img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 프롬프트 칸과 첨부한 딸기 라테 사진이 보입니다." width="1280" height="800" loading="lazy">
 <p>끝나면 시안 비교 화면에서 마음에 드는 시안 카드를 누릅니다. 그다음 "이 시안으로 편집" 단추를 눌러야 편집 화면이 열립니다.</p>
 </section>
 
-<section id="chat" class="band alt" data-guide-section="5">
-<h2 class="heading">⑤ 대화로 수정</h2>
+<section id="chat" data-guide-section="5">
+<h2 class="head pink"><b>5</b><span>대화로 수정</span></h2>
 <p>고른 시안은 편집 화면에 열립니다. 왼쪽 AI 대화의 "수정 요청" 입력칸에 고치고 싶은 내용을 씁니다. 예: "제목을 더 크게 해 주세요".</p>
 <p>입력 카드 오른쪽 아래 화살표 단추("보내기")나 Enter를 누르면 AI가 시안을 바꿔 줍니다. 줄은 Shift+Enter로 바꿉니다.</p>
 <p>요소를 고르면 입력칸 위의 수정 범위가 "선택한 요소"로 바뀌고, 고른 것만 고칩니다. 시안 전체를 고치려면 "전체"를 누르세요. 결과가 마음에 안 들면 "되돌리기"를 누르거나 다시 부탁합니다.</p>
-<img src="img/ko/e5-chat.webp" alt="AI 대화로 제목이 커진 시안이 편집 화면에 보입니다." width="1280" height="800">
-<img src="img/ko/10-edit-scope.webp" alt="제목을 골라 수정 범위가 선택한 요소 1개로 바뀐 편집 화면. 선택한 요소 밖의 변경은 적용하지 않았다는 안내가 대화에 보입니다." width="1280" height="800">
+<img src="img/ko/e5-chat.webp" alt="AI 대화로 제목이 커진 시안이 편집 화면에 보입니다." width="1280" height="800" loading="lazy">
+<img src="img/ko/10-edit-scope.webp" alt="제목을 골라 수정 범위가 선택한 요소 1개로 바뀐 편집 화면. 선택한 요소 밖의 변경은 적용하지 않았다는 안내가 대화에 보입니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="edit" class="band" data-guide-section="6">
-<h2 class="heading">⑥ 직접 편집</h2>
+<section id="edit" data-guide-section="6">
+<h2 class="head orange"><b>6</b><span>직접 편집</span></h2>
 <p>캔버스의 글자, 그림, 도형을 눌러 고르거나 오른쪽 "요소" 목록에서 고릅니다. 그런 다음 오른쪽 속성에서 글자 내용, 위치, 색을 바꿔 보세요. 고친 내용은 자동으로 저장됩니다.</p>
 <ul class="lines">
 <li>넣기: 도구 줄의 "추가"에서 글자, 사각형, 타원, 선, 이미지를 고릅니다.</li>
@@ -215,8 +255,8 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li>배경색: 아무것도 고르지 않은 상태에서 속성에서 바꿉니다.</li>
 </ul>
 <p>오른쪽 "편집" 패널은 위쪽 도구 줄의 "편집" 단추로 접고 폅니다. 글자 요소를 고르면 도구 줄에서 폰트, 크기, 굵게를 바로 바꿉니다. 폰트 목록의 "PC 폰트"는 처음 쓸 때 앱으로 복사됩니다. 세로가 긴 시안은 화면 폭에 맞춰 열리니 아래로 스크롤해서 보세요.</p>
-<img src="img/ko/e6-edit.webp" alt="제목 글을 골라 오른쪽 속성 칸에서 고치는 편집 화면." width="1280" height="800">
-<img src="img/ko/11-add-menu.webp" alt="도구 줄의 추가 메뉴를 연 편집 화면. 글자, 사각형, 타원, 선, 이미지가 차례로 보입니다." width="1280" height="800">
+<img src="img/ko/e6-edit.webp" alt="제목 글을 골라 오른쪽 속성 칸에서 고치는 편집 화면." width="1280" height="800" loading="lazy">
+<img src="img/ko/11-add-menu.webp" alt="도구 줄의 추가 메뉴를 연 편집 화면. 글자, 사각형, 타원, 선, 이미지가 차례로 보입니다." width="1280" height="800" loading="lazy">
 <h3>모양 바꾸기</h3>
 <p>요소를 하나 고르면 속성에 그 종류에 맞는 칸이 나옵니다.</p>
 <ul class="lines">
@@ -268,33 +308,33 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 </ul>
 </section>
 
-<section id="export" class="band alt" data-guide-section="7">
-<h2 class="heading">⑦ 출력</h2>
+<section id="export" data-guide-section="7">
+<h2 class="head teal"><b>7</b><span>출력</span></h2>
 <p>다 만들었으면 위쪽 "출력" 탭이나 편집 화면 오른쪽 "저장·출력" 카드의 "출력" 단추를 누릅니다. PNG, JPG, PDF, .ai, SVG 중에서 형식을 고르고 "저장 폴더"를 정한 뒤 "내보내기"를 누릅니다. 저장된 파일은 "폴더 열기"로 바로 봅니다. 종이에 뽑을 때는 "인쇄"를 누릅니다.</p>
 <p class="aside">"경고가 있습니다"가 나오면 필수 문구가 빠졌거나, 안전 여백을 넘었거나, 대체 폰트가 쓰인 곳이 있다는 뜻입니다. 확인한 뒤 "그래도 내보내기"를 눌러도 됩니다.</p>
 <p class="aside">SVG의 글자는 받는 컴퓨터에 폰트가 있어야 같은 모양으로 보입니다. 사진의 촬영 정보(위치, 기기)는 파일에 그대로 남습니다.</p>
-<img src="img/ko/e7-export.webp" alt="출력 화면. 형식과 저장 폴더를 고르고 내보내기를 누릅니다." width="1280" height="800">
+<img src="img/ko/e7-export.webp" alt="출력 화면. 형식과 저장 폴더를 고르고 내보내기를 누릅니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="manage" class="band" data-guide-section="8">
-<h2 class="heading">⑧ 프로젝트, 내 템플릿, 스킬</h2>
+<section id="manage" data-guide-section="8">
+<h2 class="head blue"><b>8</b><span>프로젝트, 내 템플릿, 스킬</span></h2>
 <h3>프로젝트</h3>
 <p>만든 시안은 프로젝트로 저장됩니다. "프로젝트" 탭에는 최근에 고친 것부터 보입니다. 여기서 프로젝트를 열고, 이름을 바꾸고, 지웁니다.</p>
 <p>흰 화면에서 시작하려면 홈이나 이 화면의 "빈 문서"를 누르고 프리셋과 이름을 정합니다. AI를 연결하지 않아도 됩니다.</p>
-<img src="img/ko/06-projects.webp" alt="프로젝트 목록 화면. 프로젝트 카드가 최근 수정 순으로 보입니다." width="1280" height="800">
+<img src="img/ko/06-projects.webp" alt="프로젝트 목록 화면. 프로젝트 카드가 최근 수정 순으로 보입니다." width="1280" height="800" loading="lazy">
 <h3>내 템플릿</h3>
 <p>템플릿은 미리 만들어 둔 시안 틀입니다. 시안 생성 화면에서 "자동"을 쓰거나 직접 고릅니다. 마음에 드는 시안을 다시 쓰려면 편집 화면 "저장·출력" 카드의 "내 템플릿으로 저장"을 누릅니다.</p>
-<img src="img/ko/07-templates.webp" alt="템플릿 고르는 화면. 기본 템플릿과 내 템플릿이 나뉘어 보입니다." width="1280" height="800">
+<img src="img/ko/07-templates.webp" alt="템플릿 고르는 화면. 기본 템플릿과 내 템플릿이 나뉘어 보입니다." width="1280" height="800" loading="lazy">
 <h3>스킬</h3>
 <p>스킬은 AI에게 주는 작업 설명서입니다. "설정"의 "스킬"에서 켜고 끕니다. 기본 스킬은 "카피 다듬기", "세일/할인 문구", "행사 안내문", "영어 문구 다듬기"입니다. 켜 둔 스킬은 입력칸 맨 앞에서 / 또는 $를 쳐서 부릅니다. 내 스킬은 "새 스킬"로 만듭니다.</p>
-<img src="img/ko/08-skills.webp" alt="설정 창의 스킬 절. 기본 스킬 목록과 켜기 스위치가 보입니다." width="1280" height="800">
+<img src="img/ko/08-skills.webp" alt="설정 창의 스킬 절. 기본 스킬 목록과 켜기 스위치가 보입니다." width="1280" height="800" loading="lazy">
 </section>
 
-<section id="trouble" class="band alt" data-guide-section="9">
-<h2 class="heading">⑨ 자주 겪는 문제</h2>
+<section id="trouble" data-guide-section="9">
+<h2 class="head red"><b>9</b><span>자주 겪는 문제</span></h2>
 <p>문제가 생기면 화면에 아래와 같은 안내가 나옵니다. 안내 글에서 AI 이름(예: Claude)과 파일 이름·숫자는 상황에 따라 달라집니다.</p>
-<img src="img/ko/09-error.webp" alt="시안을 만들지 못했습니다 안내가 나온 화면. 다시 시도와 설정 열기 단추가 보입니다." width="1280" height="800">
-<dl class="guide-errs">
+<img src="img/ko/09-error.webp" alt="시안을 만들지 못했습니다 안내가 나온 화면. 다시 시도와 설정 열기 단추가 보입니다." width="1280" height="800" loading="lazy">
+<dl class="errs">
 <div>
 <dt><span>화면 문구</span> <strong>Claude 로그인이 필요합니다. 설정에서 로그인한 뒤 다시 시도하세요</strong> <code>E_LOGIN</code></dt>
 <dd><span>해결</span> 설정의 AI에서 해당 AI의 "로그인"을 누르고 로그인을 마친 뒤 다시 시도합니다.</dd>
@@ -313,7 +353,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 </div>
 <div>
 <dt><span>화면 문구</span> <strong>Claude AI 서버가 바쁩니다. 잠시 뒤 다시 시도하세요</strong> <code>E_AI_BUSY</code></dt>
-<dd><span>해결</span> AI 회사 쪽이 붐빕니다. 몇 분 뒤에 다시 시도하거나 다른 AI를 고릅니다.</dd>
+<dd><span>해결</span> 클라우드 AI 쪽이 붐빕니다. 몇 분 뒤에 다시 시도하거나 다른 AI를 고릅니다.</dd>
 </div>
 <div>
 <dt><span>화면 문구</span> <strong>Claude 응답을 시안으로 바꾸지 못했습니다</strong> <code>E_BAD_RESPONSE</code></dt>
@@ -338,8 +378,8 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 </dl>
 </section>
 
-<section id="whats-new" class="band">
-<h2 class="heading">버전별 바뀐 점</h2>
+<section id="whats-new">
+<h2 class="head yellow"><span>버전별 바뀐 점</span></h2>
 <p>최신 버전이 위에 있습니다.</p>
 
 <h3>v0.5.0</h3>
@@ -438,7 +478,15 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 </ul>
 </div>
 </section>
+</div>
 </main>
+<footer class="foot ink">
+<ul>
+<li><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></li>
+<li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
+</ul>
+<p class="brand">popEditor</p>
+</footer>
 <script src="img/ko/targets.js"></script>
 <script src="guide.js"></script>
 </body>
