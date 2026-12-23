@@ -8,7 +8,7 @@ window.popGuideTargets = Object.assign(window.popGuideTargets || {}, { en: {
   },
   "e2-attach-photo": {
     "x": 0.1891,
-    "y": 0.7775,
+    "y": 0.8225,
     "w": 0.025,
     "h": 0.04
   },
@@ -20,7 +20,7 @@ window.popGuideTargets = Object.assign(window.popGuideTargets || {}, { en: {
   },
   "e4-pick": {
     "x": 0.1891,
-    "y": 0.8125,
+    "y": 0.8575,
     "w": 0.025,
     "h": 0.04
   },
