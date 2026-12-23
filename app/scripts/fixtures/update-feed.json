@@ -10,6 +10,10 @@
     "linux-x86_64": {
       "url": "https://raw.githubusercontent.com/gloriouslegacy/popEditor/main/app/scripts/fixtures/dummy-update.bin",
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZHRNOGIydnVaZndxU2xmTXV3N1FYRzBKZ3JzcXRpZE0rZDNMaXR2dzh2cG5HSnB2RHEwRkhnbUYzNG01TXk4aktaaEgvR1hqcEhvY0Z3RklHUkQ0U3NqdHZ0SFltZUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mzg3ODM4CWZpbGU6ZHVtbXktdXBkYXRlLmJpbgpoL2dac0hsMCsvVEdDTGo4cUpyak5zMlhHOFJNRVBkYjgyakwyN2ZVZDNxM0dRaHlZVXlGWlN1SGVJTllTaUdmVTkwWlBGYlkvM1o1R1pOQ2dSMURBUT09Cg=="
+    },
+    "darwin-aarch64": {
+      "url": "https://raw.githubusercontent.com/gloriouslegacy/popEditor/main/app/scripts/fixtures/dummy-update.bin",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTZHRNOGIydnVaZndxU2xmTXV3N1FYRzBKZ3JzcXRpZE0rZDNMaXR2dzh2cG5HSnB2RHEwRkhnbUYzNG01TXk4aktaaEgvR1hqcEhvY0Z3RklHUkQ0U3NqdHZ0SFltZUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mzg3ODM4CWZpbGU6ZHVtbXktdXBkYXRlLmJpbgpoL2dac0hsMCsvVEdDTGo4cUpyak5zMlhHOFJNRVBkYjgyakwyN2ZVZDNxM0dRaHlZVXlGWlN1SGVJTllTaUdmVTkwWlBGYlkvM1o1R1pOQ2dSMURBUT09Cg=="
     }
   }
 }
