@@ -1,14 +1,16 @@
 // 첫 화면 스크립트: 방문자 OS 로 내려받기 주 버튼·설치 탭을 고르고, 탭·프롬프트 복사·목차의 현재 절 표시·포스터 벽의 움직임을 붙인다.
 // 파일로 열어도 돌게 모듈이 아닌 일반 스크립트다. 화면에 보일 글은 HTML 에만 둔다.
-// 스크립트가 꺼지면 두 내려받기 버튼이 같은 무게로, 두 OS 의 설치 글과 모든 내용이 처음부터 보인다.
+// 스크립트가 꺼지면 세 내려받기 버튼이 같은 무게로, 세 OS 의 설치 글과 모든 내용이 처음부터 보인다.
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
   // Android UA 에도 Linux 가, iPhone·iPad UA 에도 Mac 이 들어 있어 이 낱말을 먼저 걸러 "모름"으로 둔다.
+  // 아이패드는 UA 에서 자기를 Mac 이라고 알리기도 해서, 여러 손가락 터치가 되는 Mac 도 "모름"이다.
   function visitorOs(ua) {
-    if (/Android|iPhone|iPad|Mac/.test(ua)) return "";
+    if (/Android|iPhone|iPad/.test(ua)) return "";
+    if (/Mac/.test(ua)) return navigator.maxTouchPoints > 1 ? "" : "macos";
     if (/Windows/.test(ua)) return "windows";
     if (/Linux/.test(ua)) return "linux";
     return "";

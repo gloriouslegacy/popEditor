@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>popEditor 사용 가이드</title>
+<title>Popsian 사용 가이드</title>
 <link rel="stylesheet" href="guide.css">
 </head>
 <body>
 <header class="bar">
-<a class="brand" href="https://gloriouslegacy.github.io/popEditor/">popEditor</a>
+<a class="brand" href="https://gloriouslegacy.github.io/popEditor/">Popsian</a>
 <ul>
 <li class="wide"><a href="#example">튜토리얼</a></li>
 <li class="wide"><a href="#manual">설명</a></li>
@@ -31,10 +31,10 @@
 <div class="stripe teal" style="--i:6;--d:3"><b>7</b><span class="crop" style="--x:248;--y:114;--w:448"><img src="img/ko/e7-export.webp" alt="출력할 시안"></span></div>
 </div>
 <div class="hero">
-<h1 class="title"><span class="strip">popEditor</span> <span class="strip">사용 가이드</span></h1>
+<h1 class="title"><span class="strip">Popsian</span> <span class="strip">사용 가이드</span></h1>
 <div class="panel">
 <h2>튜토리얼: 카페 봄 신메뉴 포스터</h2>
-<p>카페 봄 신메뉴 포스터를 처음부터 끝까지 만들어 봅니다. 화면에 표시된 곳을 차례로 눌러 보세요. 여기서 누르는 것은 실제 앱에 아무 영향이 없습니다. 실제 AI 결과는 매번 다릅니다.</p>
+<p>Popsian(팝시안)으로 카페 봄 신메뉴 포스터를 처음부터 끝까지 만들어 봅니다. 화면에 표시된 곳을 차례로 눌러 보세요. 여기서 누르는 것은 실제 앱에 아무 영향이 없습니다. 실제 AI 결과는 매번 다릅니다.</p>
 <div class="btns"><a class="btn primary" href="#example">튜토리얼</a><a class="btn" href="#install">설치와 첫 실행</a></div>
 </div>
 </div>
@@ -98,6 +98,7 @@
 <ul class="facts">
 <li><b>Windows</b><span>관리자 권한은 필요 없습니다.</span></li>
 <li><b>Linux</b><span>Ubuntu 24.04 이상에서 쓸 수 있습니다.</span></li>
+<li><b>macOS</b><span>Apple 칩(M1 이상)과 macOS 15 이상이 필요합니다.</span></li>
 <li><b>AI 연결</b><span>키는 이 컴퓨터의 암호 저장소에 저장됩니다.</span></li>
 </ul>
 </section>
@@ -137,6 +138,16 @@
 <li>파일을 두 번 눌러 실행합니다.</li>
 <li>파일이 안 열리면 내려받기 페이지의 설치 안내에 있는 FUSE 항목을 따르세요.</li>
 </ol>
+<h3>macOS</h3>
+<p>Apple 칩(M1 이상)이 든 맥과 macOS 15 이상에서 씁니다. Apple의 공증을 받지 않은 앱이라 처음 열 때 경고가 뜹니다.</p>
+<ol class="numbered">
+<li>이름이 <code>.dmg</code>로 끝나는 파일을 내려받아 열고, Popsian을 응용 프로그램 폴더로 끌어 놓습니다.</li>
+<li>응용 프로그램 폴더에서 앱을 한 번 엽니다. 경고가 뜨면 닫습니다.</li>
+<li>시스템 설정의 "개인정보 보호 및 보안"에서 아래로 내려 "그래도 열기"를 누릅니다. 이 단추는 앱을 열어 본 뒤 1시간쯤만 보입니다.</li>
+<li>로그인 암호를 넣습니다. 다음부터는 두 번 눌러 엽니다.</li>
+</ol>
+<p class="aside">공식 내려받기 주소에서 받은 파일만 이렇게 여세요. 회사가 관리하는 맥에서는 이 설정을 바꾸지 못할 수 있습니다.</p>
+<p class="aside">업데이트한 뒤에는 키를 써도 되는지 묻는 창이 다시 뜰 수 있습니다. "항상 허용"을 고르면 다음 업데이트 전까지 다시 묻지 않습니다. 앱 안 업데이트가 안 되면 새 dmg 파일로 다시 설치하세요. 작업은 그대로 남습니다.</p>
 <p>처음 실행하면 아래 홈 화면이 열립니다. 위쪽 탭으로 화면을 옮겨 다닙니다.</p>
 <p>앱을 업데이트하고 처음 켜면 바뀐 점을 알려 주는 창이 한 번 뜹니다. "확인"을 누르면 닫히고, "자세히 보기"를 누르면 이 가이드가 열립니다.</p>
 <img src="img/ko/01-home.webp" alt="첫 실행 홈 화면. 새 시안 만들기 단추와 빈 문서 단추, 작업 흐름 4단계가 보입니다." width="1280" height="800" loading="lazy">
@@ -164,7 +175,7 @@
 <h4>Claude</h4>
 <pre data-guide-prompt-text>claude CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre>
+내 컴퓨터: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
@@ -174,7 +185,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <h4>Codex</h4>
 <pre data-guide-prompt-text>codex CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre>
+내 컴퓨터: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
@@ -184,14 +195,14 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <h4>Antigravity</h4>
 <pre data-guide-prompt-text>agy CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre>
+내 컴퓨터: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>복사</button>
 <span role="status"><span data-guide-copy-ok hidden>복사했습니다</span><span data-guide-copy-fail hidden>글을 선택했습니다. Ctrl+C를 눌러 복사하세요</span></span>
 </div>
 </div>
 </div>
-<p class="aside">글 안의 "내 컴퓨터: Windows / Linux"에서 내 컴퓨터에 맞는 쪽만 남기고 지우세요. 구독 계정으로 로그인해야 합니다. API 키나 콘솔 계정으로 로그인하면 앱에 "구독이 아닌 방식으로 로그인됨"이라고 나옵니다.</p>
+<p class="aside">글 안의 "내 컴퓨터: Windows / Linux / macOS"에서 내 컴퓨터에 맞는 것만 남기고 지우세요. 구독 계정으로 로그인해야 합니다. API 키나 콘솔 계정으로 로그인하면 앱에 "구독이 아닌 방식으로 로그인됨"이라고 나옵니다.</p>
 <p class="aside">Codex 설정을 직접 바꾼 적이 없다면 넘어가세요. 로그인 정보를 OS 키링에 저장하게 설정했다면 앱에서 Codex로 시안을 만들 수 없습니다. 파일 저장(기본값)으로 바꾸고 다시 로그인하세요. Codex 설정 파일에 적은 프록시나 다른 모델 제공자는 앱에서 쓰이지 않습니다.</p>
 <p>연결을 마쳤으면 같은 AI 절 맨 위의 "기본 AI" 카드에서 쓸 AI를 누릅니다. 아직 연결하지 않은 AI는 "더 보기"를 누르면 보입니다. Claude는 처음에 Sonnet 5.6 모델과 "높음" 강도를 씁니다.</p>
 <p>AI를 고르기 전에는 안내가 보이고 "시안 만들기"와 "보내기"가 꺼져 있습니다.</p>
@@ -232,7 +243,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li>템플릿을 고릅니다. "자동"은 프롬프트에 맞춰 고르고, "템플릿 없이"는 AI가 자유롭게 배치합니다. 직접 고를 때는 "전체", "매장 홍보", "온라인 쇼핑몰", "사계절", "월별", "내 템플릿" 묶음에서 찾으세요.</li>
 <li>시안 수를 정합니다. 3으로 두면 A안·B안·C안이 만들어집니다.</li>
 <li>입력 카드 아래 AI·모델 메뉴에서 어떤 AI로 만들지 확인합니다. 처음에는 설정의 기본 AI가 골라져 있습니다. 여기서 바꾸면 이번 요청에만 적용됩니다.</li>
-<li>입력 카드 오른쪽 아래 화살표 단추를 누르거나 Enter를 누릅니다. 글자 없이 아이콘만 있는 "시안 만들기" 단추입니다. 보통 1~2분 걸리고, 10분이 지나면 실패로 알려 줍니다.</li>
+<li>입력 카드 오른쪽 아래 화살표 단추를 누르거나 Enter를 누릅니다. 글자 없이 아이콘만 있는 "시안 만들기" 단추입니다. 보통 1~2분 걸리고, 10분이 지나면 실패로 알려 줍니다. 시안을 만드는 동안에는 편집 화면에서 AI 요청을 보낼 수 없습니다.</li>
 </ol>
 <h3>글 파일 첨부</h3>
 <p>행사 안내나 가격표를 적어 둔 MD, TXT 파일도 첨부합니다. "파일에서 추가…"를 누르거나, 파일을 끌어 놓거나, 파일 탐색기에서 복사한 파일을 붙여넣으세요. 시안 생성과 편집 화면에서 모두 됩니다.</p>
@@ -265,7 +276,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <p>캔버스의 글자, 그림, 도형을 눌러 고르거나 오른쪽 "요소" 목록에서 고릅니다. 그런 다음 오른쪽 속성에서 글자 내용, 위치, 색을 바꿔 보세요. 고친 내용은 자동으로 저장됩니다.</p>
 <ul class="lines">
 <li>넣기: 도구 줄의 "추가"에서 글자, 사각형, 타원, 선, 이미지를 고릅니다.</li>
-<li>지우기: 지우기 단추나 Delete 키를 누릅니다.</li>
+<li>지우기: 지우기 단추나 Delete 키를 누릅니다. 맥에서는 delete 키입니다.</li>
 <li>여러 개 고르기: Shift를 누른 채 클릭합니다.</li>
 <li>앞뒤 순서: "요소" 목록에서 바꿉니다.</li>
 <li>배경색: 아무것도 고르지 않은 상태에서 속성에서 바꿉니다.</li>
@@ -314,20 +325,20 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <h3>단축키</h3>
 <p>글자를 입력하는 칸 안에서는 키가 그 칸의 글자에 적용됩니다.</p>
 <ul class="lines">
-<li>Ctrl+Z: 되돌리기</li>
-<li>Ctrl+Shift+Z 또는 Ctrl+Y: 다시 실행</li>
-<li>Ctrl+C, Ctrl+X, Ctrl+V: 복사, 오려내기, 붙여넣기</li>
-<li>Ctrl+D: 복제</li>
-<li>Ctrl+A: 배경 요소를 뺀 전체 선택</li>
+<li>Ctrl+Z, 맥은 ⌘Z: 되돌리기</li>
+<li>Ctrl+Shift+Z 또는 Ctrl+Y, 맥은 ⇧⌘Z: 다시 실행</li>
+<li>Ctrl+C, Ctrl+X, Ctrl+V, 맥은 ⌘C, ⌘X, ⌘V: 복사, 오려내기, 붙여넣기</li>
+<li>Ctrl+D, 맥은 ⌘D: 복제</li>
+<li>Ctrl+A, 맥은 ⌘A: 배경 요소를 뺀 전체 선택</li>
 <li>화살표 키: 캔버스에서 고른 요소를 1px 옮기기, Shift와 함께 누르면 10px</li>
-<li>Delete: 지우기</li>
+<li>Delete, 맥은 delete 키: 지우기</li>
 <li>Esc: 선택 해제</li>
 </ul>
 </section>
 
 <section id="export" data-guide-section="7">
 <h2 class="head teal"><b>7</b><span>출력</span></h2>
-<p>다 만들었으면 위쪽 "출력" 탭이나 편집 화면 오른쪽 "저장·출력" 카드의 "출력" 단추를 누릅니다. PNG, JPG, PDF, .ai, SVG 중에서 형식을 고르고 "저장 폴더"를 정한 뒤 "내보내기"를 누릅니다. 저장된 파일은 "폴더 열기"로 바로 봅니다. 종이에 뽑을 때는 "인쇄"를 누릅니다.</p>
+<p>다 만들었으면 위쪽 "출력" 탭이나 편집 화면 오른쪽 "저장·출력" 카드의 "출력" 단추를 누릅니다. PNG, JPG, PDF, .ai, SVG 중에서 형식을 고르고 "저장 폴더"를 정한 뒤 "내보내기"를 누릅니다. 폴더를 고른 적이 없으면 문서/Popsian 폴더에 저장됩니다. 저장된 파일은 "폴더 열기"로 바로 봅니다. 종이에 뽑을 때는 "인쇄"를 누릅니다.</p>
 <p class="aside">"경고가 있습니다"가 나오면 필수 문구가 빠졌거나, 안전 여백을 넘었거나, 대체 폰트가 쓰인 곳이 있다는 뜻입니다. 확인한 뒤 "그래도 내보내기"를 눌러도 됩니다.</p>
 <p class="aside">SVG의 글자는 받는 컴퓨터에 폰트가 있어야 같은 모양으로 보입니다. 사진의 촬영 정보(위치, 기기)는 파일에 그대로 남습니다.</p>
 <img src="img/ko/e7-export.webp" alt="출력 화면. 형식과 저장 폴더를 고르고 내보내기를 누릅니다." width="1280" height="800" loading="lazy">
@@ -340,7 +351,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <p>흰 화면에서 시작하려면 홈이나 이 화면의 "빈 문서"를 누르고 프리셋과 이름을 정합니다. AI를 연결하지 않아도 됩니다.</p>
 <img src="img/ko/06-projects.webp" alt="프로젝트 목록 화면. 프로젝트 카드가 최근 수정 순으로 보입니다." width="1280" height="800" loading="lazy">
 <h3>내 템플릿</h3>
-<p>템플릿은 미리 만들어 둔 시안 틀입니다. 시안 생성 화면에서 "자동"을 쓰거나 직접 고릅니다. 마음에 드는 시안을 다시 쓰려면 편집 화면 "저장·출력" 카드의 "내 템플릿으로 저장"을 누릅니다.</p>
+<p>템플릿은 미리 만들어 둔 시안 틀입니다. 시안 생성 화면에서 "자동"을 쓰거나 직접 고릅니다. 마음에 드는 시안을 다시 쓰려면 편집 화면 "저장·출력" 카드의 "내 템플릿으로 저장"을 누릅니다. 내 템플릿 카드를 오른쪽 클릭하거나 카드에서 메뉴 키를 누르면 이름 바꾸기, 복제, 삭제 메뉴가 열립니다. 삭제해도 이미 만든 시안과 프로젝트는 남습니다.</p>
 <img src="img/ko/07-templates.webp" alt="템플릿 고르는 화면. 기본 템플릿과 내 템플릿이 나뉘어 보입니다." width="1280" height="800" loading="lazy">
 <h3>스킬</h3>
 <p>스킬은 AI에게 주는 작업 설명서입니다. "설정"의 "스킬"에서 켜고 끕니다. 기본 스킬은 "카피 다듬기", "세일/할인 문구", "행사 안내문", "영어 문구 다듬기"입니다. 켜 둔 스킬은 입력칸 맨 앞에서 / 또는 $를 쳐서 부릅니다. 내 스킬은 "새 스킬"로 만듭니다.</p>
@@ -349,7 +360,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <p>"설정"의 "백업"에서 프로젝트, 내 템플릿, 프리셋, 올린 폰트를 파일 하나에 담거나 다시 불러옵니다.</p>
 <ol class="numbered">
 <li>"백업 만들기…"를 누르고 담을 것을 고릅니다. 처음에는 모두 골라져 있고, "펼치기"로 하나씩 뺍니다. 고른 것이 쓰는 올린 폰트는 함께 담깁니다.</li>
-<li>"백업 파일 저장…"을 눌러 저장할 곳을 정합니다. 저장된 zip 파일은 풀지 말고 그대로 두세요.</li>
+<li>"백업 파일 저장…"을 눌러 저장할 곳을 정합니다. 파일 이름은 처음에 <code>Popsian-백업-&lt;날짜&gt;.zip</code>으로 채워집니다. 저장된 zip 파일은 풀지 말고 그대로 두세요.</li>
 <li>되살릴 때는 "백업에서 복원…"으로 파일을 고릅니다. 내용을 확인하고 필요 없는 것을 뺀 뒤 "복원"을 누릅니다.</li>
 </ol>
 <p>복원은 지금 있는 것을 바꾸거나 지우지 않습니다. 이미 있는 것은 건너뛰고, 내용이 다른 것은 이름 뒤에 (복원)을 붙여 더합니다. 이름과 굵기가 같은 다른 폰트 파일이 있으면 지금 폰트를 그대로 씁니다.</p>
@@ -416,6 +427,15 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <section id="whats-new">
 <h2 class="head yellow"><span>버전별 바뀐 점</span></h2>
 <p>최신 버전이 위에 있습니다.</p>
+<h3>v0.9.0</h3>
+<ul class="lines">
+<li>앱 이름이 popEditor에서 Popsian으로 바뀌고 아이콘도 새로워졌습니다. 저장한 작업, 설정, API 키는 그대로입니다.</li>
+<li>내보내기 폴더를 고른 적이 없으면 이제 문서/Popsian에 저장합니다. 직접 고른 폴더는 그대로 쓰고, 옛 폴더의 파일도 남아 있습니다.</li>
+<li>Windows에서 업데이트하면 옛 앱은 정리되고 새 앱은 기본 위치에 설치됩니다. 작업 표시줄에 고정했다면 다시 고정하세요.</li>
+<li>Linux에서는 쓰던 AppImage 파일 이름이 그대로여도 안에는 새 앱이 들어 있습니다.</li>
+<li>macOS에서도 씁니다. Apple 칩(M1 이상)과 macOS 15 이상이 필요하고, <a href="#install">설치 방법</a>은 처음에 있습니다.</li>
+<li>편집 화면에서 가려지던 추론 강도 메뉴를 고쳤고, 폰트 파일 추가 단추를 폰트 목록 맨 위로 옮겼습니다.</li><li>시안을 만드는 중에 다른 탭을 써도 계속 만듭니다. 진행과 결과는 상태줄에 보이고, 쓰던 입력도 남아 있습니다.</li><li>내 템플릿을 오른쪽 클릭해 이름을 바꾸고, 복제하고, 삭제합니다.</li>
+</ul>
 
 <h3>v0.8.0</h3>
 <ul class="lines">
@@ -472,7 +492,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></li>
 <li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
 </ul>
-<p class="brand">popEditor</p>
+<p class="brand">Popsian</p>
 </footer>
 <script src="img/ko/targets.js"></script>
 <script src="guide.js"></script>

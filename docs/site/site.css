@@ -62,6 +62,7 @@ code { font: 0.94em ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }
 .lead { max-width: 34em; margin-top: 24px; font-size: clamp(16px, 1.4vw, 21px); }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 16px; border: 3px solid currentColor; color: inherit; font-weight: 800; text-decoration: none; }
+.btns .need { flex: 1 1 160px; align-self: center; margin: 0; font-size: 16px; line-height: 1.4; }
 .btn.primary { border-color: var(--main, var(--blue)); background: var(--main, var(--blue)); color: var(--on-main, #fff); }
 .btn:hover,
 .btn.primary:hover { border-color: #ffb400; background: #ffb400; color: var(--ink); }
@@ -91,6 +92,16 @@ code { font: 0.94em ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }
 
 @media (min-width: 900px) {
   .editor { grid-template-columns: 1fr 1fr; }
+}
+
+/* 낮은 화면에서도 제목부터 단추 셋까지 머리 막대 아래에 다 들어가게 줄인다. */
+@media (max-width: 1199px) and (max-height: 759px) {
+  .title { font-size: min(12vw, 10vh); }
+  :lang(en) .title { font-size: min(10vw, 8vh); }
+  .panel { padding: 16px; }
+  .panel p { margin-bottom: 12px; font-size: 16px; line-height: 1.4; }
+  .btn { min-height: 44px; }
+  .panel .need { font-size: 14px; }
 }
 
 @media (min-width: 1200px) {
@@ -261,7 +272,7 @@ code { font: 0.94em ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }
 .foot { overflow: hidden; padding: 40px var(--gutter) 0; }
 .foot ul { display: flex; flex-wrap: wrap; gap: 0 28px; }
 .foot li a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 5px; }
-.foot .brand { margin: 24px 0 -0.13em -0.04em; font-size: 22.9vw; line-height: 1; letter-spacing: -0.07em; white-space: nowrap; }
+.foot .brand { margin: 24px 0 -0.13em -0.04em; font-size: 27.5vw; line-height: 1; letter-spacing: -0.07em; white-space: nowrap; }
 
 /* 영어 낱말은 한글보다 길어 큰 제목을 한 단계 줄인다. */
 :lang(en) .huge { font-size: clamp(48px, 9.4vw, 168px); }

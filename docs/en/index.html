@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>popEditor: Posters and banners made with AI</title>
-<meta name="description" content="A Windows and Linux desktop app for making poster and banner designs with AI, editing them, and exporting them.">
+<title>Popsian: Posters and banners made with AI</title>
+<meta name="description" content="A Windows, Linux, and macOS desktop app for making poster and banner designs with AI, editing them, and exporting them.">
 <script src="../site/motion.js"></script>
 <link rel="stylesheet" href="../site/site.css">
 <script src="../site/site.js" defer></script>
 </head>
 <body>
 <header class="bar">
-<a class="brand" href="#intro">popEditor</a>
+<a class="brand" href="#intro">Popsian</a>
 <nav aria-label="On this page">
 <ol>
 <li><a href="#flow">How it works</a></li>
@@ -34,6 +34,8 @@
 <div class="btns">
 <a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
 <a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for macOS</a>
+<p class="need">Apple silicon (M1&nbsp;or&nbsp;later), macOS&nbsp;15&nbsp;or&nbsp;later</p>
 </div>
 <a class="more" href="../guide/en/index.html">User guide</a>
 </div>
@@ -73,7 +75,7 @@
 <div class="pitch yellow">
 <p>Pick one, change it by chat or edit it yourself, then export it as PNG, JPG, PDF, .ai, or SVG.</p>
 <ul class="facts">
-<li><b>Windows · Linux</b><span>Linux needs Ubuntu 24.04 or later. You don't need administrator rights to install on Windows</span></li>
+<li><b>Windows, Linux, macOS</b><span>Linux needs Ubuntu 24.04 or later. A Mac needs Apple silicon (M1 or later) and macOS 15 or later. You don't need administrator rights to install on Windows</span></li>
 <li><b>Use your AI plan</b><span>If you have a Claude, Codex, or Antigravity plan, just log in. If not, use an API key or a free model</span></li>
 <li><b>Keys and files stay on your PC</b><span>API keys go to this computer's credential store, and exports go to the save folder you choose</span></li>
 </ul>
@@ -134,15 +136,15 @@
 <div id="ask-claude" role="tabpanel" aria-labelledby="tab-claude"><h4>Claude</h4>
 <pre data-site-prompt="claude">I am a first-time user of the claude CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre><button class="copy" type="button" hidden>Copy</button></div>
+My computer: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>Copy</button></div>
 <div id="ask-codex" role="tabpanel" aria-labelledby="tab-codex"><h4>Codex</h4>
 <pre data-site-prompt="codex">I am a first-time user of the codex CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre><button class="copy" type="button" hidden>Copy</button></div>
+My computer: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>Copy</button></div>
 <div id="ask-agy" role="tabpanel" aria-labelledby="tab-agy"><h4>Antigravity</h4>
 <pre data-site-prompt="agy">I am a first-time user of the agy CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre><button class="copy" type="button" hidden>Copy</button></div>
+My computer: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>Copy</button></div>
 </div>
 </div></li>
 <li><b>API key</b><span>If you have no subscription, add an API key from a cloud AI. You pay for what you use</span></li>
@@ -211,27 +213,32 @@ My computer: Windows / Linux</pre><button class="copy" type="button" hidden>Copy
 </section>
 
 <section id="download" class="setup blue" data-site-section="6">
-<h2 class="huge">Install popEditor</h2>
+<h2 class="huge">Install Popsian</h2>
 <p class="lead">The installers are on GitHub Releases. The app checks for a new version when it starts, and you install it with “Restart now”.</p>
 <div class="tabs" role="tablist" aria-label="Your computer" hidden>
 <button type="button" role="tab" id="tab-win" data-tab="windows" aria-selected="true" aria-controls="win-1 win-2">Windows</button>
 <button type="button" role="tab" id="tab-lnx" data-tab="linux" aria-selected="false" aria-controls="lnx-1 lnx-2">Linux</button>
+<button type="button" role="tab" id="tab-mac" data-tab="macos" aria-selected="false" aria-controls="mac-1 mac-2">macOS</button>
 </div>
 <ol class="steps">
 <li><h3>Download the installer</h3>
 <p id="win-1" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> In the file list at the bottom of the release page, download the installer whose name ends with <code>-setup.exe</code>.</p>
-<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Download the file whose name ends with <code>.AppImage</code> and put it in a place you can write to, like your home folder. Later, an update may replace the file. You can use it on Ubuntu 24.04 or later.</p></li>
+<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Download the file whose name ends with <code>.AppImage</code> and put it in a place you can write to, like your home folder. Later, an update may replace the file. You can use it on Ubuntu 24.04 or later.</p>
+<p id="mac-1" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> In the file list at the bottom of the release page, download the file whose name ends with <code>.dmg</code>. Open it and drag Popsian to the Applications folder. You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.</p></li>
 <li><h3>First start</h3>
 <p id="win-2" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> Double-click the downloaded file to install. You do not need administrator rights. If a blue window like “Windows protected your PC” (SmartScreen) appears, click “More info”, then “Run anyway”.</p>
-<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Right-click the file and open “Properties”. On the Permissions tab, turn on “Allow executing file as program”, then double-click the file. If it does not open, follow the FUSE note in the release notes.</p></li>
+<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Right-click the file and open “Properties”. On the Permissions tab, turn on “Allow executing file as program”, then double-click the file. If it does not open, follow the FUSE note in the release notes.</p>
+<p id="mac-2" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> The app is not notarized by Apple, so a warning appears the first time you open it. Close the warning, open “Privacy &amp; Security” in System Settings, scroll down, click “Open Anyway”, and enter your login password. The button is there for about an hour after you try to open the app. Only do this with a file from the release page above.</p></li>
 <li><h3>Connect AI</h3>
 <p>To make designs, you must connect an AI first. In “AI” in “Settings” at the top right, connect with a subscription, or choose an API key or Try for free (OpenRouter).</p></li>
 </ol>
 <div class="btns">
 <a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
 <a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for macOS</a>
+<p class="need">Apple silicon (M1&nbsp;or&nbsp;later), macOS&nbsp;15&nbsp;or&nbsp;later</p>
 </div>
-<p class="note">There is no macOS installer yet. The <a href="../guide/en/index.html#install">user guide</a> shows each install step with pictures.</p>
+<p class="note">The <a href="../guide/en/index.html#install">user guide</a> explains each install step in more detail.</p>
 </section>
 </main>
 <footer class="foot ink">
@@ -242,7 +249,7 @@ My computer: Windows / Linux</pre><button class="copy" type="button" hidden>Copy
 <li><a href="https://github.com/gloriouslegacy/popEditor/blob/main/docs/third-party-notices.md">Third-party notices</a></li>
 <li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
 </ul>
-<p class="brand">popEditor</p>
+<p class="brand">Popsian</p>
 </footer>
 </body>
 </html>

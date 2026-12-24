@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>popEditor: AI로 만드는 포스터와 배너</title>
-<meta name="description" content="AI로 포스터와 배너 시안을 만들고 고쳐서 내보내는 Windows·Linux 데스크톱 앱">
+<title>Popsian: AI로 만드는 포스터와 배너</title>
+<meta name="description" content="AI로 포스터와 배너 시안을 만들고 고쳐서 내보내는 데스크톱 앱. Windows, Linux, macOS에서 써요.">
 <script src="site/motion.js"></script>
 <link rel="stylesheet" href="site/site.css">
 <script src="site/site.js" defer></script>
 </head>
 <body>
 <header class="bar">
-<a class="brand" href="#intro">popEditor</a>
+<a class="brand" href="#intro">Popsian</a>
 <nav aria-label="이 페이지 차례">
 <ol>
 <li><a href="#flow">만드는 흐름</a></li>
@@ -30,10 +30,12 @@
 <div class="hero">
 <h1 class="title"><span class="strip">AI로 포스터</span> <span class="strip">시안을 만들고</span> <span class="strip">직접 다듬어요</span></h1>
 <div class="panel">
-<p>“카페 봄 신메뉴 딸기 라테 포스터”처럼 만들 내용을 쓰면 AI가 시안을 만들어요.</p>
+<p>Popsian(팝시안)에 “카페 봄 신메뉴 딸기 라테 포스터”처럼 만들 내용을 쓰면 AI가 시안을 만들어요.</p>
 <div class="btns">
 <a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows용 내려받기</a>
 <a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Linux용 내려받기</a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>macOS용 내려받기</a>
+<p class="need">Apple&nbsp;칩(M1&nbsp;이상), macOS&nbsp;15&nbsp;이상</p>
 </div>
 <a class="more" href="guide/index.html">사용 가이드</a>
 </div>
@@ -73,7 +75,7 @@
 <div class="pitch yellow">
 <p>하나를 골라 대화로 고치거나 직접 손본 뒤 PNG, JPG, PDF, .ai, SVG로 내보내요.</p>
 <ul class="facts">
-<li><b>Windows · Linux</b><span>Linux는 Ubuntu 24.04 이상이 필요해요. Windows에서는 관리자 권한 없이 설치해요</span></li>
+<li><b>Windows, Linux, macOS</b><span>Linux는 Ubuntu 24.04 이상, 맥은 Apple 칩(M1 이상)과 macOS 15 이상이 필요해요. Windows에서는 관리자 권한 없이 설치해요</span></li>
 <li><b>쓰던 AI 구독 그대로</b><span>Claude, Codex, Antigravity를 구독 중이면 로그인만 하세요. 구독이 없으면 API 키나 무료 모델을 써요</span></li>
 <li><b>키와 파일은 내 컴퓨터에</b><span>API 키는 이 컴퓨터의 암호 저장소에, 내보낸 파일은 고른 저장 폴더에 남아요</span></li>
 </ul>
@@ -134,15 +136,15 @@
 <div id="ask-claude" role="tabpanel" aria-labelledby="tab-claude"><h4>Claude</h4>
 <pre data-site-prompt="claude">claude CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre><button class="copy" type="button" hidden>복사</button></div>
+내 컴퓨터: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>복사</button></div>
 <div id="ask-codex" role="tabpanel" aria-labelledby="tab-codex"><h4>Codex</h4>
 <pre data-site-prompt="codex">codex CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre><button class="copy" type="button" hidden>복사</button></div>
+내 컴퓨터: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>복사</button></div>
 <div id="ask-agy" role="tabpanel" aria-labelledby="tab-agy"><h4>Antigravity</h4>
 <pre data-site-prompt="agy">agy CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정 로그인이 필요합니다.
-내 컴퓨터: Windows / Linux</pre><button class="copy" type="button" hidden>복사</button></div>
+내 컴퓨터: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>복사</button></div>
 </div>
 </div></li>
 <li><b>API 키</b><span>구독이 없으면 클라우드 AI에서 받은 API 키를 등록해요. 쓴 만큼 요금이 나가요</span></li>
@@ -216,22 +218,27 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <div class="tabs" role="tablist" aria-label="내 컴퓨터" hidden>
 <button type="button" role="tab" id="tab-win" data-tab="windows" aria-selected="true" aria-controls="win-1 win-2">Windows</button>
 <button type="button" role="tab" id="tab-lnx" data-tab="linux" aria-selected="false" aria-controls="lnx-1 lnx-2">Linux</button>
+<button type="button" role="tab" id="tab-mac" data-tab="macos" aria-selected="false" aria-controls="mac-1 mac-2">macOS</button>
 </div>
 <ol class="steps">
 <li><h3>설치 파일 받기</h3>
 <p id="win-1" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> 릴리스 페이지 아래쪽 파일 목록에서 이름이 <code>-setup.exe</code>로 끝나는 설치 파일을 받아요.</p>
-<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 이름이 <code>.AppImage</code>로 끝나는 파일을 받아 홈 폴더처럼 쓰기 가능한 곳에 둬요. 나중에 업데이트가 이 파일을 바꿔요. Ubuntu 24.04 이상에서 써요.</p></li>
+<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 이름이 <code>.AppImage</code>로 끝나는 파일을 받아 홈 폴더처럼 쓰기 가능한 곳에 둬요. 나중에 업데이트가 이 파일을 바꿔요. Ubuntu 24.04 이상에서 써요.</p>
+<p id="mac-1" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> 릴리스 페이지 아래쪽 파일 목록에서 이름이 <code>.dmg</code>로 끝나는 파일을 받아요. 받은 파일을 열고 Popsian을 응용 프로그램 폴더로 끌어 놓아요. Apple 칩(M1 이상)이 든 맥과 macOS 15 이상에서 써요.</p></li>
 <li><h3>첫 실행</h3>
 <p id="win-2" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> 받은 파일을 두 번 눌러 설치해요. 관리자 권한은 필요 없어요. 파란 안내 창(SmartScreen)이 나오면 “추가 정보”를 누르고 “실행”을 눌러요.</p>
-<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 파일을 마우스 오른쪽 단추로 눌러 “속성”의 권한 탭에서 “프로그램으로 실행 허용”을 켜고, 두 번 눌러 실행해요. 안 열리면 릴리스 노트의 FUSE 안내를 따르세요.</p></li>
+<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 파일을 마우스 오른쪽 단추로 눌러 “속성”의 권한 탭에서 “프로그램으로 실행 허용”을 켜고, 두 번 눌러 실행해요. 안 열리면 릴리스 노트의 FUSE 안내를 따르세요.</p>
+<p id="mac-2" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> Apple의 확인(공증)을 받지 않은 앱이라 처음 열 때 경고가 떠요. 경고를 닫고 시스템 설정의 “개인정보 보호 및 보안”에서 아래로 내려 “그래도 열기”를 누른 뒤 로그인 암호를 넣어요. 이 단추는 앱을 열어 본 뒤 1시간쯤만 보여요. 위의 릴리스 페이지에서 받은 파일만 이렇게 여세요.</p></li>
 <li><h3>AI 연결</h3>
 <p>시안을 만들려면 먼저 AI를 연결해야 해요. 오른쪽 위 “설정”의 “AI”에서 구독으로 연결하거나, API 키나 무료로 써 보기(OpenRouter)를 골라요.</p></li>
 </ol>
 <div class="btns">
 <a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows용 내려받기</a>
 <a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Linux용 내려받기</a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/latest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>macOS용 내려받기</a>
+<p class="need">Apple&nbsp;칩(M1&nbsp;이상), macOS&nbsp;15&nbsp;이상</p>
 </div>
-<p class="note">macOS용 설치 파일은 아직 없어요. 설치 순서는 <a href="guide/index.html#install">사용 가이드</a>에 그림과 함께 있어요.</p>
+<p class="note">자세한 설치 순서는 <a href="guide/index.html#install">사용 가이드</a>에 있어요.</p>
 </section>
 </main>
 <footer class="foot ink">
@@ -242,7 +249,7 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 <li><a href="https://github.com/gloriouslegacy/popEditor/blob/main/docs/third-party-notices.md">서드파티 고지</a></li>
 <li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
 </ul>
-<p class="brand">popEditor</p>
+<p class="brand">Popsian</p>
 </footer>
 </body>
 </html>

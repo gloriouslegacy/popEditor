@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>popEditor User Guide</title>
+<title>Popsian User Guide</title>
 <link rel="stylesheet" href="../guide.css">
 </head>
 <body>
 <header class="bar">
-<a class="brand" href="https://gloriouslegacy.github.io/popEditor/en/index.html">popEditor</a>
+<a class="brand" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Popsian</a>
 <ul>
 <li class="wide"><a href="#example">Tutorial</a></li>
 <li class="wide"><a href="#manual">Manual</a></li>
@@ -31,10 +31,10 @@
 <div class="stripe teal" style="--i:6;--d:3"><b>7</b><span class="crop" style="--x:248;--y:114;--w:448"><img src="../img/en/e7-export.webp" alt="Design ready to export"></span></div>
 </div>
 <div class="hero">
-<h1 class="title"><span class="strip">popEditor</span> <span class="strip">User Guide</span></h1>
+<h1 class="title"><span class="strip">Popsian</span> <span class="strip">User Guide</span></h1>
 <div class="panel">
 <h2>Tutorial: a spring menu poster for a cafe</h2>
-<p>Here is how to make a spring menu poster for a cafe, start to finish. Click the marked spot on each screen. Nothing happens in the real app, so click freely. Actual AI results differ every time.</p>
+<p>Here is how to make a spring menu poster for a cafe with Popsian, start to finish. Click the marked spot on each screen. Nothing happens in the real app, so click freely. Actual AI results differ every time.</p>
 <div class="btns"><a class="btn primary" href="#example">Tutorial</a><a class="btn" href="#install">Install and first start</a></div>
 </div>
 </div>
@@ -98,6 +98,7 @@
 <ul class="facts">
 <li><b>Windows</b><span>You do not need administrator rights.</span></li>
 <li><b>Linux</b><span>You can use it on Ubuntu 24.04 or later.</span></li>
+<li><b>macOS</b><span>You need Apple silicon (M1 or later) and macOS 15 or later.</span></li>
 <li><b>Connect AI</b><span>Keys are saved in this computer's credential store.</span></li>
 </ul>
 </section>
@@ -137,6 +138,16 @@
 <li>Double-click the file to run it.</li>
 <li>If the file does not open, follow the FUSE step in the install instructions on the download page.</li>
 </ol>
+<h3>macOS</h3>
+<p>You need a Mac with Apple silicon (M1 or later) and macOS 15 or later. The app is not notarized by Apple, so a warning appears the first time you open it.</p>
+<ol class="numbered">
+<li>Download the file whose name ends with <code>.dmg</code>, open it, and drag Popsian to the Applications folder.</li>
+<li>Open the app once from the Applications folder. If a warning appears, close it.</li>
+<li>In System Settings, open "Privacy &amp; Security", scroll down, and click "Open Anyway". The button is there for about an hour after you try to open the app.</li>
+<li>Enter your login password. From then on, double-click the app to open it.</li>
+</ol>
+<p class="aside">Only do this with a file from the official download address. On a Mac managed by your company, you may not be able to change this setting.</p>
+<p class="aside">After an update, your Mac may ask again whether the app can use your keys. Choose "Always Allow" and it will not ask again until the next update. If updating inside the app fails, install again from the new dmg file. Your work stays.</p>
 <p>On the first start, the Home screen below opens. Use the tabs at the top to move between screens.</p>
 <p>The first time you start the app after an update, a window tells you what changed. "OK" closes it, and "View details" opens this guide.</p>
 <img src="../img/en/01-home.webp" alt="The Home screen on first start. It shows the Create a new design and Blank document buttons and the four workflow steps." width="1280" height="800" loading="lazy">
@@ -164,7 +175,7 @@
 <h4>Claude</h4>
 <pre data-guide-prompt-text>I am a first-time user of the claude CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre>
+My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
 <span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
@@ -174,7 +185,7 @@ My computer: Windows / Linux</pre>
 <h4>Codex</h4>
 <pre data-guide-prompt-text>I am a first-time user of the codex CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre>
+My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
 <span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
@@ -184,14 +195,14 @@ My computer: Windows / Linux</pre>
 <h4>Antigravity</h4>
 <pre data-guide-prompt-text>I am a first-time user of the agy CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
 I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux</pre>
+My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
 <span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
 </div>
 </div>
 </div>
-<p class="aside">In the text, find "My computer: Windows / Linux". Keep only the one that matches your computer and delete the other. You must log in with a subscription account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
+<p class="aside">In the text, find "My computer: Windows / Linux / macOS". Keep only the one that matches your computer and delete the others. You must log in with a subscription account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
 <p class="aside">If you have never changed the Codex settings, skip this. If you set Codex to keep your login in the OS keyring, the app cannot make designs with Codex. Switch back to file storage (the default) and log in again. A proxy or another model provider written in the Codex config file is not used by the app.</p>
 <p>After you connect, pick an AI on the "Default AI" cards at the top of the same section. To see the ones you have not connected yet, click "Show n more". Claude starts with the Sonnet 5.6 model at "High" effort.</p>
 <p>Until you pick one, the app shows a notice, and "Generate" and "Send" stay off.</p>
@@ -232,7 +243,7 @@ My computer: Windows / Linux</pre>
 <li>Choose a template. "Auto" picks one to fit your prompt, and "No template" lets the AI lay it out freely. You can also pick one yourself from the "All", "Store promotions", "Online store", "Seasons", "Months", and "My templates" groups.</li>
 <li>Set the number of designs. If you leave it at 3, you get designs A, B, and C.</li>
 <li>In the AI and model menu below the input card, check which AI will make them. It starts as the Default AI from Settings, and you can change it for this request only.</li>
-<li>Click the arrow button at the bottom right of the input card, or press Enter. This is the "Generate" button, which shows only an icon. It usually takes 1 to 2 minutes. After 10 minutes the app reports a failure.</li>
+<li>Click the arrow button at the bottom right of the input card, or press Enter. This is the "Generate" button, which shows only an icon. It usually takes 1 to 2 minutes. After 10 minutes the app reports a failure. While designs are being generated, you cannot send AI requests in the Editor.</li>
 </ol>
 <h3>Attach text files</h3>
 <p>You can also attach MD or TXT files, such as event notes or a price list. Use "Add from file…", drag the file in, or paste a file you copied in your file manager. This works on both the Generate screen and the Editor.</p>
@@ -265,7 +276,7 @@ My computer: Windows / Linux</pre>
 <p>Select text, a picture, or a shape by clicking it on the canvas or in the "Layers" list on the right. Then try changing its text, position, or color in Properties. Your changes are saved automatically.</p>
 <ul class="lines">
 <li>Add: use "Add" in the toolbar for text, a rectangle, an ellipse, a line, or an image.</li>
-<li>Delete: use the delete button or the Delete key.</li>
+<li>Delete: use the delete button or the Delete key. On a Mac, it is the delete key.</li>
 <li>Select several: Shift-click.</li>
 <li>Front-to-back order: change it in the "Layers" list.</li>
 <li>Background color: select nothing, then change it in Properties.</li>
@@ -314,20 +325,20 @@ My computer: Windows / Linux</pre>
 <h3>Keyboard shortcuts</h3>
 <p>Inside a box where you type, the keys work on the text in that box.</p>
 <ul class="lines">
-<li>Ctrl+Z: undo</li>
-<li>Ctrl+Shift+Z or Ctrl+Y: redo</li>
-<li>Ctrl+C, Ctrl+X, Ctrl+V: copy, cut, paste</li>
-<li>Ctrl+D: duplicate</li>
-<li>Ctrl+A: select everything except the background layer</li>
+<li>Ctrl+Z, on a Mac ⌘Z: undo</li>
+<li>Ctrl+Shift+Z or Ctrl+Y, on a Mac ⇧⌘Z: redo</li>
+<li>Ctrl+C, Ctrl+X, Ctrl+V, on a Mac ⌘C, ⌘X, ⌘V: copy, cut, paste</li>
+<li>Ctrl+D, on a Mac ⌘D: duplicate</li>
+<li>Ctrl+A, on a Mac ⌘A: select everything except the background layer</li>
 <li>Arrow keys: on the canvas, move the selection 1px, or 10px with Shift</li>
-<li>Delete: delete</li>
+<li>Delete, on a Mac the delete key: delete</li>
 <li>Esc: clear the selection</li>
 </ul>
 </section>
 
 <section id="export" data-guide-section="7">
 <h2 class="head teal"><b>7</b><span>Export</span></h2>
-<p>When you are done, open the "Export" tab at the top, or click "Export" on the "Save & export" card on the right of the Editor. Choose the formats (PNG, JPG, PDF, .ai, or SVG) and set the "Save folder". Then click "Export". You can see the saved files at once with "Open folder". To print on paper, click "Print".</p>
+<p>When you are done, open the "Export" tab at the top, or click "Export" on the "Save & export" card on the right of the Editor. Choose the formats (PNG, JPG, PDF, .ai, or SVG) and set the "Save folder". Then click "Export". If you have never chosen a folder, the files go to Documents/Popsian. You can see the saved files at once with "Open folder". To print on paper, click "Print".</p>
 <p class="aside">"Warnings found" means some required text is missing, something crosses the safe margin, or a fallback font is used somewhere. After checking, you can still click "Export anyway".</p>
 <p class="aside">Text in an SVG looks the same only if the receiving computer has the font. The photo's capture information (location and device) stays in the file.</p>
 <img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800" loading="lazy">
@@ -340,7 +351,7 @@ My computer: Windows / Linux</pre>
 <p>To start on a white canvas, click "Blank document" on Home or on this screen, then set the preset and name. You do not need to connect an AI.</p>
 <img src="../img/en/06-projects.webp" alt="The Projects screen. The project cards are shown by last modified." width="1280" height="800" loading="lazy">
 <h3>My templates</h3>
-<p>A template is a ready-made design layout. On the Generate screen, use "Auto" or choose one yourself. To reuse a design you like, click "Save to My templates" on the "Save & export" card in the Editor.</p>
+<p>A template is a ready-made design layout. On the Generate screen, use "Auto" or choose one yourself. To reuse a design you like, click "Save to My templates" on the "Save & export" card in the Editor. To rename, duplicate, or delete one of My templates, right-click its card or press the Menu key on it. Deleting a template keeps the designs and projects you already made.</p>
 <img src="../img/en/07-templates.webp" alt="The screen for choosing a template. Built-in templates and My templates are shown in separate groups." width="1280" height="800" loading="lazy">
 <h3>Skills</h3>
 <p>A skill is a task guide for the AI. Turn skills on and off in "Skills" in "Settings". The built-in skills are "Polish copy", "Sale copy", "Event notice", and "Polish English copy". To call a skill that is on, type / or $ at the start of the box. You can also make your own skill with "New skill".</p>
@@ -349,7 +360,7 @@ My computer: Windows / Linux</pre>
 <p>In "Settings", open "Backup" to save projects, my templates, presets, and uploaded fonts in one file, or to bring them back.</p>
 <ol class="numbered">
 <li>Click "Create backup…" and choose what to include. Everything is selected at first, and "Expand" lets you leave out single items. Uploaded fonts used by the selected items are included too.</li>
-<li>Click "Save backup file…" and choose where to save it. Keep the zip file as it is and do not extract it.</li>
+<li>Click "Save backup file…" and choose where to save it. The file name starts as <code>Popsian-backup-&lt;date&gt;.zip</code>. Keep the zip file as it is and do not extract it.</li>
 <li>To bring items back, click "Restore from backup…" and choose the file. Check the contents, clear what you do not need, and click "Restore".</li>
 </ol>
 <p>Restoring never changes or deletes what you already have. Items already here are skipped, and items with different contents are added with (restored) after the name. If you have a different font file with the same name and weight, your current font is kept.</p>
@@ -416,6 +427,15 @@ My computer: Windows / Linux</pre>
 <section id="whats-new">
 <h2 class="head yellow"><span>What's new</span></h2>
 <p>The newest version is at the top.</p>
+<h3>v0.9.0</h3>
+<ul class="lines">
+<li>The app is now called Popsian instead of popEditor, and it has a new icon. Your saved work, settings, and API keys stay.</li>
+<li>If you have never chosen an export folder, files now go to Documents/Popsian. A folder you chose stays, and files in the old folder are still there.</li>
+<li>On Windows, updating cleans up the old app and installs the new one in the default location. If you pinned it to the taskbar, pin it again.</li>
+<li>On Linux, your AppImage file may keep its old name, but it holds the new app.</li>
+<li>Popsian now runs on macOS. You need Apple silicon (M1 or later) and macOS 15 or later. See <a href="#install">how to install it</a>.</li>
+<li>The reasoning effort menu is no longer cut off in the editor, and the button for adding a font file is now at the top of the font list.</li><li>Designs keep generating while you use other tabs. The status bar shows the progress and the result, and what you typed stays.</li><li>Right-click one of My templates to rename, duplicate, or delete it.</li>
+</ul>
 
 <h3>v0.8.0</h3>
 <ul class="lines">
@@ -472,7 +492,7 @@ My computer: Windows / Linux</pre>
 <li><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></li>
 <li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
 </ul>
-<p class="brand">popEditor</p>
+<p class="brand">Popsian</p>
 </footer>
 <script src="../img/en/targets.js"></script>
 <script src="../guide.js"></script>
