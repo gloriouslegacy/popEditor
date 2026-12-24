@@ -115,7 +115,7 @@
 <li><a class="teal" href="#export"><b>7</b>Export</a></li>
 <li><a class="blue" href="#manage"><b>8</b>Projects, templates, and skills</a></li>
 <li><a class="red" href="#trouble"><b>9</b>Common problems</a></li>
-<li><a class="yellow" href="#whats-new">What's new</a></li>
+<li><a class="green" href="#terms">License</a></li><li><a class="yellow" href="#whats-new">What's new</a></li>
 </ol>
 </nav>
 
@@ -147,9 +147,9 @@
 <li>Enter your login password. From then on, double-click the app to open it.</li>
 </ol>
 <p class="aside">Only do this with a file from the official download address. On a Mac managed by your company, you may not be able to change this setting.</p>
-<p class="aside">After an update, your Mac may ask again whether the app can use your keys. Choose "Always Allow" and it will not ask again until the next update. If updating inside the app fails, install again from the new dmg file. Your work stays.</p>
+<p class="aside">After an update, your Mac may ask again whether the app can use your keys. Choose "Always Allow" and it will not ask again until the next update.</p>
 <p>On the first start, the Home screen below opens. Use the tabs at the top to move between screens.</p>
-<p>The first time you start the app after an update, a window tells you what changed. "OK" closes it, and "View details" opens this guide.</p>
+<p>The first time you start the app after an update, a window tells you what changed. "OK" closes it, and "View details" opens this guide. If updating inside the app fails, get the new installer from the download page and install again. Your work stays.</p>
 <img src="../img/en/01-home.webp" alt="The Home screen on first start. It shows the Create a new design and Blank document buttons and the four workflow steps." width="1280" height="800" loading="lazy">
 </section>
 
@@ -158,7 +158,7 @@
 <p class="big"><strong>To make designs, you must connect an AI first.</strong> Click "Settings" at the top right to open the settings screen. Connect in "AI" on the left, then click "Back to app" at the top left when you are done.</p>
 <h3>What should I choose?</h3>
 <ul class="ways">
-<li>If you have a paid AI plan (a subscription) for Claude, Codex, or Antigravity, log in under <b>"Connect with a subscription"</b>.</li>
+<li>If you have a paid AI plan (a subscription) for Claude, Codex, Antigravity, or Grok, log in under <b>"Connect with a subscription"</b>.</li>
 <li>If you have no subscription, you can add an <b>"API key"</b>. An API key is a string of letters, like a password, that you get from a cloud AI. You pay for what you use.</li>
 <li>If you do not want to spend money, use <b>"Try for free (OpenRouter)"</b>. Free models may be slow or have daily limits. Connect with the "Connect with OpenRouter" button.</li>
 </ul>
@@ -170,6 +170,7 @@
 <button type="button" role="tab" class="orange" id="tab-claude" aria-controls="ask-claude">Claude</button>
 <button type="button" role="tab" class="blue" id="tab-codex" aria-controls="ask-codex">Codex</button>
 <button type="button" role="tab" class="pink" id="tab-agy" aria-controls="ask-agy">Antigravity</button>
+<button type="button" role="tab" class="teal" id="tab-grok" aria-controls="ask-grok">Grok</button>
 </div>
 <div class="prompt orange" id="ask-claude" role="tabpanel" aria-labelledby="tab-claude" data-guide-prompt="claude">
 <h4>Claude</h4>
@@ -201,9 +202,20 @@ My computer: Windows / Linux / macOS</pre>
 <span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
 </div>
 </div>
+<div class="prompt teal" id="ask-grok" role="tabpanel" aria-labelledby="tab-grok" data-guide-prompt="grok">
+<h4>Grok</h4>
+<pre data-guide-prompt-text>I am a first-time user of the grok CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a Grok account, and how to check that the login worked.
+I need to log in with a Grok account, not with an API key or a console account.
+My computer: Windows / Linux / macOS</pre>
+<div class="send">
+<button type="button" class="copy" data-guide-copy hidden>Copy</button>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
 </div>
-<p class="aside">In the text, find "My computer: Windows / Linux / macOS". Keep only the one that matches your computer and delete the others. You must log in with a subscription account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
+</div>
+</div>
+<p class="aside">In the text, find "My computer: Windows / Linux / macOS". Keep only the one that matches your computer and delete the others. You must log in with a subscription account. Only Grok also works with a free account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
 <p class="aside">If you have never changed the Codex settings, skip this. If you set Codex to keep your login in the OS keyring, the app cannot make designs with Codex. Switch back to file storage (the default) and log in again. A proxy or another model provider written in the Codex config file is not used by the app.</p>
+<p class="aside">Grok is slower than the other AIs. Two designs took about 3 minutes and one edit a little over a minute, each measured once. A free account works, but its monthly limit is small, and making two designs once uses about 6% of it. Grok cannot see what is in an attached picture. The app puts pictures marked "Place in design" into the design itself. If you set up your own hooks or MCP servers in the Grok CLI, they may also run when the app uses Grok. If you close the app while it is working, your request may stay in the Grok CLI chat history. Usage shows a single monthly figure.</p>
 <p>After you connect, pick an AI on the "Default AI" cards at the top of the same section. To see the ones you have not connected yet, click "Show n more". Claude starts with the Sonnet 5.6 model at "High" effort.</p>
 <p>Until you pick one, the app shows a notice, and "Generate" and "Send" stay off.</p>
 <img src="../img/en/02-settings-ai.webp" alt="The AI section of Settings. It shows the Default AI cards and the subscription rows." width="1280" height="800" loading="lazy">
@@ -239,7 +251,7 @@ My computer: Windows / Linux / macOS</pre>
 <li>Choose a preset.</li>
 <li>In the Prompt box, write what you want. A prompt is a request you write to the AI. Example: "Spring latte poster".</li>
 <li>Click "+" at the bottom left of the input card, then choose "Add from file…" or "Paste from clipboard" to attach photos. Pictures can be PNG, JPG, or SVG, up to 20MB each. You can add up to 10 files, text files included.</li>
-<li>Choose a use for each attachment. The starting value, "Reference", guides mood and color only and does not place the picture. For a picture that must appear, such as a product photo, choose "Place in design".</li>
+<li>Choose a use for each attachment. The starting value, "Reference", guides mood and color only and does not place the picture. For a picture that must appear, such as a product photo, choose "Place in design". The AI matches colors and layout to that photo, and may use a scenery or food photo as the background. To use a photo without its background, remove it under <a href="#edit">Edit by hand</a>.</li>
 <li>Choose a template. "Auto" picks one to fit your prompt, and "No template" lets the AI lay it out freely. To pick one yourself, click a topic, "All", or "My templates" in the list on the left, then choose "Portrait", "Landscape", or "Square". In a narrow window, a "Topic" button replaces the list. Ctrl+F, or ⌘F on a Mac, takes you to "Find by name". Your selected template stays selected and shown at the top while you browse other topics or search. Once you have designs, the templates fold away below them. Click "Choose a template" to open them again.</li>
 <li>Set the number of designs. If you leave it at 3, you get designs A, B, and C.</li>
 <li>In the AI and model menu below the input card, check which AI will make them. It starts as the Default AI from Settings, and you can change it for this request only.</li>
@@ -273,9 +285,9 @@ My computer: Windows / Linux / macOS</pre>
 
 <section id="edit" data-guide-section="6">
 <h2 class="head orange"><b>6</b><span>Edit by hand</span></h2>
-<p>Select text, a picture, or a shape by clicking it on the canvas or in the "Layers" list on the right. Then try changing its text, position, or color in Properties. Your changes are saved automatically.</p>
+<p>Select text, a picture, or a shape by clicking it on the canvas or in the "Layers" list on the right. Then try changing its text, position, or color in Properties. Your changes are saved automatically. A background photo that does not fill the whole canvas can also be clicked and moved right on the canvas.</p>
 <ul class="lines">
-<li>Add: use "Add" in the toolbar for text, a rectangle, an ellipse, a line, or an image.</li>
+<li>Add: use "Add" in the toolbar for text, a rectangle, an ellipse, a line, an image, or a QR code.</li>
 <li>Delete: use the delete button or the Delete key. On a Mac, it is the delete key.</li>
 <li>Select several: Shift-click.</li>
 <li>Front-to-back order: change it in the "Layers" list.</li>
@@ -283,27 +295,23 @@ My computer: Windows / Linux / macOS</pre>
 </ul>
 <p>The "Edit panel" button in the top toolbar hides or shows the "Edit panel" on the right. Select a text element to change its font, size, and bold in the toolbar. A font from "PC fonts" in the list is copied into the app the first time you use it. Just looking at the list copies nothing. A tall design opens fitted to the width, so scroll down to see the rest.</p>
 <img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The Properties box on the right shows the text, position, and color." width="1280" height="800" loading="lazy">
-<img src="../img/en/11-add-menu.webp" alt="The Editor with the Add menu open in the toolbar. It lists Text, Rectangle, Ellipse, Line, and Image." width="1280" height="800" loading="lazy">
+<img src="../img/en/11-add-menu.webp" alt="The Editor with the Add menu open in the toolbar. It lists Text, Rectangle, Ellipse, Line, Image, and QR code." width="1280" height="800" loading="lazy">
 <p>The font list shows each name in its own font. Fonts that support Korean also show a short Korean sample. A font the list cannot draw appears in the normal app font, and you can still choose it.</p>
+<h3>QR codes</h3>
+<p>Under "Add", choose "QR code", type in "Link or text", and click "Add". Phones open it as a link only if it starts with https://. Change the link in Properties later and the QR code changes with it. It is always black and white. If it is too small, you see "The QR code is small and phones may not read it". Scan it once with your phone before printing. Saving to My templates leaves the QR code out.</p>
+<h3>Remove a photo background</h3>
+<p>Select a photo and click "Remove background" in Properties. It works on PNG and JPG photos, not on SVG files or QR codes. The first time only, it downloads 93.9MB from the Popsian download page. Photos are processed on this computer and are never sent anywhere. It usually takes about 10 seconds and uses around 1.5GB of memory. If you go to another screen while it runs, it is canceled and the original photo stays. "Undo" brings back the original, but not after you close the app, because the history is emptied then. Thin details such as hair or bicycle spokes may not come out cleanly.</p>
+<img src="../img/en/12-cutout.webp" alt="The Editor with a photo selected and the Remove background button shown in Properties on the right." width="1280" height="800" loading="lazy">
 <h3>Change the shape and style</h3>
 <p>When you select one layer, Properties shows the boxes for that kind of layer.</p>
 <ul class="lines">
-<li>Every layer: rotation angle</li>
-<li>Rectangles: corner radius</li>
-<li>Rectangles, ellipses, and decorations: "No fill", border color, and thickness</li>
-<li>Lines: thickness</li>
-<li>Text: line spacing</li>
-<li>Images: fit. Choose "Fill", "Show all", or "Stretch".</li>
+<li>Every layer: rotation angle</li><li>Rectangles: corner radius</li><li>Rectangles, ellipses, and decorations: "No fill", border color, and thickness</li><li>Lines: thickness</li><li>Text: line spacing</li><li>Images: fit. Choose "Fill", "Show all", or "Stretch".</li>
 </ul>
 <p>A shape with no fill and no border would be invisible, so the one you turn off second stays on.</p>
 <h3>Handles and guides</h3>
 <p>Select a single layer to see its resize handles and rotate handle. With several layers selected there are no handles, but you can move or align them together.</p>
 <ul class="lines">
-<li>Drag a corner handle to resize. Images keep their ratio, while other layers resize freely. Shift reverses this.</li>
-<li>For text, a side handle changes the box width, and a corner handle changes the font size and width together.</li>
-<li>Drag either end of a line to change its length and angle. Hold Shift for 15° steps.</li>
-<li>The rotate handle turns in 1° steps, or 15° steps with Shift.</li>
-<li>When you resize a decoration, its drawing stretches with it.</li>
+<li>Drag a corner handle to resize. Images keep their ratio, while other layers resize freely. Shift reverses this.</li><li>For text, a side handle changes the box width, and a corner handle changes the font size and width together.</li><li>Drag either end of a line to change its length and angle. Hold Shift for 15° steps.</li><li>The rotate handle turns in 1° steps, or 15° steps with Shift.</li><li>When you resize a decoration, its drawing stretches with it.</li>
 </ul>
 <p>While you move or resize, guides appear and the layer snaps near the center or edges of the canvas, the safe margin, or another layer. Hold Alt to stop snapping. Press Esc during a drag to go back to where you started.</p>
 <h3>Copy and align</h3>
@@ -325,14 +333,7 @@ My computer: Windows / Linux / macOS</pre>
 <h3>Keyboard shortcuts</h3>
 <p>Inside a box where you type, the keys work on the text in that box.</p>
 <ul class="lines">
-<li>Ctrl+Z, on a Mac ⌘Z: undo</li>
-<li>Ctrl+Shift+Z or Ctrl+Y, on a Mac ⇧⌘Z: redo</li>
-<li>Ctrl+C, Ctrl+X, Ctrl+V, on a Mac ⌘C, ⌘X, ⌘V: copy, cut, paste</li>
-<li>Ctrl+D, on a Mac ⌘D: duplicate</li>
-<li>Ctrl+A, on a Mac ⌘A: select everything except the background layer</li>
-<li>Arrow keys: on the canvas, move the selection 1px, or 10px with Shift</li>
-<li>Delete, on a Mac the delete key: delete</li>
-<li>Esc: clear the selection</li>
+<li>Ctrl+Z, on a Mac ⌘Z: undo</li><li>Ctrl+Shift+Z or Ctrl+Y, on a Mac ⇧⌘Z: redo</li><li>Ctrl+C, Ctrl+X, Ctrl+V, on a Mac ⌘C, ⌘X, ⌘V: copy, cut, paste</li><li>Ctrl+D, on a Mac ⌘D: duplicate</li><li>Ctrl+A, on a Mac ⌘A: select everything except the background layer</li><li>Arrow keys: on the canvas, move the selection 1px, or 10px with Shift</li><li>Delete, on a Mac the delete key: delete</li><li>Esc: clear the selection</li>
 </ul>
 </section>
 
@@ -341,6 +342,7 @@ My computer: Windows / Linux / macOS</pre>
 <p>When you are done, open the "Export" tab at the top, or click "Export" on the "Save & export" card on the right of the Editor. Choose the formats (PNG, JPG, PDF, .ai, or SVG) and set the "Save folder". Then click "Export". If you have never chosen a folder, the files go to Documents/Popsian. You can see the saved files at once with "Open folder". To print on paper, click "Print".</p>
 <p class="aside">"Warnings found" means some required text is missing, something crosses the safe margin, or a fallback font is used somewhere. After checking, you can still click "Export anyway".</p>
 <p class="aside">Text in an SVG looks the same only if the receiving computer has the font. The photo's capture information (location and device) stays in the file.</p>
+<p>The "Check" list on the Export screen points out small text, text color close to the background, empty photo spots, and small QR codes. Click a line to select that element in the Editor. You can still export when something is listed.</p>
 <img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800" loading="lazy">
 </section>
 
@@ -349,6 +351,8 @@ My computer: Windows / Linux / macOS</pre>
 <h3>Projects</h3>
 <p>Your designs are saved as projects. The "Projects" tab lists them by last modified, and you open, rename, or delete them there.</p>
 <p>To start on a white canvas, click "Blank document" on Home or on this screen, then set the preset and name. You do not need to connect an AI.</p>
+<h3>Make other sizes</h3>
+<p>In the ⋯ menu on a project card, click "Make other sizes" and pick several presets. Each size becomes a new project, and the original stays as it is. If the shape differs a lot, you are asked to check the layout. No AI is used.</p>
 <img src="../img/en/06-projects.webp" alt="The Projects screen. The project cards are shown by last modified." width="1280" height="800" loading="lazy">
 <h3>My templates</h3>
 <p>A template is a ready-made design layout. On the Generate screen, use "Auto" or choose one yourself. To reuse a design you like, click "Save to My templates" on the "Save & export" card in the Editor. To rename, duplicate, or delete one of My templates, right-click its card or press the Menu key on it. Deleting a template keeps the designs and projects you already made.</p>
@@ -421,12 +425,22 @@ My computer: Windows / Linux / macOS</pre>
 <dt><span>On screen</span> <strong>Skills exceed 128KB in total. Turn off skills or remove selected ones.</strong> <code>E_SKILL_TOTAL</code></dt>
 <dd><span>How to fix</span> The skills that are on have too much text. Turn off the skills you do not use.</dd>
 </div>
+<div><dt><span>On screen</span> <strong>Couldn't download the file needed to remove backgrounds. Check the internet connection.</strong> <code>E_CUTOUT_DOWNLOAD</code></dt><dd><span>How to fix</span> Check your internet connection and click "Try again".</dd></div>
+<div><dt><span>On screen</span> <strong>The file needed to remove backgrounds is damaged. Download it again.</strong> <code>E_CUTOUT_MODEL</code></dt><dd><span>How to fix</span> Click "Try again" to download a fresh file.</dd></div>
+<div><dt><span>On screen</span> <strong>Couldn't remove the background. It may have taken too long or run out of memory. Close other programs and try again.</strong> <code>E_CUTOUT_FAILED</code></dt><dd><span>How to fix</span> Close other programs and click "Try again".</dd></div>
 </dl>
 </section>
 
-<section id="whats-new">
+<section id="terms">
+<h2 class="head green"><span>License</span></h2><ol class="lines"><li>Popsian is free for individuals, and for businesses and organizations with fewer than 5 employees.</li><li>Companies, institutions, and organizations with 5 or more employees, please contact <a href="mailto:backend.kimjaewoo@gmail.com">backend.kimjaewoo@gmail.com</a> before using it.</li><li>The number of employees means all employees, not counting the owner. It is not the number of people who use the program.</li><li>You may use the posters and banners you make for commercial purposes.</li><li>The images, photos, logos, and fonts you add are subject to their licenses, and you are responsible for following them.</li><li>You may not sell the program itself or otherwise make money from the program as such.</li><li>Your use of AI follows the policies of the AI you use.</li><li>The open source software and fonts in the program are each covered by their own licenses.</li></ol>
+</section><section id="whats-new">
 <h2 class="head yellow"><span>What's new</span></h2>
 <p>The newest version is at the top.</p>
+<h3>v0.11.0</h3>
+<ul class="lines">
+<li>Connect Grok to make and change designs. See <a href="#settings">Settings</a> for things to know.</li><li>Remove the background from a photo.</li><li>Add QR codes and change their links.</li><li>Make one project in several sizes at once.</li><li>Before export, the app checks for small text, faint text color, empty photo spots, and small QR codes.</li><li>"Place in design" photos now blend better into the design.</li><li>A background photo that does not cover the whole screen can be clicked and moved.</li>
+</ul>
+
 <h3>v0.10.1</h3>
 <ul class="lines">
 <li>If a design couldn't be saved, your changes stay when you visit another tab or project. They are lost if you close the app before they are saved.</li><li>Unsaved changes are now saved before you export, print, back up, or use "Reapply latest preset". If saving fails, the app tells you why.</li><li>A backup names the project with the problem so you can leave it out. The messages shown when a backup, restore, or print fails are also easier to understand.</li><li>Values you change while an AI edit is being saved now stay, even if you switch to another tab.</li><li>Resizing a very complex shape now stretches its drawing too.</li><li>Fixed the Undo button, the chat, and attachments being hidden in narrow or short windows.</li><li>Fixed names under "My fonts" being cut off by the delete button in English.</li><li>A font upload keeps going if you close the font list, and you see its progress when you open the list again.</li><li>On Windows, updating now stops any running AI task before installing. This applies to updates from v0.10.1 to later versions.</li>
@@ -440,48 +454,32 @@ My computer: Windows / Linux / macOS</pre>
 <h3>v0.9.0</h3>
 <ul class="lines">
 <li>The app is now called Popsian instead of popEditor, and it has a new icon. Your saved work, settings, and API keys stay.</li>
-<li>If you have never chosen an export folder, files now go to Documents/Popsian. A folder you chose stays, and files in the old folder are still there.</li>
-<li>On Windows, updating cleans up the old app and installs the new one in the default location. If you pinned it to the taskbar, pin it again.</li>
-<li>On Linux, your AppImage file may keep its old name, but it holds the new app.</li>
-<li>Popsian now runs on macOS. You need Apple silicon (M1 or later) and macOS 15 or later. See <a href="#install">how to install it</a>.</li>
-<li>The reasoning effort menu is no longer cut off in the editor, and the button for adding a font file is now at the top of the font list.</li><li>Designs keep generating while you use other tabs. The status bar shows the progress and the result, and what you typed stays.</li><li>Right-click one of My templates to rename, duplicate, or delete it.</li>
+<li>If you have never chosen an export folder, files now go to Documents/Popsian. A folder you chose stays, and files in the old folder are still there.</li><li>On Windows, updating cleans up the old app and installs the new one in the default location. If you pinned it to the taskbar, pin it again.</li><li>On Linux, your AppImage file may keep its old name, but it holds the new app.</li><li>Popsian now runs on macOS. You need Apple silicon (M1 or later) and macOS 15 or later. See <a href="#install">how to install it</a>.</li><li>The reasoning effort menu is no longer cut off in the editor, and the button for adding a font file is now at the top of the font list.</li><li>Designs keep generating while you use other tabs. The status bar shows the progress and the result, and what you typed stays.</li><li>Right-click one of My templates to rename, duplicate, or delete it.</li>
 </ul>
 
 <h3>v0.8.0</h3>
 <ul class="lines">
-<li>Attach MD or TXT files and the AI uses them as reference.</li><li>Back up and restore projects, my templates, presets, and uploaded fonts in one file.</li>
-<li>The font list now shows each name in its own font.</li><li>Settings now fill the whole window. Close them to return to where you were.</li>
-<li>Click AI usage to see one line per AI, and click a line for details.</li><li>The status bar now has AI usage on the left and the rest, such as save time and zoom, on the right.</li>
-<li>After an update, the app now tells you what changed.</li><li>The AI and model buttons now sit together on one line.</li>
-<li>Pictures you add while the AI is editing a design no longer disappear.</li><li>Presets with all five export formats selected can now be saved.</li>
+<li>Attach MD or TXT files and the AI uses them as reference.</li><li>Back up and restore projects, my templates, presets, and uploaded fonts in one file.</li><li>The font list now shows each name in its own font.</li><li>Settings now fill the whole window. Close them to return to where you were.</li><li>Click AI usage to see one line per AI, and click a line for details.</li><li>The status bar now has AI usage on the left and the rest, such as save time and zoom, on the right.</li><li>After an update, the app now tells you what changed.</li><li>The AI and model buttons now sit together on one line.</li><li>Pictures you add while the AI is editing a design no longer disappear.</li><li>Presets with all five export formats selected can now be saved.</li>
 </ul>
 
 <h3>v0.7.0</h3>
 <ul class="lines">
-<li>The input box now empties when you send a request. If it fails or you cancel it, your text and attachments come back.</li>
-<li>You can now attach pictures from a file or the clipboard in the Editor's AI chat too, and choose "Reference" or "Place in design".</li>
+<li>The input box now empties when you send a request. If it fails or you cancel it, your text and attachments come back.</li><li>You can now attach pictures from a file or the clipboard in the Editor's AI chat too, and choose "Reference" or "Place in design".</li>
 </ul>
 
 <h3>v0.6.0</h3>
 <ul class="lines">
-<li>There are now 213 built-in templates, up from 81, with three for each theme and orientation.</li>
-<li>Claude model names now show the version, and earlier models such as Haiku 4.5 or Opus 4.6 are under "More models". Effort choices differ by model.</li>
-<li>Fixed the faint "Restart now" text on the update bar in the Light theme.</li>
+<li>There are now 213 built-in templates, up from 81, with three for each theme and orientation.</li><li>Claude model names now show the version, and earlier models such as Haiku 4.5 or Opus 4.6 are under "More models". Effort choices differ by model.</li><li>Fixed the faint "Restart now" text on the update bar in the Light theme.</li>
 </ul>
 
 <h3>v0.5.0</h3>
 <ul class="lines">
-<li>Change rotation, corner radius, fill and border, line spacing, and image fit in Properties.</li><li>Drag handles on the canvas to resize and rotate. Layers snap to guides as you move them.</li><li>Copy layers and paste them, even into another project. You can also duplicate, align, and space them evenly.</li><li>Undo and redo now cover up to 100 steps, and the "History" tab takes you straight to any point.</li><li>In designs made from a template, body text follows the template's weight.</li><li>The AI is now told to leave a blank instead of making up numbers you did not give.</li>
-<li>The preview on the Export screen has a gray background, so you see the edges of a white design.</li>
-<li>The source code link under "About" in Settings is now a "User guide" link.</li>
+<li>Change rotation, corner radius, fill and border, line spacing, and image fit in Properties.</li><li>Drag handles on the canvas to resize and rotate. Layers snap to guides as you move them.</li><li>Copy layers and paste them, even into another project. You can also duplicate, align, and space them evenly.</li><li>Undo and redo now cover up to 100 steps, and the "History" tab takes you straight to any point.</li><li>In designs made from a template, body text follows the template's weight.</li><li>The AI is now told to leave a blank instead of making up numbers you did not give.</li><li>The preview on the Export screen has a gray background, so you see the edges of a white design.</li><li>The source code link under "About" in Settings is now a "User guide" link.</li>
 </ul>
 <div class="aside">
 <p><strong>Things to know</strong></p>
 <ul>
-<li>Resizing a decoration now stretches its drawing too. Before, only its box changed.</li>
-<li>The undo history is emptied when you open another project or close the app.</li>
-<li>If you undo an AI edit step and restart the app, you can no longer undo that AI edit.</li>
-<li>The AI may still make a number up, so check before you export.</li>
+<li>Resizing a decoration now stretches its drawing too. Before, only its box changed.</li><li>The undo history is emptied when you open another project or close the app.</li><li>If you undo an AI edit step and restart the app, you can no longer undo that AI edit.</li><li>The AI may still make a number up, so check before you export.</li>
 </ul>
 </div>
 </section>

@@ -9,7 +9,7 @@
 | 로고 | 출처 | 라이선스 |
 |---|---|---|
 | Claude · OpenRouter | simple-icons 16.41.0 | CC0-1.0 |
-| Codex · Antigravity | @lobehub/icons-static-svg 1.107.0 | MIT(아래 원문) |
+| Codex · Antigravity · Grok | @lobehub/icons-static-svg 1.107.0 | MIT(아래 원문) |
 
 ```text
 MIT License
@@ -34,6 +34,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 배경 지우기 모델
+
+배경 지우기에 쓰는 모델 BiRefNet lite 512(ONNX, fp16)는 앱에 들어 있지 않고 처음 쓸 때 내려받는다. 라이선스는 MIT 이고(Copyright (c) 2024 ZhengPeng, Copyright (c) 2026 Studio Ludens V.O.F.) 원문은 앱의 오픈 소스 고지에 있다.
 
 ## 공개 웹 페이지의 글꼴 (`docs/guide/fonts/`)
 

@@ -187,12 +187,18 @@ code { font: 0.94em ui-monospace, Consolas, "DejaVu Sans Mono", monospace; }
 .ask > * { min-width: 0; }
 .ask p { max-width: 26em; font-size: clamp(16px, 1.3vw, 19px); }
 .ask h4 { margin-top: 24px; font-size: 20px; }
+.ask .tabs { display: grid; grid-template-columns: 1fr 1fr; max-width: 560px; }
+.ask .tabs button { min-width: 0; }
 .ask pre { margin: 24px 0; font: inherit; font-size: clamp(17px, 1.6vw, 24px); white-space: pre-wrap; }
 .key { position: relative; margin-top: clamp(24px, 4vw, 64px); }
 .key img { width: 100%; }
 .key div { padding: 24px var(--gutter); }
 .ask h3,
 .key h3 { margin-bottom: 12px; font-size: clamp(28px, 3.2vw, 52px); line-height: 1.1; letter-spacing: -0.045em; }
+
+@media (min-width: 600px) {
+  .ask .tabs { grid-template-columns: repeat(4, auto); }
+}
 
 @media (min-width: 900px) {
   .ways > li,
