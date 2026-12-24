@@ -178,7 +178,7 @@ I need to log in with a subscription account, not with an API key or a console a
 My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
 </div>
 </div>
 <div class="prompt blue" id="ask-codex" role="tabpanel" aria-labelledby="tab-codex" data-guide-prompt="codex">
@@ -188,7 +188,7 @@ I need to log in with a subscription account, not with an API key or a console a
 My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
 </div>
 </div>
 <div class="prompt pink" id="ask-agy" role="tabpanel" aria-labelledby="tab-agy" data-guide-prompt="agy">
@@ -198,7 +198,7 @@ I need to log in with a subscription account, not with an API key or a console a
 My computer: Windows / Linux / macOS</pre>
 <div class="send">
 <button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C to copy it</span></span>
+<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
 </div>
 </div>
 </div>
@@ -427,6 +427,11 @@ My computer: Windows / Linux / macOS</pre>
 <section id="whats-new">
 <h2 class="head yellow"><span>What's new</span></h2>
 <p>The newest version is at the top.</p>
+<h3>v0.10.1</h3>
+<ul class="lines">
+<li>If a design couldn't be saved, your changes stay when you visit another tab or project. They are lost if you close the app before they are saved.</li><li>Unsaved changes are now saved before you export, print, back up, or use "Reapply latest preset". If saving fails, the app tells you why.</li><li>A backup names the project with the problem so you can leave it out. The messages shown when a backup, restore, or print fails are also easier to understand.</li><li>Values you change while an AI edit is being saved now stay, even if you switch to another tab.</li><li>Resizing a very complex shape now stretches its drawing too.</li><li>Fixed the Undo button, the chat, and attachments being hidden in narrow or short windows.</li><li>Fixed names under "My fonts" being cut off by the delete button in English.</li><li>A font upload keeps going if you close the font list, and you see its progress when you open the list again.</li><li>On Windows, updating now stops any running AI task before installing. This applies to updates from v0.10.1 to later versions.</li>
+</ul>
+
 <h3>v0.10.0</h3>
 <ul class="lines">
 <li>There are now 781 built-in templates, up from 213, with 11 for each theme and orientation.</li><li>Choosing a template has a new screen. Pick a topic in the list on the left, then choose an orientation or find a template by name. Press Ctrl+F, or ⌘F on a Mac, to search.</li><li>Your selected template stays selected and shown at the top while you browse other topics or search.</li><li>Once you have designs, the templates fold away below them so you see the designs first. Open them to choose again.</li><li>Fixed some background patterns keeping their original size when a design used a different size from its template.</li>
@@ -444,16 +449,11 @@ My computer: Windows / Linux / macOS</pre>
 
 <h3>v0.8.0</h3>
 <ul class="lines">
-<li>Attach MD or TXT files and the AI uses them as reference.</li>
-<li>Back up and restore projects, my templates, presets, and uploaded fonts in one file.</li>
-<li>The font list now shows each name in its own font.</li>
-<li>Settings now fill the whole window. Close them to return to where you were.</li>
-<li>Click AI usage to see one line per AI, and click a line for details.</li>
-<li>The status bar now has AI usage on the left and the rest, such as save time and zoom, on the right.</li>
-<li>After an update, the app now tells you what changed.</li>
-<li>The AI and model buttons now sit together on one line.</li>
-<li>Pictures you add while the AI is editing a design no longer disappear.</li>
-<li>Presets with all five export formats selected can now be saved.</li>
+<li>Attach MD or TXT files and the AI uses them as reference.</li><li>Back up and restore projects, my templates, presets, and uploaded fonts in one file.</li>
+<li>The font list now shows each name in its own font.</li><li>Settings now fill the whole window. Close them to return to where you were.</li>
+<li>Click AI usage to see one line per AI, and click a line for details.</li><li>The status bar now has AI usage on the left and the rest, such as save time and zoom, on the right.</li>
+<li>After an update, the app now tells you what changed.</li><li>The AI and model buttons now sit together on one line.</li>
+<li>Pictures you add while the AI is editing a design no longer disappear.</li><li>Presets with all five export formats selected can now be saved.</li>
 </ul>
 
 <h3>v0.7.0</h3>
@@ -491,7 +491,7 @@ My computer: Windows / Linux / macOS</pre>
 <ul>
 <li><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></li>
 <li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
-</ul>
+</ul><ul><li>Contact <a href="mailto:backend.kimjaewoo@gmail.com">backend.kimjaewoo@gmail.com</a></li></ul>
 <p class="brand">Popsian</p>
 </footer>
 <script src="../img/en/targets.js"></script>
