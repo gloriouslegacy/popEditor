@@ -8,7 +8,7 @@
 - [소개](https://gloriouslegacy.github.io/popEditor/)
 - [사용 가이드](https://gloriouslegacy.github.io/popEditor/guide/)
 - [오픈 소스 고지](docs/third-party-notices.md)
-- 문의: [bournefps@gmail.com](mailto:bournefps@gmail.com)
+- 문의: [popsianadmin@gmail.com](mailto:popsianadmin@gmail.com)
 
 ---
 
@@ -20,4 +20,4 @@ Free for individuals. Businesses and organizations can use it free if they have 
 - [Overview](https://gloriouslegacy.github.io/popEditor/en/)
 - [User guide](https://gloriouslegacy.github.io/popEditor/guide/en/)
 - [Open source notices](docs/third-party-notices.md)
-- Contact: [bournefps@gmail.com](mailto:bournefps@gmail.com)
+- Contact: [popsianadmin@gmail.com](mailto:popsianadmin@gmail.com)
