@@ -5,135 +5,293 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Popsian: Posters and banners made with AI</title>
 <meta name="description" content="A Windows, Linux, and macOS desktop app for making poster and banner designs with AI, editing them, and exporting them.">
-<script src="../site/motion.js"></script>
 <link rel="stylesheet" href="../site/site.css">
-<script src="../site/site.js" defer></script>
+<script src="../site/site.js"></script>
 </head>
 <body>
+<svg class="defs" aria-hidden="true">
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/></symbol>
+<symbol id="i-online" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-public" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 17v4M17 17v4M7 8h5v5H7zM15.5 8.5h2M15.5 12h2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5zM5 18.5A2.5 2.5 0 0 1 7.5 16H19"/></symbol>
+<symbol id="i-sale" viewBox="0 0 24 24"><path d="M3 3h18M7 3v3M17 3v3M5 6h14v15l-7-4-7 4z"/></symbol>
+<symbol id="i-season" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
 <header class="bar">
 <a class="brand" href="#intro">Popsian</a>
-<nav aria-label="On this page">
-<ol>
+<nav aria-label="Menu">
+<ul>
 <li><a href="#flow">How it works</a></li>
+<li><a href="#when">When to use it</a></li>
 <li><a href="#ai">Connect AI</a></li>
-<li><a href="#prompts">Prompt examples</a></li>
-<li><a href="#features">Features</a></li>
-<li><a href="#download">Download</a></li>
-<li><a href="../guide/en/index.html#terms">License</a></li>
-<li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
-</ol>
+<li class="keep"><a href="#download">Download</a></li>
+<li class="keep"><a href="../guide/en/terms.html">License</a></li>
+<li><a href="../guide/en/index.html">User guide</a></li>
+<li class="keep"><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
+</ul>
 </nav>
 </header>
 <main>
-<section id="intro" data-site-section="1">
-<div class="track">
-<div class="stage">
-<div class="hero">
-<h1 class="title"><span class="strip">Make a poster</span> <span class="strip">with AI and</span> <span class="strip">finish it</span> <span class="strip">yourself</span></h1>
-<div class="panel">
-<p>Type what you need, such as “Spring latte poster”, and the AI makes a few designs.</p>
-<div class="btns">
-<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
-<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_amd64.AppImage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
-<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_aarch64.dmg"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for macOS</a>
+<section class="front" id="intro" data-site-section="1">
+<div class="ask">
+<h1>Where will your poster go?</h1>
+<p class="lead">Type what you need, such as “Spring latte poster”, and the AI makes a few designs. Edit the one you like, then export or print it.</p>
+<nav aria-label="Where to use it">
+<ul class="places">
+<li><a href="#store"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>Stores &amp; services<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#online"><svg class="ic" aria-hidden="true"><use href="#i-online"/></svg>Online<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#public"><svg class="ic" aria-hidden="true"><use href="#i-public"/></svg>Public &amp; community<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#book"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>Book covers<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#sale"><svg class="ic" aria-hidden="true"><use href="#i-sale"/></svg>Seasonal promotions<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#season"><svg class="ic" aria-hidden="true"><use href="#i-season"/></svg>Holidays &amp; occasions<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+</ul>
+</nav>
+<p class="vh" role="status" data-place-status></p>
+<p class="vh" role="status" data-copy-status data-ok="Copied" data-fail="Press Ctrl+C, or ⌘C on a Mac"></p>
+</div>
+<div class="get">
+<div class="os">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_x64-setup.exe"><b>Windows</b> <small>Download</small></a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_amd64.AppImage"><b>Linux</b> <small>Download</small></a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_aarch64.dmg"><b>macOS</b> <small>Download</small></a>
 <p class="need">Apple silicon (M1&nbsp;or&nbsp;later), macOS&nbsp;15&nbsp;or&nbsp;later</p>
 </div>
-<a class="more" href="../guide/en/index.html">User guide</a>
+<a class="guide" href="../guide/en/index.html">User guide</a>
+</div>
+
+<article class="place" id="store">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<defs><pattern id="awning" width="102" height="90" x="28" y="100" patternUnits="userSpaceOnUse"><path d="M0 0h51v58a25.5 25.5 0 0 1-51 0z" fill="#d9472b"/><path d="M51 0h51v58a25.5 25.5 0 0 1-51 0z" fill="#fff8ea"/></pattern></defs>
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="40" y="30" width="690" height="570" rx="6" fill="#2f6f5e"/><rect x="40" y="30" width="690" height="72" rx="6" fill="#245848"/><text x="385" y="79" font-size="36" text-anchor="middle" fill="#fff8ea">Side Street Bakery</text>
+<rect x="80" y="180" width="404" height="356" fill="var(--glass)" stroke="#fff3d6" stroke-width="12"/><path d="M86 380L286 186h70L86 448z" fill="#fff" opacity=".3"/>
+<rect x="524" y="180" width="172" height="420" fill="#fff3d6"/><rect x="544" y="202" width="132" height="270" fill="var(--glass)"/><rect x="544" y="492" width="132" height="86" fill="#2f6f5e"/>
+<rect x="572" y="210" width="76" height="34" rx="6" fill="#d9472b"/><text x="610" y="233" font-size="18" text-anchor="middle" fill="#fff">OPEN</text><path d="M534 410v52" stroke="#d9472b" stroke-width="8" stroke-linecap="round"/>
+<rect x="28" y="100" width="714" height="90" fill="url(#awning)"/>
+<g fill="#4fa35a"><circle cx="112" cy="556" r="26"/><circle cx="152" cy="548" r="30"/><circle cx="196" cy="556" r="27"/><circle cx="238" cy="548" r="30"/><circle cx="282" cy="556" r="26"/></g><g fill="#ffd766"><circle cx="124" cy="542" r="8"/><circle cx="178" cy="538" r="8"/><circle cx="222" cy="546" r="8"/><circle cx="270" cy="540" r="8"/></g><rect x="82" y="566" width="232" height="44" rx="4" fill="#a85a34"/>
+</svg>
+<img src="../site/posters/en/bakery.webp" width="506" height="900" style="--x:110;--y:212;--w:164" alt="Bakery menu poster with baguettes in a paper bag, a croissant and five breads with prices">
+<img src="../site/posters/en/stamp-card.webp" width="506" height="900" style="--x:290;--y:212;--w:164" alt="Stamp card poster with a rubber stamp and five rewards on brown">
+<img src="../site/posters/en/bakery-hiring.webp" width="506" height="900" style="--x:554;--y:258;--w:112" alt="Bakery hiring poster with tear-off tabs under the job, hours and pay">
+</div></div>
+<div class="detail">
+<div>
+<h2>For a shop window</h2>
+<p class="lead">There are 15 store and service topics. Some are for one kind of business, such as academies or clinics.</p>
+<ul class="topics" aria-label="Template topics"><li>Sale</li><li>New arrivals</li><li>Menu and prices</li><li>Hiring</li><li>Coupons and membership</li><li>Academies and tutoring</li><li>Clinics and pharmacies</li><li>Hair and beauty</li><li>Real estate</li><li>Stays and travel</li></ul>
+</div>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Spring menu poster for a cafe: strawberry latte. Make the price 5.50 large, mostly pink and white.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:150px;--r:420/594"><b>A2 portrait</b>420×594mm</li><li style="--h:106px;--r:297/420"><b>A3 portrait</b>297×420mm</li><li style="--h:128px;--r:9/16"><b>Portrait screen</b>1080×1920</li></ul></div>
 </div>
 </div>
-<div class="wash yellow"></div>
-<div class="wall">
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/flower-shop.webp" width="506" height="900" alt="Flower shop opening poster with buckets of flowers under a pink awning and the opening date"></span>
-<span class="tile" style="--r:1.7787"><img src="../site/posters/en/ice-pops.webp" width="900" height="506" alt="Ice pop banner with yellow, red and blue pops and their flavors on mint"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/lipstick.webp" width="506" height="900" alt="Timed lipstick sale poster with three lipsticks inside a stopwatch dial"></span>
-<span class="tile" style="--r:1"><img src="../site/posters/en/fruit-best.webp" width="900" height="900" alt="Fruit ranking banner with strawberries, oranges and grapes on a green podium"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/shoe-sale.webp" width="506" height="900" alt="Shoe sale poster with a huge 50% on blue and an orange running shoe"></span>
-<span class="tile" style="--r:1.7787"><img src="../site/posters/en/mug.webp" width="900" height="506" alt="Mug banner with a blue glazed mug, cookies and a sale price tag"></span>
-<span class="tile" style="--r:1"><img src="../site/posters/en/living-room.webp" width="900" height="900" alt="Home decor banner with a violet sofa and a glowing table lamp on lavender"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/autumn-tea.webp" width="506" height="900" alt="Autumn tea house poster with a teal teapot and a steaming cup among maple leaves"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/headphones.webp" width="506" height="900" alt="Headphone poster with white headphones on a violet and pink disc and the sale price"></span>
-<span class="tile latte" style="--r:.7072"><img src="../guide/img/en/e5-chat.webp" width="1280" height="800" alt="Strawberry latte poster with a latte picture inside a pink circle and the price"></span>
-<span class="tile" style="--r:1.7787"><img src="../site/posters/en/winter-market.webp" width="900" height="506" alt="Christmas market banner with tree, candy cane and gift tiles next to a snowman"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/cafe-hiring.webp" width="506" height="900" alt="Cafe hiring poster with a speech bubble headline and four lines on role, hours, pay and experience"></span>
-<span class="tile" style="--r:1"><img src="../site/posters/en/pizza-night.webp" width="900" height="900" alt="Pizza sale banner with a countdown clock and a salami pizza on red"></span>
-<span class="tile" style="--r:1.7787"><img src="../site/posters/en/rainy-spring.webp" width="900" height="506" alt="Spring umbrella banner with a yellow polka dot umbrella and red rain boots framed by tulips"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/fruit-gift.webp" width="506" height="900" alt="Harvest moon gift poster with a rabbit on the moon and a box of pears and apples"></span>
-<span class="tile" style="--r:1"><img src="../site/posters/en/free-shipping.webp" width="900" height="900" alt="Free shipping banner with coupons popping out of a cardboard box on sky blue"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/strawberry-cake.webp" width="506" height="900" alt="Valentine cake poster with dripping chocolate and a strawberry cream cake"></span>
-<span class="tile" style="--r:1.7787"><img src="../site/posters/en/cafe-coupon.webp" width="900" height="506" alt="Cafe coupon banner with a red discount ticket and a ten stamp card"></span>
-<span class="tile" style="--r:.5622"><img src="../site/posters/en/bakery.webp" width="506" height="900" alt="Bakery menu poster with baguettes in a paper bag, a croissant and five breads with prices"></span>
+</article>
+
+<article class="place" id="online">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="588" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="316" y="226" width="432" height="312" rx="16" fill="#27303f"/><rect x="330" y="240" width="404" height="284" rx="4" fill="#fff"/><rect x="330" y="240" width="404" height="30" fill="#e6ebf2"/><rect x="440" y="247" width="240" height="16" rx="8" fill="#fff"/><g fill="#a9b4c4"><circle cx="384" cy="255" r="5"/><circle cx="399" cy="255" r="5"/><circle cx="414" cy="255" r="5"/></g>
+<path d="M296 538h472l12 36a12 12 0 0 1-12 14H296z" fill="#8e9bb0"/>
+</svg>
+<img src="../site/posters/en/running-shoes.webp" width="900" height="506" style="--x:330;--y:270;--w:404" loading="lazy" alt="Running shoe ad banner with a blue shoe and a size button on orange">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="24" y="40" width="300" height="584" rx="40" fill="#161a22"/><rect x="38" y="54" width="272" height="556" rx="26" fill="#fff"/>
+<circle cx="68" cy="98" r="16" fill="#6b3f26"/><text x="94" y="104" font-size="17" fill="#1b1f27">Side Street Coffee</text>
+<path d="M68 432c-14-10-14-22-5-22 4 0 5 4 5 4s1-4 5-4c9 0 9 12-5 22zM100 410h22v16h-12l-6 6v-6h-4z" fill="none" stroke="#1b1f27" stroke-width="2.5"/>
+<text x="54" y="464" font-size="17" fill="#1b1f27">Today's beans taste of plum</text><text x="54" y="488" font-size="15" fill="#5b6472">Brewing from 11 a.m.</text>
+<circle cx="68" cy="536" r="16" fill="#6a3aa8"/><text x="94" y="542" font-size="17" fill="#1b1f27">Yarn &amp; Needle</text>
+</svg>
+<img src="../site/posters/en/daily-bean.webp" width="900" height="900" style="--x:38;--y:126;--w:272" loading="lazy" alt="Cafe post with the words Bean of the Day inside a coffee cup">
+<img class="peek" src="../site/posters/en/knit-club.webp" width="900" height="900" style="--x:38;--y:565;--w:272;--cut:83.5%" loading="lazy" alt="Knitting club post with a ball of red yarn, the date and the place on purple">
+</div></div>
+<div class="detail">
+<div>
+<h2>For phones and the web</h2>
+<p class="lead">There are 13 online topics, from social posts to ad banners.</p>
+<ul class="topics" aria-label="Template topics"><li>Social posts</li><li>Carousel cards</li><li>YouTube thumbnails</li><li>Ad banners</li><li>Event pop-ups</li><li>Online classes</li><li>Featured collection</li><li>Flash sale</li><li>Free shipping and coupons</li><li>New members</li></ul>
 </div>
-<figure class="editor">
-<img src="../guide/img/en/e5-chat.webp" width="1280" height="800" alt="The Editor. The latte poster was changed in the AI chat on the left.">
-<img class="after" src="../guide/img/en/e6-edit.webp" width="1280" height="800" alt="The Editor with the poster title selected. Its font, size, and position are changed by hand.">
-</figure>
-<button class="hold" type="button" aria-pressed="false" aria-label="Pause the moving posters">
-<svg class="ico pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
-<svg class="ico play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg>
-</button>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Weekend-only 30% off everything banner. Show the discount first. Dates: December 20 to 21.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:112px;--r:1/1"><b>Square</b>1080×1080</li><li style="--h:140px;--r:4/5"><b>Instagram feed</b>1080×1350</li><li style="--h:76px;--r:16/9"><b>YouTube thumbnail</b>1280×720</li></ul></div>
 </div>
 </div>
-<div class="pitch yellow">
-<p>Pick one, change it by chat or edit it yourself, then export it as PNG, JPG, PDF, .ai, or SVG.</p>
-<ul class="facts">
-<li><b>Windows, Linux, macOS</b><span>Linux needs Ubuntu 24.04 or later. A Mac needs Apple silicon (M1 or later) and macOS 15 or later. You don't need administrator rights to install on Windows</span></li>
-<li><b>Use your AI plan</b><span>If you have a Claude, Codex, Antigravity, or Grok plan, just log in. If not, use an API key or a free model</span></li>
-<li><b>Keys and files stay on your PC</b><span>API keys go to this computer's credential store, and exports go to the save folder you choose</span></li>
-</ul>
+</article>
+
+<article class="place" id="public">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/>
+<path d="M96 500h22v132H96zM642 500h22v132h-22z" fill="#6f4526"/><rect x="24" y="44" width="712" height="500" rx="10" fill="#8f5c34"/><rect x="44" y="64" width="672" height="460" fill="#e3b57c"/>
+<path d="M8 48L380 6l372 42v16H8z" fill="#3f7d4c"/><rect x="306" y="24" width="148" height="42" rx="6" fill="#fff"/><text x="380" y="53" font-size="23" text-anchor="middle" fill="#234a2c">Notices</text>
+<rect x="66" y="416" width="180" height="96" fill="#d9ecff"/><text x="80" y="446" font-size="19" fill="#14304f">Elevator check</text><text x="80" y="472" font-size="16" fill="#14304f">First Monday</text><text x="80" y="496" font-size="16" fill="#14304f">10 a.m., 30 minutes</text>
+<g transform="rotate(3 510 450)"><rect x="456" y="400" width="118" height="104" fill="#fffbe6"/><text x="515" y="430" font-size="15" text-anchor="middle" fill="#3a2a10">Lost umbrella?</text><path d="M477 474c4-24 20-34 38-34s34 10 38 34z" fill="#e2574c"/><path d="M515 440v48" stroke="#3a2a10" stroke-width="4"/></g>
+<rect x="594" y="396" width="106" height="112" fill="#fff"/><text x="647" y="428" font-size="17" text-anchor="middle" fill="#234a2c">Recycling</text><text x="647" y="462" font-size="22" text-anchor="middle" fill="#234a2c">Mon, Thu</text><text x="647" y="490" font-size="15" text-anchor="middle" fill="#234a2c">From 6 p.m.</text>
+<g fill="#4c9a56"><circle cx="40" cy="618" r="34"/><circle cx="84" cy="628" r="28"/><circle cx="690" cy="620" r="32"/><circle cx="736" cy="628" r="28"/></g>
+</svg>
+<img src="../site/posters/en/water-tank.webp" width="506" height="900" style="--x:66;--y:88;--w:176" loading="lazy" alt="Water tank cleaning notice with four times along a pipe on light blue">
+<img src="../site/posters/en/book-day.webp" width="506" height="900" style="--x:264;--y:98;--w:176;--turn:1.5deg" loading="lazy" alt="Village book day poster with three standing books showing the events and times">
+<img src="../site/posters/en/river-run.webp" width="900" height="506" style="--x:458;--y:88;--w:240" loading="lazy" alt="Riverside run poster with 5km inside a red start arch on yellow">
+<img src="../site/posters/en/dog-walk.webp" width="900" height="506" style="--x:462;--y:242;--w:236;--turn:-1.5deg" loading="lazy" alt="Dog walking volunteer poster with a puppy holding a big bone on light green">
+<svg viewBox="0 0 760 680" aria-hidden="true"><g fill="#d7352b"><circle cx="154" cy="96" r="8"/><circle cx="356" cy="98" r="8"/><circle cx="578" cy="96" r="8"/><circle cx="578" cy="246" r="8"/><circle cx="156" cy="416" r="8"/><circle cx="514" cy="402" r="8"/><circle cx="647" cy="398" r="8"/></g></svg>
+</div></div>
+<div class="detail">
+<div>
+<h2>For a notice board</h2>
+<p class="lead">There are 9 public and community topics, from open calls to apartment notices.</p>
+<ul class="topics" aria-label="Template topics"><li>Open calls and notices</li><li>Support programs</li><li>Safety and warnings</li><li>Festivals and events</li><li>Campaigns</li><li>Shows and exhibitions</li><li>Religious events</li><li>Schools and clubs</li><li>Apartment notices</li></ul>
 </div>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Notice for an apartment water tank cleaning. Water is off on March 12 from 9 a.m. to 2 p.m. Make “Store water beforehand” large.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:106px;--r:210/297"><b>A4 portrait</b>210×297mm</li><li style="--h:150px;--r:297/420"><b>A3 portrait</b>297×420mm</li><li style="--h:106px;--r:420/297"><b>A3 landscape</b>420×297mm</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="book">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="620" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="24" y="16" width="712" height="620" rx="8" fill="#a9623a"/><rect x="46" y="38" width="668" height="272" fill="#7d4325"/><rect x="46" y="334" width="668" height="276" fill="#7d4325"/>
+<rect x="262" y="96" width="34" height="214" fill="#ffcf4a"/><rect x="298" y="120" width="26" height="190" fill="#3f8f86"/><rect x="326" y="84" width="40" height="226" fill="#f2efe6"/><rect x="368" y="108" width="30" height="202" fill="#d9472b"/><rect x="400" y="132" width="24" height="178" fill="#89a8e0"/><rect x="426" y="100" width="36" height="210" fill="#2f4a7c"/>
+<path d="M268 120h22M268 128h22M332 110h28M332 284h28M374 136h18M432 126h24M432 134h24M303 146h16" stroke="#231a12" stroke-width="3" opacity=".5"/>
+<rect x="70" y="392" width="38" height="218" fill="#2f7a46"/><rect x="110" y="420" width="28" height="190" fill="#ffb84d"/><rect x="140" y="380" width="34" height="230" fill="#e8dfd0"/><rect x="176" y="406" width="30" height="204" fill="#a43a5e"/><rect x="236" y="398" width="32" height="214" fill="#5c7fd0" transform="rotate(-9 236 612)"/>
+<path d="M516 610l-8-66h84l-8 66z" fill="#fff3d6"/><path d="M550 546c-6-40-30-52-44-54 0 26 14 48 44 54zM550 546c4-54 28-76 50-82 4 34-14 72-50 82zM550 546c-8-44 0-84 8-104 18 24 14 74-8 104z" fill="#4fa35a"/>
+<rect x="622" y="566" width="80" height="22" fill="#d9472b"/><rect x="614" y="588" width="90" height="22" fill="#2f4a7c"/><rect x="628" y="546" width="66" height="20" fill="#ffcf4a"/>
+</svg>
+<img src="../site/posters/en/night-stairs.webp" width="608" height="900" style="--x:70;--y:58;--w:170" loading="lazy" alt="Novel cover with a figure in a lit doorway at the top of dark stairs">
+<img src="../site/posters/en/cloud-boots.webp" width="608" height="900" style="--x:496;--y:50;--w:176" loading="lazy" alt="Picture book cover with a cloud in yellow boots standing in puddles">
+<img src="../site/posters/en/first-diary.webp" width="608" height="900" style="--x:300;--y:352;--w:174" loading="lazy" alt="Essay cover with a handwritten 79 on ruled paper and a pencil">
+</div></div>
+<div class="detail">
+<div>
+<h2>For a book cover</h2>
+<p class="lead">There are 3 book cover topics. They are front covers only, with no spine or back cover.</p>
+<ul class="topics" aria-label="Template topics"><li>Novels and essays</li><li>How-to and business</li><li>Children's books</li></ul>
+</div>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Front cover for a book of short stories. The title is The Cat at the Bus Stop. One cat at a bus stop at night, on dark blue.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:150px;--r:152/225"><b>Korean trade book</b>152×225mm</li><li style="--h:128px;--r:5/8"><b>E-book</b>1600×2560</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="sale">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/><rect x="0" y="34" width="4000" height="12" fill="#7a2a3a"/>
+<path d="M64 46v56M206 46v56M290 46v24M500 46v24M584 46v74M716 46v74" stroke="#7a2a3a" stroke-width="4"/>
+<g fill="#fff8ea"><path d="M34 90h202v12H34zM258 58h274v12H258zM555 108h190v12H555z"/></g>
+<path d="M52 500h112l10 136H42z" fill="#ffcf4a"/><path d="M82 516v-18a26 26 0 0 1 52 0v18" fill="none" stroke="#7a2a3a" stroke-width="6"/><path d="M156 540h84l8 100h-100z" fill="#3f8f86"/><path d="M178 554v-14a20 20 0 0 1 40 0v14" fill="none" stroke="#fff8ea" stroke-width="6"/>
+<path d="M592 510h120l10 128H582z" fill="#2f4a7c"/><path d="M624 526v-18a28 28 0 0 1 56 0v18" fill="none" stroke="#ffcf4a" stroke-width="6"/>
+</svg>
+<img src="../site/posters/en/gift-tower.webp" width="506" height="900" style="--x:38;--y:102;--w:194" loading="lazy" alt="Holiday gift poster with four stacked gift boxes sorted by price on teal">
+<img src="../site/posters/en/beach-sale.webp" width="506" height="900" style="--x:264;--y:70;--w:262" loading="lazy" alt="Summer sale poster with a sandcastle and a crab on the beach and 30% off">
+<img src="../site/posters/en/lipstick-gift.webp" width="506" height="900" style="--x:560;--y:120;--w:180" loading="lazy" alt="Valentine's Day lipstick poster with two lipsticks and prices on pink">
+</div></div>
+<div class="detail">
+<div>
+<h2>For banners in a store</h2>
+<p class="lead">There are 17 seasonal promotion topics: holidays, the four seasons, and every month from January to December.</p>
+<ul class="topics" aria-label="Template topics"><li>Season and holidays</li><li>Spring</li><li>Summer</li><li>January: New Year</li><li>February: Valentine's Day</li><li>May: Family Month</li><li>July: summer vacation</li><li>September: Chuseok gifts</li><li>October: Halloween</li><li>December: Christmas</li></ul>
+</div>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Summer sale banner for running shoes. Make “Up to 50% off” the largest, in blue and lime green. Dates: July 1 to 14.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:128px;--r:9/16"><b>Portrait screen</b>1080×1920</li><li style="--h:150px;--r:420/594"><b>A2 portrait</b>420×594mm</li><li style="--h:72px;--r:16/9"><b>Landscape screen</b>1920×1080</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="season">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<circle cx="600" cy="140" r="92" fill="#fff3c4"/><path d="M-3000 620V520c900-60 1700-60 2700-40 260 6 420-70 640-60s300 60 520 40 1000-40 2000 0v160z" fill="var(--floor)"/><rect x="-3000" y="600" width="6000" height="2000" fill="#7d9a5c"/>
+<path d="M92 620c10-120-4-190 12-300M100 430c-30-20-44-50-50-84M104 380c26-18 44-50 48-92M103 340c-10-40-6-70 4-110" fill="none" stroke="#6b4327" stroke-width="13" stroke-linecap="round"/><g fill="#ff8a3c"><circle cx="48" cy="350" r="19"/><circle cx="152" cy="300" r="19"/><circle cx="108" cy="226" r="19"/><circle cx="66" cy="400" r="16"/><circle cx="142" cy="346" r="16"/><circle cx="74" cy="282" r="17"/></g><g fill="#5f8a45"><path d="M48 332l-10-8h20zM152 282l-10-8h20zM108 208l-10-8h20zM74 266l-9-7h18z"/></g>
+<path d="M240 600l-14 42M474 600l14 42" stroke="#6b4327" stroke-width="14" stroke-linecap="round"/><rect x="226" y="152" width="262" height="456" rx="6" fill="#8f5c34"/>
+<path d="M556 600l-10 36M712 600l10 36" stroke="#6b4327" stroke-width="12" stroke-linecap="round"/><rect x="542" y="300" width="184" height="310" rx="6" fill="#fff8ea"/>
+</svg>
+<img src="../site/posters/en/chuseok-greeting.webp" width="506" height="900" style="--x:238;--y:164;--w:238" loading="lazy" alt="Chuseok greeting poster with rice cakes in four colors on yellow">
+<img src="../site/posters/en/closed-days.webp" width="506" height="900" style="--x:552;--y:310;--w:164" loading="lazy" alt="Closed notice with a calendar saying 3 days on light green">
+</div></div>
+<div class="detail">
+<div>
+<h2>For holidays and occasions</h2>
+<p class="lead">There are 6 holiday and occasion topics, from holiday greetings to closing notices.</p>
+<ul class="topics" aria-label="Template topics"><li>Holiday greetings</li><li>New Year and year-end</li><li>National and memorial days</li><li>Family Month thanks</li><li>Seasonal safety and health</li><li>Closures and hours</li></ul>
+</div>
+<div>
+<div class="say"><h3>Prompt example</h3><blockquote>Lunar New Year closing notice poster. Closed February 6 to 9, open again on the 10th. Show the dates like a calendar.</blockquote><button class="copy" type="button" hidden>Copy</button><p class="hint">Paste it into the Prompt box on the “Generate” tab.</p></div>
+<div class="shape"><h3>Sizes that fit</h3><ul><li style="--h:106px;--r:210/297"><b>A4 portrait</b>210×297mm</li><li style="--h:150px;--r:297/420"><b>A3 portrait</b>297×420mm</li><li style="--h:72px;--r:16/9"><b>Landscape screen</b>1920×1080</li></ul></div>
+</div>
+</div>
+</article>
+<p class="count">There are 1,397 templates in six groups. “Auto” picks one to fit your prompt.</p>
 </section>
 
-<section id="flow" data-site-section="2">
-<div class="open">
-<h2 class="huge">How it works</h2>
-<p class="lead">You only need to make a preset once. In the yellow step, you pick the design yourself.</p>
-</div>
-<ol class="stack">
-<li class="plane blue">
-<div><span class="grp">Set up and finish</span><h3>Presets</h3><p>Save a size you often use with your brand colors, fonts, and logos</p></div>
-<img src="../guide/img/en/e1-preset-cafe.webp" alt="The Presets screen. The Brand kit tab shows the cafe logo and two brand colors." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane green">
-<div><span class="grp">Make</span><h3>Generate</h3><p>Write what you want and attach product photos. It usually takes 1 to 2 minutes</p></div>
-<img src="../guide/img/en/e2-attach-photo.webp" alt="The Generate screen. It shows the prompt and an attached latte picture." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane yellow">
-<div><span class="grp">Choose</span><h3>Choose a design</h3><p>Click the design you like on the Compare designs screen</p><span class="tag">You choose</span></div>
-<img src="../guide/img/en/e3-candidates.webp" alt="The Compare designs screen with three designs side by side." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane red">
-<div><span class="grp">Refine</span><h3>Change by chat</h3><p>Write a request like “Make the title larger” and the AI changes the design</p></div>
-<img src="../guide/img/en/e5-chat.webp" alt="The AI chat in the Editor. It shows the request for a larger title and the changed poster." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane pink">
-<div><span class="grp">Refine</span><h3>Edit by hand</h3><p>Select text, a picture, or a shape and change its text, position, and color. Changes are saved automatically</p></div>
-<img src="../guide/img/en/e6-edit.webp" alt="The Editor with the title selected. The text can be changed in Properties on the right." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane blue">
-<div><span class="grp">Set up and finish</span><h3>Export</h3><p>Export to PNG, JPG, PDF, .ai, or SVG, or print on paper</p></div>
-<img src="../guide/img/en/e7-export.webp" alt="The Export screen. It shows the boxes for the format, save folder, and quality." width="1280" height="800" loading="lazy">
-</li>
+<section class="flow" id="flow" data-site-section="2">
+<h2>How it works</h2>
+<p class="lead">You only need to make a preset once. A design usually takes 1 to 2 minutes.</p>
+<ol>
+<li style="--drop:44px"><div class="crop" style="--x:413;--y:435;--w:376;--h:250"><img src="../guide/img/en/05-preset-list.webp" width="1280" height="800" loading="lazy" alt="Product image, paper size, and book cover buttons on the Presets screen"></div><h3>1. Choose a size</h3><p>Pick a screen size or a paper size and save it as a preset. Save your brand colors, fonts, and logos with it.</p></li>
+<li style="--drop:96px"><div class="crop" style="--x:0;--y:412;--w:300;--h:296"><img src="../guide/img/en/e2-attach-photo.webp" width="1280" height="800" loading="lazy" alt="The Prompt box with an attached latte picture"></div><h3>2. Write a prompt</h3><p>Write what you want in the Prompt box. The AI does not make photos. Attach your product photo and choose “Place in design”.</p></li>
+<li style="--drop:28px"><div class="crop" style="--x:300;--y:90;--w:560;--h:400"><img src="../guide/img/en/e3-candidates.webp" width="1280" height="800" loading="lazy" alt="The Compare designs screen with latte posters side by side"></div><h3>3. Choose a design</h3><p>Click the design you like on the Compare designs screen.</p></li>
+<li style="--drop:76px"><div class="crop" style="--x:400;--y:90;--w:480;--h:400"><img src="../guide/img/en/e6-edit.webp" width="1280" height="800" loading="lazy" alt="The Editor with the poster title selected"></div><h3>4. Change it</h3><p>Write a request like “Make the title larger” and the AI changes the design. You can also edit text, pictures, and shapes yourself.</p></li>
+<li style="--drop:44px"><div class="crop" style="--x:945;--y:92;--w:320;--h:290"><img src="../guide/img/en/e7-export.webp" width="1280" height="800" loading="lazy" alt="The list of file formats on the Export screen"></div><h3>5. Export</h3><p>Export to PNG, JPG, PDF, .ai, or SVG, or print it.</p></li>
 </ol>
 </section>
 
-<section id="ai" data-site-section="3">
-<div class="open">
-<h2 class="huge">Connect AI</h2>
-<p class="lead">Click “Settings” at the top right, then choose how to connect under “AI”.</p>
-</div>
-<ul class="ways">
-<li><b>Connect with a subscription</b><span>With a paid plan for Claude, Codex, Antigravity, or Grok, log in to the cloud AI's CLI (claude, codex, agy, grok)</span>
-<div class="ask blue">
+<section class="when" id="when" data-site-section="3">
+<h2>When to use it</h2>
 <div>
+<article class="w7"><div class="crop" style="--x:300;--y:90;--w:980;--h:600"><img src="../guide/img/en/13-crop.webp" width="1280" height="800" loading="lazy" alt="Cropping the latte photo inside a poster"></div>
+<h3>You need only part of a photo</h3><p>Crop the photo to show the part you want, or cut it to a circle, star, or heart. Background removal runs on this computer only.</p></article>
+<article class="w5"><svg class="draw" viewBox="0 0 460 330" role="img" aria-label="White text on a sea picture is hard to read on the left and clear on the right, where it has a shadow and a gradient">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#062a4a" stop-opacity="0"/><stop offset="1" stop-color="#062a4a" stop-opacity=".9"/></linearGradient><filter id="drop" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#062a4a" flood-opacity=".8"/></filter>
+<symbol id="sea" viewBox="0 0 220 330"><rect width="220" height="330" fill="#d6f1ff"/><circle cx="160" cy="70" r="30" fill="#fff"/><path d="M0 140h220v190H0z" fill="#a5ddee"/><path d="M0 214c50-22 90 14 134-2s60-8 86 0v118H0z" fill="#fbeed2"/><path d="M40 128l44-52v52zM88 128V66l30 62zM34 134h92l-14 18H50z" fill="#ff8f6b"/></symbol></defs>
+<use href="#sea" width="220" height="330"/><use href="#sea" x="240" width="220" height="330"/><rect x="240" width="220" height="330" fill="url(#shade)"/>
+<g font-size="38" fill="#fff"><text x="18" y="262">Summer</text><text x="18" y="304">Stay Sale</text><g filter="url(#drop)"><text x="258" y="262">Summer</text><text x="258" y="304">Stay Sale</text></g></g></svg>
+<h3>Text gets lost in a photo</h3><p>Add a shadow to the text. You can also lay a gradient shape over the photo and change its transparency.</p></article>
+<article class="w8"><div class="pic memo"><img src="../site/posters/en/strawberry-cake.webp" width="506" height="900" style="--x:70;--y:24;--w:209" loading="lazy" alt="Valentine cake poster with dripping chocolate and a strawberry cream cake"><svg viewBox="0 0 760 420" role="img" aria-label="Three numbered spots on the poster, with a list of notes for each number beside it">
+<g fill="none" stroke="#2f6bd0" stroke-width="3"><rect x="80" y="66" width="128" height="84"/><rect x="118" y="182" width="122" height="132"/><rect x="90" y="326" width="170" height="28"/></g><g fill="#2f6bd0"><circle cx="208" cy="66" r="15"/><circle cx="240" cy="182" r="15"/><circle cx="260" cy="326" r="15"/></g><g font-size="17" text-anchor="middle" fill="#fff"><text x="208" y="72">1</text><text x="240" y="188">2</text><text x="260" y="332">3</text></g>
+<rect x="340" y="44" width="372" height="332" rx="8" fill="var(--paper)"/><g fill="#2f6bd0"><circle cx="374" cy="88" r="15"/><circle cx="374" cy="160" r="15"/><circle cx="374" cy="232" r="15"/></g><g font-size="17" text-anchor="middle" fill="#fff"><text x="374" y="94">1</text><text x="374" y="166">2</text><text x="374" y="238">3</text></g>
+<g font-size="20" fill="var(--ink)"><text x="402" y="95">Put the title on one line</text><text x="402" y="167">Make the picture a bit larger</text><text x="402" y="239">Add “Preorder deal” by the price</text></g><path d="M364 124h324M364 196h324M364 268h324" stroke="var(--line)" stroke-width="2"/>
+<rect x="520" y="306" width="168" height="46" rx="6" fill="#2f6bd0"/><text x="604" y="335" font-size="18" text-anchor="middle" fill="#fff">Send notes: 3</text></svg></div>
+<h3>Several places need changes</h3><p>Leave a note on each layer and send them to the AI at once.</p></article>
+<article class="w4"><div class="crop" style="--x:425;--y:76;--w:330;--h:280"><img src="../guide/img/en/11-add-menu.webp" width="1280" height="800" loading="lazy" alt="The Add menu with QR code at the bottom"></div>
+<h3>You want to add a link</h3><p>Add the link as a QR code. Change the link and the code changes too.</p></article>
+<article class="w5"><div class="crop" style="--x:400;--y:70;--w:470;--h:330"><img src="../guide/img/en/15-group.webp" width="1280" height="800" loading="lazy" alt="The title and subtitle selected as one group in the Editor"></div>
+<h3>The layout should stay put</h3><p>Group layers that move together and lock the ones that should not move. You can still change the text and color of a locked layer.</p></article>
+<article class="w7"><svg class="draw" viewBox="0 0 760 360" role="img" aria-label="The same tangerine sale design in portrait, square, and landscape sizes">
+<path d="M0 330h760" stroke="var(--ink)" stroke-width="6"/>
+<rect x="24" y="17" width="176" height="310" fill="#1e9a63"/><circle cx="112" cy="214" r="62" fill="#ffcf4a"/><path d="M112 152c4-18 18-26 34-26-2 18-14 28-34 26z" fill="#0d5b38"/><text x="112" y="66" font-size="28" text-anchor="middle" fill="#fff">Tangerines</text><text x="112" y="110" font-size="33" text-anchor="middle" fill="#ffe9a3">$9 a box</text><text x="112" y="308" font-size="17" text-anchor="middle" fill="#fff">Saturday only</text>
+<rect x="232" y="123" width="204" height="204" fill="#1e9a63"/><circle cx="384" cy="262" r="44" fill="#ffcf4a"/><path d="M384 218c3-13 13-19 25-19-2 13-10 20-25 19z" fill="#0d5b38"/><text x="248" y="164" font-size="28" fill="#fff">Tangerines</text><text x="248" y="202" font-size="29" fill="#ffe9a3">$9 a box</text><text x="248" y="310" font-size="15" fill="#fff">Saturday only</text>
+<rect x="468" y="174" width="272" height="153" fill="#1e9a63"/><circle cx="680" cy="256" r="46" fill="#ffcf4a"/><path d="M680 210c3-13 13-19 25-19-2 13-10 20-25 19z" fill="#0d5b38"/><text x="486" y="218" font-size="28" fill="#fff">Tangerines</text><text x="486" y="256" font-size="29" fill="#ffe9a3">$9 a box</text><text x="486" y="306" font-size="15" fill="#fff">Saturday only</text></svg>
+<h3>One design in several sizes</h3><p>Pick the sizes you need in “Make other sizes”, and each one becomes a new project. The original stays as it is.</p></article>
+</div>
+</section>
+
+<section class="link" id="ai" data-site-section="4">
+<div>
+<h2>Connect AI</h2>
+<p class="lead">Click “Settings” at the top right, then choose how to connect under “AI”.</p>
+<dl>
+<div><dt>You have a paid plan</dt><dd><b>Connect with a subscription</b>With a paid plan for Claude, Codex, Antigravity, or Grok, log in to its CLI (claude, codex, agy, grok)</dd></div>
+<div><dt>You want to pay as you go</dt><dd><b>API key</b>If you have no subscription, add an API key from a cloud AI. You pay for what you use</dd></div>
+<div><dt>You want to pay nothing</dt><dd><b>Try for free (OpenRouter)</b>Connect to free models. They may be slow or have daily limits</dd></div>
+<div><dt>You run your own AI</dt><dd><b>Local AI</b>Connect to an AI server such as Ollama or LM Studio on this computer or your local network. Speed and quality depend on the computer and the model. <a href="../guide/en/ai.html#local-ai">How to connect a local AI</a></dd></div>
+</dl>
+<p>API keys are saved only in this computer's credential store. Do not share your key with anyone.</p>
+</div>
+<div class="cli">
 <h3>Ask an AI how to install the CLI</h3>
 <p>Copy the text for your CLI and paste it into the AI chat you already use. It tells you how to install the CLI and log in. On the “My computer” line, keep only the one that matches yours.</p>
-</div>
-<div>
 <div class="tabs" role="tablist" aria-label="CLI to ask about" hidden>
-<button type="button" role="tab" id="tab-claude" data-tab="claude" aria-selected="true" aria-controls="ask-claude">Claude</button>
-<button type="button" role="tab" id="tab-codex" data-tab="codex" aria-selected="false" aria-controls="ask-codex">Codex</button>
-<button type="button" role="tab" id="tab-agy" data-tab="agy" aria-selected="false" aria-controls="ask-agy">Antigravity</button>
-<button type="button" role="tab" id="tab-grok" data-tab="grok" aria-selected="false" aria-controls="ask-grok">Grok</button>
+<button type="button" role="tab" id="tab-claude" aria-selected="true" aria-controls="ask-claude">Claude</button>
+<button type="button" role="tab" id="tab-codex" aria-selected="false" aria-controls="ask-codex">Codex</button>
+<button type="button" role="tab" id="tab-agy" aria-selected="false" aria-controls="ask-agy">Antigravity</button>
+<button type="button" role="tab" id="tab-grok" aria-selected="false" aria-controls="ask-grok">Grok</button>
 </div>
 <div id="ask-claude" role="tabpanel" aria-labelledby="tab-claude"><h4>Claude</h4>
 <pre data-site-prompt="claude">I am a first-time user of the claude CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
@@ -152,113 +310,35 @@ My computer: Windows / Linux / macOS</pre><button class="copy" type="button" hid
 I need to log in with a Grok account, not with an API key or a console account.
 My computer: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>Copy</button></div>
 </div>
-</div></li>
-<li><b>API key</b><span>If you have no subscription, add an API key from a cloud AI. You pay for what you use</span></li>
-<li><b>Try for free (OpenRouter)</b><span>Connect to free models. They may be slow or have daily limits</span></li>
-</ul>
-<div class="key">
-<img src="../guide/img/en/02-settings-ai.webp" alt="The AI section of Settings. It shows the Default AI cards and the subscription rows." width="1280" height="800" loading="lazy">
-<div class="green"><h3>Keys stay on this computer</h3><p>API keys are saved only in this computer's credential store. Do not tell your key to anyone.</p></div>
-</div>
 </section>
 
-<section id="prompts" class="mosaic" data-site-section="4">
-<div class="w7 ink">
-<h2 class="huge">Prompt<br>examples</h2>
-<p class="lead">Copy a prompt and paste it into the Prompt box on the “Generate” tab. Shop names, prices, and dates are examples.</p>
-<p class="vh" role="status" data-copy-status data-ok="Copied" data-fail="Press Ctrl+C, or ⌘C on a Mac"></p>
-</div>
-<ul class="says">
-<li class="say w5 yellow"><span>New cafe menu</span><h3>Strawberry latte poster</h3>
-<p class="quote">Spring menu poster for a cafe: strawberry latte. Make the price 5.50 large, mostly pink and white.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">Add your product photos with “Add from file…” and select “Place in design”. AI doesn't create photos.</p></li>
-<li class="say w5 red"><span>Sale</span><h3>Weekend sale banner</h3>
-<p class="quote">Weekend-only 30% off everything banner. Show the discount first. Dates: December 20 to 21.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">Turn on “Sale copy” in “Skills” in Settings, then type / at the start of the box to call it.</p></li>
-<li class="say w7 pink"><span>Grand opening</span><h3>Bakery opening notice</h3>
-<p class="quote">Grand opening poster for a neighborhood bakery. Buy one loaf, get one free in the first week. Add the address and opening hours.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">If you leave the number of designs at 3, you get designs A, B, and C. Click the one you like.</p></li>
-<li class="say blue"><span>Class sign-up</span><h3>Winter break class poster</h3>
-<p class="quote">Poster for a winter break English class for kids. Calm blue, with the sign-up deadline and phone number large.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">Put your logo and brand colors in a preset, and you don't need to write them for each design.</p></li>
-<li class="say green"><span>Event notice</span><h3>Christmas flea market notice</h3>
-<p class="quote">Poster for a Christmas flea market on December 24. Date, place, and how to join in that order, in red and green.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">If required text is missing, “Warnings found” tells you before you export.</p></li>
-<li class="say orange"><span>Use again</span><h3>A new menu on an old layout</h3>
-<p class="quote">January menu poster: citron tea. Warm yellow, price 4.80.</p><button class="copy" type="button" hidden>Copy</button>
-<p class="tip">Save a design you like to My templates, and you can pick it on the Generate screen. “Auto” can choose it too.</p></li>
-</ul>
-</section>
-
-<section id="features" class="teal" data-site-section="5">
-<div class="open">
-<h2 class="huge">Features</h2>
-<p class="lead">Your designs are saved as projects. You can reuse templates and skills in later designs.</p>
-</div>
-<ul>
-<li class="feat">
-<img src="../guide/img/en/06-projects.webp" alt="The Projects screen. The sizes of one project are open, and three size cards are grouped under the original's card." width="1280" height="800" loading="lazy">
-<h3>Projects</h3>
-<p>The designs you make are saved as projects. See them by last modified, open them, rename them, and delete them.</p>
-</li>
-<li class="feat">
-<img src="../guide/img/en/07-templates.webp" alt="The screen for choosing a template. A list of topics is on the left and template previews are on the right." width="1280" height="800" loading="lazy">
-<h3>My templates</h3>
-<p>Save a design you like to My templates and use it again. When you make designs, leave the choice to “Auto” or pick it yourself.</p>
-</li>
-<li class="feat">
-<img src="../guide/img/en/08-skills.webp" alt="The Skills section of Settings. It shows the list of built-in skills and the switches to turn them on." width="1280" height="800" loading="lazy">
-<h3>Skills</h3>
-<p>A skill is a task guide for the AI. Polish copy, Sale copy, Event notice, and Polish English copy are built in, and you can make your own.</p>
-</li>
-</ul>
-<ul class="pair">
-<li class="orange"><p class="word" aria-hidden="true">Korean<br>English</p><div><h3>Two languages</h3><p>Choose Korean or English, or follow the system default. Change it in General in Settings.</p></div></li>
-<li class="theme yellow"><p class="word" aria-hidden="true"><span>Light</span><span>Dark</span></p><div><h3>Light and dark</h3><p>Choose the theme: System default, Dark, or Light.</p></div></li>
-</ul>
-</section>
-
-<section id="download" class="setup blue" data-site-section="6">
-<h2 class="huge">Install Popsian</h2>
+<section class="setup" id="download" data-site-section="5">
+<h2>Install Popsian</h2>
 <p class="lead">The installers are on GitHub Releases. The app checks for a new version when it starts, and you install it with “Restart now”.</p>
-<div class="tabs" role="tablist" aria-label="Your computer" hidden>
-<button type="button" role="tab" id="tab-win" data-tab="windows" aria-selected="true" aria-controls="win-1 win-2">Windows</button>
-<button type="button" role="tab" id="tab-lnx" data-tab="linux" aria-selected="false" aria-controls="lnx-1 lnx-2">Linux</button>
-<button type="button" role="tab" id="tab-mac" data-tab="macos" aria-selected="false" aria-controls="mac-1 mac-2">macOS</button>
+<div class="cols">
+<div><h3>Windows</h3><ol><li>Download the installer whose name ends with <code>-setup.exe</code> and double-click it. You do not need administrator rights.</li><li>If a blue window like “Windows protected your PC” (SmartScreen) appears, click “More info”, then “Run anyway”.</li></ol><a href="../guide/en/install.html#windows">More about installing on Windows</a></div>
+<div><h3>Linux</h3><ol><li>Download the file whose name ends with <code>.AppImage</code> and put it in a place you can write to, like your home folder. You need Ubuntu 24.04 or later.</li><li>Right-click the file and open “Properties”. On the Permissions tab, turn on “Allow executing file as program”, then double-click the file. If it does not open, follow the FUSE note on the release page.</li></ol><a href="../guide/en/install.html#linux">More about installing on Linux</a></div>
+<div><h3>macOS</h3><ol><li>Download the file whose name ends with <code>.dmg</code>, open it, and drag Popsian to the Applications folder. You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.</li><li>The app is not notarized by Apple, so a warning appears the first time you open it. Close the warning, open “Privacy &amp; Security” in System Settings, click “Open Anyway”, and enter your login password. The button is there for about an hour after you try to open the app. Only do this with a file from the release page.</li></ol><a href="../guide/en/install.html#macos">More about installing on macOS</a></div>
 </div>
-<ol class="steps">
-<li><h3>Download the installer</h3>
-<p id="win-1" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> In the file list at the bottom of the release page, download the installer whose name ends with <code>-setup.exe</code>.</p>
-<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Download the file whose name ends with <code>.AppImage</code> and put it in a place you can write to, like your home folder. Later, an update may replace the file. You can use it on Ubuntu 24.04 or later.</p>
-<p id="mac-1" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> In the file list at the bottom of the release page, download the file whose name ends with <code>.dmg</code>. Open it and drag Popsian to the Applications folder. You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.</p></li>
-<li><h3>First start</h3>
-<p id="win-2" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> Double-click the downloaded file to install. You do not need administrator rights. If a blue window like “Windows protected your PC” (SmartScreen) appears, click “More info”, then “Run anyway”.</p>
-<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> Right-click the file and open “Properties”. On the Permissions tab, turn on “Allow executing file as program”, then double-click the file. If it does not open, follow the FUSE note in the release notes.</p>
-<p id="mac-2" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> The app is not notarized by Apple, so a warning appears the first time you open it. Close the warning, open “Privacy &amp; Security” in System Settings, scroll down, click “Open Anyway”, and enter your login password. The button is there for about an hour after you try to open the app. Only do this with a file from the release page above.</p></li>
-<li><h3>Connect AI</h3>
-<p>To make designs, you must connect an AI first. In “AI” in “Settings” at the top right, connect with a subscription, or choose an API key or Try for free (OpenRouter).</p></li>
-</ol>
-<div class="btns">
-<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
-<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_amd64.AppImage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Linux</a>
-<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_aarch64.dmg"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for macOS</a>
+<div class="os">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_x64-setup.exe"><b>Windows</b> <small>Download</small></a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_amd64.AppImage"><b>Linux</b> <small>Download</small></a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_aarch64.dmg"><b>macOS</b> <small>Download</small></a>
 <p class="need">Apple silicon (M1&nbsp;or&nbsp;later), macOS&nbsp;15&nbsp;or&nbsp;later</p>
 </div>
-<p class="note">The <a href="../guide/en/index.html#install">user guide</a> explains each install step in more detail.</p>
-<p class="note">Free for individuals. Businesses and organizations can use it free if they have fewer than 5 employees and annual revenue of KRW 300 million or less. Above either limit you need a paid license agreement, so please contact us by email. Part-time workers, agency workers, and freelancers count as employees. <a href="../guide/en/index.html#terms">License</a></p>
 </section>
 </main>
-<footer class="foot ink">
+<footer class="foot">
+<p>Free for individuals. Businesses and organizations can use it free if they have fewer than 5 employees and annual revenue of KRW 300 million or less. Above either limit you need a paid license agreement, so please contact us by email. Part-time workers, agency workers, and freelancers count as employees. <a href="../guide/en/terms.html">License</a></p>
 <ul>
 <li><a href="https://github.com/gloriouslegacy/popEditor">GitHub repository</a></li>
 <li><a href="https://github.com/gloriouslegacy/popEditor/releases">Releases</a></li>
 <li><a href="../guide/en/index.html">User guide</a></li>
-<li><a href="../guide/en/index.html#terms">License</a></li>
+<li><a href="../guide/en/terms.html">License</a></li>
 <li><a href="https://github.com/gloriouslegacy/popEditor/blob/main/docs/third-party-notices.md">Third-party notices</a></li>
 <li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
 <li>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></li>
 </ul>
-<p class="brand">Popsian</p>
 </footer>
 </body>
 </html>

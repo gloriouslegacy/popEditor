@@ -5,135 +5,293 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Popsian: AI로 만드는 포스터와 배너</title>
 <meta name="description" content="AI로 포스터와 배너 시안을 만들고 고쳐서 내보내는 데스크톱 앱. Windows, Linux, macOS에서 써요.">
-<script src="site/motion.js"></script>
 <link rel="stylesheet" href="site/site.css">
-<script src="site/site.js" defer></script>
+<script src="site/site.js"></script>
 </head>
 <body>
+<svg class="defs" aria-hidden="true">
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/></symbol>
+<symbol id="i-online" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+<symbol id="i-public" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 17v4M17 17v4M7 8h5v5H7zM15.5 8.5h2M15.5 12h2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5zM5 18.5A2.5 2.5 0 0 1 7.5 16H19"/></symbol>
+<symbol id="i-sale" viewBox="0 0 24 24"><path d="M3 3h18M7 3v3M17 3v3M5 6h14v15l-7-4-7 4z"/></symbol>
+<symbol id="i-season" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
 <header class="bar">
 <a class="brand" href="#intro">Popsian</a>
-<nav aria-label="이 페이지 차례">
-<ol>
-<li><a href="#flow">만드는 흐름</a></li>
+<nav aria-label="메뉴">
+<ul>
+<li><a href="#flow">만드는 순서</a></li>
+<li><a href="#when">이럴 때 써요</a></li>
 <li><a href="#ai">AI 연결</a></li>
-<li><a href="#prompts">프롬프트 예시</a></li>
-<li><a href="#features">기능</a></li>
-<li><a href="#download">내려받기</a></li>
-<li><a href="guide/index.html#terms">라이선스</a></li>
-<li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
-</ol>
+<li class="keep"><a href="#download">내려받기</a></li>
+<li class="keep"><a href="guide/terms.html">라이선스</a></li>
+<li><a href="guide/index.html">사용 가이드</a></li>
+<li class="keep"><a hreflang="en" lang="en" href="en/index.html">English</a></li>
+</ul>
 </nav>
 </header>
 <main>
-<section id="intro" data-site-section="1">
-<div class="track">
-<div class="stage">
-<div class="hero">
-<h1 class="title"><span class="strip">AI로 포스터</span> <span class="strip">시안을 만들고</span> <span class="strip">직접 다듬어요</span></h1>
-<div class="panel">
-<p>Popsian(팝시안)에 “카페 봄 신메뉴 딸기 라테 포스터”처럼 만들 내용을 쓰면 AI가 시안을 만들어요.</p>
-<div class="btns">
-<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows용 내려받기</a>
-<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_amd64.AppImage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Linux용 내려받기</a>
-<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_aarch64.dmg"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>macOS용 내려받기</a>
+<section class="front" id="intro" data-site-section="1">
+<div class="ask">
+<h1>어디에 붙이거나 올릴 건가요?</h1>
+<p class="lead">Popsian(팝시안)에 “카페 봄 신메뉴 딸기 라테 포스터”처럼 만들 내용을 쓰면 AI가 시안을 만들어요. 직접 고쳐서 파일로 내보내거나 프린터로 인쇄해요.</p>
+<nav aria-label="쓸 곳">
+<ul class="places">
+<li><a href="#store"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg>매장·업종<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#online"><svg class="ic" aria-hidden="true"><use href="#i-online"/></svg>온라인<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#public"><svg class="ic" aria-hidden="true"><use href="#i-public"/></svg>공공·단체<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#book"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg>책 표지<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#sale"><svg class="ic" aria-hidden="true"><use href="#i-sale"/></svg>시즌 판매<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+<li><a href="#season"><svg class="ic" aria-hidden="true"><use href="#i-season"/></svg>계절·기념일<svg class="ic on" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+</ul>
+</nav>
+<p class="vh" role="status" data-place-status></p>
+<p class="vh" role="status" data-copy-status data-ok="복사했어요" data-fail="Ctrl+C, 맥은 ⌘C로 복사하세요"></p>
+</div>
+<div class="get">
+<div class="os">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_x64-setup.exe"><b>Windows</b> <small>내려받기</small></a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_amd64.AppImage"><b>Linux</b> <small>내려받기</small></a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_aarch64.dmg"><b>macOS</b> <small>내려받기</small></a>
 <p class="need">Apple&nbsp;칩(M1&nbsp;이상), macOS&nbsp;15&nbsp;이상</p>
 </div>
-<a class="more" href="guide/index.html">사용 가이드</a>
+<a class="guide" href="guide/index.html">사용 가이드</a>
+</div>
+
+<article class="place" id="store">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<defs><pattern id="awning" width="102" height="90" x="28" y="100" patternUnits="userSpaceOnUse"><path d="M0 0h51v58a25.5 25.5 0 0 1-51 0z" fill="#d9472b"/><path d="M51 0h51v58a25.5 25.5 0 0 1-51 0z" fill="#fff8ea"/></pattern></defs>
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="40" y="30" width="690" height="570" rx="6" fill="#2f6f5e"/><rect x="40" y="30" width="690" height="72" rx="6" fill="#245848"/><text x="385" y="79" font-size="36" text-anchor="middle" fill="#fff8ea">골목 빵집</text>
+<rect x="80" y="180" width="404" height="356" fill="var(--glass)" stroke="#fff3d6" stroke-width="12"/><path d="M86 380L286 186h70L86 448z" fill="#fff" opacity=".3"/>
+<rect x="524" y="180" width="172" height="420" fill="#fff3d6"/><rect x="544" y="202" width="132" height="270" fill="var(--glass)"/><rect x="544" y="492" width="132" height="86" fill="#2f6f5e"/>
+<rect x="572" y="210" width="76" height="34" rx="6" fill="#d9472b"/><text x="610" y="233" font-size="18" text-anchor="middle" fill="#fff">영업 중</text><path d="M534 410v52" stroke="#d9472b" stroke-width="8" stroke-linecap="round"/>
+<rect x="28" y="100" width="714" height="90" fill="url(#awning)"/>
+<g fill="#4fa35a"><circle cx="112" cy="556" r="26"/><circle cx="152" cy="548" r="30"/><circle cx="196" cy="556" r="27"/><circle cx="238" cy="548" r="30"/><circle cx="282" cy="556" r="26"/></g><g fill="#ffd766"><circle cx="124" cy="542" r="8"/><circle cx="178" cy="538" r="8"/><circle cx="222" cy="546" r="8"/><circle cx="270" cy="540" r="8"/></g><rect x="82" y="566" width="232" height="44" rx="4" fill="#a85a34"/>
+</svg>
+<img src="site/posters/ko/bakery.webp" width="506" height="900" style="--x:110;--y:212;--w:164" alt="빵집 메뉴판 포스터. 봉투에 담긴 바게트와 크루아상 그림, 빵 다섯 가지와 가격">
+<img src="site/posters/ko/stamp-card.webp" width="506" height="900" style="--x:290;--y:212;--w:164" alt="도장 카드 포스터. 갈색 바탕에 도장 그림과 도장을 모으면 받는 것 다섯 줄">
+<img src="site/posters/ko/bakery-hiring.webp" width="506" height="900" style="--x:554;--y:258;--w:112" alt="빵집 직원 모집 포스터. 빨간 바탕의 흰 종이에 하는 일과 시간, 급여를 적고 아래를 뜯어 가게 자른 모양">
+</div></div>
+<div class="detail">
+<div>
+<h2>가게 유리창에 붙일 때</h2>
+<p class="lead">매장·업종 주제는 15개예요. 학원이나 병원처럼 업종에 맞춘 주제도 있어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>세일</li><li>신상품</li><li>메뉴와 가격표</li><li>채용</li><li>쿠폰과 멤버십</li><li>학원</li><li>병원과 약국</li><li>미용</li><li>부동산</li><li>숙박과 여행</li></ul>
+</div>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>카페 봄 신메뉴 딸기 라테 포스터. 가격 5,500원은 크게, 분홍과 흰색 위주로.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:150px;--r:420/594"><b>A2 세로</b>420×594mm</li><li style="--h:106px;--r:297/420"><b>A3 세로</b>297×420mm</li><li style="--h:128px;--r:9/16"><b>세로 화면</b>1080×1920</li></ul></div>
 </div>
 </div>
-<div class="wash yellow"></div>
-<div class="wall">
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/flower-shop.webp" width="506" height="900" alt="꽃집 개업 포스터. 분홍 차양 아래 꽃 양동이가 늘어선 가게 그림과 여는 날짜"></span>
-<span class="tile" style="--r:1.7787"><img src="site/posters/ko/ice-pops.webp" width="900" height="506" alt="아이스바 배너. 민트 바탕에 노랑, 빨강, 파랑 아이스바와 맛 이름"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/lipstick.webp" width="506" height="900" alt="립스틱 시간 세일 포스터. 초시계 눈금 안에 립스틱 세 개 그림"></span>
-<span class="tile" style="--r:1"><img src="site/posters/ko/fruit-best.webp" width="900" height="900" alt="과일 순위 배너. 초록 시상대 위의 딸기, 오렌지, 포도 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/shoe-sale.webp" width="506" height="900" alt="운동화 세일 포스터. 파란 바탕에 큰 50% 글자와 주황 러닝화 그림"></span>
-<span class="tile" style="--r:1.7787"><img src="site/posters/ko/mug.webp" width="900" height="506" alt="머그 판매 배너. 파란 유약이 흐르는 머그와 쿠키 그림, 할인 가격표"></span>
-<span class="tile" style="--r:1"><img src="site/posters/ko/living-room.webp" width="900" height="900" alt="집 꾸미기 기획전 배너. 연보라 바탕에 보라 소파와 노란 전등 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/autumn-tea.webp" width="506" height="900" alt="찻집 가을 포스터. 단풍잎 사이로 청록 찻주전자와 김이 나는 찻잔 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/headphones.webp" width="506" height="900" alt="헤드폰 판매 포스터. 검은 바탕에 보라색과 분홍색 원, 흰 헤드폰 그림과 할인 가격"></span>
-<span class="tile latte" style="--r:.7072"><img src="guide/img/ko/e5-chat.webp" width="1280" height="800" alt="딸기 라테 포스터. 분홍 원 안의 딸기 라테 그림과 가격 5,500원"></span>
-<span class="tile" style="--r:1.7787"><img src="site/posters/ko/winter-market.webp" width="900" height="506" alt="크리스마스 장터 배너. 트리, 지팡이 사탕, 선물 칸과 눈사람 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/cafe-hiring.webp" width="506" height="900" alt="카페 직원 모집 포스터. 주황 바탕에 말풍선 제목과 업무, 시간, 급여, 자격 네 줄"></span>
-<span class="tile" style="--r:1"><img src="site/posters/ko/pizza-night.webp" width="900" height="900" alt="피자 시간 세일 배너. 빨간 바탕에 남은 시간 숫자판과 살라미 피자 그림"></span>
-<span class="tile" style="--r:1.7787"><img src="site/posters/ko/rainy-spring.webp" width="900" height="506" alt="봄 우산 배너. 튤립 사이 액자에 노란 물방울무늬 우산과 빨간 장화 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/fruit-gift.webp" width="506" height="900" alt="추석 선물 포스터. 보름달과 토끼 아래 배와 사과가 담긴 선물 상자 그림"></span>
-<span class="tile" style="--r:1"><img src="site/posters/ko/free-shipping.webp" width="900" height="900" alt="무료배송 배너. 하늘색 바탕에 쿠폰이 튀어나온 택배 상자 그림"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/strawberry-cake.webp" width="506" height="900" alt="밸런타인 케이크 포스터. 초콜릿이 흘러내리는 바탕에 딸기 생크림 케이크 그림"></span>
-<span class="tile" style="--r:1.7787"><img src="site/posters/ko/cafe-coupon.webp" width="900" height="506" alt="카페 쿠폰 배너. 빨간 할인 쿠폰과 도장 열 칸이 붙은 표"></span>
-<span class="tile" style="--r:.5622"><img src="site/posters/ko/bakery.webp" width="506" height="900" alt="빵집 메뉴판 포스터. 봉투에 담긴 바게트와 크루아상 그림, 빵 다섯 가지와 가격"></span>
+</article>
+
+<article class="place" id="online">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="588" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="316" y="226" width="432" height="312" rx="16" fill="#27303f"/><rect x="330" y="240" width="404" height="284" rx="4" fill="#fff"/><rect x="330" y="240" width="404" height="30" fill="#e6ebf2"/><rect x="440" y="247" width="240" height="16" rx="8" fill="#fff"/><g fill="#a9b4c4"><circle cx="384" cy="255" r="5"/><circle cx="399" cy="255" r="5"/><circle cx="414" cy="255" r="5"/></g>
+<path d="M296 538h472l12 36a12 12 0 0 1-12 14H296z" fill="#8e9bb0"/>
+</svg>
+<img src="site/posters/ko/running-shoes.webp" width="900" height="506" style="--x:330;--y:270;--w:404" loading="lazy" alt="운동화 광고 배너. 주황 바탕에 파란 운동화와 사이즈 찾기 단추">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="24" y="40" width="300" height="584" rx="40" fill="#161a22"/><rect x="38" y="54" width="272" height="556" rx="26" fill="#fff"/>
+<circle cx="68" cy="98" r="16" fill="#6b3f26"/><text x="94" y="104" font-size="17" fill="#1b1f27">골목 커피</text>
+<path d="M68 432c-14-10-14-22-5-22 4 0 5 4 5 4s1-4 5-4c9 0 9 12-5 22zM100 410h22v16h-12l-6 6v-6h-4z" fill="none" stroke="#1b1f27" stroke-width="2.5"/>
+<text x="54" y="464" font-size="17" fill="#1b1f27">오늘은 자두 향 원두예요</text><text x="54" y="488" font-size="15" fill="#5b6472">오전 11시부터 내려요</text>
+<circle cx="68" cy="528" r="16" fill="#6a3aa8"/><text x="94" y="534" font-size="17" fill="#1b1f27">실과 바늘</text>
+</svg>
+<img src="site/posters/ko/daily-bean.webp" width="900" height="900" style="--x:38;--y:126;--w:272" loading="lazy" alt="카페 게시물. 나무 탁자 위 커피 잔 안에 오늘의 원두라고 적은 그림">
+<img class="peek" src="site/posters/ko/knit-club.webp" width="900" height="900" style="--x:38;--y:554;--w:272;--cut:79.5%" loading="lazy" alt="뜨개 모임 게시물. 보라색 바탕에 빨간 털실 뭉치와 날짜, 장소">
+</div></div>
+<div class="detail">
+<div>
+<h2>휴대폰이나 웹에 올릴 때</h2>
+<p class="lead">온라인 주제는 13개예요. SNS 게시물부터 광고 배너까지 있어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>SNS 게시물</li><li>카드뉴스</li><li>유튜브 썸네일</li><li>광고 배너</li><li>이벤트 팝업</li><li>온라인 강의</li><li>기획전</li><li>타임세일</li><li>무료배송과 쿠폰</li><li>신규 회원</li></ul>
 </div>
-<figure class="editor">
-<img src="guide/img/ko/e5-chat.webp" width="1280" height="800" alt="편집 화면. 왼쪽 AI 대화에서 딸기 라테 포스터를 고친 모습입니다.">
-<img class="after" src="guide/img/ko/e6-edit.webp" width="1280" height="800" alt="편집 화면. 포스터 제목을 골라 글꼴과 크기, 위치를 직접 고치는 모습입니다.">
-</figure>
-<button class="hold" type="button" aria-pressed="false" aria-label="포스터 움직임 멈추기">
-<svg class="ico pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
-<svg class="ico play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg>
-</button>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>주말 한정 전 품목 30% 세일 배너. 할인율이 가장 먼저 보이게, 기간은 12월 20일부터 21일까지.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:112px;--r:1/1"><b>정사각</b>1080×1080</li><li style="--h:140px;--r:4/5"><b>인스타 피드</b>1080×1350</li><li style="--h:76px;--r:16/9"><b>유튜브 썸네일</b>1280×720</li></ul></div>
 </div>
 </div>
-<div class="pitch yellow">
-<p>하나를 골라 대화로 고치거나 직접 손본 뒤 PNG, JPG, PDF, .ai, SVG로 내보내요.</p>
-<ul class="facts">
-<li><b>Windows, Linux, macOS</b><span>Linux는 Ubuntu 24.04 이상, 맥은 Apple 칩(M1 이상)과 macOS 15 이상이 필요해요. Windows에서는 관리자 권한 없이 설치해요</span></li>
-<li><b>쓰던 AI 구독 그대로</b><span>Claude, Codex, Antigravity, Grok을 구독 중이면 로그인만 하세요. 구독이 없으면 API 키나 무료 모델을 써요</span></li>
-<li><b>키와 파일은 내 컴퓨터에</b><span>API 키는 이 컴퓨터의 암호 저장소에, 내보낸 파일은 고른 저장 폴더에 남아요</span></li>
-</ul>
+</article>
+
+<article class="place" id="public">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/>
+<path d="M96 500h22v132H96zM642 500h22v132h-22z" fill="#6f4526"/><rect x="24" y="44" width="712" height="500" rx="10" fill="#8f5c34"/><rect x="44" y="64" width="672" height="460" fill="#e3b57c"/>
+<path d="M8 48L380 6l372 42v16H8z" fill="#3f7d4c"/><rect x="306" y="24" width="148" height="42" rx="6" fill="#fff"/><text x="380" y="53" font-size="23" text-anchor="middle" fill="#234a2c">알림판</text>
+<rect x="66" y="416" width="180" height="96" fill="#d9ecff"/><text x="80" y="446" font-size="19" fill="#14304f">엘리베이터 점검</text><text x="80" y="472" font-size="16" fill="#14304f">매달 첫째 월요일</text><text x="80" y="496" font-size="16" fill="#14304f">오전 10시부터 30분</text>
+<g transform="rotate(3 510 450)"><rect x="456" y="400" width="118" height="104" fill="#fffbe6"/><text x="515" y="430" font-size="15" text-anchor="middle" fill="#3a2a10">우산 찾아가세요</text><path d="M477 474c4-24 20-34 38-34s34 10 38 34z" fill="#e2574c"/><path d="M515 440v48" stroke="#3a2a10" stroke-width="4"/></g>
+<rect x="594" y="396" width="106" height="112" fill="#fff"/><text x="647" y="428" font-size="17" text-anchor="middle" fill="#234a2c">분리배출</text><text x="647" y="462" font-size="22" text-anchor="middle" fill="#234a2c">월, 목</text><text x="647" y="490" font-size="15" text-anchor="middle" fill="#234a2c">저녁 6시부터</text>
+<g fill="#4c9a56"><circle cx="40" cy="618" r="34"/><circle cx="84" cy="628" r="28"/><circle cx="690" cy="620" r="32"/><circle cx="736" cy="628" r="28"/></g>
+</svg>
+<img src="site/posters/ko/water-tank.webp" width="506" height="900" style="--x:66;--y:88;--w:176" loading="lazy" alt="물탱크 청소 안내문. 하늘색 바탕에 수도관을 따라 네 시각과 하는 일">
+<img src="site/posters/ko/book-day.webp" width="506" height="900" style="--x:264;--y:98;--w:176;--turn:1.5deg" loading="lazy" alt="마을 책 잔치 포스터. 세워 둔 책 세 권에 행사와 시각을 적은 그림">
+<img src="site/posters/ko/river-run.webp" width="900" height="506" style="--x:458;--y:88;--w:240" loading="lazy" alt="강변 달리기 포스터. 노란 바탕에 빨간 출발문과 5km 글자">
+<img src="site/posters/ko/dog-walk.webp" width="900" height="506" style="--x:462;--y:242;--w:236;--turn:-1.5deg" loading="lazy" alt="산책 봉사자 모집 포스터. 연두색 바탕에 강아지가 큰 뼈다귀를 잡은 그림">
+<svg viewBox="0 0 760 680" aria-hidden="true"><g fill="#d7352b"><circle cx="154" cy="96" r="8"/><circle cx="356" cy="98" r="8"/><circle cx="578" cy="96" r="8"/><circle cx="578" cy="246" r="8"/><circle cx="156" cy="416" r="8"/><circle cx="514" cy="402" r="8"/><circle cx="647" cy="398" r="8"/></g></svg>
+</div></div>
+<div class="detail">
+<div>
+<h2>동네 게시판에 붙일 때</h2>
+<p class="lead">공공·단체 주제는 9개예요. 모집 공고부터 아파트 공지까지 있어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>모집과 공고</li><li>지원사업 안내</li><li>안전과 주의</li><li>행사와 축제</li><li>캠페인</li><li>공연과 전시</li><li>종교 행사</li><li>학교와 동아리</li><li>아파트 공지</li></ul>
 </div>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>아파트 물탱크 청소 안내문. 3월 12일 오전 9시부터 오후 2시까지 단수, 물을 미리 받아 두라는 말을 크게.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:106px;--r:210/297"><b>A4 세로</b>210×297mm</li><li style="--h:150px;--r:297/420"><b>A3 세로</b>297×420mm</li><li style="--h:106px;--r:420/297"><b>A3 가로</b>420×297mm</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="book">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="620" width="6000" height="2000" fill="var(--floor)"/>
+<rect x="24" y="16" width="712" height="620" rx="8" fill="#a9623a"/><rect x="46" y="38" width="668" height="272" fill="#7d4325"/><rect x="46" y="334" width="668" height="276" fill="#7d4325"/>
+<rect x="262" y="96" width="34" height="214" fill="#ffcf4a"/><rect x="298" y="120" width="26" height="190" fill="#3f8f86"/><rect x="326" y="84" width="40" height="226" fill="#f2efe6"/><rect x="368" y="108" width="30" height="202" fill="#d9472b"/><rect x="400" y="132" width="24" height="178" fill="#89a8e0"/><rect x="426" y="100" width="36" height="210" fill="#2f4a7c"/>
+<path d="M268 120h22M268 128h22M332 110h28M332 284h28M374 136h18M432 126h24M432 134h24M303 146h16" stroke="#231a12" stroke-width="3" opacity=".5"/>
+<rect x="70" y="392" width="38" height="218" fill="#2f7a46"/><rect x="110" y="420" width="28" height="190" fill="#ffb84d"/><rect x="140" y="380" width="34" height="230" fill="#e8dfd0"/><rect x="176" y="406" width="30" height="204" fill="#a43a5e"/><rect x="236" y="398" width="32" height="214" fill="#5c7fd0" transform="rotate(-9 236 612)"/>
+<path d="M516 610l-8-66h84l-8 66z" fill="#fff3d6"/><path d="M550 546c-6-40-30-52-44-54 0 26 14 48 44 54zM550 546c4-54 28-76 50-82 4 34-14 72-50 82zM550 546c-8-44 0-84 8-104 18 24 14 74-8 104z" fill="#4fa35a"/>
+<rect x="622" y="566" width="80" height="22" fill="#d9472b"/><rect x="614" y="588" width="90" height="22" fill="#2f4a7c"/><rect x="628" y="546" width="66" height="20" fill="#ffcf4a"/>
+</svg>
+<img src="site/posters/ko/night-stairs.webp" width="608" height="900" style="--x:70;--y:58;--w:170" loading="lazy" alt="소설 표지. 어두운 계단 위 열린 문에 사람이 서 있는 그림">
+<img src="site/posters/ko/cloud-boots.webp" width="608" height="900" style="--x:496;--y:50;--w:176" loading="lazy" alt="그림책 표지. 노란 장화를 신은 구름이 물웅덩이에 서 있는 그림">
+<img src="site/posters/ko/first-diary.webp" width="608" height="900" style="--x:300;--y:352;--w:174" loading="lazy" alt="에세이 표지. 공책 칸에 쓴 숫자 79와 연필 그림">
+</div></div>
+<div class="detail">
+<div>
+<h2>책 표지로 쓸 때</h2>
+<p class="lead">책 표지 주제는 3개예요. 앞표지 한 면만 만들고, 책등과 뒤표지는 없어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>소설과 에세이</li><li>실용과 경제경영</li><li>어린이책</li></ul>
+</div>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>단편 소설집 앞표지. 제목은 정류장의 고양이. 밤 정류장에 고양이 한 마리, 짙은 파랑 바탕.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:150px;--r:152/225"><b>신국판</b>152×225mm</li><li style="--h:128px;--r:5/8"><b>전자책</b>1600×2560</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="sale">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<rect x="-3000" y="600" width="6000" height="2000" fill="var(--floor)"/><rect x="0" y="34" width="4000" height="12" fill="#7a2a3a"/>
+<path d="M64 46v56M206 46v56M290 46v24M500 46v24M584 46v74M716 46v74" stroke="#7a2a3a" stroke-width="4"/>
+<g fill="#fff8ea"><path d="M34 90h202v12H34zM258 58h274v12H258zM555 108h190v12H555z"/></g>
+<path d="M52 500h112l10 136H42z" fill="#ffcf4a"/><path d="M82 516v-18a26 26 0 0 1 52 0v18" fill="none" stroke="#7a2a3a" stroke-width="6"/><path d="M156 540h84l8 100h-100z" fill="#3f8f86"/><path d="M178 554v-14a20 20 0 0 1 40 0v14" fill="none" stroke="#fff8ea" stroke-width="6"/>
+<path d="M592 510h120l10 128H582z" fill="#2f4a7c"/><path d="M624 526v-18a28 28 0 0 1 56 0v18" fill="none" stroke="#ffcf4a" stroke-width="6"/>
+</svg>
+<img src="site/posters/ko/gift-tower.webp" width="506" height="900" style="--x:38;--y:102;--w:194" loading="lazy" alt="연말 선물 포스터. 청록 바탕에 가격대별 선물 상자를 네 단으로 쌓은 그림">
+<img src="site/posters/ko/beach-sale.webp" width="506" height="900" style="--x:264;--y:70;--w:262" loading="lazy" alt="여름 할인 포스터. 바닷가 모래에 모래성과 게, 전부 30% 글자">
+<img src="site/posters/ko/lipstick-gift.webp" width="506" height="900" style="--x:560;--y:120;--w:180" loading="lazy" alt="밸런타인데이 립스틱 포스터. 분홍 바탕에 립스틱 두 개와 가격">
+</div></div>
+<div class="detail">
+<div>
+<h2>매장 안에 배너로 걸 때</h2>
+<p class="lead">시즌 판매 주제는 17개예요. 명절과 사계절, 1월부터 12월까지 달마다 있어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>시즌과 명절</li><li>봄</li><li>여름</li><li>1월 새해</li><li>2월 밸런타인</li><li>5월 가정의 달</li><li>7월 바캉스</li><li>9월 추석 선물</li><li>10월 할로윈</li><li>12월 크리스마스</li></ul>
+</div>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>여름 러닝화 세일 배너. 최대 50%를 가장 크게, 파랑과 연두로. 기간은 7월 1일부터 14일까지.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:128px;--r:9/16"><b>세로 화면</b>1080×1920</li><li style="--h:150px;--r:420/594"><b>A2 세로</b>420×594mm</li><li style="--h:72px;--r:16/9"><b>가로 화면</b>1920×1080</li></ul></div>
+</div>
+</div>
+</article>
+
+<article class="place" id="season">
+<div class="scene"><div class="pic">
+<svg viewBox="0 0 760 680" aria-hidden="true">
+<circle cx="600" cy="140" r="92" fill="#fff3c4"/><path d="M-3000 620V520c900-60 1700-60 2700-40 260 6 420-70 640-60s300 60 520 40 1000-40 2000 0v160z" fill="var(--floor)"/><rect x="-3000" y="600" width="6000" height="2000" fill="#7d9a5c"/>
+<path d="M92 620c10-120-4-190 12-300M100 430c-30-20-44-50-50-84M104 380c26-18 44-50 48-92M103 340c-10-40-6-70 4-110" fill="none" stroke="#6b4327" stroke-width="13" stroke-linecap="round"/><g fill="#ff8a3c"><circle cx="48" cy="350" r="19"/><circle cx="152" cy="300" r="19"/><circle cx="108" cy="226" r="19"/><circle cx="66" cy="400" r="16"/><circle cx="142" cy="346" r="16"/><circle cx="74" cy="282" r="17"/></g><g fill="#5f8a45"><path d="M48 332l-10-8h20zM152 282l-10-8h20zM108 208l-10-8h20zM74 266l-9-7h18z"/></g>
+<path d="M240 600l-14 42M474 600l14 42" stroke="#6b4327" stroke-width="14" stroke-linecap="round"/><rect x="226" y="152" width="262" height="456" rx="6" fill="#8f5c34"/>
+<path d="M556 600l-10 36M712 600l10 36" stroke="#6b4327" stroke-width="12" stroke-linecap="round"/><rect x="542" y="300" width="184" height="310" rx="6" fill="#fff8ea"/>
+</svg>
+<img src="site/posters/ko/chuseok-greeting.webp" width="506" height="900" style="--x:238;--y:164;--w:238" loading="lazy" alt="추석 인사 포스터. 노란 바탕에 네 가지 색 송편과 인사말">
+<img src="site/posters/ko/closed-days.webp" width="506" height="900" style="--x:552;--y:310;--w:164" loading="lazy" alt="임시 휴무 안내문. 연두색 바탕의 달력에 3일이라고 크게 적은 그림">
+</div></div>
+<div class="detail">
+<div>
+<h2>명절과 기념일에 세워 둘 때</h2>
+<p class="lead">계절·기념일 주제는 6개예요. 명절 인사부터 휴무 안내까지 있어요.</p>
+<ul class="topics" aria-label="템플릿 주제"><li>명절 인사</li><li>새해와 연말 인사</li><li>국경일과 기념일</li><li>가정의 달 감사</li><li>계절 안전과 건강</li><li>휴무와 운영 시간</li></ul>
+</div>
+<div>
+<div class="say"><h3>프롬프트 예시</h3><blockquote>설 연휴 휴무 안내 포스터. 2월 6일부터 9일까지 쉬고 10일에 문을 열어요. 날짜를 달력처럼 보여 줘.</blockquote><button class="copy" type="button" hidden>복사</button><p class="hint">“시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요.</p></div>
+<div class="shape"><h3>어울리는 크기</h3><ul><li style="--h:106px;--r:210/297"><b>A4 세로</b>210×297mm</li><li style="--h:150px;--r:297/420"><b>A3 세로</b>297×420mm</li><li style="--h:72px;--r:16/9"><b>가로 화면</b>1920×1080</li></ul></div>
+</div>
+</div>
+</article>
+<p class="count">템플릿은 여섯 그룹에 1,397종이 있어요. “자동”으로 두면 프롬프트에 맞춰 골라 줘요.</p>
 </section>
 
-<section id="flow" data-site-section="2">
-<div class="open">
-<h2 class="huge">만드는 흐름</h2>
-<p class="lead">프리셋은 처음 한 번만 만들면 돼요. 노란색 단계에서는 시안을 직접 골라요.</p>
-</div>
-<ol class="stack">
-<li class="plane blue">
-<div><span class="grp">준비와 마무리</span><h3>프리셋</h3><p>자주 쓰는 크기와 브랜드 색·글꼴·로고를 묶어 둬요</p></div>
-<img src="guide/img/ko/e1-preset-cafe.webp" alt="프리셋 화면. 카페 프리셋에 브랜드 색과 로고가 들어 있습니다." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane green">
-<div><span class="grp">만들기</span><h3>시안 생성</h3><p>만들 내용을 쓰고 상품 사진을 붙이면 보통 1~2분 걸려요</p></div>
-<img src="guide/img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 프롬프트 칸에 글을 쓰고 상품 사진을 붙였습니다." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane yellow">
-<div><span class="grp">고르기</span><h3>시안 고르기</h3><p>시안 비교 화면에서 마음에 드는 시안을 눌러요</p><span class="tag">직접 고르기</span></div>
-<img src="guide/img/ko/e3-candidates.webp" alt="시안 비교 화면. 딸기 라테 포스터 시안 세 장이 나란히 보입니다." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane red">
-<div><span class="grp">다듬기</span><h3>대화로 수정</h3><p>“제목을 더 크게 해 주세요”처럼 쓰면 AI가 시안을 바꿔요</p></div>
-<img src="guide/img/ko/e5-chat.webp" alt="편집 화면의 AI 대화. 제목을 더 크게 해 달라는 요청과 바뀐 포스터가 보입니다." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane pink">
-<div><span class="grp">다듬기</span><h3>직접 편집</h3><p>글자, 그림, 도형을 골라 내용과 위치, 색을 고쳐요. 자동으로 저장돼요</p></div>
-<img src="guide/img/ko/e6-edit.webp" alt="편집 화면. 포스터 제목을 골라 두어 둘레에 손잡이가 보입니다." width="1280" height="800" loading="lazy">
-</li>
-<li class="plane blue">
-<div><span class="grp">준비와 마무리</span><h3>출력</h3><p>PNG, JPG, PDF, .ai, SVG로 내보내거나 종이에 인쇄해요</p></div>
-<img src="guide/img/ko/e7-export.webp" alt="출력 화면. 파일 형식과 저장 폴더, 품질을 고르는 칸이 보입니다." width="1280" height="800" loading="lazy">
-</li>
+<section class="flow" id="flow" data-site-section="2">
+<h2>만드는 순서</h2>
+<p class="lead">프리셋은 처음 한 번만 만들면 돼요. 시안은 보통 1~2분 걸려요.</p>
+<ol>
+<li style="--drop:44px"><div class="crop" style="--x:413;--y:435;--w:376;--h:250"><img src="guide/img/ko/05-preset-list.webp" width="1280" height="800" loading="lazy" alt="프리셋 화면의 쇼핑몰 대표 이미지, 종이 규격, 책 표지 크기 단추"></div><h3>1. 크기 고르기</h3><p>화면 크기나 종이 규격을 골라 프리셋으로 저장해요. 브랜드 색·글꼴·로고도 함께 저장해요.</p></li>
+<li style="--drop:96px"><div class="crop" style="--x:0;--y:458;--w:300;--h:248"><img src="guide/img/ko/e2-attach-photo.webp" width="1280" height="800" loading="lazy" alt="딸기 라테 사진을 붙이고 글을 쓴 프롬프트 칸"></div><h3>2. 글로 요청하기</h3><p>프롬프트 칸에 만들 내용을 써요. AI는 사진을 만들지 않아요. 상품 사진은 붙인 뒤 “시안에 넣기”를 골라요.</p></li>
+<li style="--drop:28px"><div class="crop" style="--x:300;--y:90;--w:560;--h:400"><img src="guide/img/ko/e3-candidates.webp" width="1280" height="800" loading="lazy" alt="딸기 라테 포스터 시안이 나란히 있는 시안 비교 화면"></div><h3>3. 시안 고르기</h3><p>시안 비교 화면에서 마음에 드는 시안을 눌러요.</p></li>
+<li style="--drop:76px"><div class="crop" style="--x:400;--y:90;--w:480;--h:400"><img src="guide/img/ko/e6-edit.webp" width="1280" height="800" loading="lazy" alt="포스터의 제목 글자를 고른 편집 화면"></div><h3>4. 고치기</h3><p>“제목을 더 크게 해 주세요”처럼 쓰면 AI가 시안을 바꿔요. 글자, 그림, 도형은 직접 고쳐도 돼요.</p></li>
+<li style="--drop:44px"><div class="crop" style="--x:945;--y:92;--w:320;--h:290"><img src="guide/img/ko/e7-export.webp" width="1280" height="800" loading="lazy" alt="출력 화면의 파일 형식 목록"></div><h3>5. 내보내기</h3><p>PNG, JPG, PDF, .ai, SVG로 내보내거나 프린터로 인쇄해요.</p></li>
 </ol>
 </section>
 
-<section id="ai" data-site-section="3">
-<div class="open">
-<h2 class="huge">AI 연결</h2>
-<p class="lead">오른쪽 위 “설정”을 누르고 “AI”에서 연결 방법을 골라요.</p>
-</div>
-<ul class="ways">
-<li><b>구독으로 연결</b><span>Claude, Codex, Antigravity, Grok 유료 요금제가 있으면 클라우드 AI의 CLI(claude, codex, agy, grok)에 로그인해 두면 돼요</span>
-<div class="ask blue">
+<section class="when" id="when" data-site-section="3">
+<h2>이럴 때 써요</h2>
 <div>
+<article class="w7"><div class="crop" style="--x:300;--y:90;--w:980;--h:600"><img src="guide/img/ko/13-crop.webp" width="1280" height="800" loading="lazy" alt="포스터 안의 딸기 라테 사진을 자르는 화면"></div>
+<h3>사진에서 필요한 곳만 쓸 때</h3><p>사진 자르기로 보일 곳을 골라요. 원, 별, 하트 모양으로도 잘라요. 배경 지우기는 사진을 이 컴퓨터 안에서만 처리해요.</p></article>
+<article class="w5"><svg class="draw" viewBox="0 0 460 330" role="img" aria-label="바다 그림 위의 흰 글자가 왼쪽에서는 흐리고, 그림자와 그라데이션을 넣은 오른쪽에서는 또렷한 그림">
+<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#062a4a" stop-opacity="0"/><stop offset="1" stop-color="#062a4a" stop-opacity=".9"/></linearGradient><filter id="drop" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#062a4a" flood-opacity=".8"/></filter>
+<symbol id="sea" viewBox="0 0 220 330"><rect width="220" height="330" fill="#d6f1ff"/><circle cx="160" cy="70" r="30" fill="#fff"/><path d="M0 140h220v190H0z" fill="#a5ddee"/><path d="M0 214c50-22 90 14 134-2s60-8 86 0v118H0z" fill="#fbeed2"/><path d="M40 128l44-52v52zM88 128V66l30 62zM34 134h92l-14 18H50z" fill="#ff8f6b"/></symbol></defs>
+<use href="#sea" width="220" height="330"/><use href="#sea" x="240" width="220" height="330"/><rect x="240" width="220" height="330" fill="url(#shade)"/>
+<g font-size="38" fill="#fff"><text x="18" y="262">여름휴가</text><text x="18" y="304">숙박 할인</text><g filter="url(#drop)"><text x="258" y="262">여름휴가</text><text x="258" y="304">숙박 할인</text></g></g></svg>
+<h3>글자가 사진에 묻힐 때</h3><p>글자에 그림자를 넣어요. 사진 위에 그라데이션 도형을 깔고 투명도를 조절해도 돼요.</p></article>
+<article class="w8"><div class="pic memo"><img src="site/posters/ko/strawberry-cake.webp" width="506" height="900" style="--x:70;--y:24;--w:209" loading="lazy" alt="밸런타인 케이크 포스터. 초콜릿이 흘러내리는 바탕에 딸기 생크림 케이크 그림"><svg viewBox="0 0 760 420" role="img" aria-label="포스터의 세 곳에 번호가 붙고, 옆에 번호마다 고칠 내용을 적은 메모 목록이 있는 그림">
+<g fill="none" stroke="#2f6bd0" stroke-width="3"><rect x="80" y="66" width="104" height="84"/><rect x="118" y="182" width="122" height="132"/><rect x="118" y="326" width="114" height="26"/></g><g fill="#2f6bd0"><circle cx="184" cy="66" r="15"/><circle cx="240" cy="182" r="15"/><circle cx="232" cy="326" r="15"/></g><g font-size="17" text-anchor="middle" fill="#fff"><text x="184" y="72">1</text><text x="240" y="188">2</text><text x="232" y="332">3</text></g>
+<rect x="340" y="44" width="372" height="332" rx="8" fill="var(--paper)"/><g fill="#2f6bd0"><circle cx="374" cy="88" r="15"/><circle cx="374" cy="160" r="15"/><circle cx="374" cy="232" r="15"/></g><g font-size="17" text-anchor="middle" fill="#fff"><text x="374" y="94">1</text><text x="374" y="166">2</text><text x="374" y="238">3</text></g>
+<g font-size="20" fill="var(--ink)"><text x="402" y="95">제목을 한 줄로</text><text x="402" y="167">그림을 조금 더 크게</text><text x="402" y="239">가격 옆에 “예약 할인” 넣기</text></g><path d="M364 124h324M364 196h324M364 268h324" stroke="var(--line)" stroke-width="2"/>
+<rect x="520" y="306" width="168" height="46" rx="6" fill="#2f6bd0"/><text x="604" y="335" font-size="18" text-anchor="middle" fill="#fff">메모 3개 보내기</text></svg></div>
+<h3>고칠 곳이 여러 군데일 때</h3><p>요소마다 메모를 달아 AI에게 한 번에 보내요.</p></article>
+<article class="w4"><div class="crop" style="--x:425;--y:76;--w:330;--h:280"><img src="guide/img/ko/11-add-menu.webp" width="1280" height="800" loading="lazy" alt="맨 아래에 QR 코드가 있는 추가 메뉴"></div>
+<h3>주소를 넣을 때</h3><p>주소를 QR 코드로 넣어요. 주소를 고치면 QR 코드도 바뀌어요.</p></article>
+<article class="w5"><div class="crop" style="--x:400;--y:70;--w:470;--h:330"><img src="guide/img/ko/15-group.webp" width="1280" height="800" loading="lazy" alt="제목과 부제목을 그룹화해 고른 편집 화면"></div>
+<h3>배치를 그대로 지킬 때</h3><p>함께 움직일 요소는 그룹화하고, 그대로 둘 요소는 잠가요. 잠근 요소도 글과 색은 바꿀 수 있어요.</p></article>
+<article class="w7"><svg class="draw" viewBox="0 0 760 360" role="img" aria-label="같은 귤 할인 디자인이 세로, 정사각, 가로 세 가지 크기로 놓인 그림">
+<path d="M0 330h760" stroke="var(--ink)" stroke-width="6"/>
+<rect x="24" y="17" width="176" height="310" fill="#1e9a63"/><circle cx="112" cy="214" r="62" fill="#ffcf4a"/><path d="M112 152c4-18 18-26 34-26-2 18-14 28-34 26z" fill="#0d5b38"/><text x="112" y="66" font-size="33" text-anchor="middle" fill="#fff">귤 한 상자</text><text x="112" y="110" font-size="33" text-anchor="middle" fill="#ffe9a3">9,900원</text><text x="112" y="308" font-size="17" text-anchor="middle" fill="#fff">토요일 하루</text>
+<rect x="232" y="123" width="204" height="204" fill="#1e9a63"/><circle cx="384" cy="262" r="44" fill="#ffcf4a"/><path d="M384 218c3-13 13-19 25-19-2 13-10 20-25 19z" fill="#0d5b38"/><text x="248" y="164" font-size="29" fill="#fff">귤 한 상자</text><text x="248" y="202" font-size="29" fill="#ffe9a3">9,900원</text><text x="248" y="310" font-size="15" fill="#fff">토요일 하루</text>
+<rect x="468" y="174" width="272" height="153" fill="#1e9a63"/><circle cx="680" cy="256" r="46" fill="#ffcf4a"/><path d="M680 210c3-13 13-19 25-19-2 13-10 20-25 19z" fill="#0d5b38"/><text x="486" y="218" font-size="29" fill="#fff">귤 한 상자</text><text x="486" y="256" font-size="29" fill="#ffe9a3">9,900원</text><text x="486" y="306" font-size="15" fill="#fff">토요일 하루</text></svg>
+<h3>한 장을 여러 크기로 쓸 때</h3><p>여러 크기로 만들기에서 필요한 크기를 고르면 크기마다 새 프로젝트가 생겨요. 원본은 그대로 남아요.</p></article>
+</div>
+</section>
+
+<section class="link" id="ai" data-site-section="4">
+<div>
+<h2>AI 연결</h2>
+<p class="lead">오른쪽 위 “설정”을 누르고 “AI”에서 연결 방법을 골라요.</p>
+<dl>
+<div><dt>유료 요금제가 있을 때</dt><dd><b>구독으로 연결</b>Claude, Codex, Antigravity, Grok 유료 요금제가 있으면 클라우드 AI의 CLI(claude, codex, agy, grok)에 로그인해 두면 돼요</dd></div>
+<div><dt>쓴 만큼 낼 때</dt><dd><b>API 키</b>구독이 없으면 클라우드 AI에서 받은 API 키를 등록해요. 쓴 만큼 요금이 나가요</dd></div>
+<div><dt>무료로 쓸 때</dt><dd><b>무료로 써 보기 (OpenRouter)</b>무료 모델로 연결해요. 느리거나 하루 한도가 있어요</dd></div>
+<div><dt>내 컴퓨터의 AI를 쓸 때</dt><dd><b>로컬 AI</b>이 컴퓨터나 같은 내부망에 켜 둔 Ollama, LM Studio 같은 AI 서버에 연결해요. 속도와 품질은 컴퓨터와 모델에 따라 달라요. <a href="guide/ai.html#local-ai">로컬 AI 연결 방법</a></dd></div>
+</dl>
+<p>API 키는 이 컴퓨터의 암호 저장소에만 저장돼요. 다른 사람에게 키를 알려 주지 마세요.</p>
+</div>
+<div class="cli">
 <h3>CLI 설치는 AI에게 물어보세요</h3>
 <p>쓸 CLI의 글을 복사해 쓰던 AI 채팅에 붙여 넣으면 설치와 로그인 방법을 알려 줘요. “내 컴퓨터” 줄은 맞는 쪽만 남기세요.</p>
-</div>
-<div>
 <div class="tabs" role="tablist" aria-label="물어볼 CLI" hidden>
-<button type="button" role="tab" id="tab-claude" data-tab="claude" aria-selected="true" aria-controls="ask-claude">Claude</button>
-<button type="button" role="tab" id="tab-codex" data-tab="codex" aria-selected="false" aria-controls="ask-codex">Codex</button>
-<button type="button" role="tab" id="tab-agy" data-tab="agy" aria-selected="false" aria-controls="ask-agy">Antigravity</button>
-<button type="button" role="tab" id="tab-grok" data-tab="grok" aria-selected="false" aria-controls="ask-grok">Grok</button>
+<button type="button" role="tab" id="tab-claude" aria-selected="true" aria-controls="ask-claude">Claude</button>
+<button type="button" role="tab" id="tab-codex" aria-selected="false" aria-controls="ask-codex">Codex</button>
+<button type="button" role="tab" id="tab-agy" aria-selected="false" aria-controls="ask-agy">Antigravity</button>
+<button type="button" role="tab" id="tab-grok" aria-selected="false" aria-controls="ask-grok">Grok</button>
 </div>
 <div id="ask-claude" role="tabpanel" aria-labelledby="tab-claude"><h4>Claude</h4>
 <pre data-site-prompt="claude">claude CLI를 처음 쓰는 사람입니다. 설치부터 시작해서, CLI 안에서 구독(유료 요금제) 계정으로 로그인하고 로그인이 됐는지 확인하는 데까지 한 단계씩 쉬운 말로 알려 주세요.
@@ -152,113 +310,35 @@ API 키나 콘솔 계정으로 로그인하는 방법이 아니라 구독 계정
 API 키나 콘솔 계정으로 로그인하는 방법이 아니라 Grok 계정 로그인이 필요합니다.
 내 컴퓨터: Windows / Linux / macOS</pre><button class="copy" type="button" hidden>복사</button></div>
 </div>
-</div></li>
-<li><b>API 키</b><span>구독이 없으면 클라우드 AI에서 받은 API 키를 등록해요. 쓴 만큼 요금이 나가요</span></li>
-<li><b>무료로 써 보기 (OpenRouter)</b><span>무료 모델로 연결해요. 느리거나 하루 한도가 있어요</span></li>
-</ul>
-<div class="key">
-<img src="guide/img/ko/02-settings-ai.webp" alt="설정 창의 AI 절. 기본 AI 카드와 구독으로 연결 줄이 보입니다." width="1280" height="800" loading="lazy">
-<div class="green"><h3>키는 이 컴퓨터에만</h3><p>API 키는 이 컴퓨터의 암호 저장소에만 저장돼요. 다른 사람에게 키를 알려 주지 마세요.</p></div>
-</div>
 </section>
 
-<section id="prompts" class="mosaic" data-site-section="4">
-<div class="w7 ink">
-<h2 class="huge">프롬프트<br>예시</h2>
-<p class="lead">프롬프트를 복사해 “시안 생성” 탭의 프롬프트 칸에 붙여 넣으세요. 가게 이름·가격·날짜는 예시예요.</p>
-<p class="vh" role="status" data-copy-status data-ok="복사했어요" data-fail="Ctrl+C, 맥은 ⌘C로 복사하세요"></p>
-</div>
-<ul class="says">
-<li class="say w5 yellow"><span>카페 신메뉴</span><h3>딸기 라테 신메뉴 포스터</h3>
-<p class="quote">카페 봄 신메뉴 딸기 라테 포스터. 가격 5,500원은 크게, 분홍과 흰색 위주로.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">상품 사진은 “파일에서 추가…”로 붙인 뒤 “시안에 넣기”를 골라 주세요. AI는 사진을 만들지 않아요.</p></li>
-<li class="say w5 red"><span>세일</span><h3>주말 세일 배너</h3>
-<p class="quote">주말 한정 전 품목 30% 세일 배너. 할인율이 가장 먼저 보이게, 기간은 12월 20일부터 21일까지.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">설정의 “스킬”에서 “세일/할인 문구”를 켜 두면 입력칸 맨 앞에 / 를 쳐서 부를 수 있어요.</p></li>
-<li class="say w7 pink"><span>오픈 기념</span><h3>동네 빵집 오픈 안내</h3>
-<p class="quote">동네 빵집 오픈 기념 포스터. 첫 주 방문 손님께 식빵 1+1, 주소와 영업시간도 넣어 줘.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">시안 수를 3으로 두면 A안, B안, C안이 나와요. 마음에 드는 것을 눌러 골라요.</p></li>
-<li class="say blue"><span>학원 모집</span><h3>겨울방학 특강 모집</h3>
-<p class="quote">초등 겨울방학 영어 특강 모집 포스터. 차분한 파랑, 신청 마감일과 전화번호를 크게.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">프리셋에 학원 로고와 브랜드 색을 넣어 두면 시안마다 다시 쓰지 않아도 돼요.</p></li>
-<li class="say green"><span>행사 안내</span><h3>크리스마스 플리마켓 안내문</h3>
-<p class="quote">12월 24일 크리스마스 플리마켓 안내 포스터. 날짜, 장소, 참가 방법을 차례로, 빨강과 초록으로.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">필수 문구가 빠지면 내보내기 전에 “경고가 있습니다”로 알려 줘요.</p></li>
-<li class="say orange"><span>다시 쓰기</span><h3>지난 시안 틀로 새 메뉴</h3>
-<p class="quote">1월 신메뉴 유자차 포스터. 따뜻한 노랑, 가격 4,800원.</p><button class="copy" type="button" hidden>복사</button>
-<p class="tip">마음에 든 시안을 “내 템플릿으로 저장”해 두면 시안 생성 화면에서 직접 고르거나 “자동”에 맡겨요.</p></li>
-</ul>
-</section>
-
-<section id="features" class="teal" data-site-section="5">
-<div class="open">
-<h2 class="huge">기능</h2>
-<p class="lead">시안은 프로젝트로 남아요. 템플릿과 스킬은 다음 시안에도 써요.</p>
-</div>
-<ul>
-<li class="feat">
-<img src="guide/img/ko/06-projects.webp" alt="프로젝트 목록 화면. 크기를 펼친 원본 카드 아래에 크기 세 개가 묶여 보입니다." width="1280" height="800" loading="lazy">
-<h3>프로젝트</h3>
-<p>만든 시안은 프로젝트로 저장돼요. 최근 수정 순으로 보고, 열고, 이름을 바꾸고, 지워요.</p>
-</li>
-<li class="feat">
-<img src="guide/img/ko/07-templates.webp" alt="템플릿 고르는 화면. 왼쪽에 주제 목록, 오른쪽에 템플릿 그림이 보입니다." width="1280" height="800" loading="lazy">
-<h3>내 템플릿</h3>
-<p>마음에 드는 시안을 내 템플릿으로 저장해 다시 써요. 시안을 만들 때 “자동”에 맡기거나 직접 골라요.</p>
-</li>
-<li class="feat">
-<img src="guide/img/ko/08-skills.webp" alt="설정 창의 스킬 절. 기본 스킬 목록과 켜기 스위치가 보입니다." width="1280" height="800" loading="lazy">
-<h3>스킬</h3>
-<p>AI에게 주는 작업 설명서예요. 카피 다듬기, 세일/할인 문구, 행사 안내문, 영어 문구 다듬기가 들어 있어요. 내 스킬도 만들어요.</p>
-</li>
-</ul>
-<ul class="pair">
-<li class="orange"><p class="word" aria-hidden="true">한국어<br>English</p><div><h3>화면 언어 두 개</h3><p>한국어와 English 중에서 고르거나 시스템 설정을 따라요. 설정의 “일반”에서 바꿔요.</p></div></li>
-<li class="theme yellow"><p class="word" aria-hidden="true"><span>라이트</span><span>다크</span></p><div><h3>라이트·다크</h3><p>테마는 시스템 설정, 다크, 라이트 중에서 골라요.</p></div></li>
-</ul>
-</section>
-
-<section id="download" class="setup blue" data-site-section="6">
-<h2 class="huge">설치하기</h2>
+<section class="setup" id="download" data-site-section="5">
+<h2>설치하기</h2>
 <p class="lead">설치 파일은 GitHub 릴리스에 있어요. 새 버전은 앱을 켤 때 확인하고, 알림줄의 “지금 재시작”으로 설치해요.</p>
-<div class="tabs" role="tablist" aria-label="내 컴퓨터" hidden>
-<button type="button" role="tab" id="tab-win" data-tab="windows" aria-selected="true" aria-controls="win-1 win-2">Windows</button>
-<button type="button" role="tab" id="tab-lnx" data-tab="linux" aria-selected="false" aria-controls="lnx-1 lnx-2">Linux</button>
-<button type="button" role="tab" id="tab-mac" data-tab="macos" aria-selected="false" aria-controls="mac-1 mac-2">macOS</button>
+<div class="cols">
+<div><h3>Windows</h3><ol><li>이름이 <code>-setup.exe</code>로 끝나는 설치 파일을 받아 두 번 눌러요. 관리자 권한은 필요 없어요.</li><li>파란 안내 창(SmartScreen)이 나오면 “추가 정보”를 누르고 “실행”을 눌러요.</li></ol><a href="guide/install.html#windows">Windows 설치 자세히</a></div>
+<div><h3>Linux</h3><ol><li>이름이 <code>.AppImage</code>로 끝나는 파일을 받아 홈 폴더처럼 쓰기 가능한 곳에 둬요. Ubuntu 24.04 이상에서 써요.</li><li>파일을 마우스 오른쪽 단추로 눌러 “속성”의 권한 탭에서 “프로그램으로 실행 허용”을 켜고, 두 번 눌러 실행해요. 안 열리면 릴리스 페이지의 FUSE 안내를 따르세요.</li></ol><a href="guide/install.html#linux">Linux 설치 자세히</a></div>
+<div><h3>macOS</h3><ol><li>이름이 <code>.dmg</code>로 끝나는 파일을 받아 열고 Popsian을 응용 프로그램 폴더로 끌어 놓아요. Apple 칩(M1 이상)이 든 맥과 macOS 15 이상에서 써요.</li><li>Apple의 공증을 받지 않은 앱이라 처음 열 때 경고가 떠요. 경고를 닫고 시스템 설정의 “개인정보 보호 및 보안”에서 “그래도 열기”를 누른 뒤 로그인 암호를 넣어요. 이 단추는 앱을 열어 본 뒤 1시간쯤만 보여요. 릴리스 페이지에서 받은 파일만 이렇게 여세요.</li></ol><a href="guide/install.html#macos">macOS 설치 자세히</a></div>
 </div>
-<ol class="steps">
-<li><h3>설치 파일 받기</h3>
-<p id="win-1" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> 릴리스 페이지 아래쪽 파일 목록에서 이름이 <code>-setup.exe</code>로 끝나는 설치 파일을 받아요.</p>
-<p id="lnx-1" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 이름이 <code>.AppImage</code>로 끝나는 파일을 받아 홈 폴더처럼 쓰기 가능한 곳에 둬요. 나중에 업데이트가 이 파일을 바꿔요. Ubuntu 24.04 이상에서 써요.</p>
-<p id="mac-1" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> 릴리스 페이지 아래쪽 파일 목록에서 이름이 <code>.dmg</code>로 끝나는 파일을 받아요. 받은 파일을 열고 Popsian을 응용 프로그램 폴더로 끌어 놓아요. Apple 칩(M1 이상)이 든 맥과 macOS 15 이상에서 써요.</p></li>
-<li><h3>첫 실행</h3>
-<p id="win-2" role="tabpanel" aria-labelledby="tab-win"><b>Windows</b> 받은 파일을 두 번 눌러 설치해요. 관리자 권한은 필요 없어요. 파란 안내 창(SmartScreen)이 나오면 “추가 정보”를 누르고 “실행”을 눌러요.</p>
-<p id="lnx-2" role="tabpanel" aria-labelledby="tab-lnx"><b>Linux</b> 파일을 마우스 오른쪽 단추로 눌러 “속성”의 권한 탭에서 “프로그램으로 실행 허용”을 켜고, 두 번 눌러 실행해요. 안 열리면 릴리스 노트의 FUSE 안내를 따르세요.</p>
-<p id="mac-2" role="tabpanel" aria-labelledby="tab-mac"><b>macOS</b> Apple의 확인(공증)을 받지 않은 앱이라 처음 열 때 경고가 떠요. 경고를 닫고 시스템 설정의 “개인정보 보호 및 보안”에서 아래로 내려 “그래도 열기”를 누른 뒤 로그인 암호를 넣어요. 이 단추는 앱을 열어 본 뒤 1시간쯤만 보여요. 위의 릴리스 페이지에서 받은 파일만 이렇게 여세요.</p></li>
-<li><h3>AI 연결</h3>
-<p>시안을 만들려면 먼저 AI를 연결해야 해요. 오른쪽 위 “설정”의 “AI”에서 구독으로 연결하거나, API 키나 무료로 써 보기(OpenRouter)를 골라요.</p></li>
-</ol>
-<div class="btns">
-<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_x64-setup.exe"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows용 내려받기</a>
-<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_amd64.AppImage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Linux용 내려받기</a>
-<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.14.0/Popsian_0.14.0_aarch64.dmg"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>macOS용 내려받기</a>
+<div class="os">
+<a class="btn" data-os="windows" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_x64-setup.exe"><b>Windows</b> <small>내려받기</small></a>
+<a class="btn" data-os="linux" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_amd64.AppImage"><b>Linux</b> <small>내려받기</small></a>
+<a class="btn" data-os="macos" href="https://github.com/gloriouslegacy/popEditor/releases/download/v0.15.0/Popsian_0.15.0_aarch64.dmg"><b>macOS</b> <small>내려받기</small></a>
 <p class="need">Apple&nbsp;칩(M1&nbsp;이상), macOS&nbsp;15&nbsp;이상</p>
 </div>
-<p class="note">자세한 설치 순서는 <a href="guide/index.html#install">사용 가이드</a>에 있어요.</p>
-<p class="note">개인은 무료예요. 사업자나 단체는 직원 5명 미만이고 연매출이 3억 원 이하면 무료예요. 그보다 크면 유상 이용계약이 필요하니 메일로 문의 주세요. 직원 수에는 아르바이트, 파견, 프리랜서도 들어가요. <a href="guide/index.html#terms">라이선스</a></p>
 </section>
 </main>
-<footer class="foot ink">
+<footer class="foot">
+<p>개인은 무료예요. 사업자나 단체는 직원 5명 미만이고 연매출이 3억 원 이하면 무료예요. 그보다 크면 유상 이용계약이 필요하니 메일로 문의 주세요. 직원 수에는 아르바이트, 파견, 프리랜서도 들어가요. <a href="guide/terms.html">라이선스</a></p>
 <ul>
 <li><a href="https://github.com/gloriouslegacy/popEditor">GitHub 저장소</a></li>
 <li><a href="https://github.com/gloriouslegacy/popEditor/releases">릴리스</a></li>
 <li><a href="guide/index.html">사용 가이드</a></li>
-<li><a href="guide/index.html#terms">라이선스</a></li>
+<li><a href="guide/terms.html">라이선스</a></li>
 <li><a href="https://github.com/gloriouslegacy/popEditor/blob/main/docs/third-party-notices.md">서드파티 고지</a></li>
 <li><a hreflang="en" lang="en" href="en/index.html">English</a></li>
 <li>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></li>
 </ul>
-<p class="brand">Popsian</p>
 </footer>
 </body>
 </html>

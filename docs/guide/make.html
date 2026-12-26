@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 만들기 - Popsian 사용 가이드</title>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js"></script>
+</head>
+<body>
+<!-- guide:header -->
+<header class="bar">
+<a class="brand" href="index.html">Popsian <span>사용 가이드</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>목차</button>
+<div class="find" role="search" hidden>
+<label for="find">찾기</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
+</div>
+<a hreflang="en" lang="en" href="en/make.html">English</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+</header>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="가이드 목차">
+<p>시작하기</p>
+<ul>
+<li><a href="index.html" data-words="첫 화면 처음">가이드 첫 쪽</a><ul><li><a href="index.html#home-first" data-words="시작 순서">처음이라면 이 순서로</a></li><li><a href="index.html#home-often">자주 찾는 것</a></li><li><a href="index.html#home-all" data-words="차례 목차">모든 쪽</a></li><li><a href="index.html#home-try" data-words="튜토리얼 연습">설치하지 않고 눌러 보기</a></li><li><a href="index.html#home-free" data-words="요금 유료 상업">무료로 쓰는 범위</a></li></ul></li>
+<li><a href="tutorial.html" data-words="튜토리얼 카페 연습 따라 하기">포스터 하나를 따라 만들기</a><ul><li><a href="tutorial.html#example" data-words="예시 단계">카페 봄 신메뉴 포스터</a></li></ul></li>
+<li><a href="install.html" data-words="내려받기 다운로드 설치 파일">설치</a><ul><li><a href="install.html#windows" data-words="윈도우 smartscreen pc 보호 exe">Windows</a></li><li><a href="install.html#linux" data-words="리눅스 우분투 ubuntu appimage fuse 실행 권한">Linux</a></li><li><a href="install.html#macos" data-words="맥 mac dmg 그래도 열기 공증 경고 열리지 않을 때">macOS</a></li><li><a href="install.html#first-run" data-words="첫 실행 라이선스 동의 전문 홈 화면">처음 켤 때</a></li><li><a href="install.html#language" data-words="한국어 영어 english 다크 라이트 어두운 화면 설정 일반">화면 언어와 테마</a></li><li><a href="install.html#update" data-words="새 버전 바뀐 점 다시 설치 키 항상 허용">업데이트</a></li></ul></li>
+<li><a href="ai.html" data-words="설정 클로드 코덱스 안티그래비티 그록">AI 연결</a><ul><li><a href="ai.html#choose" data-words="구독 api 키 무료 비교 요금">무엇을 고르면 되나요</a></li><li><a href="ai.html#plan" data-words="요금제 로그인 cli claude codex antigravity grok 물어보기 복사">구독으로 연결</a></li><li><a href="ai.html#cli-notes" data-words="키링 프록시 느림 무료 계정 훅 mcp">Codex와 Grok을 쓸 때</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google 등록 삭제 요금 암호">API 키로 연결</a></li><li><a href="ai.html#free" data-words="openrouter 오픈라우터 공짜 돈">무료로 써 보기</a></li><li><a href="ai.html#default" data-words="모델 추론 강도 시안 만들기 꺼짐">기본 AI 고르기</a></li><li><a href="ai.html#local-ai" data-words="ollama 올라마 lm studio vllm 내 컴퓨터 서버 연결 지우기">로컬 AI 연결</a></li><li><a href="ai.html#local-network" data-words="로컬 ai 내부망 ip 주소 ollama_host http https 접속 허용">다른 컴퓨터의 서버 쓰기</a></li><li><a href="ai.html#local-length" data-words="로컬 ai 한 번에 읽는 글 길이 16384 끊김 시안 수">컨텍스트 길이, 사진, 제한 시간</a></li><li><a href="ai.html#usage" data-words="한도 퍼센트 상태줄 남은 양">AI 사용량 보기</a></li></ul></li>
+</ul>
+<p>만들기</p>
+<ul>
+<li><a href="make.html" data-words="시안 생성 초안 포스터 배너 전단" aria-current="page">시안 만들기</a><ul><li><a href="make.html#preset" data-words="브랜드 킷 색 글꼴 폰트 로고 새 프리셋">프리셋 만들기</a></li><li><a href="make.html#preset-sizes" data-words="해상도 규격 인스타 유튜브 썸네일 광고 배너 쇼핑몰 SNS 카드뉴스 책 표지 전자책 신국판 A4 DPI 인쇄">크기 고르기</a></li><li><a href="make.html#generate" data-words="시안 생성 프롬프트 요청 글 시안 수 화살표 단추">글로 적어 시안 만들기</a></li><li><a href="make.html#photos" data-words="사진 첨부 그림 이미지 로고 참고 시안에 넣기 클립보드 붙여넣기">사진 첨부</a></li><li><a href="make.html#text-files" data-words="글 파일 MD TXT 메모장 가격표 행사 안내 문서 첨부">글 파일 첨부</a></li><li><a href="make.html#pick" data-words="시안 비교 A안 B안 이 시안으로 편집 빈칸 00원 틀린 값">시안 고르기</a></li><li><a href="make.html#templates" data-words="갤러리 템플릿 고르기 주제 이름 찾기 디자인 양식 업종 학원 병원 부동산 공공 모집 공고 책 표지 카드뉴스 명절 인사 휴무">템플릿 고르기</a></li><li><a href="make.html#auto" data-words="자동 템플릿 프롬프트 낱말 주제 추석 휴무 할인">"자동"이 템플릿을 고르는 방법</a></li><li><a href="make.html#my-templates" data-words="내 템플릿으로 저장 다시 쓰기 재사용 이름 바꾸기">내 템플릿</a></li><li><a href="make.html#skills" data-words="스킬 설명서 카피 문구 다듬기 슬래시 새 스킬">스킬</a></li></ul></li>
+<li><a href="edit.html" data-words="편집 수정 직접 편집 대화로 수정">시안 고치기</a><ul><li><a href="edit.html#chat" data-words="AI 대화 수정 요청 부탁 수정 범위 선택한 요소">AI에게 말로 고치기</a></li><li><a href="edit.html#attach" data-words="첨부 그림 사진 글 파일 MD TXT 붙여넣기">수정 요청에 그림과 글 파일 붙이기</a></li><li><a href="edit.html#memo" data-words="메모 번호 여러 곳 한꺼번에 AI에게 요청 메모 추가">요소마다 메모 달아 한 번에 요청하기</a></li><li><a href="edit.html#elements" data-words="요소 추가 넣기 고르기 지우기 삭제 앞뒤 순서 배경색 도형 이미지 막대">요소 넣고 고르기</a></li><li><a href="edit.html#text" data-words="글자 텍스트 문구 폰트 글꼴 크기 굵게 글자 색 PC 폰트">글 고치기</a></li><li><a href="edit.html#crop" data-words="크롭 자르기 확대 사진 모양 원 하트 별">사진 자르기</a></li><li><a href="edit.html#cutout" data-words="누끼 투명 배경 제거 배경 지우기">사진 배경 지우기</a></li><li><a href="edit.html#effects" data-words="효과 그라디언트 반투명 흐림 색">그림자, 그라데이션, 투명도</a></li><li><a href="edit.html#group" data-words="묶기 묶음 그룹 해제 잠금 자물쇠 붓 서식 스타일">그룹화, 잠그기, 서식 복사</a></li><li><a href="edit.html#qr" data-words="큐알 QR코드 링크 주소">QR 코드</a></li><li><a href="edit.html#shape" data-words="속성 회전 둥글기 테두리 두께 줄 간격 채우기">모양 바꾸기</a></li><li><a href="edit.html#handles" data-words="손잡이 안내선 크기 조절 회전 비율 달라붙기">끌어서 크기와 각도 바꾸기</a></li><li><a href="edit.html#align" data-words="정렬 가운데 줄 맞추기 같은 간격">맞춤</a></li><li><a href="edit.html#copy" data-words="복제 붙이기 다른 프로젝트 AI 표시">복사와 붙여넣기</a></li><li><a href="edit.html#undo" data-words="실행 취소 다시 실행 기록 탭 처음 상태">되돌리기와 기록</a></li><li><a href="edit.html#keys" data-words="키보드 Ctrl 맥 화살표 Delete Esc">단축키</a></li></ul></li>
+</ul>
+<p>내보내기와 관리</p>
+<ul>
+<li><a href="export.html" data-words="출력 저장 다운로드">내보내기와 인쇄</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg 저장 폴더">파일 형식 고르기</a></li><li><a href="export.html#check" data-words="경고 작은 글자 빈 사진 안전 여백 대체 폰트">내보내기 전 검사</a></li><li><a href="export.html#file-info" data-words="ai 표시 메타데이터 사진 위치 촬영 정보">파일에 남는 정보</a></li><li><a href="export.html#print" data-words="프린터 프린트 용지 a4 종이 실제 크기">프린터 인쇄하기</a></li><li><a href="export.html#sizes" data-words="크기 바꾸기 해상도 sns 인스타 유튜브 배너 책 표지 a4 종이 규격">여러 크기로 만들기</a></li><li><a href="export.html#sizes-files" data-words="한꺼번에 한 번에 일괄 저장 다시 시도">만든 크기를 파일로 저장하기</a></li><li><a href="export.html#sizes-find" data-words="그룹 검색 삭제 원본 펼치기">만든 크기 찾고 지우기</a></li></ul></li>
+<li><a href="manage.html">프로젝트와 백업</a><ul><li><a href="manage.html#projects" data-words="저장 열기 이름 바꾸기 삭제 지우기 목록">프로젝트</a></li><li><a href="manage.html#blank" data-words="흰 화면 새 문서 ai 없이">빈 문서로 시작하기</a></li><li><a href="manage.html#backup" data-words="zip 옮기기 새 컴퓨터 보관">백업 만들기</a></li><li><a href="manage.html#restore" data-words="되살리기 불러오기 가져오기">백업에서 복원</a></li><li><a href="manage.html#not-in-backup" data-words="api 키 로그인 스킬 설정 제외">백업하지 않는 항목</a></li></ul></li>
+</ul>
+<p>도움</p>
+<ul>
+<li><a href="trouble.html" data-words="오류 문제 해결 에러">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
+<li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
+</nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="시안 생성 초안 포스터 배너 전단">시안 만들기</h1>
+<p class="intro">시안은 AI가 만들어 주는 포스터 초안입니다. 프리셋을 하나 만들어 두고, 만들고 싶은 내용을 글로 적습니다.</p>
+
+<h2 id="preset" data-words="브랜드 킷 색 글꼴 폰트 로고 새 프리셋">프리셋 만들기</h2>
+<p>프리셋은 자주 쓰는 크기와 브랜드 규칙을 묶어 저장한 것입니다. 한 번 만들어 두면 시안을 만들 때마다 고르기만 하면 됩니다.</p>
+<ol class="steps">
+<li>위쪽 "프리셋" 탭을 열고 "새 프리셋"을 누릅니다. 편집 화면에는 "해상도·방향", "출력", "브랜드 킷", "안전 여백·배치 규칙" 탭이 있습니다.</li>
+<li>"해상도·방향"에서 <a href="#preset-sizes">크기</a>를 정합니다.</li>
+<li>"브랜드 킷"에서 색, 글꼴, 로고를 정합니다. 로고는 PNG, JPG, SVG를 씁니다.</li>
+<li>"저장"을 누르면 목록에 나타납니다. 비슷한 프리셋은 "복제"로 만드세요.</li>
+</ol>
+<figure><div class="shot zoom left"><img src="img/ko/05-preset-list.webp" alt="프리셋 화면. 왼쪽에 프리셋 이름과 크기, 방향이 한 줄씩 있고 오른쪽에서 크기를 고칩니다." width="1280" height="800" loading="lazy"></div><figcaption>왼쪽은 저장한 프리셋, 오른쪽은 고른 프리셋의 내용</figcaption></figure>
+
+<h2 id="preset-sizes" data-words="해상도 규격 인스타 유튜브 썸네일 광고 배너 쇼핑몰 SNS 카드뉴스 책 표지 전자책 신국판 A4 DPI 인쇄">크기 고르기</h2>
+<p>단추를 누르면 너비와 높이가 채워집니다. 원하는 크기가 없으면 "너비"와 "높이" 칸에 직접 적습니다.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">구분</th><th scope="col">크기</th></tr></thead>
+<tbody>
+<tr><th scope="row">화면</th><td>1080×1920, 1920×1080, 3840×2160, 2160×3840</td></tr>
+<tr><th scope="row">온라인</th><td>인스타 피드 1080×1350<br>인스타 스토리 1080×1920<br>정사각 1080×1080<br>유튜브 썸네일 1280×720<br>광고 가로 1200×628<br>광고 정사각 1200×1200<br>쇼핑몰 대표 이미지 1000×1000</td></tr>
+<tr><th scope="row">종이 규격</th><td>A2, A3, A4, A5, A6, B4, B5<br>"세로"와 "가로"로 방향을 바꿉니다.</td></tr>
+<tr><th scope="row">책 표지</th><td>신국판 152×225mm<br>전자책 1600×2560<br>세로 앞표지 한 면입니다.</td></tr>
+</tbody></table></div>
+<figure><div class="shot zoom low"><img src="img/ko/18-preset-sizes.webp" alt="프리셋 화면의 크기 단추. 온라인, 종이 규격, 책 표지로 나뉘어 있고 온라인의 정사각이 골라져 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>"해상도·방향" 탭의 크기 단추</figcaption></figure>
+<p>종이 규격과 신국판은 DPI도 300으로 맞춰집니다. 재단 여유와 CMYK 색은 지원하지 않습니다.</p>
+<p>이미 만든 시안을 다른 크기로 하나 더 만들 때도 같은 목록에서 고릅니다. 방법은 <a href="export.html#sizes">여러 크기로 만들기</a>에 있습니다.</p>
+
+<h2 id="generate" data-words="시안 생성 프롬프트 요청 글 시안 수 화살표 단추">글로 적어 시안 만들기</h2>
+<p>위쪽 "시안 생성" 탭에서 만듭니다.</p>
+<ol class="steps">
+<li>프리셋을 고릅니다.</li>
+<li>시안 수를 정합니다. 3으로 두면 A안, B안, C안이 만들어집니다.</li>
+<li>프롬프트 칸에 만들고 싶은 내용을 씁니다. 프롬프트는 AI에게 하는 부탁 글입니다. 예: "카페 봄 신메뉴 딸기 라테 포스터".</li>
+<li>넣을 사진이나 참고할 파일이 있으면 <a href="#photos">첨부합니다</a>.</li>
+<li><a href="#templates">템플릿</a>을 고릅니다. "자동"으로 두면 프롬프트에 맞춰 골라 줍니다.</li>
+<li>입력 카드 아래 AI·모델 메뉴에서 어떤 AI로 만들지 확인합니다. 처음에는 설정의 기본 AI가 골라져 있고, 여기서 바꾸면 이번 요청에만 적용됩니다.</li>
+<li>입력 카드 오른쪽 아래 화살표 단추("시안 만들기")나 Enter를 누릅니다.</li>
+</ol>
+<p>보통 1~2분 걸리고, 10분이 지나면 실패로 알려 줍니다. 시안을 만드는 동안에는 편집 화면에서 AI 요청을 보낼 수 없습니다.</p>
+<figure><div class="shot zoom left low"><img src="img/ko/e2-attach-photo.webp" alt="시안 생성 화면. 왼쪽 아래에 프리셋, 시안 수, 첨부한 딸기 라테 사진, 프롬프트 칸이 차례로 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>프리셋, 시안 수, 첨부 파일, 프롬프트가 한곳에 있습니다</figcaption></figure>
+
+<h2 id="photos" data-words="사진 첨부 그림 이미지 로고 참고 시안에 넣기 클립보드 붙여넣기">사진 첨부</h2>
+<p>입력 카드 왼쪽 아래 "+"를 누르고 "파일에서 추가…"나 "클립보드에서 붙여넣기"를 고릅니다. 그림은 PNG, JPG, SVG를 쓰고 파일 하나는 20MB 이하여야 합니다. 글 파일까지 합쳐 최대 10개를 넣습니다.</p>
+<p>첨부한 그림마다 용도를 고릅니다.</p>
+<ul>
+<li>"참고": 분위기와 색만 따르고 그림은 넣지 않습니다. 처음에는 이 용도로 되어 있습니다.</li>
+<li>"시안에 넣기": 상품 사진처럼 꼭 넣을 그림에 씁니다. AI가 색과 배치를 맞춰 넣고, 풍경이나 음식 사진은 배경으로 깔기도 합니다.</li>
+</ul>
+<p>배경을 지운 사진을 쓰려면 편집 화면의 <a href="edit.html#cutout">사진 배경 지우기</a>를 쓰세요.</p>
+
+<h2 id="text-files" data-words="글 파일 MD TXT 메모장 가격표 행사 안내 문서 첨부">글 파일 첨부</h2>
+<p>행사 안내나 가격표를 적어 둔 MD, TXT 파일도 첨부합니다. "파일에서 추가…"를 누르거나, 파일을 끌어 놓거나, 파일 탐색기에서 복사한 파일을 붙여넣으세요. 시안 생성과 편집 화면에서 모두 됩니다.</p>
+<ul>
+<li>첨부 줄에는 "글"이라고 표시되고 용도는 "참고"로 정해져 있습니다. AI가 문구를 쓸 때 참고하며, 파일이 시안에 들어가지는 않습니다.</li>
+<li>파일에 적힌 가격, 날짜, 할인율과 그 값으로 계산한 금액은 문구에 쓰일 수 있습니다.</li>
+<li>요청 글과 파일 내용이 다르면 요청 글을 따릅니다.</li>
+<li>읽은 글은 모두 합쳐 64KB까지입니다. 한글로 약 2만 자입니다.</li>
+<li>편집 화면에서는 부탁한 것만 바뀝니다. 가격도 파일대로 바꾸려면 요청에 그렇게 적으세요.</li>
+</ul>
+<p>Antigravity는 첨부한 글을 포함해 보낸 내용을 이 컴퓨터의 자기 대화 기록에 남깁니다.</p>
+<p>Codex나 Antigravity로 요청했을 때 오류가 나면 그 CLI를 업데이트하세요. 새 버전이 필요할 수 있습니다.</p>
+
+<h2 id="pick" data-words="시안 비교 A안 B안 이 시안으로 편집 빈칸 00원 틀린 값">시안 고르기</h2>
+<p>시안이 다 만들어지면 "시안 비교"에서 마음에 드는 카드를 누르고 "이 시안으로 편집"을 누릅니다. 카드만 누르면 편집 화면이 열리지 않습니다. 그 옆의 "여러 크기로 만들기"로는 고른 시안을 <a href="export.html#sizes">여러 크기</a>의 프로젝트로 만듭니다.</p>
+<figure><div class="shot"><img src="img/ko/e3-candidates.webp" alt="시안 비교 화면. A안, B안, C안 카드가 나란히 있고 오른쪽 위에 이 시안으로 편집 단추가 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>카드를 누르면 오른쪽 위의 두 단추가 켜집니다</figcaption></figure>
+<p class="note"><b>출력하기 전에 문구와 수치를 확인하세요</b>요청이나 글 파일에 없는 무게, 가격, 날짜, 전화번호는 <code>00kg</code>, <code>00월 00일</code> 같은 빈칸으로 나올 수 있으니 직접 채워 넣으세요. AI가 값을 지어내거나 요청한 항목을 빠뜨릴 때도 있습니다.</p>
+
+<h2 id="templates" data-words="갤러리 템플릿 고르기 주제 이름 찾기 디자인 양식 업종 학원 병원 부동산 공공 모집 공고 책 표지 카드뉴스 명절 인사 휴무">템플릿 고르기</h2>
+<p>템플릿은 미리 만들어 둔 시안 틀입니다. 기본 템플릿 1,397종이 들어 있습니다. "템플릿 없이"를 고르면 AI가 자유롭게 배치합니다.</p>
+<p>직접 고를 때는 왼쪽 목록에서 주제를 누르고 "세로", "가로", "정사각" 방향을 고릅니다. 주제는 쓰는 곳에 따라 여섯 그룹으로 나뉩니다.</p>
+<ul>
+<li>매장·업종: 세일, 신상품, 이벤트, 층별안내, 브랜드 소개, 메뉴와 가격표, 오픈과 이전, 채용, 쿠폰, 학원, 병원과 약국, 미용, 헬스, 부동산, 숙박과 여행</li>
+<li>온라인: 쇼핑몰 기획전과 상세 페이지, SNS 게시물, 카드뉴스, 유튜브 썸네일, 광고 배너, 이벤트 팝업, 라이브 방송과 온라인 강의</li>
+<li>공공·단체: 모집과 공고, 지원사업, 안전, 행사와 축제, 캠페인, 공연과 전시, 종교 행사, 학교와 동아리, 아파트 공지</li>
+<li>책 표지: 소설과 에세이, 실용서와 경제경영서, 어린이책</li>
+<li>시즌 판매: 명절, 사계절, 1월부터 12월까지 달마다 하는 판매 행사</li>
+<li>계절·기념일: 명절 인사, 새해와 연말 인사, 국경일, 가정의 달 감사, 계절 안전과 건강, 휴무와 운영 시간 안내</li>
+</ul>
+<h3>목록에서 찾기</h3>
+<ul>
+<li>그룹은 처음에 모두 접혀 있습니다. 그룹 이름을 누르면 펴지고, 여러 그룹을 함께 펴 둬도 됩니다.</li>
+<li>목록 맨 위의 "전체"와 "내 템플릿"은 그룹에 들어 있지 않고 늘 보입니다.</li>
+<li>"이름 찾기" 칸은 Ctrl+F, 맥은 ⌘F로 바로 갑니다.</li>
+<li>고른 템플릿은 다른 주제를 보거나 이름을 찾아도 풀리지 않고 위에 보입니다. 그 주제가 든 그룹을 접으면 그룹 이름에 표시가 남습니다.</li>
+<li>창이 좁으면 목록 대신 "주제" 단추가 있습니다.</li>
+<li>시안을 만들면 템플릿 목록이 시안 아래로 접힙니다. "템플릿 고르기"를 누르면 다시 펼쳐집니다.</li>
+</ul>
+<figure><div class="shot"><img src="img/ko/07-templates.webp" alt="템플릿 고르는 화면. 왼쪽에 주제 목록, 오른쪽에 템플릿 그림이 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>왼쪽 목록에서 주제를, 위쪽에서 방향을 고릅니다</figcaption></figure>
+
+<h2 id="auto" data-words="자동 템플릿 프롬프트 낱말 주제 추석 휴무 할인">"자동"이 템플릿을 고르는 방법</h2>
+<p>"자동"은 프롬프트에 쓴 낱말로 주제를 정합니다. "추석 선물세트 할인"이라고 쓰면 판매 템플릿을, "추석 휴무 안내"라고 쓰면 휴무 안내 템플릿을 고릅니다. "추석 포스터"처럼 판매인지 인사인지 알 수 없으면 시안마다 번갈아 고르므로, 원하는 쪽이 있으면 "할인"이나 "인사" 같은 말을 함께 적으세요.</p>
+<p>프리셋이 전자책이나 신국판 크기이면, 프롬프트에 다른 주제의 낱말이 없을 때 책 표지 템플릿을 먼저 고릅니다.</p>
+
+<h2 id="my-templates" data-words="내 템플릿으로 저장 다시 쓰기 재사용 이름 바꾸기">내 템플릿</h2>
+<p>마음에 드는 시안을 다시 쓰려면 편집 화면 "저장·출력" 카드의 "내 템플릿으로 저장"을 누릅니다. 저장한 것은 템플릿 목록의 "내 템플릿"에 있습니다.</p>
+<p>내 템플릿 카드를 오른쪽 클릭하거나 카드에서 메뉴 키를 누르면 이름 바꾸기, 복제, 삭제 메뉴가 열립니다. 삭제해도 이미 만든 시안과 프로젝트는 남습니다.</p>
+
+<h2 id="skills" data-words="스킬 설명서 카피 문구 다듬기 슬래시 새 스킬">스킬</h2>
+<p>스킬은 AI에게 주는 작업 설명서입니다. "설정"의 "스킬"에서 켜고 끕니다. 기본 스킬은 "카피 다듬기", "세일/할인 문구", "행사 안내문", "영어 문구 다듬기"입니다.</p>
+<p>켜 둔 스킬은 입력칸 맨 앞에서 <kbd>/</kbd> 또는 <kbd>$</kbd>를 쳐서 부릅니다. 내 스킬은 "새 스킬"로 만듭니다.</p>
+<figure><div class="shot"><img src="img/ko/08-skills.webp" alt="설정의 스킬 화면. 기본 스킬 네 개가 한 줄씩 있고 줄마다 켜기 스위치가 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>줄 오른쪽의 스위치로 스킬을 켜고 끕니다</figcaption></figure>
+<!-- guide:turn -->
+<nav class="turn" aria-label="앞뒤 쪽">
+<a rel="prev" href="ai.html"><span>앞 쪽</span>AI 연결</a>
+<a rel="next" href="edit.html"><span>다음 쪽</span>시안 고치기</a>
+</nav>
+<!-- /guide:turn -->
+</main>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 고치기 - Popsian 사용 가이드</title>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js"></script>
+</head>
+<body>
+<!-- guide:header -->
+<header class="bar">
+<a class="brand" href="index.html">Popsian <span>사용 가이드</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>목차</button>
+<div class="find" role="search" hidden>
+<label for="find">찾기</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
+</div>
+<a hreflang="en" lang="en" href="en/edit.html">English</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+</header>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="가이드 목차">
+<p>시작하기</p>
+<ul>
+<li><a href="index.html" data-words="첫 화면 처음">가이드 첫 쪽</a><ul><li><a href="index.html#home-first" data-words="시작 순서">처음이라면 이 순서로</a></li><li><a href="index.html#home-often">자주 찾는 것</a></li><li><a href="index.html#home-all" data-words="차례 목차">모든 쪽</a></li><li><a href="index.html#home-try" data-words="튜토리얼 연습">설치하지 않고 눌러 보기</a></li><li><a href="index.html#home-free" data-words="요금 유료 상업">무료로 쓰는 범위</a></li></ul></li>
+<li><a href="tutorial.html" data-words="튜토리얼 카페 연습 따라 하기">포스터 하나를 따라 만들기</a><ul><li><a href="tutorial.html#example" data-words="예시 단계">카페 봄 신메뉴 포스터</a></li></ul></li>
+<li><a href="install.html" data-words="내려받기 다운로드 설치 파일">설치</a><ul><li><a href="install.html#windows" data-words="윈도우 smartscreen pc 보호 exe">Windows</a></li><li><a href="install.html#linux" data-words="리눅스 우분투 ubuntu appimage fuse 실행 권한">Linux</a></li><li><a href="install.html#macos" data-words="맥 mac dmg 그래도 열기 공증 경고 열리지 않을 때">macOS</a></li><li><a href="install.html#first-run" data-words="첫 실행 라이선스 동의 전문 홈 화면">처음 켤 때</a></li><li><a href="install.html#language" data-words="한국어 영어 english 다크 라이트 어두운 화면 설정 일반">화면 언어와 테마</a></li><li><a href="install.html#update" data-words="새 버전 바뀐 점 다시 설치 키 항상 허용">업데이트</a></li></ul></li>
+<li><a href="ai.html" data-words="설정 클로드 코덱스 안티그래비티 그록">AI 연결</a><ul><li><a href="ai.html#choose" data-words="구독 api 키 무료 비교 요금">무엇을 고르면 되나요</a></li><li><a href="ai.html#plan" data-words="요금제 로그인 cli claude codex antigravity grok 물어보기 복사">구독으로 연결</a></li><li><a href="ai.html#cli-notes" data-words="키링 프록시 느림 무료 계정 훅 mcp">Codex와 Grok을 쓸 때</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google 등록 삭제 요금 암호">API 키로 연결</a></li><li><a href="ai.html#free" data-words="openrouter 오픈라우터 공짜 돈">무료로 써 보기</a></li><li><a href="ai.html#default" data-words="모델 추론 강도 시안 만들기 꺼짐">기본 AI 고르기</a></li><li><a href="ai.html#local-ai" data-words="ollama 올라마 lm studio vllm 내 컴퓨터 서버 연결 지우기">로컬 AI 연결</a></li><li><a href="ai.html#local-network" data-words="로컬 ai 내부망 ip 주소 ollama_host http https 접속 허용">다른 컴퓨터의 서버 쓰기</a></li><li><a href="ai.html#local-length" data-words="로컬 ai 한 번에 읽는 글 길이 16384 끊김 시안 수">컨텍스트 길이, 사진, 제한 시간</a></li><li><a href="ai.html#usage" data-words="한도 퍼센트 상태줄 남은 양">AI 사용량 보기</a></li></ul></li>
+</ul>
+<p>만들기</p>
+<ul>
+<li><a href="make.html" data-words="시안 생성 초안 포스터 배너 전단">시안 만들기</a><ul><li><a href="make.html#preset" data-words="브랜드 킷 색 글꼴 폰트 로고 새 프리셋">프리셋 만들기</a></li><li><a href="make.html#preset-sizes" data-words="해상도 규격 인스타 유튜브 썸네일 광고 배너 쇼핑몰 SNS 카드뉴스 책 표지 전자책 신국판 A4 DPI 인쇄">크기 고르기</a></li><li><a href="make.html#generate" data-words="시안 생성 프롬프트 요청 글 시안 수 화살표 단추">글로 적어 시안 만들기</a></li><li><a href="make.html#photos" data-words="사진 첨부 그림 이미지 로고 참고 시안에 넣기 클립보드 붙여넣기">사진 첨부</a></li><li><a href="make.html#text-files" data-words="글 파일 MD TXT 메모장 가격표 행사 안내 문서 첨부">글 파일 첨부</a></li><li><a href="make.html#pick" data-words="시안 비교 A안 B안 이 시안으로 편집 빈칸 00원 틀린 값">시안 고르기</a></li><li><a href="make.html#templates" data-words="갤러리 템플릿 고르기 주제 이름 찾기 디자인 양식 업종 학원 병원 부동산 공공 모집 공고 책 표지 카드뉴스 명절 인사 휴무">템플릿 고르기</a></li><li><a href="make.html#auto" data-words="자동 템플릿 프롬프트 낱말 주제 추석 휴무 할인">"자동"이 템플릿을 고르는 방법</a></li><li><a href="make.html#my-templates" data-words="내 템플릿으로 저장 다시 쓰기 재사용 이름 바꾸기">내 템플릿</a></li><li><a href="make.html#skills" data-words="스킬 설명서 카피 문구 다듬기 슬래시 새 스킬">스킬</a></li></ul></li>
+<li><a href="edit.html" data-words="편집 수정 직접 편집 대화로 수정" aria-current="page">시안 고치기</a><ul><li><a href="edit.html#chat" data-words="AI 대화 수정 요청 부탁 수정 범위 선택한 요소">AI에게 말로 고치기</a></li><li><a href="edit.html#attach" data-words="첨부 그림 사진 글 파일 MD TXT 붙여넣기">수정 요청에 그림과 글 파일 붙이기</a></li><li><a href="edit.html#memo" data-words="메모 번호 여러 곳 한꺼번에 AI에게 요청 메모 추가">요소마다 메모 달아 한 번에 요청하기</a></li><li><a href="edit.html#elements" data-words="요소 추가 넣기 고르기 지우기 삭제 앞뒤 순서 배경색 도형 이미지 막대">요소 넣고 고르기</a></li><li><a href="edit.html#text" data-words="글자 텍스트 문구 폰트 글꼴 크기 굵게 글자 색 PC 폰트">글 고치기</a></li><li><a href="edit.html#crop" data-words="크롭 자르기 확대 사진 모양 원 하트 별">사진 자르기</a></li><li><a href="edit.html#cutout" data-words="누끼 투명 배경 제거 배경 지우기">사진 배경 지우기</a></li><li><a href="edit.html#effects" data-words="효과 그라디언트 반투명 흐림 색">그림자, 그라데이션, 투명도</a></li><li><a href="edit.html#group" data-words="묶기 묶음 그룹 해제 잠금 자물쇠 붓 서식 스타일">그룹화, 잠그기, 서식 복사</a></li><li><a href="edit.html#qr" data-words="큐알 QR코드 링크 주소">QR 코드</a></li><li><a href="edit.html#shape" data-words="속성 회전 둥글기 테두리 두께 줄 간격 채우기">모양 바꾸기</a></li><li><a href="edit.html#handles" data-words="손잡이 안내선 크기 조절 회전 비율 달라붙기">끌어서 크기와 각도 바꾸기</a></li><li><a href="edit.html#align" data-words="정렬 가운데 줄 맞추기 같은 간격">맞춤</a></li><li><a href="edit.html#copy" data-words="복제 붙이기 다른 프로젝트 AI 표시">복사와 붙여넣기</a></li><li><a href="edit.html#undo" data-words="실행 취소 다시 실행 기록 탭 처음 상태">되돌리기와 기록</a></li><li><a href="edit.html#keys" data-words="키보드 Ctrl 맥 화살표 Delete Esc">단축키</a></li></ul></li>
+</ul>
+<p>내보내기와 관리</p>
+<ul>
+<li><a href="export.html" data-words="출력 저장 다운로드">내보내기와 인쇄</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg 저장 폴더">파일 형식 고르기</a></li><li><a href="export.html#check" data-words="경고 작은 글자 빈 사진 안전 여백 대체 폰트">내보내기 전 검사</a></li><li><a href="export.html#file-info" data-words="ai 표시 메타데이터 사진 위치 촬영 정보">파일에 남는 정보</a></li><li><a href="export.html#print" data-words="프린터 프린트 용지 a4 종이 실제 크기">프린터 인쇄하기</a></li><li><a href="export.html#sizes" data-words="크기 바꾸기 해상도 sns 인스타 유튜브 배너 책 표지 a4 종이 규격">여러 크기로 만들기</a></li><li><a href="export.html#sizes-files" data-words="한꺼번에 한 번에 일괄 저장 다시 시도">만든 크기를 파일로 저장하기</a></li><li><a href="export.html#sizes-find" data-words="그룹 검색 삭제 원본 펼치기">만든 크기 찾고 지우기</a></li></ul></li>
+<li><a href="manage.html">프로젝트와 백업</a><ul><li><a href="manage.html#projects" data-words="저장 열기 이름 바꾸기 삭제 지우기 목록">프로젝트</a></li><li><a href="manage.html#blank" data-words="흰 화면 새 문서 ai 없이">빈 문서로 시작하기</a></li><li><a href="manage.html#backup" data-words="zip 옮기기 새 컴퓨터 보관">백업 만들기</a></li><li><a href="manage.html#restore" data-words="되살리기 불러오기 가져오기">백업에서 복원</a></li><li><a href="manage.html#not-in-backup" data-words="api 키 로그인 스킬 설정 제외">백업하지 않는 항목</a></li></ul></li>
+</ul>
+<p>도움</p>
+<ul>
+<li><a href="trouble.html" data-words="오류 문제 해결 에러">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
+<li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
+</nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="편집 수정 직접 편집 대화로 수정">시안 고치기</h1>
+<p class="intro">고른 시안은 편집 화면에 열립니다. 왼쪽 AI 대화에 부탁하거나 직접 고칩니다. 고친 내용은 자동으로 저장됩니다.</p>
+
+<h2 id="chat" data-words="AI 대화 수정 요청 부탁 수정 범위 선택한 요소">AI에게 말로 고치기</h2>
+<p>왼쪽 AI 대화의 "수정 요청" 입력칸에 고치고 싶은 내용을 씁니다. 예: "제목을 더 크게 해 주세요".</p>
+<p>입력 카드 오른쪽 아래 화살표 단추("보내기")나 Enter를 누르면 AI가 시안을 바꿔 줍니다. 줄은 Shift+Enter로 바꿉니다. 결과가 마음에 안 들면 "되돌리기"를 누르거나 다시 부탁합니다.</p>
+<ul>
+<li>요소를 고르면 입력칸 위의 수정 범위가 "선택한 요소"로 바뀌고, 고른 것만 고칩니다. 시안 전체를 고치려면 "전체"를 누르세요.</li>
+<li>"제목에 그림자 넣어 줘"처럼 그림자, 그라데이션, 투명도, 사진 모양도 부탁합니다. 효과는 고쳐 달라고 할 때만 쓰고, 처음 시안을 만들 때는 쓰지 않습니다.</li>
+<li>직접 넣은 효과는 말하지 않으면 그대로 두고, 잠근 요소의 자리도 지킵니다.</li>
+<li>그룹화와 잠그기, 배경 그라데이션은 직접 하세요.</li>
+</ul>
+<figure><div class="shot zoom left low"><img src="img/ko/10-edit-scope.webp" alt="제목을 골라 수정 범위가 선택한 요소 1개로 바뀐 편집 화면. 그 아래에 수정 요청 입력칸이 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>요소를 고르면 수정 범위가 "선택한 요소"로 바뀝니다</figcaption></figure>
+
+<h2 id="attach" data-words="첨부 그림 사진 글 파일 MD TXT 붙여넣기">수정 요청에 그림과 글 파일 붙이기</h2>
+<p>입력 카드 왼쪽 아래 "+"에서 "파일에서 추가…"나 "클립보드에서 붙여넣기"를 누릅니다. 파일을 AI 대화 창에 끌어 놓거나 입력칸에서 그림을 붙여넣어도 됩니다.</p>
+<p>그림마다 색과 분위기만 따를 때는 "참고", 그 그림을 시안에 넣을 때는 "시안에 넣기"를 고릅니다. MD, TXT 파일도 같은 방법으로 붙이고, 쓰는 방식은 시안을 만들 때의 <a href="make.html#text-files">글 파일 첨부</a>와 같습니다.</p>
+
+<h2 id="memo" data-words="메모 번호 여러 곳 한꺼번에 AI에게 요청 메모 추가">요소마다 메모 달아 한 번에 요청하기</h2>
+<p>고칠 곳이 여러 군데면 요소마다 메모를 달아 한 번에 보냅니다.</p>
+<ol class="steps">
+<li>요소를 고르고 옆의 작은 막대에서 "AI에게 요청"을 누르면 메모창이 열립니다. 여러 요소를 고른 채 열면 메모 하나가 그 요소들을 함께 가리킵니다.</li>
+<li>"AI에게 전할 메모"에 고칠 내용을 쓰고 "메모 추가"를 누르거나 Ctrl+Enter, 맥은 ⌘Enter를 누릅니다.</li>
+<li>다른 요소에도 같은 방법으로 메모를 답니다. 추가한 메모는 시안 위에 번호로 표시되고 왼쪽 AI 대화에 같은 번호로 쌓입니다.</li>
+<li>"메모 2개 보내기"처럼 개수가 적힌 단추를 누르면 메모가 한 번에 갑니다.</li>
+</ol>
+<figure><div class="shot"><img src="img/ko/21-memo.webp" alt="제목과 가격에 메모를 단 편집 화면. 제목 아래에 메모창이 열려 있고, 왼쪽 AI 대화에 메모 두 개와 메모 2개 보내기 단추가 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>시안 위의 번호와 왼쪽 목록의 번호가 같습니다</figcaption></figure>
+<h3>메모 보내기</h3>
+<ul>
+<li>입력칸의 "모든 메모에 함께 전할 말 (선택)"은 비워도 됩니다. 첨부와 스킬도 함께 보냅니다.</li>
+<li>메모창의 "바로 보내기"는 그 메모 하나만 보냅니다. 다른 메모와 왼쪽에 쓴 글, 첨부, 스킬은 그대로 남습니다.</li>
+<li>추가한 메모가 있으면 수정 범위가 "메모한 요소"로 바뀌고 그 요소만 고칩니다. 잠근 요소는 자리를 지킵니다.</li>
+<li>결과에는 메모마다 "바꿈"이나 "바뀐 것 없음"이 적힙니다. 실패하거나 취소하면 메모는 그대로입니다.</li>
+<li>"되돌리기"는 시안만 되돌리며, 보낸 메모는 다시 생기지 않습니다.</li>
+</ul>
+<h3>메모 고치고 지우기</h3>
+<ul>
+<li>시안 위의 번호나 목록 줄을 누르면 다시 열려 고칩니다.</li>
+<li>지우는 단추는 메모창과 목록에 있고, 목록의 "모두 지우기"는 한꺼번에 지웁니다. 지운 직후에는 상태줄의 "되돌리기"로 되살립니다.</li>
+<li>추가하지 않고 닫은 글은 "쓰던 글"로 남아 이어 씁니다. 추가하기 전에는 보내지 않습니다.</li>
+<li>보내지 않은 메모는 프로젝트에 저장되어 앱을 껐다 켜도 남습니다. 복제하거나 다른 크기로 만든 프로젝트에는 따라가지 않습니다.</li>
+<li>메모는 "쓰던 글"까지 합쳐 20개, 하나에 300자까지입니다.</li>
+</ul>
+
+<h2 id="elements" data-words="요소 추가 넣기 고르기 지우기 삭제 앞뒤 순서 배경색 도형 이미지 막대">요소 넣고 고르기</h2>
+<p>캔버스의 글자, 그림, 도형을 눌러 고르거나 오른쪽 "요소" 목록에서 고릅니다. 그런 다음 오른쪽 속성에서 글자 내용, 위치, 색을 바꿔 보세요.</p>
+<ul>
+<li>넣기: 도구 줄의 "추가"에서 제목, 부제목, 본문, 사각형, 타원, 선, 이미지, QR 코드를 고릅니다. 글을 넣은 뒤 바로 Enter를 누르면 안내 글이 통째로 골라져, 그대로 새 글을 씁니다.</li>
+<li>지우기: 지우기 단추나 Delete 키를 누릅니다. 맥에서는 delete 키입니다.</li>
+<li>여러 개 고르기: Shift를 누른 채 클릭합니다.</li>
+<li>앞뒤 순서: "요소" 목록에서 바꿉니다.</li>
+<li>배경색: 아무것도 고르지 않은 상태에서 속성에서 바꿉니다.</li>
+<li>배경 사진: 화면을 가득 채우지 않는 배경 사진도 캔버스에서 바로 눌러 고르고 옮깁니다.</li>
+</ul>
+<figure><div class="shot zoom"><img src="img/ko/11-add-menu.webp" alt="도구 줄의 추가 메뉴를 연 편집 화면. 제목, 부제목, 본문, 사각형, 타원, 선, 이미지, QR 코드가 차례로 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>"추가" 메뉴</figcaption></figure>
+<p>오른쪽 "편집" 패널은 위쪽 도구 줄의 "편집" 단추로 접고 폅니다. 세로가 긴 시안은 화면 폭에 맞춰 열리니 아래로 스크롤해서 보세요.</p>
+<h3>고른 요소 옆의 작은 막대</h3>
+<p>요소를 고르면 옆에 작은 막대가 뜹니다. "AI에게 요청"을 누르면 그 요소에 <a href="#memo">메모를 쓰는 창</a>이 열립니다. 막대에는 복제, 서식 복사, 잠그기, 지우기 단추도 있습니다. 사진에는 "사진 자르기"가 함께 보이고, "그룹화"는 여러 개를 골랐을 때 켜집니다.</p>
+
+<h2 id="text" data-words="글자 텍스트 문구 폰트 글꼴 크기 굵게 글자 색 PC 폰트">글 고치기</h2>
+<p>글을 두 번 누르거나, 글 하나를 고른 채 Enter를 누르면 시안 위에서 바로 고칩니다. Enter는 줄을 바꿉니다.</p>
+<ul>
+<li>적용: 바깥을 누르거나 Ctrl+Enter, 맥은 ⌘Enter, 또는 Tab을 누릅니다.</li>
+<li>취소: Esc를 누르면 고치기 전 글로 돌아갑니다. 글을 모두 지우고 마쳐도 원래 글이 남습니다.</li>
+</ul>
+<h3>폰트, 크기, 색</h3>
+<p>글자 요소를 고르면 도구 줄에서 폰트, 크기, 굵게, 글자 색을 바로 바꿉니다. 크기 칸 양옆의 "−"와 "+" 단추는 글자를 4px씩 줄이고 키웁니다.</p>
+<figure><div class="shot zoom right"><img src="img/ko/e6-edit.webp" alt="제목을 고른 편집 화면. 위쪽 도구 줄에 폰트와 크기, 글자 색, 굵게 단추가 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>글을 고르면 도구 줄에 폰트와 크기가 나옵니다</figcaption></figure>
+<ul>
+<li>폰트 목록에서는 이름이 그 폰트 모양으로 보입니다. 모양을 그리지 못하는 폰트는 보통 글씨로 보이지만 그대로 고를 수 있습니다.</li>
+<li>한글을 지원하는 폰트에는 "가나다"가 함께 보입니다.</li>
+<li>폰트 목록의 "PC 폰트"는 처음 쓸 때 앱으로 복사됩니다. 목록을 보기만 해서는 복사되지 않습니다.</li>
+</ul>
+
+<h2 id="crop" data-words="크롭 자르기 확대 사진 모양 원 하트 별">사진 자르기</h2>
+<p>틀은 그대로 두고 사진이 보일 곳을 고릅니다.</p>
+<ol class="steps">
+<li>사진을 두 번 누르거나, 고른 채 Enter를 누르거나, 속성이나 작은 막대의 "사진 자르기"를 누릅니다. 그룹 안의 사진은 두 번 눌러 사진만 고른 뒤 다시 두 번 누릅니다.</li>
+<li>끌거나 화살표 키로 사진을 옮기고, 휠이나 "확대" 막대로 100%에서 400%까지 키웁니다. "처음 위치로"는 가운데 100%로 돌립니다.</li>
+<li>"완료"나 Enter를 누르거나 바깥을 눌러 마칩니다. "취소"나 Esc를 누르면 자르기 전으로 돌아갑니다.</li>
+</ol>
+<figure><div class="shot zoom"><img src="img/ko/13-crop.webp" alt="사진을 자르는 중인 편집 화면. 틀 밖의 사진이 흐리게 보이고, 위쪽 막대에 확대, 처음 위치로, 취소, 완료가 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>확대 막대와 "완료"는 사진 바로 위에 뜹니다</figcaption></figure>
+<ul>
+<li>자르기를 시작하면 맞춤이 "채우기"로 바뀝니다.</li>
+<li>QR 코드와 빈 사진 자리는 자를 수 없습니다.</li>
+</ul>
+<h3>사진 모양</h3>
+<p>속성의 "사진 모양"에서 네모, 둥근 모서리, 원, 육각형, 별, 하트, 아치를 고릅니다. 모양은 틀에 맞춰 늘어나서, 정사각형이 아닌 틀의 원은 타원이 됩니다.</p>
+<p class="note"><b>가려진 부분도 파일에 남습니다</b>PDF와 SVG 파일에는 잘라서 안 보이는 부분도 사진에 그대로 들어 있습니다.</p>
+
+<h2 id="cutout" data-words="누끼 투명 배경 제거 배경 지우기">사진 배경 지우기</h2>
+<p>사진을 고르고 속성의 "배경 지우기"를 누릅니다. 사진은 이 컴퓨터 안에서만 처리하고 밖으로 보내지 않습니다.</p>
+<figure><div class="shot zoom right low"><img src="img/ko/12-cutout.webp" alt="사진을 고른 편집 화면. 오른쪽 속성 맨 위에 배경 지우기 단추가 있습니다." width="1280" height="800" loading="lazy"></div><figcaption>사진을 고르면 속성 맨 위에 "배경 지우기"가 나옵니다</figcaption></figure>
+<ul>
+<li>처음 한 번만 93.9MB를 Popsian 내려받기 페이지에서 받습니다.</li>
+<li>PNG와 JPG 사진만 되고 SVG와 QR 코드는 안 됩니다.</li>
+<li>보통 10초쯤 걸리고 메모리를 1.5GB쯤 씁니다. 지우는 중에 다른 화면으로 가면 취소되고 원래 사진이 남습니다.</li>
+<li>"되돌리기"를 누르면 원래 사진으로 돌아갑니다. 앱을 끄면 기록이 비워져 되돌리지 못합니다.</li>
+<li>머리카락이나 자전거 바큇살처럼 가는 부분은 깨끗하게 안 지워지기도 합니다.</li>
+</ul>
+
+<h2 id="effects" data-words="효과 그라디언트 반투명 흐림 색">그림자, 그라데이션, 투명도</h2>
+<ul>
+<li>그림자: 글자, 도형, 사진의 속성에서 "없음", "약하게", "보통", "진하게" 중 고릅니다. "세부 조절"에서는 거리, 방향, 흐림, 진하기, 색을 바꿉니다.</li>
+<li>그라데이션: 도형의 채우기, 배경색, 글자색 칸에서 "그라데이션"을 고르고 "시작 색"과 "끝 색"을 정합니다. 모양은 "직선"과 "원형"입니다.</li>
+<li>투명도: 0%는 그대로이고 100%는 보이지 않습니다. 안 보이게 된 요소도 "요소" 목록에서 고릅니다.</li>
+</ul>
+<figure><div class="shot zoom right low"><img src="img/ko/14-effects.webp" alt="그라데이션과 그림자를 넣은 원을 고른 편집 화면. 오른쪽 속성에 시작 색과 끝 색, 그림자 칸이 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>오른쪽 속성에서 그라데이션 색과 그림자를 고릅니다</figcaption></figure>
+<p>그라데이션은 선에는 없고, 도형의 "채우기 없음"을 켜면 함께 지워집니다. PDF, .ai, SVG에서 그림자는 그림으로 들어가 벡터 편집 프로그램에서 모양을 고치지 못합니다.</p>
+
+<h2 id="group" data-words="묶기 묶음 그룹 해제 잠금 자물쇠 붓 서식 스타일">그룹화, 잠그기, 서식 복사</h2>
+<h3>그룹화</h3>
+<p>둘 이상 고르고 "그룹화"를 누르거나 Ctrl+G, 맥은 ⌘G를 누릅니다. 풀 때는 "그룹 해제"나 Ctrl+Shift+G, 맥은 ⇧⌘G를 누릅니다.</p>
+<ul>
+<li>한 번 누르면 그룹 전체, 두 번 누르면 안의 하나를 고릅니다.</li>
+<li>그룹은 모서리를 끌어 비율 그대로 크기를 바꿉니다. 숫자로 크기를 바꾸거나 회전하지는 못합니다.</li>
+<li>그룹을 다시 그룹화하면 하나의 큰 그룹이 됩니다.</li>
+</ul>
+<figure><div class="shot zoom right"><img src="img/ko/15-group.webp" alt="제목과 부제목 그룹을 고른 편집 화면. 그룹 옆에 작은 막대가 있고, 요소 목록에 그룹 줄과 안의 요소가 보입니다." width="1280" height="800" loading="lazy"></div><figcaption>"요소" 목록에서는 그룹 아래에 든 요소가 보입니다</figcaption></figure>
+<h3>잠그기</h3>
+<p>작은 막대나 "요소" 목록의 자물쇠를 누릅니다. 배경도 잠급니다. 옮기기, 크기, 회전, 지우기만 막고 글과 색은 바꿉니다. 그룹은 통째로 잠깁니다.</p>
+<h3>서식 복사</h3>
+<p>요소 하나를 고르고 작은 막대의 붓 단추를 누른 뒤 다른 요소 하나를 누릅니다. 그림자와 투명도, 서로 맞는 색과 글꼴 같은 모양이 옮겨 갑니다. 글 내용과 자리, 크기는 그대로입니다. Esc로 취소합니다.</p>
+<p class="note"><b>v0.12.0 이하에서는 효과가 보이지 않습니다</b>그림자 같은 효과를 쓴 프로젝트를 옛 버전에서 열어 고치고 저장하면 효과, 그룹, 잠금이 사라질 수 있습니다. 백업을 옛 버전에 복원할 때도 마찬가지입니다.</p>
+
+<h2 id="qr" data-words="큐알 QR코드 링크 주소">QR 코드</h2>
+<p>"추가"의 "QR 코드"에서 "주소나 글"을 적고 "넣기"를 누릅니다. https://로 시작해야 휴대폰에서 주소로 열립니다. 넣은 뒤 속성에서 주소를 고치면 QR 코드가 바뀝니다.</p>
+<ul>
+<li>색은 검정과 흰색뿐입니다.</li>
+<li>너무 작으면 "QR 코드가 작아 휴대폰으로 읽히지 않을 수 있습니다."라고 알려 줍니다. 인쇄하기 전에 휴대폰으로 한 번 찍어 보세요.</li>
+<li>내 템플릿으로 저장하면 QR 코드는 빠집니다.</li>
+</ul>
+
+<h2 id="shape" data-words="속성 회전 둥글기 테두리 두께 줄 간격 채우기">모양 바꾸기</h2>
+<p>요소를 하나 고르면 속성에 그 종류에 맞는 칸이 나옵니다.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">요소</th><th scope="col">바꾸는 것</th></tr></thead>
+<tbody>
+<tr><th scope="row">모든 요소</th><td>회전 각도</td></tr>
+<tr><th scope="row">사각형</th><td>모서리 둥글기</td></tr>
+<tr><th scope="row">사각형, 타원, 장식</th><td>"채우기 없음", 테두리 색과 두께</td></tr>
+<tr><th scope="row">선</th><td>두께</td></tr>
+<tr><th scope="row">글자</th><td>줄 간격</td></tr>
+<tr><th scope="row">이미지</th><td>맞춤 방식. "채우기", "모두 보이기", "늘리기" 중에서 고릅니다.</td></tr>
+</tbody></table></div>
+<p>채우기와 테두리를 둘 다 없애면 도형이 안 보이므로, 나중에 끈 쪽은 꺼지지 않습니다.</p>
+
+<h2 id="handles" data-words="손잡이 안내선 크기 조절 회전 비율 달라붙기">끌어서 크기와 각도 바꾸기</h2>
+<p>요소를 하나만 고르면 크기 손잡이와 회전 손잡이가 보입니다. 여러 개를 고르면 손잡이 없이 함께 옮기거나 맞춥니다.</p>
+<ul>
+<li>모서리 손잡이를 끌면 크기가 바뀝니다. 이미지는 비율이 유지되고 그 밖은 자유롭게 바뀌며, Shift를 누르면 반대가 됩니다.</li>
+<li>글자는 옆 손잡이로 상자 폭을, 모서리 손잡이로 글자 크기와 폭을 함께 바꿉니다.</li>
+<li>선은 양 끝을 끌어 길이와 각도를 바꿉니다. Shift를 누르면 15도씩 움직입니다.</li>
+<li>회전 손잡이는 1도씩, Shift를 누르면 15도씩 돌립니다.</li>
+<li>장식은 크기를 바꾸면 안의 그림도 함께 늘고 줍니다.</li>
+</ul>
+<p>옮기거나 크기를 바꿀 때 캔버스의 가운데와 끝, 안전 여백, 다른 요소에 가까워지면 안내선이 보이고 달라붙습니다. Alt를 누르는 동안은 달라붙지 않습니다. 끄는 중에 Esc를 누르면 끌기 전으로 돌아갑니다.</p>
+
+<h2 id="align" data-words="정렬 가운데 줄 맞추기 같은 간격">맞춤</h2>
+<p>도구 줄의 "맞춤"은 왼쪽, 가운데, 오른쪽, 위, 아래로 줄을 맞춥니다. 하나를 골랐으면 캔버스가, 여러 개면 고른 요소들이 기준입니다. 3개 이상 고르면 "같은 간격"으로 가로나 세로 간격을 고르게 합니다.</p>
+
+<h2 id="copy" data-words="복제 붙이기 다른 프로젝트 AI 표시">복사와 붙여넣기</h2>
+<p>요소를 복사해 같은 시안이나 다른 프로젝트에 붙여넣습니다. 그림도 함께 옮겨 갑니다. 복사한 내용은 앱을 끄면 사라지고, 다른 프로그램과는 주고받지 않습니다.</p>
+<p>도구 줄의 복제 단추는 고른 요소를 바로 하나 더 만듭니다. 붙여넣거나 복제한 요소는 원래 자리에서 조금 비껴 놓입니다.</p>
+<p>AI를 쓴 시안의 요소를 붙여넣으면 그 프로젝트도 AI를 쓴 것으로 보고, 내보낸 파일에 <a href="export.html#file-info">AI 표시</a>를 넣습니다.</p>
+
+<h2 id="undo" data-words="실행 취소 다시 실행 기록 탭 처음 상태">되돌리기와 기록</h2>
+<p>도구 줄의 "되돌리기"와 "다시 실행"으로 직접 편집과 AI 수정을 한 단계씩 오갑니다. 최대 100단계까지 남습니다. 추가, 지우기처럼 알림이 뜨는 편집은 알림의 "되돌리기"를 눌러도 됩니다.</p>
+<p>오른쪽 카드의 "기록" 탭에는 한 일이 최신 순으로 쌓입니다. 줄을 누르면 그 시점으로 바로 가고, 맨 아래의 "처음 상태"까지 되돌아갑니다. 되돌린 뒤 새로 편집하면 흐리게 남아 있던 단계는 지워집니다.</p>
+<h3>기록이 비는 때</h3>
+<ul>
+<li>출력이나 설정에 다녀와도 기록은 남습니다. 다른 프로젝트를 열거나 앱을 끄면 비워집니다.</li>
+<li>"최신 프리셋 다시 적용"을 해도 비워집니다.</li>
+<li>기록이 비어 있어도 저장된 AI 수정이 있으면, "되돌리기"가 확인 창을 띄운 뒤 마지막 AI 수정 한 번을 되돌립니다.</li>
+<li>AI 수정 단계를 되돌린 뒤 앱을 다시 켜면 그 AI 수정은 다시 되돌릴 수 없습니다.</li>
+</ul>
+
+<h2 id="keys" data-words="키보드 Ctrl 맥 화살표 Delete Esc">단축키</h2>
+<p>글자를 입력하는 칸 안에서는 키가 그 칸의 글자에 적용됩니다.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">하는 일</th><th scope="col">Windows, Linux</th><th scope="col">macOS</th></tr></thead>
+<tbody>
+<tr><th scope="row">되돌리기</th><td><kbd>Ctrl+Z</kbd></td><td><kbd>⌘Z</kbd></td></tr>
+<tr><th scope="row">다시 실행</th><td><kbd>Ctrl+Shift+Z</kbd>, <kbd>Ctrl+Y</kbd></td><td><kbd>⇧⌘Z</kbd></td></tr>
+<tr><th scope="row">복사</th><td><kbd>Ctrl+C</kbd></td><td><kbd>⌘C</kbd></td></tr>
+<tr><th scope="row">오려내기</th><td><kbd>Ctrl+X</kbd></td><td><kbd>⌘X</kbd></td></tr>
+<tr><th scope="row">붙여넣기</th><td><kbd>Ctrl+V</kbd></td><td><kbd>⌘V</kbd></td></tr>
+<tr><th scope="row">복제</th><td><kbd>Ctrl+D</kbd></td><td><kbd>⌘D</kbd></td></tr>
+<tr><th scope="row">배경 요소를 뺀 전체 선택</th><td><kbd>Ctrl+A</kbd></td><td><kbd>⌘A</kbd></td></tr>
+<tr><th scope="row">고른 글 고치기, 고른 사진 자르기</th><td><kbd>Enter</kbd></td><td><kbd>Enter</kbd></td></tr>
+<tr><th scope="row">고른 요소를 1px 옮기기</th><td><kbd>화살표</kbd></td><td><kbd>화살표</kbd></td></tr>
+<tr><th scope="row">고른 요소를 10px 옮기기</th><td><kbd>Shift+화살표</kbd></td><td><kbd>Shift+화살표</kbd></td></tr>
+<tr><th scope="row">지우기</th><td><kbd>Delete</kbd></td><td><kbd>delete</kbd></td></tr>
+<tr><th scope="row">그룹화</th><td><kbd>Ctrl+G</kbd></td><td><kbd>⌘G</kbd></td></tr>
+<tr><th scope="row">그룹 해제</th><td><kbd>Ctrl+Shift+G</kbd></td><td><kbd>⇧⌘G</kbd></td></tr>
+<tr><th scope="row">선택 해제</th><td><kbd>Esc</kbd></td><td><kbd>Esc</kbd></td></tr>
+</tbody></table></div>
+<!-- guide:turn -->
+<nav class="turn" aria-label="앞뒤 쪽">
+<a rel="prev" href="make.html"><span>앞 쪽</span>시안 만들기</a>
+<a rel="next" href="export.html"><span>다음 쪽</span>내보내기와 인쇄</a>
+</nav>
+<!-- /guide:turn -->
+</main>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
+</footer>
+</body>
+</html>

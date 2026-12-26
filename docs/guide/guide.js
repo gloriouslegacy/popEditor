@@ -1,12 +1,117 @@
-// 가이드 페이지 스크립트: 카페 예시 시뮬레이터(화면 클릭 따라하기), 표지가 첫 단계로 벌어지는 스크롤, 물어보는 글 고르기·복사, 목차 표시.
-// 파일로 열어도 돌게 모듈이 아닌 일반 스크립트다. 화면에 보일 글은 HTML 에만 두고 여기서는 보이기·숨기기만 한다.
+// 가이드 모든 쪽이 함께 쓰는 동작: 목차 여닫기, 찾기, 이 쪽의 차례, 탭, 글 복사. 튜토리얼 시뮬레이터는 tutorial.js.
+// 파일로 열어도 돌게 모듈이 아닌 일반 스크립트다. 화면에 보일 글은 HTML 에만 두고 여기서는 옮기거나 보이고 숨긴다.
+// 첫 그림부터 `.js` 배치가 되도록 <head> 에서 부른다.
 (() => {
   "use strict";
 
-  const SCRUB = matchMedia("(min-width: 1080px) and (min-height: 560px) and (prefers-reduced-motion: no-preference)");
+  /** 받침 27개를 첫소리로 푼 것(첫소리 차례 번호, 겹받침은 둘). `자르기` 를 치는 도중의 `잘` 도 걸리게 한다. 영어 쪽도 이 파일을 불러 한글 글자를 코드에 두지 않는다. */
+  const TAILS = "0 1 0,9 2 2,12 2,18 3 5 5,0 5,6 5,7 5,9 5,16 5,17 5,18 6 7 7,9 9 10 11 12 14 15 16 17 18"
+    .split(" ").map((tail) => String.fromCharCode(...tail.split(",").map((n) => 0x1100 + Number(n))));
+  const FIRST_TAIL = 0x11a8;
 
-  // 다시 강조할 수 있는 간격 — 강조 애니메이션(0.5s × 2)과 합쳐 깜빡임을 초당 3회 미만으로 묶는다.
-  const MISS_GAP_MS = 1000;
+  const letters = (s) =>
+    s.toLowerCase().normalize("NFKD").replace(/[\u11a8-\u11c2]/g, (c) => TAILS[c.charCodeAt(0) - FIRST_TAIL]).replace(/\s+/g, "");
+
+  function linkRow(href, title, page) {
+    const row = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = title;
+    if (page) link.append(Object.assign(document.createElement("span"), { textContent: page }));
+    row.append(link);
+    return row;
+  }
+
+  function initMenu(toc, menu) {
+    const current = toc.querySelector("[aria-current]");
+    const open = (on) => {
+      toc.classList.toggle("open", on);
+      menu.setAttribute("aria-expanded", String(on));
+    };
+    menu.hidden = false;
+    menu.addEventListener("click", () => {
+      open(!toc.classList.contains("open"));
+      if (toc.classList.contains("open")) current.focus();
+    });
+    toc.addEventListener("click", (e) => e.target.closest("a") && open(false));
+    toc.addEventListener("focusout", (e) => e.relatedTarget && e.relatedTarget !== menu && !toc.contains(e.relatedTarget) && open(false));
+    toc.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !toc.classList.contains("open")) return;
+      open(false);
+      menu.focus();
+    });
+    toc.scrollTop = current.offsetTop - toc.clientHeight / 3;
+  }
+
+  /** 목차의 줄(쪽 이름과 절 이름)에서 제목이나 다른 말이 친 낱말을 모두 품은 것을 고른다. */
+  function searchRows(toc) {
+    const rows = [...toc.querySelectorAll("a")].map((a) => ({
+      href: a.href,
+      title: a.textContent,
+      page: a.closest("ul").closest("li")?.firstElementChild.textContent,
+      text: letters(`${a.textContent} ${a.dataset.words ?? ""}`),
+    }));
+    return (words) => rows.filter((r) => words.every((w) => r.text.includes(w)));
+  }
+
+  function initFind(find, toc) {
+    const input = find.querySelector("input");
+    const found = find.querySelector(".found");
+    const status = found.querySelector("p");
+    const list = found.querySelector("ul");
+    const rowsWith = searchRows(toc);
+
+    const search = () => {
+      const words = input.value.split(/\s+/).map(letters).filter(Boolean);
+      found.hidden = !words.length;
+      if (!words.length) return;
+      const hits = rowsWith(words);
+      status.textContent = hits.length ? status.dataset.count.replace("{n}", hits.length) : status.dataset.none;
+      list.replaceChildren(...hits.map((r) => linkRow(r.href, r.title, r.page)));
+    };
+    const clear = () => {
+      input.value = "";
+      found.hidden = true;
+    };
+    const onKey = (e) => {
+      if (e.isComposing || found.hidden) return;
+      const stops = [input, ...list.querySelectorAll("a")];
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) stops[Math.min(stops.length - 1, Math.max(0, stops.indexOf(document.activeElement) + step))].focus();
+      else if (e.key === "Enter" && e.target === input) stops[1]?.click();
+      else if (e.key === "Escape") {
+        clear();
+        input.focus();
+      } else return;
+      e.preventDefault();
+    };
+
+    find.hidden = false;
+    input.addEventListener("input", search);
+    input.addEventListener("focus", search);
+    find.addEventListener("keydown", onKey);
+    find.addEventListener("focusout", (e) => e.relatedTarget && !find.contains(e.relatedTarget) && (found.hidden = true));
+    list.addEventListener("click", (e) => e.target.closest("a") && clear());
+    document.addEventListener("click", (e) => !find.contains(e.target) && (found.hidden = true));
+  }
+
+  function initHere(here) {
+    const heads = [...document.querySelectorAll("main h2")];
+    const list = here.querySelector("ul");
+    list.replaceChildren(...heads.map((h) => linkRow(`#${h.id}`, h.textContent)));
+    const links = [...list.querySelectorAll("a")];
+    const mark = () => {
+      const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 24;
+      const seen = heads.filter((h) => h.offsetHeight);
+      const atEnd = scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      const now = atEnd ? seen.at(-1) : seen.findLast((h) => h.getBoundingClientRect().top < line);
+      links.forEach((a, i) => (heads[i] === now ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    };
+    here.hidden = !heads.length;
+    addEventListener("scroll", mark, { passive: true });
+    addEventListener("resize", mark);
+    mark();
+  }
 
   function initCopy(box) {
     const text = box.querySelector("[data-guide-prompt-text]");
@@ -32,222 +137,57 @@
     });
   }
 
-  function initNames(list) {
-    const names = [...list.querySelectorAll("[role=tab]")];
-    const select = (tab) =>
-      names.forEach((n) => {
-        n.setAttribute("aria-selected", String(n === tab));
-        n.tabIndex = n === tab ? 0 : -1;
-        document.getElementById(n.getAttribute("aria-controls")).hidden = n !== tab;
-      });
-    names.forEach((n, i) => {
-      n.addEventListener("click", () => select(n));
-      n.addEventListener("keydown", (e) => {
+  function bindTabs(tabs, select) {
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (e) => {
         const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
         if (!move) return;
-        const next = names[(i + move + names.length) % names.length];
+        const next = tabs[(i + move + tabs.length) % tabs.length];
         select(next);
         next.focus();
       });
     });
-    list.hidden = false;
-    select(names[0]);
   }
 
-  function hintId(step) {
-    const hint = step.querySelector("[data-guide-hint]");
-    hint.id = hint.id || "guide-hint-" + step.dataset.guideStep;
-    return hint.id;
-  }
-
-  function addMark(step, rect) {
-    const mark = document.createElement("button");
-    mark.type = "button";
-    mark.className = "guide-mark";
-    mark.style.left = rect.x * 100 + "%";
-    mark.style.top = rect.y * 100 + "%";
-    mark.style.width = rect.w * 100 + "%";
-    mark.style.height = rect.h * 100 + "%";
-    mark.setAttribute("aria-labelledby", hintId(step));
-    step.querySelector(".pic").append(mark);
-    return mark;
-  }
-
-  function bindSim(marks, tabs, prev, restart, sim) {
-    tabs.forEach((tab, i) =>
-      tab.addEventListener("click", () => {
-        sim.go(i);
-        sim.focusCurrent();
-      }),
-    );
-    marks.forEach((mark, i) => {
-      if (!mark) return;
-      mark.addEventListener("click", () => {
-        sim.go(i + 1);
-        sim.focusCurrent();
+  function initTabs(list) {
+    const tabs = [...list.querySelectorAll("[role=tab]")];
+    const panels = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
+    const select = (tab) =>
+      tabs.forEach((t, i) => {
+        t.setAttribute("aria-selected", String(t === tab));
+        t.tabIndex = t === tab ? 0 : -1;
+        panels[i].hidden = t !== tab;
       });
-      mark.parentNode.addEventListener("click", (e) => e.target !== mark && sim.miss(mark));
-    });
-    prev.addEventListener("click", () => {
-      sim.back();
-      if (prev.disabled) sim.focusCurrent();
-    });
-    restart.addEventListener("click", () => {
-      sim.go(0);
-      sim.focusCurrent();
-    });
-  }
-
-  function showPlate(steps, tabs, nav, i) {
-    steps.forEach((s, n) => (s.hidden = n !== i));
-    [steps, tabs].forEach((list) => list.forEach((el, n) => el.classList.toggle("later", n > i)));
-    tabs.forEach((t, n) => (n === i ? t.setAttribute("aria-current", "step") : t.removeAttribute("aria-current")));
-    nav.style.setProperty("--k", i);
-    nav.style.color = getComputedStyle(steps[i]).color;
-  }
-
-  /** 좁은 폭에서는 캡처를 읽히는 크기로 두고 누를 곳(마지막 단계는 오른쪽 내보내기 칸)이 가운데 오게 옆으로 밀어 둔다. */
-  function centerShot(step, mark) {
-    const shot = step.querySelector(".shot");
-    const x = mark ? mark.offsetLeft + mark.offsetWidth / 2 : shot.scrollWidth * 0.85;
-    shot.scrollLeft = x - shot.clientWidth / 2;
-  }
-
-  function initSim(box) {
-    const lang = box.dataset.guideSim;
-    const rects = (window.popGuideTargets || {})[lang] || {};
-    const steps = [...box.querySelectorAll("[data-guide-step]")];
-    const missing = steps.map((s) => s.dataset.guideTarget).filter((k) => k && !rects[k]);
-    if (missing.length) {
-      console.error("popGuideTargets", lang, missing.join());
-      return;
-    }
-    const nav = box.querySelector("[data-guide-sim-nav]");
-    const prev = nav.querySelector("[data-guide-prev]");
-    const restart = nav.querySelector("[data-guide-restart]");
-    const count = nav.querySelector("[data-guide-count]");
-    const tabs = [...box.querySelectorAll(".tabs button")];
-    const marks = steps.map((s) => (s.dataset.guideTarget ? addMark(s, rects[s.dataset.guideTarget]) : null));
-    let current = 0;
-    let lastMiss = 0;
-
-    const center = () => centerShot(steps[current], marks[current]);
-    const go = (i) => {
-      current = i;
-      showPlate(steps, tabs, nav, i);
-      marks.forEach((m) => m && m.classList.remove("is-miss"));
-      prev.disabled = i === 0;
-      restart.classList.toggle("guide-primary", !marks[i]);
-      if (marks[i]) restart.removeAttribute("aria-describedby");
-      else restart.setAttribute("aria-describedby", hintId(steps[i]));
-      count.textContent = i + 1 + " / " + steps.length;
-      center();
+    /** 주소가 가리키는 절이 고르지 않은 탭 안이면 그 탭을 고른다. */
+    const reveal = (hash) => {
+      const target = document.getElementById(hash.slice(1));
+      const at = panels.findIndex((p) => p.hidden && p.contains(target));
+      if (!target || at < 0) return;
+      select(tabs[at]);
+      target.scrollIntoView();
     };
-    // 판이 옆에서 들어오는 중이라 초점이 화면을 옆으로 밀지 않게 한다. 아래로 내려가 누른 경우만 다음 단계의 안내 글로 되돌린다.
-    const focusCurrent = () => {
-      (marks[current] || restart).focus({ preventScroll: true });
-      if (box.getBoundingClientRect().top < 0) document.getElementById("example").scrollIntoView();
-    };
-    const miss = (mark) => {
-      if (Date.now() - lastMiss < MISS_GAP_MS) return;
-      lastMiss = Date.now();
-      mark.classList.remove("is-miss");
-      void mark.offsetWidth;
-      mark.classList.add("is-miss");
-    };
-
-    bindSim(marks, tabs, prev, restart, { go, focusCurrent, miss, back: () => go(current - 1) });
-    addEventListener("resize", center);
-    box.classList.add("on");
-    nav.hidden = box.querySelector(".tabs").hidden = false;
-    go(0);
-    initScrub(box, tabs, () => current);
-  }
-
-  /** v 가 a → b 로 갈 때 0 → 1 로 부드럽게. */
-  function ease(v, a, b) {
-    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  }
-
-  /** 표지 줄무늬(at 0) → 지금 단계가 열린 판 배치(at 1). 양쪽 다 판의 왼쪽 끝 위치만 다르다. */
-  function drawCover(cover, at, step, rail) {
-    const stripes = [...cover.querySelectorAll(".stripe")];
-    const width = cover.clientWidth;
-    stripes.forEach((el, i) => {
-      const from = (i * width) / stripes.length;
-      const to = i <= step ? i * rail : width - (stripes.length - i) * rail;
-      el.style.transform = `translateX(${from + (to - from) * ease(at, 0.12, 0.78)}px)`;
+    bindTabs(tabs, select);
+    list.hidden = false;
+    select(tabs[0]);
+    reveal(location.hash);
+    addEventListener("hashchange", () => reveal(location.hash));
+    // 주소가 이미 그 절이면 hashchange 가 오지 않는다.
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest("a[href]");
+      if (link?.pathname === location.pathname) reveal(link.hash);
     });
-    cover.querySelectorAll(".strip, .panel").forEach((el, i) => {
-      el.style.translate = `${(i === 2 ? 130 : -140) * ease(at, 0.02 + i * 0.05, 0.42 + i * 0.05)}% 0`;
-    });
-    cover.style.opacity = 1 - ease(at, 0.78, 0.97);
-    cover.style.visibility = at > 0.97 ? "hidden" : "visible";
-  }
-
-  function clearCover(cover) {
-    [cover, ...cover.querySelectorAll(".stripe, .strip, .panel")].forEach((el) =>
-      ["transform", "translate", "opacity", "visibility"].forEach((p) => el.style.removeProperty(p)),
-    );
-  }
-
-  function initScrub(box, tabs, step) {
-    const stage = box.parentNode;
-    const tour = stage.parentNode;
-    const cover = stage.querySelector(".cover");
-    let at = null;
-    let last = 0;
-    let frame = 0;
-
-    const tick = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      const goal = Math.min(1, Math.max(0, stage.offsetTop / (tour.offsetHeight - stage.offsetHeight)));
-      last = now;
-      at = at === null || Math.abs(goal - at) < 0.001 ? goal : at + (goal - at) * (1 - Math.exp(-dt * 14));
-      drawCover(cover, at, step(), tabs[0].offsetWidth);
-      frame = at === goal ? 0 : requestAnimationFrame(tick);
-    };
-    const run = () => {
-      tour.classList.toggle("live", SCRUB.matches);
-      if (SCRUB.matches) return (frame ||= requestAnimationFrame(tick));
-      cancelAnimationFrame(frame);
-      frame = 0;
-      at = null;
-      clearCover(cover);
-    };
-    addEventListener("scroll", run, { passive: true });
-    addEventListener("resize", run);
-    SCRUB.addEventListener("change", run);
-    // 표지에 덮인 채로 키보드 초점이 튜토리얼에 들어가면 판이 열린 자리로 옮긴다.
-    box.addEventListener("focusin", () => SCRUB.matches && at < 0.97 && document.getElementById("example").scrollIntoView());
-    run();
-  }
-
-  function trackToc(toc) {
-    const list = toc.querySelector("ol");
-    const links = [...toc.querySelectorAll("a")];
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.filter((e) => e.isIntersecting).forEach((e) => {
-          links.forEach((a) => {
-            if (a.hash !== "#" + (e.target.id || "example")) return a.removeAttribute("aria-current");
-            a.setAttribute("aria-current", "true");
-            list.scrollTo({ left: a.offsetLeft });
-          });
-        }),
-      { rootMargin: "-30% 0px -69% 0px" },
-    );
-    document.querySelectorAll(".tour, .manual > section").forEach((s) => io.observe(s));
   }
 
   function init() {
+    const toc = document.querySelector(".toc");
+    initMenu(toc, document.querySelector(".menu"));
+    initFind(document.querySelector(".find"), toc);
+    document.querySelectorAll("[role=tablist]").forEach(initTabs);
     document.querySelectorAll("[data-guide-prompt]").forEach(initCopy);
-    document.querySelectorAll("[role=tablist]").forEach(initNames);
-    document.querySelectorAll("[data-guide-sim]").forEach(initSim);
-    document.querySelectorAll(".toc").forEach(trackToc);
+    document.querySelectorAll(".here").forEach(initHere);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  document.documentElement.classList.add("js");
+  document.addEventListener("DOMContentLoaded", init);
 })();

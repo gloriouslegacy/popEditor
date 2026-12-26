@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>안 될 때 - Popsian 사용 가이드</title>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js"></script>
+</head>
+<body>
+<!-- guide:header -->
+<header class="bar">
+<a class="brand" href="index.html">Popsian <span>사용 가이드</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>목차</button>
+<div class="find" role="search" hidden>
+<label for="find">찾기</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
+</div>
+<a hreflang="en" lang="en" href="en/trouble.html">English</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+</header>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="가이드 목차">
+<p>시작하기</p>
+<ul>
+<li><a href="index.html" data-words="첫 화면 처음">가이드 첫 쪽</a><ul><li><a href="index.html#home-first" data-words="시작 순서">처음이라면 이 순서로</a></li><li><a href="index.html#home-often">자주 찾는 것</a></li><li><a href="index.html#home-all" data-words="차례 목차">모든 쪽</a></li><li><a href="index.html#home-try" data-words="튜토리얼 연습">설치하지 않고 눌러 보기</a></li><li><a href="index.html#home-free" data-words="요금 유료 상업">무료로 쓰는 범위</a></li></ul></li>
+<li><a href="tutorial.html" data-words="튜토리얼 카페 연습 따라 하기">포스터 하나를 따라 만들기</a><ul><li><a href="tutorial.html#example" data-words="예시 단계">카페 봄 신메뉴 포스터</a></li></ul></li>
+<li><a href="install.html" data-words="내려받기 다운로드 설치 파일">설치</a><ul><li><a href="install.html#windows" data-words="윈도우 smartscreen pc 보호 exe">Windows</a></li><li><a href="install.html#linux" data-words="리눅스 우분투 ubuntu appimage fuse 실행 권한">Linux</a></li><li><a href="install.html#macos" data-words="맥 mac dmg 그래도 열기 공증 경고 열리지 않을 때">macOS</a></li><li><a href="install.html#first-run" data-words="첫 실행 라이선스 동의 전문 홈 화면">처음 켤 때</a></li><li><a href="install.html#language" data-words="한국어 영어 english 다크 라이트 어두운 화면 설정 일반">화면 언어와 테마</a></li><li><a href="install.html#update" data-words="새 버전 바뀐 점 다시 설치 키 항상 허용">업데이트</a></li></ul></li>
+<li><a href="ai.html" data-words="설정 클로드 코덱스 안티그래비티 그록">AI 연결</a><ul><li><a href="ai.html#choose" data-words="구독 api 키 무료 비교 요금">무엇을 고르면 되나요</a></li><li><a href="ai.html#plan" data-words="요금제 로그인 cli claude codex antigravity grok 물어보기 복사">구독으로 연결</a></li><li><a href="ai.html#cli-notes" data-words="키링 프록시 느림 무료 계정 훅 mcp">Codex와 Grok을 쓸 때</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google 등록 삭제 요금 암호">API 키로 연결</a></li><li><a href="ai.html#free" data-words="openrouter 오픈라우터 공짜 돈">무료로 써 보기</a></li><li><a href="ai.html#default" data-words="모델 추론 강도 시안 만들기 꺼짐">기본 AI 고르기</a></li><li><a href="ai.html#local-ai" data-words="ollama 올라마 lm studio vllm 내 컴퓨터 서버 연결 지우기">로컬 AI 연결</a></li><li><a href="ai.html#local-network" data-words="로컬 ai 내부망 ip 주소 ollama_host http https 접속 허용">다른 컴퓨터의 서버 쓰기</a></li><li><a href="ai.html#local-length" data-words="로컬 ai 한 번에 읽는 글 길이 16384 끊김 시안 수">컨텍스트 길이, 사진, 제한 시간</a></li><li><a href="ai.html#usage" data-words="한도 퍼센트 상태줄 남은 양">AI 사용량 보기</a></li></ul></li>
+</ul>
+<p>만들기</p>
+<ul>
+<li><a href="make.html" data-words="시안 생성 초안 포스터 배너 전단">시안 만들기</a><ul><li><a href="make.html#preset" data-words="브랜드 킷 색 글꼴 폰트 로고 새 프리셋">프리셋 만들기</a></li><li><a href="make.html#preset-sizes" data-words="해상도 규격 인스타 유튜브 썸네일 광고 배너 쇼핑몰 SNS 카드뉴스 책 표지 전자책 신국판 A4 DPI 인쇄">크기 고르기</a></li><li><a href="make.html#generate" data-words="시안 생성 프롬프트 요청 글 시안 수 화살표 단추">글로 적어 시안 만들기</a></li><li><a href="make.html#photos" data-words="사진 첨부 그림 이미지 로고 참고 시안에 넣기 클립보드 붙여넣기">사진 첨부</a></li><li><a href="make.html#text-files" data-words="글 파일 MD TXT 메모장 가격표 행사 안내 문서 첨부">글 파일 첨부</a></li><li><a href="make.html#pick" data-words="시안 비교 A안 B안 이 시안으로 편집 빈칸 00원 틀린 값">시안 고르기</a></li><li><a href="make.html#templates" data-words="갤러리 템플릿 고르기 주제 이름 찾기 디자인 양식 업종 학원 병원 부동산 공공 모집 공고 책 표지 카드뉴스 명절 인사 휴무">템플릿 고르기</a></li><li><a href="make.html#auto" data-words="자동 템플릿 프롬프트 낱말 주제 추석 휴무 할인">"자동"이 템플릿을 고르는 방법</a></li><li><a href="make.html#my-templates" data-words="내 템플릿으로 저장 다시 쓰기 재사용 이름 바꾸기">내 템플릿</a></li><li><a href="make.html#skills" data-words="스킬 설명서 카피 문구 다듬기 슬래시 새 스킬">스킬</a></li></ul></li>
+<li><a href="edit.html" data-words="편집 수정 직접 편집 대화로 수정">시안 고치기</a><ul><li><a href="edit.html#chat" data-words="AI 대화 수정 요청 부탁 수정 범위 선택한 요소">AI에게 말로 고치기</a></li><li><a href="edit.html#attach" data-words="첨부 그림 사진 글 파일 MD TXT 붙여넣기">수정 요청에 그림과 글 파일 붙이기</a></li><li><a href="edit.html#memo" data-words="메모 번호 여러 곳 한꺼번에 AI에게 요청 메모 추가">요소마다 메모 달아 한 번에 요청하기</a></li><li><a href="edit.html#elements" data-words="요소 추가 넣기 고르기 지우기 삭제 앞뒤 순서 배경색 도형 이미지 막대">요소 넣고 고르기</a></li><li><a href="edit.html#text" data-words="글자 텍스트 문구 폰트 글꼴 크기 굵게 글자 색 PC 폰트">글 고치기</a></li><li><a href="edit.html#crop" data-words="크롭 자르기 확대 사진 모양 원 하트 별">사진 자르기</a></li><li><a href="edit.html#cutout" data-words="누끼 투명 배경 제거 배경 지우기">사진 배경 지우기</a></li><li><a href="edit.html#effects" data-words="효과 그라디언트 반투명 흐림 색">그림자, 그라데이션, 투명도</a></li><li><a href="edit.html#group" data-words="묶기 묶음 그룹 해제 잠금 자물쇠 붓 서식 스타일">그룹화, 잠그기, 서식 복사</a></li><li><a href="edit.html#qr" data-words="큐알 QR코드 링크 주소">QR 코드</a></li><li><a href="edit.html#shape" data-words="속성 회전 둥글기 테두리 두께 줄 간격 채우기">모양 바꾸기</a></li><li><a href="edit.html#handles" data-words="손잡이 안내선 크기 조절 회전 비율 달라붙기">끌어서 크기와 각도 바꾸기</a></li><li><a href="edit.html#align" data-words="정렬 가운데 줄 맞추기 같은 간격">맞춤</a></li><li><a href="edit.html#copy" data-words="복제 붙이기 다른 프로젝트 AI 표시">복사와 붙여넣기</a></li><li><a href="edit.html#undo" data-words="실행 취소 다시 실행 기록 탭 처음 상태">되돌리기와 기록</a></li><li><a href="edit.html#keys" data-words="키보드 Ctrl 맥 화살표 Delete Esc">단축키</a></li></ul></li>
+</ul>
+<p>내보내기와 관리</p>
+<ul>
+<li><a href="export.html" data-words="출력 저장 다운로드">내보내기와 인쇄</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg 저장 폴더">파일 형식 고르기</a></li><li><a href="export.html#check" data-words="경고 작은 글자 빈 사진 안전 여백 대체 폰트">내보내기 전 검사</a></li><li><a href="export.html#file-info" data-words="ai 표시 메타데이터 사진 위치 촬영 정보">파일에 남는 정보</a></li><li><a href="export.html#print" data-words="프린터 프린트 용지 a4 종이 실제 크기">프린터 인쇄하기</a></li><li><a href="export.html#sizes" data-words="크기 바꾸기 해상도 sns 인스타 유튜브 배너 책 표지 a4 종이 규격">여러 크기로 만들기</a></li><li><a href="export.html#sizes-files" data-words="한꺼번에 한 번에 일괄 저장 다시 시도">만든 크기를 파일로 저장하기</a></li><li><a href="export.html#sizes-find" data-words="그룹 검색 삭제 원본 펼치기">만든 크기 찾고 지우기</a></li></ul></li>
+<li><a href="manage.html">프로젝트와 백업</a><ul><li><a href="manage.html#projects" data-words="저장 열기 이름 바꾸기 삭제 지우기 목록">프로젝트</a></li><li><a href="manage.html#blank" data-words="흰 화면 새 문서 ai 없이">빈 문서로 시작하기</a></li><li><a href="manage.html#backup" data-words="zip 옮기기 새 컴퓨터 보관">백업 만들기</a></li><li><a href="manage.html#restore" data-words="되살리기 불러오기 가져오기">백업에서 복원</a></li><li><a href="manage.html#not-in-backup" data-words="api 키 로그인 스킬 설정 제외">백업하지 않는 항목</a></li></ul></li>
+</ul>
+<p>도움</p>
+<ul>
+<li><a href="trouble.html" data-words="오류 문제 해결 에러" aria-current="page">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
+<li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
+</nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="오류 문제 해결 에러">안 될 때</h1>
+<p class="intro">화면에 나온 안내 글과 같은 것을 찾아 따라 하세요.</p>
+<p>안내 글에서 AI 이름(예: Claude)과 파일 이름, 숫자는 상황에 따라 달라집니다.</p>
+<figure><div class="shot zoom left"><img src="img/ko/09-error.webp" width="1280" height="800" loading="lazy" alt="시안을 만들지 못했습니다 안내가 나온 화면. 다시 시도와 설정 열기 단추가 보입니다."></div><figcaption>시안을 만들지 못했을 때 나오는 안내</figcaption></figure>
+
+<h2 id="login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</h2>
+<h3>Claude 로그인이 필요합니다. 설정에서 로그인한 뒤 다시 시도해 주세요. <code>E_LOGIN</code></h3>
+<p>설정의 AI에서 해당 AI의 "로그인"을 누르고 로그인을 마친 뒤 다시 시도합니다.</p>
+
+<h2 id="key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</h2>
+<h3>Anthropic API 키가 거부되었습니다. 설정에서 키를 확인하세요. <code>E_KEY</code></h3>
+<p>키를 잘못 붙여 넣었거나 기간이 끝난 키입니다. 설정에서 키를 지우고 새 키를 등록합니다.</p>
+
+<h2 id="limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</h2>
+<h3>Claude 사용 한도에 도달했습니다(무료 계정 한도 포함). <code>E_LIMIT</code></h3>
+<p>그 AI의 사용량을 다 썼습니다. 한도가 풀릴 때까지 기다리거나 다른 AI로 바꿔 다시 만듭니다.</p>
+
+<h2 id="network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</h2>
+<h3>AI 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요. <code>E_NETWORK</code></h3>
+<p>인터넷이 연결돼 있는지 확인하고 "다시 시도"를 누릅니다.</p>
+<h3>Claude AI 서버가 바쁩니다. 잠시 뒤 다시 시도해 주세요. <code>E_AI_BUSY</code></h3>
+<p>클라우드 AI 쪽이 붐빕니다. 몇 분 뒤에 다시 시도하거나 다른 AI를 고릅니다.</p>
+
+<h2 id="response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</h2>
+<h3>Claude 응답에 오류가 있어 시안을 만들지 못했습니다. <code>E_BAD_RESPONSE</code></h3>
+<p>AI의 답을 앱이 알아보지 못했습니다. 다시 시도하면 대개 됩니다. 계속되면 프롬프트를 더 짧고 분명하게 고쳐 보세요.</p>
+<h3>Claude 오류: 알 수 없는 오류 <code>E_CLI</code></h3>
+<p>AI 도구(CLI)에서 난 오류입니다. 오류 뒤에 이유가 적혀 있으면 그 글을 AI에게 보여 주고 물어보세요. 설정에서 로그인 상태를 "다시 확인"해 보세요. Codex나 Antigravity라면 CLI를 업데이트한 뒤 다시 시도하세요.</p>
+
+<h2 id="too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</h2>
+<h3>photo.jpg: 20MB를 넘습니다. <code>E_FILE_SIZE</code></h3>
+<p>첨부한 파일이 너무 큽니다. 사진을 줄이거나 작은 파일로 바꿔 다시 첨부합니다.</p>
+<h3>skill.md: 64KiB를 넘습니다. <code>E_FILE_SIZE_KIB</code></h3>
+<p>파일이 너무 큽니다. 내용을 줄여 다시 시도합니다.</p>
+<h3>스킬 본문 합계가 128KB를 넘습니다. 스킬을 끄거나 고른 스킬을 빼세요. <code>E_SKILL_TOTAL</code></h3>
+<p>켜 둔 스킬의 글이 너무 많습니다. 쓰지 않는 스킬을 끄세요.</p>
+
+<h2 id="cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</h2>
+<h3>배경 지우기에 필요한 파일을 내려받지 못했습니다. 인터넷 연결을 확인하세요. <code>E_CUTOUT_DOWNLOAD</code></h3>
+<p>인터넷 연결을 확인하고 "다시 시도"를 누릅니다.</p>
+<h3>배경 지우기에 필요한 파일이 깨졌습니다. 다시 내려받으세요. <code>E_CUTOUT_MODEL</code></h3>
+<p>"다시 시도"를 눌러 파일을 새로 받습니다.</p>
+<h3>배경을 지우지 못했습니다. 다른 프로그램을 닫고 다시 시도해 주세요. <code>E_CUTOUT_FAILED</code></h3>
+<p>시간이 너무 오래 걸렸거나 메모리가 모자랄 수 있습니다. 다른 프로그램을 닫고 "다시 시도"를 누릅니다.</p>
+
+<h2 id="local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</h2>
+<h3>로컬 서버가 응답하지 않습니다. 서버를 켰는지 확인하세요. <code>E_LOCAL_OFF</code></h3>
+<p>서버 프로그램이 켜져 있는지, 주소와 포트 번호가 맞는지 봅니다. 다른 컴퓨터의 서버라면 <a href="ai.html#local-network">접속 허용 설정</a>과 방화벽의 그 포트도 확인합니다.</p>
+<p>맥이 로컬 네트워크 접근을 물으면 허용하세요. 환경에 따라 묻지 않기도 합니다.</p>
+<h3>고른 모델이 로컬 서버에 없습니다. 설정에서 모델을 다시 고르세요. <code>E_LOCAL_MODEL</code></h3>
+<p>서버에 모델이 받아져 있는지 보고 카드에서 다시 고릅니다.</p>
+<h3>응답이 길어 중간에 끊겼습니다. 로컬 서버의 컨텍스트 길이를 늘리세요. <code>E_LOCAL_LENGTH</code></h3>
+<p><a href="ai.html#local-length">컨텍스트 길이를 늘리는 법</a>을 따릅니다. 카드에 길이가 짧다는 경고가 보일 때도 같습니다.</p>
+
+<h2 id="open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</h2>
+<ul>
+<li>Windows에서 파란 안내 창이 나오면 <a href="install.html#windows">Windows 설치</a>의 순서를 따르세요.</li>
+<li>Linux에서 파일이 안 열리면 <a href="install.html#linux">Linux 설치</a>의 실행 허용과 FUSE 항목을 보세요.</li>
+<li>맥에서 경고가 뜨면 <a href="install.html#macos">macOS 설치</a>의 "그래도 열기"를 따라 하세요.</li>
+</ul>
+<!-- guide:turn -->
+<nav class="turn" aria-label="앞뒤 쪽">
+<a rel="prev" href="manage.html"><span>앞 쪽</span>프로젝트와 백업</a>
+<a rel="next" href="terms.html"><span>다음 쪽</span>라이선스</a>
+</nav>
+<!-- /guide:turn -->
+</main>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
+</footer>
+</body>
+</html>

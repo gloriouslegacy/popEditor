@@ -5,496 +5,120 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Popsian User Guide</title>
 <link rel="stylesheet" href="../guide.css">
+<script src="../guide.js"></script>
 </head>
 <body>
+<!-- guide:header -->
 <header class="bar">
-<a class="brand" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Popsian</a>
-<ul>
-<li class="wide"><a href="#example">Tutorial</a></li>
-<li class="wide"><a href="#manual">Manual</a></li>
-<li><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></li>
-<li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
-</ul>
+<a class="brand" href="index.html">Popsian <span>User Guide</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>Contents</button>
+<div class="find" role="search" hidden>
+<label for="find">Search</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="Results: {n}" data-none="No matching title. Try a shorter word or choose from the contents."></p><ul></ul></div>
+</div>
+<a hreflang="ko" lang="ko" href="../index.html">한국어</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Download</a>
 </header>
-<main>
-<section class="tour" data-guide-example>
-<div class="land" id="example"></div>
-<div class="stage">
-<div class="cover">
-<div class="stripes" aria-hidden="true">
-<div class="stripe blue" style="--i:0;--d:3"><b>1</b><span class="crop" style="--x:272;--y:236;--w:330"><img src="../img/en/e1-preset-cafe.webp" alt="Logo and colors on the Presets screen"></span></div>
-<div class="stripe green" style="--i:1;--d:0"><b>2</b><span class="crop" style="--x:8;--y:378;--w:284"><img src="../img/en/e2-attach-photo.webp" alt="Attached photo on the Generate screen"></span></div>
-<div class="stripe yellow" style="--i:2;--d:5"><b>3</b><span class="crop" style="--x:507;--y:129;--w:356"><img src="../img/en/e3-candidates.webp" alt="Designs side by side"></span></div>
-<div class="stripe red" style="--i:3;--d:1"><b>4</b><span class="crop" style="--x:413;--y:105;--w:454"><img src="../img/en/e4-pick.webp" alt="The chosen design"></span></div>
-<div class="stripe pink" style="--i:4;--d:4"><b>5</b><span class="crop" style="--x:8;--y:120;--w:284"><img src="../img/en/e5-chat.webp" alt="AI chat"></span></div>
-<div class="stripe orange" style="--i:5;--d:0"><b>6</b><span class="crop" style="--x:436;--y:130;--w:410"><img src="../img/en/e6-edit.webp" alt="Design with the title selected"></span></div>
-<div class="stripe teal" style="--i:6;--d:3"><b>7</b><span class="crop" style="--x:248;--y:114;--w:448"><img src="../img/en/e7-export.webp" alt="Design ready to export"></span></div>
-</div>
-<div class="hero">
-<h1 class="title"><span class="strip">Popsian</span> <span class="strip">User Guide</span></h1>
-<div class="panel">
-<h2>Tutorial: a spring menu poster for a cafe</h2>
-<p>Here is how to make a spring menu poster for a cafe with Popsian, start to finish. Click the marked spot on each screen. Nothing happens in the real app, so click freely. Actual AI results differ every time.</p>
-<div class="btns"><a class="btn primary" href="#example">Tutorial</a><a class="btn" href="#install">Install and first start</a></div>
-</div>
-</div>
-</div>
-<div data-guide-sim="en">
-<div class="tabs" hidden>
-<button type="button" class="blue" style="--i:0"><span class="vh">Step </span>1</button>
-<button type="button" class="green" style="--i:1"><span class="vh">Step </span>2</button>
-<button type="button" class="yellow" style="--i:2"><span class="vh">Step </span>3</button>
-<button type="button" class="red" style="--i:3"><span class="vh">Step </span>4</button>
-<button type="button" class="pink" style="--i:4"><span class="vh">Step </span>5</button>
-<button type="button" class="orange" style="--i:5"><span class="vh">Step </span>6</button>
-<button type="button" class="teal" style="--i:6"><span class="vh">Step </span>7</button>
-</div>
-<figure class="band blue" style="--i:0" data-guide-step="1" data-guide-target="e1-preset-cafe">
-<figcaption>Step 1. Put the cafe's brand colors, fonts, and logo in a preset.</figcaption>
-<p class="hint" data-guide-hint>When your preset is ready, click the "Generate" tab at the top.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e1-preset-cafe.webp" alt="The Presets screen. The Brand kit tab shows the cafe logo and two brand colors." width="1280" height="800"></div></div>
-</figure>
-<figure class="band green" style="--i:1" data-guide-step="2" data-guide-target="e2-attach-photo">
-<figcaption>Step 2. Write what you want and attach a photo. If the photo must appear in the design, switch it to "Place in design".</figcaption>
-<p class="hint" data-guide-hint>Write a prompt, attach a photo, and select "Place in design". Then click the arrow button ("Generate") at the bottom right of the input card.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e2-attach-photo.webp" alt="The Generate screen. It shows the prompt and an attached latte picture." width="1280" height="800"></div></div>
-</figure>
-<figure class="band yellow" style="--i:2" data-guide-step="3" data-guide-target="e3-candidates">
-<figcaption>Step 3. If you set the number of designs to 3, you get three designs. Clicking a card only selects it. Click "Edit this design" to open the Editor.</figcaption>
-<p class="hint" data-guide-hint>Click the card of the design you like, design A.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e3-candidates.webp" alt="The Compare designs screen with three designs side by side." width="1280" height="800"></div></div>
-</figure>
-<figure class="band red" style="--i:3" data-guide-step="4" data-guide-target="e4-pick">
-<figcaption>Step 4. The design you chose opens in the Editor. Example: "Make the title larger"</figcaption>
-<p class="hint" data-guide-hint>In the "Edit request" box of the AI chat on the left, write what to change. Then click the arrow button ("Send") at the bottom right of the input card, or press Enter.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e4-pick.webp" alt="The chosen design open in the Editor. The AI chat is on the left." width="1280" height="800"></div></div>
-</figure>
-<figure class="band pink" style="--i:4" data-guide-step="5" data-guide-target="e5-chat">
-<figcaption>Step 5. Check what the chat changed.</figcaption>
-<p class="hint" data-guide-hint>Click the title text on the canvas to select it.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e5-chat.webp" alt="The design in the Editor, with the title made larger by AI chat." width="1280" height="800"></div></div>
-</figure>
-<figure class="band orange" style="--i:5" data-guide-step="6" data-guide-target="e6-edit">
-<figcaption>Step 6. You can change the text, position, and color by hand.</figcaption>
-<p class="hint" data-guide-hint>Change it in Properties on the right. Then click the "Export" tab at the top.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The text can be changed in Properties on the right." width="1280" height="800"></div></div>
-</figure>
-<figure class="band teal" style="--i:6" data-guide-step="7">
-<figcaption>Step 7. Export to PNG, JPG, PDF, .ai, or SVG files.</figcaption>
-<p class="hint" data-guide-hint>Choose the formats, then click "Export". That is all.</p>
-<div class="shot"><div class="pic"><img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800"></div></div>
-</figure>
-<div class="ctrl" data-guide-sim-nav hidden>
-<span class="count" data-guide-count aria-live="polite"></span>
-<button type="button" data-guide-prev>Back</button>
-<button type="button" data-guide-restart>Start over</button>
-</div>
-</div>
-</div>
-</section>
-
-<section class="pitch ink">
-<p>This guide takes you from installing the app to printing a poster. Start at 1 and go in order.</p>
-<ul class="facts">
-<li><b>Windows</b><span>You do not need administrator rights.</span></li>
-<li><b>Linux</b><span>You can use it on Ubuntu 24.04 or later.</span></li>
-<li><b>macOS</b><span>You need Apple silicon (M1 or later) and macOS 15 or later.</span></li>
-<li><b>Connect AI</b><span>Keys are saved in this computer's credential store.</span></li>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="Guide contents">
+<p>Get started</p>
+<ul>
+<li><a href="index.html" data-words="home start" aria-current="page">Guide home</a><ul><li><a href="index.html#home-first" data-words="order begin new">If you are new, go in this order</a></li><li><a href="index.html#home-often">Common topics</a></li><li><a href="index.html#home-all" data-words="contents list">All pages</a></li><li><a href="index.html#home-try" data-words="tutorial practice">Try it without installing</a></li><li><a href="index.html#home-free" data-words="price cost paid commercial business">Who can use it free</a></li></ul></li>
+<li><a href="tutorial.html" data-words="tutorial cafe practice">Make a poster step by step</a><ul><li><a href="tutorial.html#example" data-words="example steps">A spring menu poster for a cafe</a></li></ul></li>
+<li><a href="install.html" data-words="download installer setup file">Install</a><ul><li><a href="install.html#windows" data-words="smartscreen protected your pc exe run anyway">Windows</a></li><li><a href="install.html#linux" data-words="ubuntu appimage fuse permission executable">Linux</a></li><li><a href="install.html#macos" data-words="mac dmg open anyway notarized warning cannot open">macOS</a></li><li><a href="install.html#first-run" data-words="first run license agree full text home screen">First start</a></li><li><a href="install.html#language" data-words="korean english dark light mode settings general">Language and theme</a></li><li><a href="install.html#update" data-words="new version what's new reinstall key always allow">Update</a></li></ul></li>
+<li><a href="ai.html" data-words="settings claude codex antigravity grok">Connect AI</a><ul><li><a href="ai.html#choose" data-words="subscription api key free compare cost price">What should I choose?</a></li><li><a href="ai.html#plan" data-words="paid plan login log in cli claude codex antigravity grok ask copy">Connect with a subscription</a></li><li><a href="ai.html#cli-notes" data-words="keyring proxy slow free account hooks mcp">Using Codex or Grok</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google add delete cost billing password">Connect with an API key</a></li><li><a href="ai.html#free" data-words="openrouter no cost money">Try for free</a></li><li><a href="ai.html#default" data-words="model reasoning effort generate off disabled">Choose the default AI</a></li><li><a href="ai.html#local-ai" data-words="ollama lm studio vllm my computer server delete connection">Connect a local AI</a></li><li><a href="ai.html#local-network" data-words="local ai network ip address ollama_host http https allow access">Use a server on another computer</a></li><li><a href="ai.html#local-length" data-words="local ai text read at once 16384 cut off number of designs">Context length, photos, and time limit</a></li><li><a href="ai.html#usage" data-words="limit percent status bar remaining">Check AI usage</a></li></ul></li>
 </ul>
-</section>
-
-<nav class="toc" aria-label="Contents">
-<ol>
-<li class="narrow"><a class="blue" href="#example">Tutorial</a></li>
-<li><a class="blue" href="#install"><b>1</b>Install and first start</a></li>
-<li><a class="green" href="#settings"><b>2</b>Settings</a></li>
-<li><a class="yellow" href="#presets"><b>3</b>Presets</a></li>
-<li><a class="red" href="#generate"><b>4</b>Generate designs</a></li>
-<li><a class="pink" href="#chat"><b>5</b>Change a design by chat</a></li>
-<li><a class="orange" href="#edit"><b>6</b>Edit by hand</a></li>
-<li><a class="teal" href="#export"><b>7</b>Export</a></li>
-<li><a class="blue" href="#manage"><b>8</b>Projects, templates, and skills</a></li>
-<li><a class="red" href="#trouble"><b>9</b>Common problems</a></li>
-<li><a class="green" href="#terms">License</a></li><li><a class="yellow" href="#whats-new">What's new</a></li>
-</ol>
+<p>Create</p>
+<ul>
+<li><a href="make.html" data-words="generate create draft poster banner flyer">Make designs</a><ul><li><a href="make.html#preset" data-words="brand kit colors fonts logo new preset">Make a preset</a></li><li><a href="make.html#preset-sizes" data-words="resolution dimensions instagram youtube thumbnail ad banner online store social card news book cover ebook a4 dpi print">Choose a size</a></li><li><a href="make.html#generate" data-words="generate prompt request number of designs arrow button">Make designs from a prompt</a></li><li><a href="make.html#photos" data-words="picture image logo reference place in design clipboard paste">Attach photos</a></li><li><a href="make.html#text-files" data-words="md txt notes price list event document attach">Attach text files</a></li><li><a href="make.html#pick" data-words="compare designs a b c edit this design blank 00 wrong numbers">Choose a design</a></li><li><a href="make.html#templates" data-words="gallery topic find by name layout business academy clinic real estate public recruitment book cover card news holiday greetings closed">Choose a template</a></li><li><a href="make.html#auto" data-words="automatic template prompt words topic christmas closed sale">How "Auto" picks a template</a></li><li><a href="make.html#my-templates" data-words="save to my templates reuse rename duplicate delete">My templates</a></li><li><a href="make.html#skills" data-words="task guide copy polish slash new skill">Skills</a></li></ul></li>
+<li><a href="edit.html" data-words="editor change modify by hand by chat">Edit a design</a><ul><li><a href="edit.html#chat" data-words="ai chat edit request scope selected whole design">Change a design by chat</a></li><li><a href="edit.html#attach" data-words="picture photo text file md txt paste">Attach pictures and text files to a request</a></li><li><a href="edit.html#memo" data-words="memo comment number several places at once ask ai add note">Add notes to layers and send them together</a></li><li><a href="edit.html#elements" data-words="elements insert delete order front back background color shape image small bar">Add and select layers</a></li><li><a href="edit.html#text" data-words="font size bold text color pc fonts type wording">Edit text</a></li><li><a href="edit.html#crop" data-words="trim zoom photo shape mask circle heart star">Crop a photo</a></li><li><a href="edit.html#cutout" data-words="cut out transparent background removal">Remove a photo background</a></li><li><a href="edit.html#effects" data-words="effect opacity translucent blur color">Shadows, gradients, and transparency</a></li><li><a href="edit.html#group" data-words="ungroup padlock brush style format painter">Group, lock, and copy style</a></li><li><a href="edit.html#qr" data-words="qr link url address scan">QR codes</a></li><li><a href="edit.html#shape" data-words="properties rotation corner radius border thickness line spacing fill">Change the shape and style</a></li><li><a href="edit.html#handles" data-words="handle guide snap angle ratio">Resize and rotate by dragging</a></li><li><a href="edit.html#align" data-words="center line up distribute even spacing">Align</a></li><li><a href="edit.html#copy" data-words="duplicate another project ai label">Copy and paste</a></li><li><a href="edit.html#undo" data-words="redo history tab initial state">Undo and history</a></li><li><a href="edit.html#keys" data-words="hotkeys ctrl mac command arrow delete esc">Keyboard shortcuts</a></li></ul></li>
+</ul>
+<p>Export and manage</p>
+<ul>
+<li><a href="export.html" data-words="save download output">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
+<li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
+</ul>
+<p>Help</p>
+<ul>
+<li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
+<li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
 </nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="home start">Popsian User Guide</h1>
+<p class="intro">How to make designs from text, edit them, and export them as files, in the order you work.</p>
 
-<div class="manual" id="manual">
-<section id="install" data-guide-section="1">
-<h2 class="head blue"><b>1</b><span>Install and first start</span></h2>
-<p>First, download the installer here: <a href="https://github.com/gloriouslegacy/popEditor/releases/latest">https://github.com/gloriouslegacy/popEditor/releases/latest</a></p>
-<h3>Windows</h3>
-<ol class="numbered">
-<li>In the file list at the bottom of the page, download the installer whose name ends with <code>-setup.exe</code>.</li>
-<li>Double-click the downloaded file to run it. You do not need administrator rights.</li>
-<li>If a blue window like "Windows protected your PC" (SmartScreen) appears, click "More info". Then click "Run anyway".</li>
-<li>Follow the steps in the installer window until it finishes.</li>
+<h2 id="home-first" data-words="order begin new">If you are new, go in this order</h2>
+<ol class="first">
+<li><a href="install.html"><img src="../img/en/01-home.webp" width="1280" height="800" alt="The Home screen on first start"><span><b>Install</b>Download the installer, open it, and agree to the license. The Home screen opens.</span></a></li>
+<li><a href="ai.html"><img src="../img/en/02-settings-ai.webp" width="1280" height="800" alt="The AI section of Settings"><span><b>Connect AI</b>Log in with the AI plan you already have. If you have no plan, start with a free model.</span></a></li>
+<li><a href="make.html#preset"><img src="../img/en/e1-preset-cafe.webp" width="1280" height="800" alt="A preset with brand colors and a logo"><span><b>Make a preset</b>Save the size, brand colors, and logo once.</span></a></li>
+<li><a href="make.html"><img src="../img/en/e3-candidates.webp" width="1280" height="800" alt="Three designs side by side"><span><b>Make your first designs</b>Write what to put in, then pick one of the designs.</span></a></li>
 </ol>
-<h3>Linux</h3>
-<p>You can use it on Ubuntu 24.04 or later.</p>
-<ol class="numbered">
-<li>Download the file whose name ends with <code>.AppImage</code> and put it in your home folder. Updates may replace the file later, so keep it somewhere you can write to.</li>
-<li>Right-click the file and open "Properties". On the Permissions tab, turn on an option like "Allow executing file as program".</li>
-<li>Double-click the file to run it.</li>
-<li>If the file does not open, follow the FUSE step in the install instructions on the download page.</li>
-</ol>
-<h3>macOS</h3>
-<p>You need a Mac with Apple silicon (M1 or later) and macOS 15 or later. The app is not notarized by Apple, so a warning appears the first time you open it.</p>
-<ol class="numbered">
-<li>Download the file whose name ends with <code>.dmg</code>, open it, and drag Popsian to the Applications folder.</li>
-<li>Open the app once from the Applications folder. If a warning appears, close it.</li>
-<li>In System Settings, open "Privacy &amp; Security", scroll down, and click "Open Anyway". The button is there for about an hour after you try to open the app.</li>
-<li>Enter your login password. From then on, double-click the app to open it.</li>
-</ol>
-<p class="aside">Only do this with a file from the official download address. On a Mac managed by your company, you may not be able to change this setting.</p>
-<p class="aside">After an update, your Mac may ask again whether the app can use your keys. Choose "Always Allow" and it will not ask again until the next update.</p>
-<p>On the first start, the "Agree to the license to start" screen appears. It also appears once if you updated the app. Read the <a href="#terms">license</a>, check "I have read the license and agree to it", and click "Agree and start". "Quit" closes the app. You can read the full text again with "View full text" under "About" in "Settings". After you agree, the Home screen below opens. Use the tabs at the top to move between screens.</p>
-<p>The first time you start the app after an update, a window tells you what changed. "OK" closes it, and "View details" opens this guide. If updating inside the app fails, get the new installer from the download page and install again. Your work stays.</p>
-<img src="../img/en/01-home.webp" alt="The Home screen on first start. It shows the Create a new design and Blank document buttons and the four workflow steps." width="1280" height="800" loading="lazy">
-</section>
 
-<section id="settings" data-guide-section="2">
-<h2 class="head green"><b>2</b><span>Settings: connect AI and set the screen</span></h2>
-<p class="big"><strong>To make designs, you must connect an AI first.</strong> Click "Settings" at the top right to open the settings screen. Connect in "AI" on the left, then click "Back to app" at the top left when you are done.</p>
-<h3>What should I choose?</h3>
-<ul class="ways">
-<li>If you have a paid AI plan (a subscription) for Claude, Codex, Antigravity, or Grok, log in under <b>"Connect with a subscription"</b>.</li>
-<li>If you have no subscription, you can add an <b>"API key"</b>. An API key is a string of letters, like a password, that you get from a cloud AI. You pay for what you use.</li>
-<li>If you do not want to spend money, use <b>"Try for free (OpenRouter)"</b>. Free models may be slow or have daily limits. Connect with the "Connect with OpenRouter" button.</li>
-</ul>
-<h3>Get ready for a subscription: ask an AI</h3>
-<p>To connect with a subscription, you need the cloud AI's tool (CLI) installed and logged in on your computer.</p>
-<p>Copy the text below and ask the cloud AI you plan to use (with a subscription). Once the CLI is installed, you can also log in with the <code>Log in</code> button in the app settings.</p>
-<div class="ask">
-<div class="names" role="tablist" aria-label="AI name" hidden>
-<button type="button" role="tab" class="orange" id="tab-claude" aria-controls="ask-claude">Claude</button>
-<button type="button" role="tab" class="blue" id="tab-codex" aria-controls="ask-codex">Codex</button>
-<button type="button" role="tab" class="pink" id="tab-agy" aria-controls="ask-agy">Antigravity</button>
-<button type="button" role="tab" class="teal" id="tab-grok" aria-controls="ask-grok">Grok</button>
+<h2 id="home-often">Common topics</h2>
+<div class="often">
+<div><h3>Editing</h3><ul><li><a href="edit.html#crop">Crop a photo</a></li><li><a href="edit.html#cutout">Remove a photo background</a></li><li><a href="edit.html#text">Change text size and font</a></li><li><a href="edit.html#memo">Ask for several changes at once</a></li></ul></div>
+<div><h3>Exporting</h3><ul><li><a href="export.html#formats">Choose file formats</a></li><li><a href="export.html#print">Print on paper</a></li><li><a href="export.html#sizes">Make other sizes</a></li></ul></div>
+<div><h3>When you are stuck</h3><ul><li><a href="trouble.html#login">Login required</a></li><li><a href="trouble.html#limit">Usage limit reached</a></li><li><a href="install.html#macos">The app does not open on a Mac</a></li></ul></div>
 </div>
-<div class="prompt orange" id="ask-claude" role="tabpanel" aria-labelledby="tab-claude" data-guide-prompt="claude">
-<h4>Claude</h4>
-<pre data-guide-prompt-text>I am a first-time user of the claude CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
-I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux / macOS</pre>
-<div class="send">
-<button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
-</div>
-</div>
-<div class="prompt blue" id="ask-codex" role="tabpanel" aria-labelledby="tab-codex" data-guide-prompt="codex">
-<h4>Codex</h4>
-<pre data-guide-prompt-text>I am a first-time user of the codex CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
-I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux / macOS</pre>
-<div class="send">
-<button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
-</div>
-</div>
-<div class="prompt pink" id="ask-agy" role="tabpanel" aria-labelledby="tab-agy" data-guide-prompt="agy">
-<h4>Antigravity</h4>
-<pre data-guide-prompt-text>I am a first-time user of the agy CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a subscription (paid plan) account, and how to check that the login worked.
-I need to log in with a subscription account, not with an API key or a console account.
-My computer: Windows / Linux / macOS</pre>
-<div class="send">
-<button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
-</div>
-</div>
-<div class="prompt teal" id="ask-grok" role="tabpanel" aria-labelledby="tab-grok" data-guide-prompt="grok">
-<h4>Grok</h4>
-<pre data-guide-prompt-text>I am a first-time user of the grok CLI. Starting from installation, please explain step by step, in simple words, how to log in inside the CLI with a Grok account, and how to check that the login worked.
-I need to log in with a Grok account, not with an API key or a console account.
-My computer: Windows / Linux / macOS</pre>
-<div class="send">
-<button type="button" class="copy" data-guide-copy hidden>Copy</button>
-<span role="status"><span data-guide-copy-ok hidden>Copied</span><span data-guide-copy-fail hidden>The text is selected. Press Ctrl+C, or ⌘C on a Mac, to copy it</span></span>
-</div>
-</div>
-</div>
-<p class="aside">In the text, find "My computer: Windows / Linux / macOS". Keep only the one that matches your computer and delete the others. You must log in with a subscription account. Only Grok also works with a free account. If you log in with an API key or a console account, the app shows "Logged in without a subscription".</p>
-<p class="aside">If you have never changed the Codex settings, skip this. If you set Codex to keep your login in the OS keyring, the app cannot make designs with Codex. Switch back to file storage (the default) and log in again. A proxy or another model provider written in the Codex config file is not used by the app.</p>
-<p class="aside">Grok is slower than the other AIs. Two designs took about 3 minutes and one edit a little over a minute, each measured once. A free account works, but its monthly limit is small, and making two designs once uses about 6% of it. Grok cannot see what is in an attached picture. The app puts pictures marked "Place in design" into the design itself. If you set up your own hooks or MCP servers in the Grok CLI, they may also run when the app uses Grok. If you close the app while it is working, your request may stay in the Grok CLI chat history. Usage shows a single monthly figure.</p>
-<p>After you connect, pick an AI on the "Default AI" cards at the top of the same section. To see the ones you have not connected yet, click "Show n more". Claude starts with the Sonnet 5.6 model at "High" effort.</p>
-<p>Until you pick one, the app shows a notice, and "Generate" and "Send" stay off.</p>
-<img src="../img/en/02-settings-ai.webp" alt="The AI section of Settings. It shows the Default AI cards and the subscription rows." width="1280" height="800" loading="lazy">
-<img src="../img/en/03-settings-key.webp" alt="The lower part of the AI section of Settings. It shows down to the API key section." width="1280" height="800" loading="lazy">
-<p class="aside">Keys are saved in this computer's credential store. Do not tell your key to anyone.</p>
-<h3 id="local-ai">Connect a local AI</h3>
-<p>A local AI is an AI server running on this computer or on your local network. Speed and quality depend on the computer and the model.</p>
-<ol class="numbered"><li>Start the server program (Ollama, LM Studio, vLLM, or another) and download a model. In LM Studio, click <code>Start server</code> on the Developer tab.</li><li>In "Settings", under "AI", click "Set up" on the "Local AI" card, then choose the "Server type" and "Address". The app fills in the starting address, with port 11434 for Ollama, 1234 for LM Studio, and 8000 for vLLM. If your server requires a key, enter it in "API key (optional)".</li><li>Click "Check connection", then pick a model under "Select a model". If the server gives no list, type the name yourself.</li><li>Click "Check connection" once more and see that the card says "Ready". The first time can take up to 5 minutes while the model loads.</li></ol>
-<img src="../img/en/settings-local.webp" alt="The Local AI card in the AI section of Settings." width="1280" height="800" loading="lazy">
-<h4>Use a server on another computer</h4>
-<p>In "Address", enter that computer's local network IP as numbers (example: <code>http://192.168.0.24:11434</code>). An <code>http://</code> connection is not encrypted, so prompts, attachments, and the key may be visible on the same network. Servers on the internet, and addresses written as names, need <code>https://</code>.</p>
-<ul class="lines"><li>At first, Ollama accepts connections only from its own computer. Set the environment variable <code>OLLAMA_HOST</code> to <code>0.0.0.0:11434</code> and restart it. On Windows, set it in "Edit environment variables for your account". On macOS, run launchctl setenv OLLAMA_HOST "0.0.0.0:11434" in Terminal. On Linux, open <code>systemctl edit ollama.service</code>, add Environment="OLLAMA_HOST=0.0.0.0:11434" under [Service], then run <code>systemctl daemon-reload</code> and <code>systemctl restart ollama</code>.</li><li>In LM Studio, turn on <code>Serve on Local Network</code>. To use a key, also turn on <code>Require Authentication</code>.</li><li>vLLM accepts other computers through the <code>--host</code> option, and you set a key with <code>--api-key</code>.</li></ul>
-<img src="../img/en/settings-local-server.webp" alt="The box on the Local AI card for entering the address of a server on another computer." width="1280" height="800" loading="lazy">
-<h4 id="local-length">Text length, photos, and time limit</h4>
-<ul class="lines"><li>For "Text read at once", 16,384 or more is recommended. If it is too short, prompts get cut off and designs may come out wrong. In Ollama, raise it with the slider in the app settings or the <code>OLLAMA_CONTEXT_LENGTH</code> environment variable. It starts at 4k when graphics memory is under 24GiB. For vLLM use <code>--max-model-len</code>, and for LM Studio raise it in that program's model settings.</li><li>Turn on "Send attached photos to the AI" only for models that can see images. When it is off, only file names and sizes are sent. Changing the model turns it off again.</li><li>"Edit time limit" runs from 1 to 10 minutes and starts at 10. Making designs waits up to 10 minutes. If the reply has the wrong format and is requested again, it can take twice as long.</li><li>The number of designs starts at 1. You can ask for more, but it may take a long time.</li></ul>
-<p>To remove the connection, open the ⋯ menu on the card and click "Delete connection…". The address, key, and selected model are all deleted. To delete only the key, choose "Delete key…".</p>
-<h3>Check AI usage</h3>
-<p>For AIs connected with a subscription, usage is shown at the left of the status bar at the bottom. Click it to see one line per AI, and click a line for details. To choose which AIs appear there, open "Settings", then "AI", and go to "Usage".</p>
-<h3>Language and theme</h3>
-<p>In "Settings", open "General" to choose the language and theme.</p>
-<ul class="lines">
-<li>"Language": Korean, English, or System default</li>
-<li>"Theme": System default, Dark, or Light</li>
-</ul>
-<img src="../img/en/04-settings-general.webp" alt="The General section of Settings. It shows the boxes for language and theme." width="1280" height="800" loading="lazy">
-</section>
 
-<section id="presets" data-guide-section="3">
-<h2 class="head yellow"><b>3</b><span>Presets: brand colors, fonts, and logos</span></h2>
-<p>A preset saves a size you use often together with your brand rules. Make it once, then just pick it each time you make designs.</p>
-<ol class="numbered">
-<li>Open the "Presets" tab at the top.</li>
-<li>Click "New preset". The preset screen has the tabs "Size and orientation", "Export", "Brand kit", and "Safe margins and placement". For print, pick A2 to A6, B4, or B5 under "Paper sizes" on the "Size and orientation" tab, and the width, height, and 300 DPI are filled in together. "Portrait" and "Landscape" set the direction. Bleed and CMYK color are not supported.</li>
-<li>On the "Brand kit" tab, set the colors, fonts, and logos (PNG, JPG, or SVG). Then click "Save".</li>
-<li>The saved preset appears in the list. For a similar one, use "Duplicate".</li>
-</ol>
-<img src="../img/en/05-preset-list.webp" alt="The preset list. Each preset shows its name, size, and orientation on one line." width="1280" height="800" loading="lazy">
-</section>
-
-<section id="generate" data-guide-section="4">
-<h2 class="head red"><b>4</b><span>Generate designs</span></h2>
-<p>A design is a first draft of a poster that the AI makes for you. Make it in the "Generate" tab at the top.</p>
-<ol class="numbered">
-<li>Choose a preset.</li>
-<li>In the Prompt box, write what you want. A prompt is a request you write to the AI. Example: "Spring latte poster".</li>
-<li>Click "+" at the bottom left of the input card, then choose "Add from file…" or "Paste from clipboard" to attach photos. Pictures can be PNG, JPG, or SVG, up to 20MB each. You can add up to 10 files, text files included.</li>
-<li>Choose a use for each attachment. The starting value, "Reference", guides mood and color only and does not place the picture. For a picture that must appear, such as a product photo, choose "Place in design". The AI matches colors and layout to that photo, and may use a scenery or food photo as the background. To use a photo without its background, remove it under <a href="#edit">Edit by hand</a>.</li>
-<li>Choose a template. "Auto" picks one to fit your prompt, and "No template" lets the AI lay it out freely. To pick one yourself, click a topic, "All", or "My templates" in the list on the left, then choose "Portrait", "Landscape", or "Square". In a narrow window, a "Topic" button replaces the list. Ctrl+F, or ⌘F on a Mac, takes you to "Find by name". Your selected template stays selected and shown at the top while you browse other topics or search. Once you have designs, the templates fold away below them. Click "Choose a template" to open them again.</li>
-<li>Set the number of designs. If you leave it at 3, you get designs A, B, and C.</li>
-<li>In the AI and model menu below the input card, check which AI will make them. It starts as the Default AI from Settings, and you can change it for this request only.</li>
-<li>Click the arrow button at the bottom right of the input card, or press Enter. This is the "Generate" button, which shows only an icon. It usually takes 1 to 2 minutes. After 10 minutes the app reports a failure. While designs are being generated, you cannot send AI requests in the Editor.</li>
-</ol>
-<h3>Attach text files</h3>
-<p>You can also attach MD or TXT files, such as event notes or a price list. Use "Add from file…", drag the file in, or paste a file you copied in your file manager. This works on both the Generate screen and the Editor.</p>
-<ul class="lines">
-<li>The attachment is marked "Text" and its use is fixed to "Reference". The app reads it only as a source for the copy. The file is never placed in the design.</li>
-<li>Prices, dates, discount rates, and amounts calculated from them may appear in the copy.</li>
-<li>If your request and the file disagree, your request wins.</li>
-<li>The text from all files can total up to 64KB.</li>
-<li>In the Editor, only what you ask for changes. To update prices from the file, say so in your request.</li>
-</ul>
-<p class="aside">Antigravity keeps what you send, including attached text, in its own chat history on this computer.</p>
-<p class="aside">If a request with Codex or Antigravity fails, update that CLI. You may need a newer version.</p>
-<p class="aside">Values that are in neither your request nor a text file, such as weights, prices, dates, or phone numbers, may appear as blanks like <code>00 kg</code> or <code>00 min</code>, so fill them in yourself. The AI may still make a value up or leave out something you asked for, so check the text and every number before you export.</p>
-<img src="../img/en/e2-attach-photo.webp" alt="The Generate screen. It shows the Prompt box and an attached latte picture." width="1280" height="800" loading="lazy">
-<p>When it is done, click the design you like on the Compare designs screen. Then click "Edit this design" to open the Editor. "Make other sizes" next to it turns the design you chose into projects of <a href="#manage">other sizes</a>.</p>
-</section>
-
-<section id="chat" data-guide-section="5">
-<h2 class="head pink"><b>5</b><span>Change a design by chat</span></h2>
-<p>The design you chose opens in the Editor. In the "Edit request" box of the AI chat on the left, write what you want to change. For example: "Make the title larger".</p>
-<p>Click the arrow button ("Send") at the bottom right of the input card, or press Enter, and the AI changes the design. Shift+Enter starts a new line.</p>
-<p>To send a picture along, click "+" at the bottom left of the input card, then choose "Add from file…" or "Paste from clipboard". You can also drag files onto the AI chat, or paste a picture into the input box. For each picture, choose "Reference" to follow only its colors and mood, or "Place in design" to put it into the design. You can add MD or TXT files the same way. They work as described under "Attach text files" in <a href="#generate">Generate designs</a>.</p>
-<p>If you select layers, the edit scope above the box changes to "selected", and the AI changes only those. Click "Whole design" to change everything. If you do not like the result, click "Undo" or ask again.</p>
-<p>You can also ask for shadows, gradients, transparency, and photo shapes, as in "Add a shadow to the title". The AI uses effects only when you ask for changes, not when it makes the first designs. It keeps the effects you added unless you mention them, and leaves locked layers where they are. Group, lock, and set background gradients yourself.</p><h3>Add notes to layers and send them together</h3><p>When several places need changes, leave a note on each. Select a layer and click "Ask AI" on the small bar beside it, and a note window opens. Write the change under "Note for AI", then click "Add note" or press Ctrl+Enter, ⌘Enter on a Mac. If you open it with several layers selected, one note covers all of them.</p><ul class="lines"><li>Added notes show as numbers on the design and line up under the same numbers in the AI chat on the left. Click a number or a line in the list to open the note and change it. You can delete a note from its window or the list, and "Clear all" in the list deletes them all. Right after deleting, "Undo" in the status bar brings them back.</li><li>Click the button that shows the count, such as "Send notes: 2", to send the added notes at once. The box "Message for all notes (optional)" may stay empty. Attachments and skills go along.</li><li>"Send now" in the note window sends that one note only. Other notes, the text on the left, attachments, and skills stay.</li><li>While there are added notes, the edit scope reads "Layers with notes" and only those layers change. Locked layers stay in place.</li><li>The result marks each note "Changed" or "No change". If it fails or you cancel, the notes stay. "Undo" brings back the design only, not the notes you sent.</li><li>Text you close without adding is kept as a "Draft" that you can finish later. It is not sent until you add it.</li><li>Unsent notes are saved with the project and remain after you close the app. A duplicate or another size of the project does not get them.</li><li>You can have up to 20 notes, drafts included, with 300 characters each.</li></ul>
-<img src="../img/en/e5-chat.webp" alt="The Editor showing the design with the title made larger by AI chat." width="1280" height="800" loading="lazy">
-<img src="../img/en/10-edit-scope.webp" alt="The Editor with the title selected and the edit scope set to 1 selected. A notice in the chat says that changes outside the selection were not applied." width="1280" height="800" loading="lazy">
-</section>
-
-<section id="edit" data-guide-section="6">
-<h2 class="head orange"><b>6</b><span>Edit by hand</span></h2>
-<p>Select text, a picture, or a shape by clicking it on the canvas or in the "Layers" list on the right. Then try changing its text, position, or color in Properties. Your changes are saved automatically. A background photo that does not fill the whole canvas can also be clicked and moved right on the canvas.</p>
-<ul class="lines">
-<li>Add: use "Add" in the toolbar for a title, a subtitle, body text, a rectangle, an ellipse, a line, an image, or a QR code. Press Enter right after adding text, and the sample text is selected so you can type over it.</li>
-<li>Delete: use the delete button or the Delete key. On a Mac, it is the delete key.</li>
-<li>Select several: Shift-click.</li>
-<li>Front-to-back order: change it in the "Layers" list.</li>
-<li>Background color: select nothing, then change it in Properties.</li>
-</ul>
-<p>The "Edit panel" button in the top toolbar hides or shows the "Edit panel" on the right. Select a text element to change its font, size, bold, and text color in the toolbar. The "−" and "+" buttons beside the size box make the text smaller or larger by 4px. A font from "PC fonts" in the list is copied into the app the first time you use it. Just looking at the list copies nothing. A tall design opens fitted to the width, so scroll down to see the rest.</p>
-<img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The Properties box on the right shows the text, position, and color." width="1280" height="800" loading="lazy">
-<img src="../img/en/11-add-menu.webp" alt="The Editor with the Add menu open in the toolbar. It lists Title, Subtitle, Body text, Rectangle, Ellipse, Line, Image, and QR code." width="1280" height="800" loading="lazy">
-<p>The font list shows each name in its own font. Fonts that support Korean also show a short Korean sample. A font the list cannot draw appears in the normal app font, and you can still choose it.</p><h3>Edit text on the design</h3><p>Double-click text, or select one text element and press Enter, to edit it in place. Click outside, or press Ctrl+Enter, ⌘Enter on a Mac, or Tab to apply. Esc brings back the text from before. Enter starts a new line. If you delete everything and finish, the original text stays.</p><h3>The small bar beside a selection</h3><p>When you select a layer, a small bar appears beside it. "Ask AI" opens <a href="#chat">a note window</a> for the selection. The bar also has duplicate, copy style, lock, and delete buttons. A photo adds "Crop photo", and several selected layers add "Group".</p>
-<h3>Crop a photo</h3>
-<p>Choose which part of the photo shows while its frame stays put. Double-click the photo, press Enter with it selected, or click "Crop photo" in Properties or on the small bar. For a photo in a group, double-click to select the photo alone, then double-click again.</p>
-<ul class="lines">
-<li>Drag or use the arrow keys to move the photo, and use the wheel or the "Zoom" slider to enlarge it from 100% to 400%. Starting to crop sets the fit to "Fill".</li><li>Finish with "Done", Enter, or a click outside. "Cancel" or Esc undoes the crop. "Reset position" returns to the center at 100%.</li><li>Under "Photo shape" in Properties, choose Rectangle, Rounded corners, Circle, Hexagon, Star, Heart, or Arch. The shape stretches to the frame, so a circle in a frame that is not square becomes an ellipse.</li><li>QR codes and empty photo spots cannot be cropped. PDF and SVG files keep the hidden parts of the photo.</li>
-</ul>
-<img src="../img/en/13-crop.webp" alt="The Editor while cropping a photo. The photo outside its frame is faded, and the bar above has Zoom, Reset position, Cancel, and Done." width="1280" height="800" loading="lazy">
-<h3>Shadows, gradients, and transparency</h3>
-<ul class="lines">
-<li>Shadow: in Properties for text, a shape, or a photo, choose "None", "Soft", "Medium", or "Strong". "Fine-tune" changes distance, direction, blur, strength, and color. In PDF, .ai, and SVG files the shadow is a picture, so vector editing programs cannot reshape it.</li><li>Gradient: in the color box for a shape fill, the background, or text, choose "Gradient" and set the "Start" and "End" colors. The types are "Linear" and "Radial". Lines have none, and turning on "No fill" for a shape removes its gradient.</li><li>Transparency: 0% changes nothing and 100% hides the layer. You can still select a hidden layer in the "Layers" list.</li>
-</ul>
-<img src="../img/en/14-effects.webp" alt="The Editor with a circle selected that has a gradient and a shadow. Properties on the right shows the Start and End colors and the shadow choices." width="1280" height="800" loading="lazy">
-<h3>Group, lock, and copy style</h3>
-<ul class="lines">
-<li>Group: select two or more layers and click "Group", or press Ctrl+G, ⌘G on a Mac. Ungroup with Ctrl+Shift+G, ⇧⌘G on a Mac. One click selects the whole group, and a double-click selects one layer in it.</li><li>Drag a corner to resize a group, keeping its ratio. You cannot type a new size or rotate it. Grouping a group again makes one larger group.</li><li>Lock: click the padlock on the small bar or in the "Layers" list. You can lock the background too. Only moving, resizing, rotating, and deleting are blocked, so you can still change text and color. A group locks as a whole.</li><li>Copy style: select one layer, click the brush button on the small bar, then click another layer. Shadow, transparency, and matching looks such as color and font carry over. Text, position, and size stay. Esc cancels.</li>
-</ul>
-<img src="../img/en/15-group.webp" alt="The Editor with a group of the title and subtitle selected. The small bar beside it has the Ungroup button, and the Layers list shows the group." width="1280" height="800" loading="lazy">
-<p class="aside">A project with effects opens without them in v0.12.0 or earlier. If you change and save it there, effects, groups, and locks may be lost. The same applies when you restore a backup in an old version.</p>
-<h3>QR codes</h3>
-<p>Under "Add", choose "QR code", type in "Link or text", and click "Add". Phones open it as a link only if it starts with https://. Change the link in Properties later and the QR code changes with it. It is always black and white. If it is too small, you see "The QR code is small and phones may not read it". Scan it once with your phone before printing. Saving to My templates leaves the QR code out.</p>
-<h3>Remove a photo background</h3>
-<p>Select a photo and click "Remove background" in Properties. It works on PNG and JPG photos, not on SVG files or QR codes. The first time only, it downloads 93.9MB from the Popsian download page. Photos are processed on this computer and are never sent anywhere. It usually takes about 10 seconds and uses around 1.5GB of memory. If you go to another screen while it runs, it is canceled and the original photo stays. "Undo" brings back the original, but not after you close the app, because the history is emptied then. Thin details such as hair or bicycle spokes may not come out cleanly.</p>
-<img src="../img/en/12-cutout.webp" alt="The Editor with a photo selected and the Remove background button shown in Properties on the right." width="1280" height="800" loading="lazy">
-<h3>Change the shape and style</h3>
-<p>When you select one layer, Properties shows the boxes for that kind of layer.</p>
-<ul class="lines">
-<li>Every layer: rotation angle</li><li>Rectangles: corner radius</li><li>Rectangles, ellipses, and decorations: "No fill", border color, and thickness</li><li>Lines: thickness</li><li>Text: line spacing</li><li>Images: fit. Choose "Fill", "Show all", or "Stretch".</li>
-</ul>
-<p>A shape with no fill and no border would be invisible, so the one you turn off second stays on.</p>
-<h3>Handles and guides</h3>
-<p>Select a single layer to see its resize handles and rotate handle. With several layers selected there are no handles, but you can move or align them together.</p>
-<ul class="lines">
-<li>Drag a corner handle to resize. Images keep their ratio, while other layers resize freely. Shift reverses this.</li><li>For text, a side handle changes the box width, and a corner handle changes the font size and width together.</li><li>Drag either end of a line to change its length and angle. Hold Shift for 15° steps.</li><li>The rotate handle turns in 1° steps, or 15° steps with Shift.</li><li>When you resize a decoration, its drawing stretches with it.</li>
-</ul>
-<p>While you move or resize, guides appear and the layer snaps near the center or edges of the canvas, the safe margin, or another layer. Hold Alt to stop snapping. Press Esc during a drag to go back to where you started.</p>
-<h3>Copy and align</h3>
-<p>Copy layers and paste them into the same design or another project. Pictures come along. The copy is gone when you close the app, and it is not shared with other programs.</p>
-<p>The "Duplicate" button in the toolbar makes another of the selected layers at once. Pasted and duplicated layers are placed slightly off the original.</p>
-<p>"Align" in the toolbar lines layers up to the left, center, right, top, or bottom. One selected layer aligns to the canvas, and several align to each other. With three or more selected, "Even spacing" spreads them evenly across or down.</p>
-<h3>Undo and history</h3>
-<p>"Undo" and "Redo" in the toolbar step through your own edits and AI edits. Up to 100 steps are kept. For edits that show a notice, such as adding or deleting, you can also click "Undo" in the notice.</p>
-<p>The "History" tab on the right card lists what you did, newest first. Click a line to go straight to that point, all the way down to "Initial state". If you make a new edit after undoing, the dimmed steps are removed.</p>
-<div class="aside">
-<p><strong>When the history is emptied</strong></p>
+<h2 id="home-all" data-words="contents list">All pages</h2>
+<!-- guide:contents -->
+<nav class="contents" aria-label="All pages">
+<p>Get started</p>
 <ul>
-<li>The history stays when you visit Export or Settings. It is emptied when you open another project or close the app.</li>
-<li>"Reapply latest preset" empties it too.</li>
-<li>If the history is empty but a saved AI edit exists, "Undo" asks you first and then reverts the last AI edit.</li>
-<li>If you undo an AI edit step and restart the app, you can no longer undo that AI edit.</li>
+<li id="tutorial"><a href="tutorial.html">Make a poster step by step</a></li>
+<li id="install"><a href="install.html">Install</a></li>
+<li id="ai"><a href="ai.html">Connect AI</a></li>
 </ul>
-</div>
-<h3>Keyboard shortcuts</h3>
-<p>Inside a box where you type, the keys work on the text in that box.</p>
-<ul class="lines">
-<li>Ctrl+Z, on a Mac ⌘Z: undo</li><li>Ctrl+Shift+Z or Ctrl+Y, on a Mac ⇧⌘Z: redo</li><li>Ctrl+C, Ctrl+X, Ctrl+V, on a Mac ⌘C, ⌘X, ⌘V: copy, cut, paste</li><li>Ctrl+D, on a Mac ⌘D: duplicate</li><li>Ctrl+A, on a Mac ⌘A: select everything except the background layer</li><li>Arrow keys: on the canvas, move the selection 1px, or 10px with Shift</li><li>Delete, on a Mac the delete key: delete</li><li>Enter: edit the selected text, or crop the selected photo</li><li>Ctrl+G, on a Mac ⌘G: group</li><li>Ctrl+Shift+G, on a Mac ⇧⌘G: ungroup</li><li>Esc: clear the selection</li>
-</ul>
-</section>
-
-<section id="export" data-guide-section="7">
-<h2 class="head teal"><b>7</b><span>Export</span></h2>
-<p>When you are done, open the "Export" tab at the top, or click "Export" on the "Save &amp; export" card on the right of the Editor. Choose the formats (PNG, JPG, PDF, .ai, or SVG) and set the "Save folder". Then click "Export". If you have never chosen a folder, the files go to Documents/Popsian. You can see the saved files at once with "Open folder". To print on paper, click "Print". If you need other sizes too, click <a href="#manage">"Make other sizes"</a> on the "Save &amp; export" card or the Export screen. The card is a single row, so hover over the buttons beside "Export" to see their names.</p>
-<p>If you make other sizes from the Export screen, "Export to files" in the result window saves each size as files right away. It uses the formats, folder, and JPG quality set on the Export screen. Files with the same name are not overwritten but numbered. When it finishes, the button becomes "Open folder", and "Try again" redoes a failed row. The "Check" list is not run here, and sizes that are too large skip PDF and .ai. If you close the window, saving stops after the size in progress.</p>
-<img src="../img/en/16-sizes-export.webp" alt="The Make other sizes result window. It lists three new sizes, the formats and folder, and the Export to files button." width="1280" height="800" loading="lazy">
-<p class="aside">"Warnings found" means some required text is missing, something crosses the safe margin, or a fallback font is used somewhere. After checking, you can still click "Export anyway".</p>
-<p class="aside">Text in an SVG looks the same only if the receiving computer has the font. The photo's capture information (location and device) stays in the file.</p>
-<p>The "Check" list on the Export screen points out small text, text color close to the background, empty photo spots, and small QR codes. Click a line to select that element in the Editor. You can still export when something is listed.</p>
-<img src="../img/en/e7-export.webp" alt="The Export screen. Choose the formats and a save folder, then click Export." width="1280" height="800" loading="lazy">
-</section>
-
-<section id="manage" data-guide-section="8">
-<h2 class="head blue"><b>8</b><span>Projects, My templates, and skills</span></h2>
-<h3>Projects</h3>
-<p>Your designs are saved as projects. The "Projects" tab lists them by last modified, and you open, rename, or delete them there.</p>
-<p>To start on a white canvas, click "Blank document" on Home or on this screen, then set the preset and name. You do not need to connect an AI.</p>
-<h3>Make other sizes</h3>
-<p>Click "Make other sizes" in the ⋯ menu on a project card, on the "Save &amp; export" card in the Editor, on the Export screen, or on the generated designs. Pick as many as you like from "My presets" and "Standard sizes". Each size becomes a new project, and the original stays as it is. Standard sizes include resolutions and paper sizes, and use the colors, fonts, and logo of the original project. From generated designs, the design you chose is saved as a project too. If the shape differs a lot, you are asked to check the layout. No AI is used.</p><p>A project made from a standard size has the size added to its preset name. "Reapply latest preset" keeps that size there and updates only the rest, such as colors, fonts, and logo.</p>
-<p>On the "Projects" screen, sizes are grouped automatically under the original's card. Click "Sizes: n" to open them and again to close. You can also search by size, such as <code>3508x2480</code>. If a size already exists, the window shows "Already exists", and picking it makes one more.</p>
-<p>To delete sizes, click "Choose sizes to delete" in the original card's menu and pick from the list. The original stays. "Delete original only" leaves the sizes as a group marked "The original was deleted". Sizes made from "My presets" up to v0.12.0, and sizes you renamed after making them, are not grouped.</p>
-<img src="../img/en/06-projects.webp" alt="The Projects screen. The sizes of one project are open, and three size cards are grouped under the original's card." width="1280" height="800" loading="lazy">
-<h3>My templates</h3>
-<p>A template is a ready-made design layout. On the Generate screen, use "Auto" or choose one yourself. To reuse a design you like, click "Save to My templates" on the "Save &amp; export" card in the Editor. To rename, duplicate, or delete one of My templates, right-click its card or press the Menu key on it. Deleting a template keeps the designs and projects you already made.</p>
-<img src="../img/en/07-templates.webp" alt="The screen for choosing a template. A list of topics is on the left and template previews are on the right." width="1280" height="800" loading="lazy">
-<h3>Skills</h3>
-<p>A skill is a task guide for the AI. Turn skills on and off in "Skills" in "Settings". The built-in skills are "Polish copy", "Sale copy", "Event notice", and "Polish English copy". To call a skill that is on, type / or $ at the start of the box. You can also make your own skill with "New skill".</p>
-<img src="../img/en/08-skills.webp" alt="The Skills section of Settings. It shows the list of built-in skills and the switches to turn them on." width="1280" height="800" loading="lazy">
-<h3>Back up and restore</h3>
-<p>In "Settings", open "Backup" to save projects, my templates, presets, and uploaded fonts in one file, or to bring them back.</p>
-<ol class="numbered">
-<li>Click "Create backup…" and choose what to include. Everything is selected at first, and "Expand" lets you leave out single items. Uploaded fonts used by the selected items are included too.</li>
-<li>Click "Save backup file…" and choose where to save it. The file name starts as <code>Popsian-backup-&lt;date&gt;.zip</code>. Keep the zip file as it is and do not extract it.</li>
-<li>To bring items back, click "Restore from backup…" and choose the file. Check the contents, clear what you do not need, and click "Restore".</li>
-</ol>
-<p>Restoring never changes or deletes what you already have. Items already here are skipped, and items with different contents are added with (restored) after the name. If you have a different font file with the same name and weight, your current font is kept.</p>
-<p>You can go to another screen while it runs. The work continues and the status bar shows the progress. Click it to open "Backup" again. If you cancel, an unfinished backup file is deleted, and items already restored stay.</p>
-<div class="aside">
-<p><strong>Not included in a backup</strong></p>
+<p>Create</p>
 <ul>
-<li>API keys and login details</li>
-<li>App settings, skills, and exported files</li>
-<li>Built-in templates and fonts</li>
+<li id="make"><a href="make.html">Make designs</a></li>
+<li id="edit"><a href="edit.html">Edit a design</a></li>
 </ul>
-<p>Chats and images are included, so check before sharing. If the result lists items that were left out, keep the originals.</p>
-</div>
-</section>
+<p>Export and manage</p>
+<ul>
+<li id="export"><a href="export.html">Export and print</a></li>
+<li id="manage"><a href="manage.html">Projects and backup</a></li>
+</ul>
+<p>Help</p>
+<ul>
+<li id="trouble"><a href="trouble.html">Common problems</a></li>
+<li id="terms"><a href="terms.html">License</a></li>
+<li id="whats-new"><a href="whats-new.html">What's new</a></li>
+</ul>
+</nav>
+<!-- /guide:contents -->
 
-<section id="trouble" data-guide-section="9">
-<h2 class="head red"><b>9</b><span>Common problems</span></h2>
-<p>When something goes wrong, the screen shows a message like the ones below. In the message, the AI name (for example, Claude), the file name, and the numbers change with the situation.</p>
-<img src="../img/en/09-error.webp" alt="The screen with the Couldn't generate designs message. The Try again and Open Settings buttons are shown." width="1280" height="800" loading="lazy">
-<dl class="errs">
+<h2 id="home-try" data-words="tutorial practice">Try it without installing</h2>
+<div class="try">
+<a class="shot" href="tutorial.html"><img src="../img/en/e5-chat.webp" width="1280" height="800" loading="lazy" alt="The Editor with a cafe menu poster open. The AI chat is on the left."></a>
 <div>
-<dt><span>On screen</span> <strong>Claude login required. Log in from Settings, then try again.</strong> <code>E_LOGIN</code></dt>
-<dd><span>How to fix</span> In Settings, under AI, click "Log in" for that AI. Finish logging in, then try again.</dd>
+<p>Make a spring menu poster for a cafe in seven steps, right in this guide.</p>
+<ol><li>Put colors and a logo in a preset</li><li>Write a prompt and attach a photo</li><li>Choose one of three designs</li><li>Ask the AI for a change</li><li>Check what changed</li><li>Change text and color by hand</li><li>Export to files</li></ol>
+<a class="btn" href="tutorial.html">Start at step 1</a>
 </div>
-<div>
-<dt><span>On screen</span> <strong>Anthropic API key was rejected. Check the key in Settings.</strong> <code>E_KEY</code></dt>
-<dd><span>How to fix</span> The key was pasted wrongly, or it has expired. In Settings, delete the key and add a new one.</dd>
 </div>
-<div>
-<dt><span>On screen</span> <strong>Claude usage limit reached (free account limits included).</strong> <code>E_LIMIT</code></dt>
-<dd><span>How to fix</span> You used up that AI's usage. Wait until the limit is lifted, or switch to another AI and make the designs again.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>Couldn't connect to the AI server. Check the internet connection.</strong> <code>E_NETWORK</code></dt>
-<dd><span>How to fix</span> Check that your internet is connected. Then click "Try again".</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>Claude AI server is busy. Try again in a moment.</strong> <code>E_AI_BUSY</code></dt>
-<dd><span>How to fix</span> The cloud AI is busy. Try again in a few minutes, or choose another AI.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>Couldn't turn the Claude response into a design.</strong> <code>E_BAD_RESPONSE</code></dt>
-<dd><span>How to fix</span> The app could not read the AI's answer. Trying again usually works. If it keeps happening, make your prompt shorter and clearer.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>Claude error: Unknown error</strong> <code>E_CLI</code></dt>
-<dd><span>How to fix</span> This error came from the AI tool (CLI). If a reason is written after the error, show that text to an AI and ask about it. In Settings, try "Check again" for the login status. With Codex or Antigravity, update the CLI and try again.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>photo.jpg: Larger than 20MB.</strong> <code>E_FILE_SIZE</code></dt>
-<dd><span>How to fix</span> The attached file is too big. Make the photo smaller, or use a smaller file, and attach it again.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>skill.md: Larger than 64KiB.</strong> <code>E_FILE_SIZE_KIB</code></dt>
-<dd><span>How to fix</span> The file is too big. Make its content shorter and try again.</dd>
-</div>
-<div>
-<dt><span>On screen</span> <strong>Skills exceed 128KB in total. Turn off skills or remove selected ones.</strong> <code>E_SKILL_TOTAL</code></dt>
-<dd><span>How to fix</span> The skills that are on have too much text. Turn off the skills you do not use.</dd>
-</div>
-<div><dt><span>On screen</span> <strong>Couldn't download the file needed to remove backgrounds. Check the internet connection.</strong> <code>E_CUTOUT_DOWNLOAD</code></dt><dd><span>How to fix</span> Check your internet connection and click "Try again".</dd></div>
-<div><dt><span>On screen</span> <strong>The file needed to remove backgrounds is damaged. Download it again.</strong> <code>E_CUTOUT_MODEL</code></dt><dd><span>How to fix</span> Click "Try again" to download a fresh file.</dd></div>
-<div><dt><span>On screen</span> <strong>Couldn't remove the background. It may have taken too long or run out of memory. Close other programs and try again.</strong> <code>E_CUTOUT_FAILED</code></dt><dd><span>How to fix</span> Close other programs and click "Try again".</dd></div>
-<div><dt><span>On screen</span> <strong>The local server isn't responding. Check that it is running.</strong> <code>E_LOCAL_OFF</code></dt><dd><span>How to fix</span> Check that the server program is running and that the address and port number are right. For a server on another computer, also check <a href="#local-ai">that it accepts other computers</a> and that its firewall allows the port. If a Mac asks about local network access, allow it. The firewall and the Mac prompt vary by setup.</dd></div>
-<div><dt><span>On screen</span> <strong>The selected model isn't on the local server. Select another in Settings.</strong> <code>E_LOCAL_MODEL</code></dt><dd><span>How to fix</span> Make sure the model is downloaded on the server, then select it again on the card.</dd></div>
-<div><dt><span>On screen</span> <strong>The reply was too long and got cut off. Raise the text read at once in the local server settings.</strong> <code>E_LOCAL_LENGTH</code></dt><dd><span>How to fix</span> Follow <a href="#local-length">how to raise the text length</a>. Do the same if the card shows the "Too short" warning.</dd></div>
-</dl>
-</section>
 
-<section id="terms">
-<h2 class="head green"><span>License</span></h2><p>The Korean text is the original, and this is a translation. If the two differ, the Korean text prevails.</p><ol class="lines"><li><strong>Article 1 (Purpose)</strong><p>These terms set out the scope of the license to use the program provided by the Operator (the "Program"), and the rights and obligations of the Operator and Users.</p></li><li><strong>Article 2 (Definitions)</strong><p>1. "Operator" means gloriouslegacy, who provides the Program as its copyright holder.</p><p>2. "User" means an individual, business, corporation, institution, or association that uses the Program under these terms.</p><p>3. "Number of employees" means the total number of people working at the business, corporation, institution, or association (the "Organization"), excluding its representative, and includes fixed-term workers, part-time workers, temporary agency workers, and individuals who perform work under a service contract with the Organization (freelancers). The number of employees is counted as of the time the Program is used, and does not mean the number of people who actually use the Program.</p><p>4. "Annual revenue" means the revenue of the Organization for its preceding fiscal year, excluding value-added tax. For an Organization that has no preceding fiscal year, it means the revenue from the day the business began until the time the Program is used.</p><p>5. "Output" means posters, banners, and other images that a User makes with the Program.</p><p>6. "User materials" means images, photos, logos, fonts, and the like that a User attaches to or enters into the Program.</p></li><li><strong>Article 3 (Free License)</strong><p>(1) The Operator grants the following a non-exclusive, non-transferable license to use the Program free of charge.</p><p>1. Individuals</p><p>2. Organizations with fewer than 5 employees and annual revenue of KRW 300 million or less</p><p>(2) Where an individual uses the Program for the work of an Organization that does not fall under item 2 of paragraph (1), item 1 of paragraph (1) does not apply. The use is regarded as use by that Organization, and Article 4 applies.</p><p>(3) A sole proprietor with no employees who uses the Program for their own business is regarded as an Organization.</p></li><li><strong>Article 4 (Paid License Agreement)</strong><p>(1) An Organization with 5 or more employees, or with annual revenue of more than KRW 300 million, may use the Program after entering into a separate paid license agreement with the Operator.</p><p>(2) For agreement inquiries, contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a>.</p><p>(3) An Organization whose number of employees reaches 5 or more while using the Program free of charge must enter into the agreement in paragraph (1) within 30 days of that date, and may continue to use the Program free of charge during that period.</p><p>(4) An Organization whose annual revenue exceeds KRW 300 million while using the Program free of charge must enter into the agreement in paragraph (1) within 90 days of the end of the fiscal year in which that revenue arose, and may continue to use the Program free of charge during that period.</p></li><li><strong>Article 5 (Use of Output)</strong><p>Users may use Output for commercial purposes. However, Articles 6, 8, and 9 apply to User materials, AI-generated content, and fonts included in Output.</p></li><li><strong>Article 6 (Responsibility for User Materials)</strong><p>(1) User materials are subject to the license terms of those materials.</p><p>(2) Users must lawfully obtain the rights needed to use User materials, and bear any liability arising from a breach of this obligation. However, this does not apply to liability arising from the intent or negligence of the Operator.</p></li><li><strong>Article 7 (Prohibited Acts)</strong><p>(1) Users may not do any of the following without the Operator's prior written permission (including by email).</p><p>1. Selling the Program or renting it out for a fee</p><p>2. Redistributing the Program free of charge</p><p>3. Providing the Program as part of a paid product or service</p><p>4. Modifying or altering the Program and distributing it</p><p>(2) Where a User makes Output with the Program under Article 3 or Article 4 and uses it for the User's own work or provides it to customers, this is not a prohibited act under paragraph (1).</p></li><li><strong>Article 8 (AI Services)</strong><p>When a User uses an AI service together with the Program, the terms and policies of that service's provider apply to that use and to the generated content.</p></li><li><strong>Article 9 (Open Source Software and Fonts)</strong><p>The open source software and fonts included in the Program are covered by their respective licenses. If such a license conflicts with these terms, that license prevails for that component only.</p></li><li><strong>Article 10 (Collection of Information)</strong><p>For the purpose of protecting the license, information such as the IP address, MAC address, and hostname of the User's device may be collected to the minimum extent necessary.</p></li><li><strong>Article 11 (Governing Law)</strong><p>These terms are interpreted and applied in accordance with the laws of the Republic of Korea.</p></li><li><strong>Addendum</strong><p>(1) These terms take effect on December 25, 2026.</p><p>(2) An Organization that was using the Program before the effective date and that, on the effective date, has 5 or more employees or annual revenue of more than KRW 300 million must enter into the agreement in Article 4, paragraph (1) within 30 days of the effective date, and may continue to use the Program free of charge during that period.</p></li></ol>
-</section><section id="whats-new">
-<h2 class="head yellow"><span>What's new</span></h2>
-<p>The newest version is at the top.</p>
-<h3>v0.14.0</h3>
-<ul class="lines">
-<li><a href="#local-ai">Connect a local AI</a> running on this computer or your local network to make and change designs.</li><li><a href="#chat">Add notes to layers</a> and send them to the AI together. "Ask AI" on the small bar now opens a note window.</li>
-</ul>
-<h3>v0.13.0</h3>
-<ul class="lines">
-<li><a href="#edit">Crop photos</a> and give them one of seven shapes.</li><li>Add shadows, gradients, and transparency.</li><li>Group and lock layers, and copy their style.</li><li>Ask the AI for effects when you ask it to change a design.</li><li>After making other sizes, <a href="#export">export them to files</a> right away.</li><li>On the Projects screen, <a href="#manage">sizes are grouped under the original</a>, and you choose which to delete.</li><li>The "Save &amp; export" card in the Editor is now a single row.</li><li>Copy the email address for license questions from "About" in Settings.</li><li>A project with effects opens without them in v0.12.0 or earlier, and saving it there may lose effects, groups, and locks.</li>
-</ul>
-<h3>v0.12.0</h3>
-<ul class="lines">
-<li>A screen asking you to agree to the license appears on the first start. It also appears once if you updated the app.</li><li>The app is free for individuals. It is free for businesses and organizations with fewer than 5 employees and annual revenue of KRW 300 million or less. Above either limit, a <a href="#terms">paid license agreement</a> is needed.</li><li>The license now says: "To protect the license, information such as IP, MAC, and hostname may be collected to the minimum extent necessary." This version does not collect that information.</li><li><a href="#edit">Edit text</a> right on the design.</li><li>Selecting a layer shows a small bar with Ask AI, duplicate, and delete.</li><li>"Add" now offers a title, a subtitle, and body text.</li><li>Change the text size with buttons and pick the text color in the toolbar.</li><li><a href="#manage">Make other sizes</a> from the Editor, Export, and generated designs too, and pick standard sizes in the window.</li><li>Choose A2 to A6, B4, or B5 paper sizes in a preset.</li><li>Fixed: dropping a link on the app window no longer replaces the app with a web page.</li>
-</ul>
-</section>
-</div>
+<h2 id="home-free" data-words="price cost paid commercial business">Who can use it free</h2>
+<p>Free for individuals. Businesses and organizations can use it free if they have fewer than 5 employees and annual revenue of KRW 300 million or less. Above either limit you need a paid license agreement. The full text is in the <a href="terms.html">License</a>.</p>
+<!-- guide:turn -->
+<nav class="turn" aria-label="Previous and next page">
+<a rel="next" href="tutorial.html"><span>Next</span>Make a poster step by step</a>
+</nav>
+<!-- /guide:turn -->
 </main>
-<footer class="foot ink">
-<ul>
-<li><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></li>
-<li><a hreflang="ko" lang="ko" href="../index.html">한국어</a></li>
-</ul><ul><li>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></li></ul>
-<p class="brand">Popsian</p>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">On this page</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></p>
+<p>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
 </footer>
-<script src="../img/en/targets.js"></script>
-<script src="../guide.js"></script>
 </body>
 </html>

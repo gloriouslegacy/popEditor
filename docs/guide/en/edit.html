@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit a design - Popsian User Guide</title>
+<link rel="stylesheet" href="../guide.css">
+<script src="../guide.js"></script>
+</head>
+<body>
+<!-- guide:header -->
+<header class="bar">
+<a class="brand" href="index.html">Popsian <span>User Guide</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>Contents</button>
+<div class="find" role="search" hidden>
+<label for="find">Search</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="Results: {n}" data-none="No matching title. Try a shorter word or choose from the contents."></p><ul></ul></div>
+</div>
+<a hreflang="ko" lang="ko" href="../edit.html">한국어</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Download</a>
+</header>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="Guide contents">
+<p>Get started</p>
+<ul>
+<li><a href="index.html" data-words="home start">Guide home</a><ul><li><a href="index.html#home-first" data-words="order begin new">If you are new, go in this order</a></li><li><a href="index.html#home-often">Common topics</a></li><li><a href="index.html#home-all" data-words="contents list">All pages</a></li><li><a href="index.html#home-try" data-words="tutorial practice">Try it without installing</a></li><li><a href="index.html#home-free" data-words="price cost paid commercial business">Who can use it free</a></li></ul></li>
+<li><a href="tutorial.html" data-words="tutorial cafe practice">Make a poster step by step</a><ul><li><a href="tutorial.html#example" data-words="example steps">A spring menu poster for a cafe</a></li></ul></li>
+<li><a href="install.html" data-words="download installer setup file">Install</a><ul><li><a href="install.html#windows" data-words="smartscreen protected your pc exe run anyway">Windows</a></li><li><a href="install.html#linux" data-words="ubuntu appimage fuse permission executable">Linux</a></li><li><a href="install.html#macos" data-words="mac dmg open anyway notarized warning cannot open">macOS</a></li><li><a href="install.html#first-run" data-words="first run license agree full text home screen">First start</a></li><li><a href="install.html#language" data-words="korean english dark light mode settings general">Language and theme</a></li><li><a href="install.html#update" data-words="new version what's new reinstall key always allow">Update</a></li></ul></li>
+<li><a href="ai.html" data-words="settings claude codex antigravity grok">Connect AI</a><ul><li><a href="ai.html#choose" data-words="subscription api key free compare cost price">What should I choose?</a></li><li><a href="ai.html#plan" data-words="paid plan login log in cli claude codex antigravity grok ask copy">Connect with a subscription</a></li><li><a href="ai.html#cli-notes" data-words="keyring proxy slow free account hooks mcp">Using Codex or Grok</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google add delete cost billing password">Connect with an API key</a></li><li><a href="ai.html#free" data-words="openrouter no cost money">Try for free</a></li><li><a href="ai.html#default" data-words="model reasoning effort generate off disabled">Choose the default AI</a></li><li><a href="ai.html#local-ai" data-words="ollama lm studio vllm my computer server delete connection">Connect a local AI</a></li><li><a href="ai.html#local-network" data-words="local ai network ip address ollama_host http https allow access">Use a server on another computer</a></li><li><a href="ai.html#local-length" data-words="local ai text read at once 16384 cut off number of designs">Context length, photos, and time limit</a></li><li><a href="ai.html#usage" data-words="limit percent status bar remaining">Check AI usage</a></li></ul></li>
+</ul>
+<p>Create</p>
+<ul>
+<li><a href="make.html" data-words="generate create draft poster banner flyer">Make designs</a><ul><li><a href="make.html#preset" data-words="brand kit colors fonts logo new preset">Make a preset</a></li><li><a href="make.html#preset-sizes" data-words="resolution dimensions instagram youtube thumbnail ad banner online store social card news book cover ebook a4 dpi print">Choose a size</a></li><li><a href="make.html#generate" data-words="generate prompt request number of designs arrow button">Make designs from a prompt</a></li><li><a href="make.html#photos" data-words="picture image logo reference place in design clipboard paste">Attach photos</a></li><li><a href="make.html#text-files" data-words="md txt notes price list event document attach">Attach text files</a></li><li><a href="make.html#pick" data-words="compare designs a b c edit this design blank 00 wrong numbers">Choose a design</a></li><li><a href="make.html#templates" data-words="gallery topic find by name layout business academy clinic real estate public recruitment book cover card news holiday greetings closed">Choose a template</a></li><li><a href="make.html#auto" data-words="automatic template prompt words topic christmas closed sale">How "Auto" picks a template</a></li><li><a href="make.html#my-templates" data-words="save to my templates reuse rename duplicate delete">My templates</a></li><li><a href="make.html#skills" data-words="task guide copy polish slash new skill">Skills</a></li></ul></li>
+<li><a href="edit.html" data-words="editor change modify by hand by chat" aria-current="page">Edit a design</a><ul><li><a href="edit.html#chat" data-words="ai chat edit request scope selected whole design">Change a design by chat</a></li><li><a href="edit.html#attach" data-words="picture photo text file md txt paste">Attach pictures and text files to a request</a></li><li><a href="edit.html#memo" data-words="memo comment number several places at once ask ai add note">Add notes to layers and send them together</a></li><li><a href="edit.html#elements" data-words="elements insert delete order front back background color shape image small bar">Add and select layers</a></li><li><a href="edit.html#text" data-words="font size bold text color pc fonts type wording">Edit text</a></li><li><a href="edit.html#crop" data-words="trim zoom photo shape mask circle heart star">Crop a photo</a></li><li><a href="edit.html#cutout" data-words="cut out transparent background removal">Remove a photo background</a></li><li><a href="edit.html#effects" data-words="effect opacity translucent blur color">Shadows, gradients, and transparency</a></li><li><a href="edit.html#group" data-words="ungroup padlock brush style format painter">Group, lock, and copy style</a></li><li><a href="edit.html#qr" data-words="qr link url address scan">QR codes</a></li><li><a href="edit.html#shape" data-words="properties rotation corner radius border thickness line spacing fill">Change the shape and style</a></li><li><a href="edit.html#handles" data-words="handle guide snap angle ratio">Resize and rotate by dragging</a></li><li><a href="edit.html#align" data-words="center line up distribute even spacing">Align</a></li><li><a href="edit.html#copy" data-words="duplicate another project ai label">Copy and paste</a></li><li><a href="edit.html#undo" data-words="redo history tab initial state">Undo and history</a></li><li><a href="edit.html#keys" data-words="hotkeys ctrl mac command arrow delete esc">Keyboard shortcuts</a></li></ul></li>
+</ul>
+<p>Export and manage</p>
+<ul>
+<li><a href="export.html" data-words="save download output">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
+<li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
+</ul>
+<p>Help</p>
+<ul>
+<li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
+<li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
+</nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="editor change modify by hand by chat">Edit a design</h1>
+<p class="intro">The design you chose opens in the Editor. Ask in the AI chat on the left, or edit it by hand. Your changes are saved automatically.</p>
+
+<h2 id="chat" data-words="ai chat edit request scope selected whole design">Change a design by chat</h2>
+<p>In the "Edit request" box of the AI chat on the left, write what you want to change. For example: "Make the title larger".</p>
+<p>Click the arrow button ("Send") at the bottom right of the input card, or press Enter, and the AI changes the design. Shift+Enter starts a new line. If you do not like the result, click "Undo" or ask again.</p>
+<ul>
+<li>If you select layers, the edit scope above the box changes to the number selected, such as "1 selected", and the AI changes only those. Click "Whole design" to change everything.</li>
+<li>You can also ask for shadows, gradients, transparency, and photo shapes, as in "Add a shadow to the title". The AI uses effects only when you ask for changes, not when it makes the first designs.</li>
+<li>It keeps the effects you added unless you mention them, and leaves locked layers where they are.</li>
+<li>Group, lock, and set background gradients yourself.</li>
+</ul>
+<figure><div class="shot zoom left low"><img src="../img/en/10-edit-scope.webp" alt="The Editor with the title selected and the edit scope set to 1 selected. The Edit request box is below it." width="1280" height="800" loading="lazy"></div><figcaption>The edit scope changes when you select a layer</figcaption></figure>
+
+<h2 id="attach" data-words="picture photo text file md txt paste">Attach pictures and text files to a request</h2>
+<p>Click "+" at the bottom left of the input card, then choose "Add from file…" or "Paste from clipboard". You can also drag files onto the AI chat, or paste a picture into the input box.</p>
+<p>For each picture, choose "Reference" to follow only its colors and mood, or "Place in design" to put it into the design. You can add MD or TXT files the same way. They work as described in <a href="make.html#text-files">Attach text files</a>.</p>
+
+<h2 id="memo" data-words="memo comment number several places at once ask ai add note">Add notes to layers and send them together</h2>
+<p>When several places need changes, leave a note on each and send them at once.</p>
+<ol class="steps">
+<li>Select a layer and click "Ask AI" on the small bar beside it, and a note window opens. If you open it with several layers selected, one note covers all of them.</li>
+<li>Write the change under "Note for AI", then click "Add note" or press Ctrl+Enter, ⌘Enter on a Mac.</li>
+<li>Add notes to other layers the same way. Added notes show as numbers on the design and line up under the same numbers in the AI chat on the left.</li>
+<li>Click the button that shows the count, such as "Send notes: 2", to send them all.</li>
+</ol>
+<figure><div class="shot"><img src="../img/en/21-memo.webp" alt="The Editor with notes on the title and the price. A note window is open below the title, and the AI chat on the left lists both notes above the Send notes: 2 button." width="1280" height="800" loading="lazy"></div><figcaption>The numbers on the design match the list on the left</figcaption></figure>
+<h3>Send notes</h3>
+<ul>
+<li>The box "Message for all notes (optional)" may stay empty. Attachments and skills go along.</li>
+<li>"Send now" in the note window sends that one note only. Other notes, the text on the left, attachments, and skills stay.</li>
+<li>While there are added notes, the edit scope reads "Layers with notes" and only those layers change. Locked layers stay in place.</li>
+<li>The result marks each note "Changed" or "No change". If it fails or you cancel, the notes stay.</li>
+<li>"Undo" brings back the design only, not the notes you sent.</li>
+</ul>
+<h3>Change and delete notes</h3>
+<ul>
+<li>Click a number on the design or a line in the list to open the note and change it.</li>
+<li>You can delete a note from its window or the list, and "Clear all" in the list deletes them all. Right after deleting, "Undo" in the status bar brings them back.</li>
+<li>Text you close without adding is kept as a "Draft" that you can finish later. It is not sent until you add it.</li>
+<li>Unsent notes are saved with the project and remain after you close the app. A duplicate or another size of the project does not get them.</li>
+<li>You can have up to 20 notes, drafts included, with 300 characters each.</li>
+</ul>
+
+<h2 id="elements" data-words="elements insert delete order front back background color shape image small bar">Add and select layers</h2>
+<p>Select text, a picture, or a shape by clicking it on the canvas or in the "Layers" list on the right. Then try changing its text, position, or color in Properties.</p>
+<ul>
+<li>Add: use "Add" in the toolbar for a title, a subtitle, body text, a rectangle, an ellipse, a line, an image, or a QR code. Press Enter right after adding text, and the sample text is selected so you can type over it.</li>
+<li>Delete: use the delete button or the Delete key. On a Mac, it is the delete key.</li>
+<li>Select several: Shift-click.</li>
+<li>Front-to-back order: change it in the "Layers" list.</li>
+<li>Background color: select nothing, then change it in Properties.</li>
+<li>Background photo: if it does not fill the whole canvas, you can also click and move it right on the canvas.</li>
+</ul>
+<figure><div class="shot zoom"><img src="../img/en/11-add-menu.webp" alt="The Editor with the Add menu open in the toolbar. It lists Title, Subtitle, Body text, Rectangle, Ellipse, Line, Image, and QR code." width="1280" height="800" loading="lazy"></div><figcaption>The "Add" menu</figcaption></figure>
+<p>The "Edit panel" button in the top toolbar hides or shows the panel on the right. A tall design opens fitted to the width, so scroll down to see the rest.</p>
+<h3>The small bar beside a selection</h3>
+<p>When you select a layer, a small bar appears beside it. "Ask AI" opens <a href="#memo">a note window</a> for the selection. The bar also has duplicate, copy style, lock, and delete buttons. A photo adds "Crop photo", and "Group" turns on when several layers are selected.</p>
+
+<h2 id="text" data-words="font size bold text color pc fonts type wording">Edit text</h2>
+<p>Double-click text, or select one text element and press Enter, to edit it in place. Enter starts a new line.</p>
+<ul>
+<li>Apply: click outside, or press Ctrl+Enter, ⌘Enter on a Mac, or Tab.</li>
+<li>Cancel: Esc brings back the text from before. If you delete everything and finish, the original text stays.</li>
+</ul>
+<h3>Font, size, and color</h3>
+<p>Select a text element to change its font, size, bold, and text color in the toolbar. The "−" and "+" buttons beside the size box make the text smaller or larger by 4px.</p>
+<figure><div class="shot zoom right"><img src="../img/en/e6-edit.webp" alt="The Editor with the title selected. The toolbar at the top shows the font, size, text color, and bold buttons." width="1280" height="800" loading="lazy"></div><figcaption>Select text to see its font and size in the toolbar</figcaption></figure>
+<ul>
+<li>The font list shows each name in its own font. A font the list cannot draw appears in the normal app font, and you can still choose it.</li>
+<li>Fonts that support Korean also show a short Korean sample.</li>
+<li>A font from "PC fonts" in the list is copied into the app the first time you use it. Just looking at the list copies nothing.</li>
+</ul>
+
+<h2 id="crop" data-words="trim zoom photo shape mask circle heart star">Crop a photo</h2>
+<p>Choose which part of the photo shows while its frame stays put.</p>
+<ol class="steps">
+<li>Double-click the photo, press Enter with it selected, or click "Crop photo" in Properties or on the small bar. For a photo in a group, double-click to select the photo alone, then double-click again.</li>
+<li>Drag or use the arrow keys to move the photo, and use the wheel or the "Zoom" slider to enlarge it from 100% to 400%. "Reset position" returns to the center at 100%.</li>
+<li>Finish with "Done", Enter, or a click outside. "Cancel" or Esc undoes the crop.</li>
+</ol>
+<figure><div class="shot zoom"><img src="../img/en/13-crop.webp" alt="The Editor while cropping a photo. The photo outside its frame is faded, and the bar above has Zoom, Reset position, Cancel, and Done." width="1280" height="800" loading="lazy"></div><figcaption>The zoom slider and "Done" appear right above the photo</figcaption></figure>
+<ul>
+<li>Starting to crop sets the fit to "Fill".</li>
+<li>QR codes and empty photo spots cannot be cropped.</li>
+</ul>
+<h3>Photo shape</h3>
+<p>Under "Photo shape" in Properties, choose Rectangle, Rounded corners, Circle, Hexagon, Star, Heart, or Arch. The shape stretches to the frame, so a circle in a frame that is not square becomes an ellipse.</p>
+<p class="note"><b>The hidden parts stay in the file</b>PDF and SVG files keep the parts of the photo you cropped out.</p>
+
+<h2 id="cutout" data-words="cut out transparent background removal">Remove a photo background</h2>
+<p>Select a photo and click "Remove background" in Properties. Photos are processed on this computer and are never sent anywhere.</p>
+<figure><div class="shot zoom right low"><img src="../img/en/12-cutout.webp" alt="The Editor with a photo selected and the Remove background button shown at the top of Properties on the right." width="1280" height="800" loading="lazy"></div><figcaption>Select a photo to see "Remove background" at the top of Properties</figcaption></figure>
+<ul>
+<li>The first time only, it downloads 93.9MB from the Popsian download page.</li>
+<li>It works on PNG and JPG photos, not on SVG files or QR codes.</li>
+<li>It usually takes about 10 seconds and uses around 1.5GB of memory. If you go to another screen while it runs, it is canceled and the original photo stays.</li>
+<li>"Undo" brings back the original, but not after you close the app, because the history is emptied then.</li>
+<li>Thin details such as hair or bicycle spokes may not come out cleanly.</li>
+</ul>
+
+<h2 id="effects" data-words="effect opacity translucent blur color">Shadows, gradients, and transparency</h2>
+<ul>
+<li>Shadow: in Properties for text, a shape, or a photo, choose "None", "Soft", "Medium", or "Strong". "Fine-tune" changes distance, direction, blur, strength, and color.</li>
+<li>Gradient: in the color box for a shape fill, the background, or text, choose "Gradient" and set the "Start" and "End" colors. The types are "Linear" and "Radial".</li>
+<li>Transparency: 0% changes nothing and 100% hides the layer. You can still select a hidden layer in the "Layers" list.</li>
+</ul>
+<figure><div class="shot zoom right low"><img src="../img/en/14-effects.webp" alt="The Editor with a circle selected that has a gradient and a shadow. Properties on the right shows the Start and End colors and the shadow choices." width="1280" height="800" loading="lazy"></div><figcaption>Choose gradient colors and a shadow in Properties on the right</figcaption></figure>
+<p>Lines have no gradient, and turning on "No fill" for a shape removes its gradient. In PDF, .ai, and SVG files the shadow is a picture, so vector editing programs cannot reshape it.</p>
+
+<h2 id="group" data-words="ungroup padlock brush style format painter">Group, lock, and copy style</h2>
+<h3>Group</h3>
+<p>Select two or more layers and click "Group", or press Ctrl+G, ⌘G on a Mac. To ungroup, click "Ungroup" or press Ctrl+Shift+G, ⇧⌘G on a Mac.</p>
+<ul>
+<li>One click selects the whole group, and a double-click selects one layer in it.</li>
+<li>Drag a corner to resize a group, keeping its ratio. You cannot type a new size or rotate it.</li>
+<li>Grouping a group again makes one larger group.</li>
+</ul>
+<figure><div class="shot zoom right"><img src="../img/en/15-group.webp" alt="The Editor with a group of the title and subtitle selected. The small bar is beside it, and the Layers list shows the group and the layers in it." width="1280" height="800" loading="lazy"></div><figcaption>The "Layers" list shows the layers in a group below it</figcaption></figure>
+<h3>Lock</h3>
+<p>Click the padlock on the small bar or in the "Layers" list. You can lock the background too. Only moving, resizing, rotating, and deleting are blocked, so you can still change text and color. A group locks as a whole.</p>
+<h3>Copy style</h3>
+<p>Select one layer, click the brush button on the small bar, then click another layer. Shadow, transparency, and matching looks such as color and font carry over. Text, position, and size stay. Esc cancels.</p>
+<p class="note"><b>Effects do not show in v0.12.0 or earlier</b>If you open a project with effects in an old version, change it, and save it, effects, groups, and locks may be lost. The same applies when you restore a backup in an old version.</p>
+
+<h2 id="qr" data-words="qr link url address scan">QR codes</h2>
+<p>Under "Add", choose "QR code", type in "Link or text", and click "Add". Phones open it as a link only if it starts with https://. Change the link in Properties later and the QR code changes with it.</p>
+<ul>
+<li>It is always black and white.</li>
+<li>If it is too small, you see "The QR code is small and phones may not read it." Scan it once with your phone before printing.</li>
+<li>Saving to My templates leaves the QR code out.</li>
+</ul>
+
+<h2 id="shape" data-words="properties rotation corner radius border thickness line spacing fill">Change the shape and style</h2>
+<p>When you select one layer, Properties shows the boxes for that kind of layer.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Layer</th><th scope="col">What you can change</th></tr></thead>
+<tbody>
+<tr><th scope="row">Every layer</th><td>Rotation angle</td></tr>
+<tr><th scope="row">Rectangles</th><td>Corner radius</td></tr>
+<tr><th scope="row">Rectangles, ellipses, and decorations</th><td>"No fill", border color, and thickness</td></tr>
+<tr><th scope="row">Lines</th><td>Thickness</td></tr>
+<tr><th scope="row">Text</th><td>Line spacing</td></tr>
+<tr><th scope="row">Images</th><td>Fit. Choose "Fill", "Show all", or "Stretch".</td></tr>
+</tbody></table></div>
+<p>A shape with no fill and no border would be invisible, so the one you turn off second stays on.</p>
+
+<h2 id="handles" data-words="handle guide snap angle ratio">Resize and rotate by dragging</h2>
+<p>Select a single layer to see its resize handles and rotate handle. With several layers selected there are no handles, but you can move or align them together.</p>
+<ul>
+<li>Drag a corner handle to resize. Images keep their ratio, while other layers resize freely. Shift reverses this.</li>
+<li>For text, a side handle changes the box width, and a corner handle changes the font size and width together.</li>
+<li>Drag either end of a line to change its length and angle. Hold Shift for 15° steps.</li>
+<li>The rotate handle turns in 1° steps, or 15° steps with Shift.</li>
+<li>When you resize a decoration, its drawing stretches with it.</li>
+</ul>
+<p>While you move or resize, guides appear and the layer snaps near the center or edges of the canvas, the safe margin, or another layer. Hold Alt to stop snapping. Press Esc during a drag to go back to where you started.</p>
+
+<h2 id="align" data-words="center line up distribute even spacing">Align</h2>
+<p>"Align" in the toolbar lines layers up to the left, center, right, top, or bottom. One selected layer aligns to the canvas, and several align to each other. With three or more selected, "Even spacing" spreads them evenly across or down.</p>
+
+<h2 id="copy" data-words="duplicate another project ai label">Copy and paste</h2>
+<p>Copy layers and paste them into the same design or another project. Pictures come along. The copy is gone when you close the app, and it is not shared with other programs.</p>
+<p>The duplicate button in the toolbar makes another of the selected layers at once. Pasted and duplicated layers are placed slightly off the original.</p>
+<p>If you paste layers from a design that used AI, that project also counts as made with AI, and its exported files get the <a href="export.html#file-info">AI label</a>.</p>
+
+<h2 id="undo" data-words="redo history tab initial state">Undo and history</h2>
+<p>"Undo" and "Redo" in the toolbar step through your own edits and AI edits. Up to 100 steps are kept. For edits that show a notice, such as adding or deleting, you can also click "Undo" in the notice.</p>
+<p>The "History" tab on the right card lists what you did, newest first. Click a line to go straight to that point, all the way down to "Initial state". If you make a new edit after undoing, the dimmed steps are removed.</p>
+<h3>When the history is emptied</h3>
+<ul>
+<li>The history stays when you visit Export or Settings. It is emptied when you open another project or close the app.</li>
+<li>"Reapply latest preset" empties it too.</li>
+<li>If the history is empty but a saved AI edit exists, "Undo" asks you first and then reverts the last AI edit.</li>
+<li>If you undo an AI edit step and restart the app, you can no longer undo that AI edit.</li>
+</ul>
+
+<h2 id="keys" data-words="hotkeys ctrl mac command arrow delete esc">Keyboard shortcuts</h2>
+<p>Inside a box where you type, the keys work on the text in that box.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Action</th><th scope="col">Windows, Linux</th><th scope="col">macOS</th></tr></thead>
+<tbody>
+<tr><th scope="row">Undo</th><td><kbd>Ctrl+Z</kbd></td><td><kbd>⌘Z</kbd></td></tr>
+<tr><th scope="row">Redo</th><td><kbd>Ctrl+Shift+Z</kbd>, <kbd>Ctrl+Y</kbd></td><td><kbd>⇧⌘Z</kbd></td></tr>
+<tr><th scope="row">Copy</th><td><kbd>Ctrl+C</kbd></td><td><kbd>⌘C</kbd></td></tr>
+<tr><th scope="row">Cut</th><td><kbd>Ctrl+X</kbd></td><td><kbd>⌘X</kbd></td></tr>
+<tr><th scope="row">Paste</th><td><kbd>Ctrl+V</kbd></td><td><kbd>⌘V</kbd></td></tr>
+<tr><th scope="row">Duplicate</th><td><kbd>Ctrl+D</kbd></td><td><kbd>⌘D</kbd></td></tr>
+<tr><th scope="row">Select everything except the background layer</th><td><kbd>Ctrl+A</kbd></td><td><kbd>⌘A</kbd></td></tr>
+<tr><th scope="row">Edit the selected text, or crop the selected photo</th><td><kbd>Enter</kbd></td><td><kbd>Enter</kbd></td></tr>
+<tr><th scope="row">Move the selection 1px</th><td><kbd>Arrow keys</kbd></td><td><kbd>Arrow keys</kbd></td></tr>
+<tr><th scope="row">Move the selection 10px</th><td><kbd>Shift+Arrow</kbd></td><td><kbd>Shift+Arrow</kbd></td></tr>
+<tr><th scope="row">Delete</th><td><kbd>Delete</kbd></td><td><kbd>delete</kbd></td></tr>
+<tr><th scope="row">Group</th><td><kbd>Ctrl+G</kbd></td><td><kbd>⌘G</kbd></td></tr>
+<tr><th scope="row">Ungroup</th><td><kbd>Ctrl+Shift+G</kbd></td><td><kbd>⇧⌘G</kbd></td></tr>
+<tr><th scope="row">Clear the selection</th><td><kbd>Esc</kbd></td><td><kbd>Esc</kbd></td></tr>
+</tbody></table></div>
+<!-- guide:turn -->
+<nav class="turn" aria-label="Previous and next page">
+<a rel="prev" href="make.html"><span>Previous</span>Make designs</a>
+<a rel="next" href="export.html"><span>Next</span>Export and print</a>
+</nav>
+<!-- /guide:turn -->
+</main>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">On this page</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></p>
+<p>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
+</footer>
+</body>
+</html>

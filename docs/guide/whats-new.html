@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버전별 바뀐 점 - Popsian 사용 가이드</title>
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js"></script>
+</head>
+<body>
+<!-- guide:header -->
+<header class="bar">
+<a class="brand" href="index.html">Popsian <span>사용 가이드</span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="toc" hidden>목차</button>
+<div class="find" role="search" hidden>
+<label for="find">찾기</label>
+<input id="find" type="search" autocomplete="off" spellcheck="false" aria-describedby="found">
+<div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
+</div>
+<a hreflang="en" lang="en" href="en/whats-new.html">English</a>
+<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+</header>
+<!-- /guide:header -->
+<div class="frame">
+<!-- guide:toc -->
+<nav class="toc" id="toc" aria-label="가이드 목차">
+<p>시작하기</p>
+<ul>
+<li><a href="index.html" data-words="첫 화면 처음">가이드 첫 쪽</a><ul><li><a href="index.html#home-first" data-words="시작 순서">처음이라면 이 순서로</a></li><li><a href="index.html#home-often">자주 찾는 것</a></li><li><a href="index.html#home-all" data-words="차례 목차">모든 쪽</a></li><li><a href="index.html#home-try" data-words="튜토리얼 연습">설치하지 않고 눌러 보기</a></li><li><a href="index.html#home-free" data-words="요금 유료 상업">무료로 쓰는 범위</a></li></ul></li>
+<li><a href="tutorial.html" data-words="튜토리얼 카페 연습 따라 하기">포스터 하나를 따라 만들기</a><ul><li><a href="tutorial.html#example" data-words="예시 단계">카페 봄 신메뉴 포스터</a></li></ul></li>
+<li><a href="install.html" data-words="내려받기 다운로드 설치 파일">설치</a><ul><li><a href="install.html#windows" data-words="윈도우 smartscreen pc 보호 exe">Windows</a></li><li><a href="install.html#linux" data-words="리눅스 우분투 ubuntu appimage fuse 실행 권한">Linux</a></li><li><a href="install.html#macos" data-words="맥 mac dmg 그래도 열기 공증 경고 열리지 않을 때">macOS</a></li><li><a href="install.html#first-run" data-words="첫 실행 라이선스 동의 전문 홈 화면">처음 켤 때</a></li><li><a href="install.html#language" data-words="한국어 영어 english 다크 라이트 어두운 화면 설정 일반">화면 언어와 테마</a></li><li><a href="install.html#update" data-words="새 버전 바뀐 점 다시 설치 키 항상 허용">업데이트</a></li></ul></li>
+<li><a href="ai.html" data-words="설정 클로드 코덱스 안티그래비티 그록">AI 연결</a><ul><li><a href="ai.html#choose" data-words="구독 api 키 무료 비교 요금">무엇을 고르면 되나요</a></li><li><a href="ai.html#plan" data-words="요금제 로그인 cli claude codex antigravity grok 물어보기 복사">구독으로 연결</a></li><li><a href="ai.html#cli-notes" data-words="키링 프록시 느림 무료 계정 훅 mcp">Codex와 Grok을 쓸 때</a></li><li><a href="ai.html#api-key" data-words="anthropic openai google 등록 삭제 요금 암호">API 키로 연결</a></li><li><a href="ai.html#free" data-words="openrouter 오픈라우터 공짜 돈">무료로 써 보기</a></li><li><a href="ai.html#default" data-words="모델 추론 강도 시안 만들기 꺼짐">기본 AI 고르기</a></li><li><a href="ai.html#local-ai" data-words="ollama 올라마 lm studio vllm 내 컴퓨터 서버 연결 지우기">로컬 AI 연결</a></li><li><a href="ai.html#local-network" data-words="로컬 ai 내부망 ip 주소 ollama_host http https 접속 허용">다른 컴퓨터의 서버 쓰기</a></li><li><a href="ai.html#local-length" data-words="로컬 ai 한 번에 읽는 글 길이 16384 끊김 시안 수">컨텍스트 길이, 사진, 제한 시간</a></li><li><a href="ai.html#usage" data-words="한도 퍼센트 상태줄 남은 양">AI 사용량 보기</a></li></ul></li>
+</ul>
+<p>만들기</p>
+<ul>
+<li><a href="make.html" data-words="시안 생성 초안 포스터 배너 전단">시안 만들기</a><ul><li><a href="make.html#preset" data-words="브랜드 킷 색 글꼴 폰트 로고 새 프리셋">프리셋 만들기</a></li><li><a href="make.html#preset-sizes" data-words="해상도 규격 인스타 유튜브 썸네일 광고 배너 쇼핑몰 SNS 카드뉴스 책 표지 전자책 신국판 A4 DPI 인쇄">크기 고르기</a></li><li><a href="make.html#generate" data-words="시안 생성 프롬프트 요청 글 시안 수 화살표 단추">글로 적어 시안 만들기</a></li><li><a href="make.html#photos" data-words="사진 첨부 그림 이미지 로고 참고 시안에 넣기 클립보드 붙여넣기">사진 첨부</a></li><li><a href="make.html#text-files" data-words="글 파일 MD TXT 메모장 가격표 행사 안내 문서 첨부">글 파일 첨부</a></li><li><a href="make.html#pick" data-words="시안 비교 A안 B안 이 시안으로 편집 빈칸 00원 틀린 값">시안 고르기</a></li><li><a href="make.html#templates" data-words="갤러리 템플릿 고르기 주제 이름 찾기 디자인 양식 업종 학원 병원 부동산 공공 모집 공고 책 표지 카드뉴스 명절 인사 휴무">템플릿 고르기</a></li><li><a href="make.html#auto" data-words="자동 템플릿 프롬프트 낱말 주제 추석 휴무 할인">"자동"이 템플릿을 고르는 방법</a></li><li><a href="make.html#my-templates" data-words="내 템플릿으로 저장 다시 쓰기 재사용 이름 바꾸기">내 템플릿</a></li><li><a href="make.html#skills" data-words="스킬 설명서 카피 문구 다듬기 슬래시 새 스킬">스킬</a></li></ul></li>
+<li><a href="edit.html" data-words="편집 수정 직접 편집 대화로 수정">시안 고치기</a><ul><li><a href="edit.html#chat" data-words="AI 대화 수정 요청 부탁 수정 범위 선택한 요소">AI에게 말로 고치기</a></li><li><a href="edit.html#attach" data-words="첨부 그림 사진 글 파일 MD TXT 붙여넣기">수정 요청에 그림과 글 파일 붙이기</a></li><li><a href="edit.html#memo" data-words="메모 번호 여러 곳 한꺼번에 AI에게 요청 메모 추가">요소마다 메모 달아 한 번에 요청하기</a></li><li><a href="edit.html#elements" data-words="요소 추가 넣기 고르기 지우기 삭제 앞뒤 순서 배경색 도형 이미지 막대">요소 넣고 고르기</a></li><li><a href="edit.html#text" data-words="글자 텍스트 문구 폰트 글꼴 크기 굵게 글자 색 PC 폰트">글 고치기</a></li><li><a href="edit.html#crop" data-words="크롭 자르기 확대 사진 모양 원 하트 별">사진 자르기</a></li><li><a href="edit.html#cutout" data-words="누끼 투명 배경 제거 배경 지우기">사진 배경 지우기</a></li><li><a href="edit.html#effects" data-words="효과 그라디언트 반투명 흐림 색">그림자, 그라데이션, 투명도</a></li><li><a href="edit.html#group" data-words="묶기 묶음 그룹 해제 잠금 자물쇠 붓 서식 스타일">그룹화, 잠그기, 서식 복사</a></li><li><a href="edit.html#qr" data-words="큐알 QR코드 링크 주소">QR 코드</a></li><li><a href="edit.html#shape" data-words="속성 회전 둥글기 테두리 두께 줄 간격 채우기">모양 바꾸기</a></li><li><a href="edit.html#handles" data-words="손잡이 안내선 크기 조절 회전 비율 달라붙기">끌어서 크기와 각도 바꾸기</a></li><li><a href="edit.html#align" data-words="정렬 가운데 줄 맞추기 같은 간격">맞춤</a></li><li><a href="edit.html#copy" data-words="복제 붙이기 다른 프로젝트 AI 표시">복사와 붙여넣기</a></li><li><a href="edit.html#undo" data-words="실행 취소 다시 실행 기록 탭 처음 상태">되돌리기와 기록</a></li><li><a href="edit.html#keys" data-words="키보드 Ctrl 맥 화살표 Delete Esc">단축키</a></li></ul></li>
+</ul>
+<p>내보내기와 관리</p>
+<ul>
+<li><a href="export.html" data-words="출력 저장 다운로드">내보내기와 인쇄</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg 저장 폴더">파일 형식 고르기</a></li><li><a href="export.html#check" data-words="경고 작은 글자 빈 사진 안전 여백 대체 폰트">내보내기 전 검사</a></li><li><a href="export.html#file-info" data-words="ai 표시 메타데이터 사진 위치 촬영 정보">파일에 남는 정보</a></li><li><a href="export.html#print" data-words="프린터 프린트 용지 a4 종이 실제 크기">프린터 인쇄하기</a></li><li><a href="export.html#sizes" data-words="크기 바꾸기 해상도 sns 인스타 유튜브 배너 책 표지 a4 종이 규격">여러 크기로 만들기</a></li><li><a href="export.html#sizes-files" data-words="한꺼번에 한 번에 일괄 저장 다시 시도">만든 크기를 파일로 저장하기</a></li><li><a href="export.html#sizes-find" data-words="그룹 검색 삭제 원본 펼치기">만든 크기 찾고 지우기</a></li></ul></li>
+<li><a href="manage.html">프로젝트와 백업</a><ul><li><a href="manage.html#projects" data-words="저장 열기 이름 바꾸기 삭제 지우기 목록">프로젝트</a></li><li><a href="manage.html#blank" data-words="흰 화면 새 문서 ai 없이">빈 문서로 시작하기</a></li><li><a href="manage.html#backup" data-words="zip 옮기기 새 컴퓨터 보관">백업 만들기</a></li><li><a href="manage.html#restore" data-words="되살리기 불러오기 가져오기">백업에서 복원</a></li><li><a href="manage.html#not-in-backup" data-words="api 키 로그인 스킬 설정 제외">백업하지 않는 항목</a></li></ul></li>
+</ul>
+<p>도움</p>
+<ul>
+<li><a href="trouble.html" data-words="오류 문제 해결 에러">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
+<li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전" aria-current="page">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+</ul>
+</nav>
+<!-- /guide:toc -->
+<main>
+<h1 data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</h1>
+<p class="intro">최신 버전이 위에 있습니다.</p>
+
+<h2 id="v0-15-0">v0.15.0</h2>
+<ul>
+<li><a href="make.html#templates">템플릿</a>이 781종에서 1,397종으로 늘었습니다. 학원, 병원, 부동산 같은 업종과 공공 안내, 공연, SNS, 카드뉴스, 책 표지, 기념일 인사 주제가 새로 생겼습니다.</li>
+<li>템플릿 주제를 여섯 묶음으로 나누었습니다. 묶음 제목을 눌러 접고 폅니다.</li>
+<li><a href="make.html#auto">"자동"</a>이 명절 할인과 명절 인사, 직원 모집과 수강생 모집을 나누어 템플릿을 고릅니다.</li>
+<li>프리셋과 "여러 크기로 만들기"에서 SNS, 광고, 쇼핑몰, 책 표지 <a href="make.html#preset-sizes">크기를 단추로</a> 고릅니다.</li>
+<li>AI로 만들거나 고친 시안을 내보내면 <a href="export.html#file-info">파일 정보에 AI로 만든 시안이라고</a> 적힙니다. 그림에는 보이지 않습니다.</li>
+<li>앱의 안내 글과 템플릿 예시 글을 짧고 쉽게 고쳤습니다.</li>
+<li>"11월 빼빼로데이" 템플릿의 이름을 "11월 막대과자의 날"로 바꾸었습니다.</li>
+</ul>
+
+<h2 id="v0-14-0">v0.14.0</h2>
+<ul>
+<li>이 컴퓨터나 내부망에서 켜 둔 <a href="ai.html#local-ai">로컬 AI를 연결해</a> 시안을 만들고 고칩니다.</li>
+<li><a href="edit.html#memo">요소마다 메모를 달아</a> AI에게 한 번에 요청합니다. 작은 막대의 "AI에게 요청"은 이제 메모창을 엽니다.</li>
+</ul>
+
+<h2 id="v0-13-0">v0.13.0</h2>
+<ul>
+<li><a href="edit.html#crop">사진을 자르고</a> 일곱 가지 모양으로 바꿉니다.</li>
+<li>그림자, 그라데이션, 투명도를 넣습니다.</li>
+<li>요소를 그룹화하고 잠그고, 서식을 복사합니다.</li>
+<li>AI에게 고쳐 달라고 할 때도 효과를 부탁합니다.</li>
+<li>여러 크기를 만든 뒤 <a href="export.html#sizes-files">바로 파일로</a> 내보냅니다.</li>
+<li>프로젝트 화면에서 <a href="export.html#sizes-find">크기들이 원본 아래에 그룹화되고</a>, 골라서 지웁니다.</li>
+<li>편집 화면의 "저장·출력" 카드를 한 줄로 줄였습니다.</li>
+<li>설정의 "정보"에서 라이선스 문의 메일 주소를 복사합니다.</li>
+<li>효과를 쓴 프로젝트를 v0.12.0 이하에서 열면 효과 없이 보이고, 거기서 저장하면 효과, 그룹, 잠금이 사라질 수 있습니다.</li>
+</ul>
+<!-- guide:turn -->
+<nav class="turn" aria-label="앞뒤 쪽">
+<a rel="prev" href="terms.html"><span>앞 쪽</span>라이선스</a>
+</nav>
+<!-- /guide:turn -->
+</main>
+<aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
+</div>
+<footer class="foot">
+<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
+</footer>
+</body>
+</html>
