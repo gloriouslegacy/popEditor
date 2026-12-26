@@ -38,14 +38,14 @@
 </ul>
 <p>Export and manage</p>
 <ul>
-<li><a href="export.html" data-words="save download output">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
+<li><a href="export.html" data-words="save download output">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
 <li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
 </ul>
 <p>Help</p>
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -72,9 +72,10 @@
 <tr><th scope="row">Online</th><td>Instagram feed 1080×1350<br>Instagram story 1080×1920<br>Square 1080×1080<br>YouTube thumbnail 1280×720<br>Landscape ad 1200×628<br>Square ad 1200×1200<br>Main product image 1000×1000</td></tr>
 <tr><th scope="row">Paper sizes</th><td>A2, A3, A4, A5, A6, B4, B5<br>"Portrait" and "Landscape" set the direction.</td></tr>
 <tr><th scope="row">Book covers</th><td>Korean trade book 152×225mm<br>E-book 1600×2560<br>Both are a portrait front cover only.</td></tr>
+<tr><th scope="row">Business card</th><td>1063×591 (90×50mm)<br>For a portrait card, type the numbers in "Width" and "Height".</td></tr>
 </tbody></table></div>
 <figure><div class="shot zoom low"><img src="../img/en/18-preset-sizes.webp" alt="The size buttons on the Presets screen. They are grouped into Online, Paper sizes, and Book covers, and Square is selected under Online." width="1280" height="800" loading="lazy"></div><figcaption>Size buttons on the "Size and orientation" tab</figcaption></figure>
-<p>Paper sizes and the Korean trade book also set the DPI to 300. Bleed and CMYK color are not supported.</p>
+<p>Paper sizes, business cards, and the Korean trade book also set the DPI to 300. You can add <a href="export.html#print-shop">bleed</a> when you export to PDF or .ai. CMYK color is not supported.</p>
 <p>The same sizes are listed when you make a finished design in another size. See <a href="export.html#sizes">Make other sizes</a>.</p>
 
 <h2 id="generate" data-words="generate prompt request number of designs arrow button">Make designs from a prompt</h2>
@@ -118,12 +119,13 @@
 <p class="note"><b>Check the text and every number before you export</b>Values that are in neither your request nor a text file, such as weights, prices, dates, or phone numbers, may appear as blanks like <code>00 kg</code> or <code>00 min</code>, so fill them in yourself. The AI may still make a value up or leave out something you asked for.</p>
 
 <h2 id="templates" data-words="gallery topic find by name layout business academy clinic real estate public recruitment book cover card news holiday greetings closed">Choose a template</h2>
-<p>A template is a ready-made design layout. There are 1,397 built-in templates. "No template" lets the AI lay it out freely.</p>
-<p>To pick one yourself, click a topic in the list on the left, then choose "Portrait", "Landscape", or "Square". Topics are sorted into six groups by where you use them.</p>
+<p>A template is a ready-made design layout. There are 2,035 built-in templates. "No template" lets the AI lay it out freely.</p>
+<p>To pick one yourself, click a topic in the list on the left, then choose "Portrait", "Landscape", or "Square". Topics are sorted into seven groups by where you use them.</p>
 <ul>
-<li>Stores &amp; services: sales, new arrivals, events, floor guides, brand profiles, menus and price lists, openings and moves, hiring, coupons, academies, clinics and pharmacies, beauty, fitness, real estate, lodging and travel</li>
-<li>Online: online store collections and product pages, social posts, card news, YouTube thumbnails, ad banners, event popups, live streams and online classes</li>
-<li>Public &amp; community: recruitment and notices, support programs, safety, events and festivals, campaigns, performances and exhibitions, religious events, schools and clubs, apartment notices</li>
+<li>Stores &amp; services: sales, new arrivals, events, floor guides, brand profiles, menus and price lists, openings and moves, hiring, coupons, academies, clinics and pharmacies, beauty, fitness, real estate, lodging and travel, flower shops, pets, car repair &amp; wash, interiors &amp; moving, photo studios, eyewear, laundry &amp; alterations, study cafes, kids cafes, delivery &amp; takeout, reservations, self-service stores, parking, thank-you notes</li>
+<li>Online: online store collections and product pages, social posts, card news, YouTube thumbnails, ad banners, event popups, live streams and online classes, apps &amp; services, review requests</li>
+<li>Public &amp; community: recruitment and notices, support programs, safety, events and festivals, campaigns, performances and exhibitions, religious events, schools and clubs, apartment notices, classes &amp; courses, volunteering &amp; giving, lost &amp; found notices, sports days, reunions &amp; meetups</li>
+<li>Business &amp; invitations: seminars &amp; conferences, trade show booths, company profiles, office notices, weddings, first birthdays, opening invitations, business card fronts, business card backs</li>
 <li>Book covers: novels and essays, how-to and business books, children's books</li>
 <li>Seasonal promotions: holidays, the four seasons, and a promotion for each month from January to December</li>
 <li>Holidays &amp; occasions: holiday greetings, New Year and year-end greetings, national holidays, Family Month thanks, seasonal safety and health, closing days and opening hours</li>
@@ -142,6 +144,7 @@
 <h2 id="auto" data-words="automatic template prompt words topic christmas closed sale">How "Auto" picks a template</h2>
 <p>"Auto" finds the topic from the words in your prompt. "Christmas gift sale" gets a sales template, and "Closed for Christmas" gets a closing notice. "Christmas poster" could be a sale or a greeting, so the designs take turns between the two. If you want one of them, add a word such as "sale" or "greetings".</p>
 <p>If the preset is E-book or Korean trade book size and your prompt has no words for another topic, "Auto" picks book cover templates first.</p>
+<p>If your request says "business card" or the preset is business card size, "Auto" uses business card templates. It picks fronts at first, backs if you write "back side", and takes turns starting with the front if you write "front and back" or "both sides". No business card template fits a portrait preset. The front and the back are made as separate projects.</p>
 
 <h2 id="my-templates" data-words="save to my templates reuse rename duplicate delete">My templates</h2>
 <p>To reuse a design you like, click "Save to My templates" on the "Save &amp; export" card in the Editor. Saved templates are under "My templates" in the template list.</p>

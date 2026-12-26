@@ -38,14 +38,14 @@
 </ul>
 <p>Export and manage</p>
 <ul>
-<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
+<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
 <li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
 </ul>
 <p>Help</p>
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li><li><a href="whats-new.html#v0-13-0">v0.13.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -87,7 +87,24 @@
 <li>"Fit to page" fits the whole design on one sheet.</li>
 <li>"Actual size" prints one sheet from the top left if the design is larger than the paper. The rest is cut off.</li>
 </ul>
-<p>To make a design for a paper size, pick one under "Paper sizes" in a <a href="make.html#preset">preset</a>. If the design is already made, use <a href="#sizes">Make other sizes</a> to make another one in a paper size. Bleed and CMYK color are not supported.</p>
+<p>To make a design for a paper size, pick one under "Paper sizes" in a <a href="make.html#preset">preset</a>. If the design is already made, use <a href="#sizes">Make other sizes</a> to make another one in a paper size. Printing on your printer adds no bleed. CMYK color is not supported.</p>
+
+<h2 id="print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</h2>
+<p>Bleed is an extra margin outside the design, so that no white gap shows at the edge when the paper is cut.</p>
+<ol class="steps">
+<li>Choose PDF or .ai under "Format" on the Export screen.</li>
+<li>Under "Bleed", choose "None", "1mm", "2mm", or "3mm", whichever the print shop told you. It starts at 1mm for business cards and "None" for other paper.</li>
+<li>Check the "PDF page" size. A 90×50mm business card with 1mm is 92×52mm.</li>
+<li>Click "Export". Save the front and the back separately, one project at a time.</li>
+</ol>
+<ul>
+<li>"Bleed" is shown when the design is business card size or a paper size (A2 to A6, B4, B5, Korean trade book).</li>
+<li>The background, and shapes and photos that touch the edge, are extended outward. Tilted layers and photos placed with "Show all" are not.</li>
+<li>Text can be cut off, so keep it at least 3mm inside the cut line.</li>
+<li>With bleed, text is saved as outlines. You cannot edit or search the text in the PDF.</li>
+<li>Colors are saved in RGB. Check with the print shop before you order.</li>
+<li>No bleed is added when you <a href="#sizes-files">save the new sizes as files</a> all at once.</li>
+</ul>
 
 <h2 id="sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</h2>
 <p>Each size becomes a new project, and the original stays as it is. No AI is used.</p>
@@ -100,7 +117,7 @@
 <div class="shot"><img src="../img/en/19-sizes-pick.webp" alt="The Make other sizes window. Social Square is selected under My presets, Instagram story and YouTube thumbnail under Standard sizes, and the Make 3 button is at the bottom." width="1280" height="800" loading="lazy"></div>
 <figcaption>Three sizes selected</figcaption>
 </figure>
-<p>Standard sizes come in four groups and use the colors, fonts, and logo of the original project.</p>
+<p>Standard sizes come in five groups and use the colors, fonts, and logo of the original project.</p>
 <div class="wrap"><table>
 <thead><tr><th scope="col">Group</th><th scope="col">Size (px)</th></tr></thead>
 <tbody>
@@ -108,6 +125,7 @@
 <tr><th scope="row">Online</th><td>Instagram feed 1080×1350<br>Instagram story 1080×1920<br>Square 1080×1080<br>YouTube thumbnail 1280×720<br>Landscape ad 1200×628<br>Square ad 1200×1200<br>Main product image 1000×1000</td></tr>
 <tr><th scope="row">Paper sizes</th><td>A2 to A6, B4, and B5 in portrait and landscape, 300 DPI</td></tr>
 <tr><th scope="row">Book covers</th><td>Korean trade book 152×225mm (1795×2657), 300 DPI<br>E-book 1600×2560<br>Both are a portrait front cover only.</td></tr>
+<tr><th scope="row">Business card</th><td>90×50mm (1063×591), 300 DPI</td></tr>
 </tbody>
 </table></div>
 <p>1080×1920 is in both "Screen" and "Online", but only one project is made.</p>
