@@ -38,20 +38,20 @@
 </ul>
 <p>Export and manage</p>
 <ul>
-<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li></ul></li>
+<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li><li><a href="export.html#sheet" data-words="excel xlsx csv spreadsheet business card price list invitation batch mail merge braces">Multiple from a sheet</a></li><li><a href="export.html#sheet-photos" data-words="excel photo picture image qr link per row">Change photos and QR codes by row</a></li></ul></li>
 <li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
 </ul>
 <p>Help</p>
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li><li><a href="whats-new.html#v0-14-0">v0.14.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-17-0">v0.17.0</a></li><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
 <main>
 <h1 data-words="save download output">Export and print</h1>
-<p class="intro">Save a finished design as files, print it, or make it in other sizes.</p>
+<p class="intro">Save a finished design as files, print it, make it in other sizes, or make one for each row of a sheet.</p>
 
 <h2 id="formats" data-words="png jpg pdf ai svg save folder">Choose file formats</h2>
 <ol class="steps">
@@ -143,6 +143,78 @@
 <p>On the "Projects" screen, sizes are grouped automatically under the original's card. Click the line that shows the count, such as "Sizes: 3", to open them and again to close. You can also search by size, such as <code>3508x2480</code> or "A4 Landscape".</p>
 <p>To delete sizes, click "Choose sizes to delete" in the original card's menu and pick from the list. The original stays. "Delete original only" leaves the sizes under a card marked "The original was deleted."</p>
 <p>Sizes made from "My presets" up to v0.12.0, and sizes you renamed after making them, are not grouped.</p>
+
+<h2 id="sheet" data-words="excel xlsx csv spreadsheet business card price list invitation batch mail merge braces">Multiple from a sheet</h2>
+<p>Fill one design with the values in each row of a sheet and save the results as files. Use it for staff business cards, price lists and invitations.</p>
+<h3>Mark the text to replace</h3>
+<p>In the Editor, write the text to replace in braces, like <code>{name}</code>. One text box can hold several, such as <code>{phone}</code> and <code>{email}</code>. You can also write them in the "Link or text" of a QR code. The name in braces is a column name of up to 30 characters. It cannot start with <code>=</code>, <code>+</code>, <code>-</code>, or <code>@</code>.</p>
+<h3>Make the sheet</h3>
+<p>Put the column names in the first row, then one design per row. Column names are matched ignoring capital letters and leading or trailing spaces.</p>
+<ol class="steps">
+<li>On the "Export" screen, click "Multiple from a sheet".</li>
+<li>Click "Save sheet layout" to get a CSV file in the save folder with the names from your design in the first row. Fill in the values.</li>
+<li>Click "Select a sheet". It reads .xlsx and CSV files of up to 300 rows.</li>
+<li>Click a row to preview the filled design. Uncheck the rows you do not want to save.</li>
+<li>Choose the "Column for file names". If the value is empty or you pick "Row number", the sheet row number is used.</li>
+<li>Click the button that shows the count, such as "Save files: 3".</li>
+</ol>
+<figure>
+<div class="shot"><img src="../img/en/20-sheet.webp" alt="The Multiple from a sheet window. It shows the rows of a staff business card sheet and a preview of the selected row." width="1280" height="800" loading="lazy"></div>
+<figcaption>A staff business card sheet loaded</figcaption>
+</figure>
+<h3>Notes on a row</h3>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Note</th><th scope="col">Meaning</th><th scope="col">Saved</th></tr></thead>
+<tbody>
+<tr><th scope="row">Text doesn't fit</th><td>The filled text is larger than its spot.</td><td>Yes</td></tr>
+<tr><th scope="row">Characters missing from the font</th><td>The font cannot draw some characters.</td><td>Yes</td></tr>
+<tr><th scope="row">Empty</th><td>The spot is left blank. If that line of text then has no letters or numbers, the line is removed.</td><td>Yes</td></tr>
+<tr><th scope="row">Unknown format</th><td>The cell format could not be read, so only the value is used.</td><td>Yes</td></tr>
+<tr><th scope="row">No formula result</th><td>The file holds no result for the formula, so it is left blank.</td><td>Yes</td></tr>
+<tr><th scope="row">Error value</th><td>An error value such as <code>#N/A</code> is inserted as written.</td><td>Yes</td></tr>
+<tr><th scope="row">The QR code may be too small to scan</th><td>Scan it with your phone before printing.</td><td>Yes</td></tr>
+<tr><th scope="row">Text is too long</th><td>It is over 500 characters.</td><td>No</td></tr>
+<tr><th scope="row">No text for the QR code<br>Text is too long for the QR code</th><td>The QR code cannot be made.</td><td>No</td></tr>
+<tr><th scope="row">Photo not found<br>No photo</th><td>The cell is empty, or you did not select a photo with that name.</td><td>No</td></tr>
+<tr><th scope="row">Two photos have this name</th><td>It cannot tell which one to use. Add the extension in the cell.</td><td>No</td></tr>
+</tbody>
+</table></div>
+<p>If "Not in the sheet" appears at the top, those spots are saved as written, braces included.</p>
+<h3>Saving</h3>
+<ul>
+<li>The formats, DPI, JPG quality, save folder, and bleed set on the Export screen are used.</li>
+<li>Each checked row is saved in the chosen formats. PDF is also one file per row. A single combined PDF is not made.</li>
+<li>The file name is the project name plus the value from the column you chose. Files with the same name are not overwritten but numbered.</li>
+<li>Click "Try again" on a failed row. When it finishes, "Open folder" shows the files.</li>
+<li>Once saving starts, you cannot change the checkboxes or columns. To start over, click "Change sheet".</li>
+<li>If you close the window, saving stops after the row in progress.</li>
+<li>The results are saved only as files. The project does not change.</li>
+<li>The <a href="#check">check before export</a> is not run for each row.</li>
+</ul>
+<h3>Sheets that cannot be read</h3>
+<ul>
+<li>Old .xls files and password-protected files cannot be read. Remove the password and save as .xlsx in Excel.</li>
+<li>With several sheets, only the first one that is not hidden is read. Hidden rows and columns are read.</li>
+</ul>
+
+<h2 id="sheet-photos" data-words="excel photo picture image qr link per row">Change photos and QR codes by row</h2>
+<p>Add a column with the photo file names to the sheet. You can change the background photo and image layers. Logo spots and QR codes are not listed here.</p>
+<ol class="steps">
+<li>Click "Select a sheet" and choose the sheet.</li>
+<li>Choose a column under "Column for photos". With one image and a column named "photo" or "image", it is chosen for you.</li>
+<li>Click "Select photos" and pick PNG, JPG, or SVG photos. You can select up to 600.</li>
+</ol>
+<figure>
+<div class="shot"><img src="../img/en/21-sheet-photos.webp" alt="The Multiple from a sheet window with a column chosen for photos and the photos selected." width="1280" height="800" loading="lazy"></div>
+<figcaption>A photo column chosen</figcaption>
+</figure>
+<ul>
+<li>Capital letters do not matter when names are matched to photo files. You can leave out the extension, and if you write a folder, only the file name is used.</li>
+<li>An image with no column stays as it is in the design.</li>
+<li>A replaced photo loses its crop position. Size, shape, and effects stay.</li>
+<li>Write something like <code>{link}</code> in the "Link or text" of a QR code to make a new one for each row.</li>
+<li>Pictures placed over Excel cells and photos at web addresses are not read.</li>
+</ul>
 <!-- guide:turn -->
 <nav class="turn" aria-label="Previous and next page">
 <a rel="prev" href="edit.html"><span>Previous</span>Edit a design</a>
