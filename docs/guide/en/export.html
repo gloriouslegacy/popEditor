@@ -38,14 +38,14 @@
 </ul>
 <p>Export and manage</p>
 <ul>
-<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li><li><a href="export.html#sheet" data-words="excel xlsx csv spreadsheet business card price list invitation batch mail merge braces">Multiple from a sheet</a></li><li><a href="export.html#sheet-photos" data-words="excel photo picture image qr link per row">Change photos and QR codes by row</a></li></ul></li>
+<li><a href="export.html" data-words="save download output" aria-current="page">Export and print</a><ul><li><a href="export.html#formats" data-words="png jpg pdf ai svg save folder">Choose file formats</a></li><li><a href="export.html#check" data-words="warning small text empty photo safe margin fallback font">Check before you export</a></li><li><a href="export.html#file-info" data-words="ai label metadata photo location exif">Information kept in the file</a></li><li><a href="export.html#print" data-words="printer paper a4 actual size">Print on paper</a></li><li><a href="export.html#print-shop" data-words="print shop order business card bleed outlines rgb cmyk pdf">Sending to a print shop</a></li><li><a href="export.html#sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</a></li><li><a href="export.html#sizes-files" data-words="batch all at once bulk save try again">Save the new sizes as files</a></li><li><a href="export.html#sizes-find" data-words="group search delete original expand">Find and delete sizes</a></li><li><a href="export.html#sheet" data-words="excel xlsx csv spreadsheet business card price list invitation batch mail merge braces">Multiple from a sheet</a></li><li><a href="export.html#sheet-photos" data-words="excel photo picture image qr link per row">Change photos and QR codes by row</a></li><li><a href="export.html#motion" data-words="gif mp4 video animation motion social store screen">Make an animated file</a></li></ul></li>
 <li><a href="manage.html">Projects and backup</a><ul><li><a href="manage.html#projects" data-words="save open rename delete list">Projects</a></li><li><a href="manage.html#blank" data-words="white canvas new document without ai">Start with a blank document</a></li><li><a href="manage.html#backup" data-words="zip move new computer keep">Create a backup</a></li><li><a href="manage.html#restore" data-words="bring back import load">Restore from a backup</a></li><li><a href="manage.html#not-in-backup" data-words="api key login skills settings excluded">Not included in a backup</a></li></ul></li>
 </ul>
 <p>Help</p>
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-17-0">v0.17.0</a></li><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li><li><a href="whats-new.html#v0-15-0">v0.15.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-18-0">v0.18.0</a></li><li><a href="whats-new.html#v0-17-0">v0.17.0</a></li><li><a href="whats-new.html#v0-16-0">v0.16.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -151,7 +151,7 @@
 <h3>Make the sheet</h3>
 <p>Put the column names in the first row, then one design per row. Column names are matched ignoring capital letters and leading or trailing spaces.</p>
 <ol class="steps">
-<li>On the "Export" screen, click "Multiple from a sheet".</li>
+<li>On the "Export" screen, click "Excel".</li>
 <li>Click "Save sheet layout" to get a CSV file in the save folder with the names from your design in the first row. Fill in the values.</li>
 <li>Click "Select a sheet". It reads .xlsx and CSV files of up to 300 rows.</li>
 <li>Click a row to preview the filled design. Uncheck the rows you do not want to save.</li>
@@ -214,6 +214,37 @@
 <li>A replaced photo loses its crop position. Size, shape, and effects stay.</li>
 <li>Write something like <code>{link}</code> in the "Link or text" of a QR code to make a new one for each row.</li>
 <li>Pictures placed over Excel cells and photos at web addresses are not read.</li>
+</ul>
+
+<h2 id="motion" data-words="gif mp4 video animation motion social store screen">Make an animated file</h2>
+<p>Save a GIF or MP4 in which the text and photos appear one after another. The background is there from the start.</p>
+<ol class="steps">
+<li>Under "Save" on the "Export" screen, click "MP4 GIF".</li>
+<li>Under "Motion", choose "Fade in", "Slide in", or "Zoom in".</li>
+<li>Under "Length", choose "3s", "5s", "10s", or "30s". Under "Format", choose "MP4" or "GIF".</li>
+<li>Click "Preview" to check the motion.</li>
+<li>Click "Save". "Cancel" stops it while it is saving. When it finishes, "Open folder" shows the file.</li>
+</ol>
+<figure>
+<div class="shot"><img src="../img/en/22-motion.webp" alt="The Animated file window. A preview of the design is on the left, and the motion, length, and format choices are on the right." width="1280" height="800" loading="lazy"></div>
+<figcaption>Choosing the motion, length, and format</figcaption>
+</figure>
+<p>Text and pictures appear from top to bottom. Shapes, logos, and QR codes are there from the start, and a group moves as one piece. Once everything is in, the finished design stays until the length you chose is over.</p>
+<div class="wrap"><table>
+<thead><tr><th scope="col">Item</th><th scope="col">GIF</th><th scope="col">MP4</th></tr></thead>
+<tbody>
+<tr><th scope="row">Playback</th><td>Repeats</td><td>A video of the chosen length</td></tr>
+<tr><th scope="row">Color and sound</th><td>256 colors</td><td>No sound</td></tr>
+<tr><th scope="row">Long side</th><td>Up to 1080px</td><td>Up to 1920px</td></tr>
+<tr><th scope="row">Frames per second</th><td>20</td><td>30</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>A design with a longer side than the limit is scaled down.</li>
+<li>On Linux, and on computers that can't make MP4 files, such as Windows without media features, only GIF is saved.</li>
+<li>Each time a GIF repeats, it starts again from the screen without the text and photos.</li>
+<li>Your choices are not remembered. The window opens with the first values again.</li>
+<li>The file goes to the save folder set on the Export screen. Bleed, DPI, and video wall splitting are not applied.</li>
 </ul>
 <!-- guide:turn -->
 <nav class="turn" aria-label="Previous and next page">
