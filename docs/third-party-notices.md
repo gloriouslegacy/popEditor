@@ -35,6 +35,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## 시안에 넣는 아이콘 (`app/shared/icons.json`)
+
+아이콘 24개는 Tabler Icons(@tabler/icons 3.62.0)에서 가져왔고 라이선스는 MIT 이며(Copyright (c) 2020-2026 Paweł Kuna) 원문은 앱의 오픈 소스 고지에 있다.
+
 ## 배경 지우기 모델
 
 배경 지우기에 쓰는 모델 BiRefNet lite 512(ONNX, fp16)는 앱에 들어 있지 않고 처음 쓸 때 내려받는다. 라이선스는 MIT 이고(Copyright (c) 2024 ZhengPeng, Copyright (c) 2026 Studio Ludens V.O.F.) 원문은 앱의 오픈 소스 고지에 있다.
