@@ -25,10 +25,10 @@ window.popGuideTargets = Object.assign(window.popGuideTargets || {}, { en: {
     "h": 0.04
   },
   "e5-chat": {
-    "x": 0.353,
-    "y": 0.2218,
-    "w": 0.294,
-    "h": 0.1689
+    "x": 0.3621,
+    "y": 0.2662,
+    "w": 0.2757,
+    "h": 0.1584
   },
   "e6-edit": {
     "x": 0.3996,
