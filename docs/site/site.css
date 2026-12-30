@@ -78,7 +78,7 @@ svg text { font-weight: 800; letter-spacing: -.03em; }
 .btn:hover { background: var(--floor); }
 .btn.primary { background: var(--ink); color: var(--bg); }
 .btn.primary:hover b { text-decoration: underline 2px; }
-.need { grid-column: 1 / -1; margin-top: 8px; font-size: var(--s1); }
+.need { grid-column: 1 / -1; margin-top: 8px; font-size: var(--s1); text-align: end; }
 .guide { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
 
 /* 그림판: --vw × --vh 좌표 위에 SVG 를 깔고, 포스터 그림은 같은 좌표(--x --y --w)로 얹는다. 앞에 올 것은 뒤에 적는다. */
@@ -162,6 +162,8 @@ svg text { font-weight: 800; letter-spacing: -.03em; }
 }
 
 @media (min-width: 640px) {
+  .need { grid-column: 3; text-align: center; }
+  .get .need { margin-bottom: -1lh; }
   .places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flow ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .setup .cols { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }

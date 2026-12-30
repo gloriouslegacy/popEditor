@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시안 고치기 - Popsian 사용 가이드</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="guide.css">
 <script src="guide.js"></script>
 </head>
@@ -18,7 +19,7 @@
 <div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
 </div>
 <a hreflang="en" lang="en" href="en/edit.html">English</a>
-<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+<a class="out" href="https://popsian.com/">내려받기</a>
 </header>
 <!-- /guide:header -->
 <div class="frame">
@@ -45,7 +46,7 @@
 <ul>
 <li><a href="trouble.html" data-words="오류 문제 해결 에러">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
 <li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
-<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li><li><a href="whats-new.html#v0-24-0">v0.24.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-27-0">v0.27.0</a></li><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -88,6 +89,14 @@
 <li>더하거나 지우면 되돌리기 기록이 지워집니다.</li>
 <li>처음 방향을 지우면 남은 방향의 크기와 그림이 프로젝트 목록에 보입니다.</li>
 <li>정사각 시안에는 반대 방향이 없어 이 단추가 없습니다.</li>
+</ul>
+<h3>한 방향을 AI로 다시 배치하기</h3>
+<p>"방향 메뉴"에서 "가로를 AI로 다시 배치"나 "세로를 AI로 다시 배치"를 누르고, 창에서 "다시 배치"를 누릅니다. AI가 다른 쪽 방향의 지금 시안을 바탕으로 글 크기와 자리를 새로 정합니다.</p>
+<ul>
+<li>이 방향에서 따로 고친 자리와 크기, 기울기, 사진의 보이는 부분이 바뀝니다. 잠근 요소도 옮깁니다. 바탕이 된 방향은 그대로입니다.</li>
+<li>왼쪽 AI 패널에서 고른 AI를 씁니다. 1분쯤 걸릴 수 있고, 기다리는 동안 "취소"를 누르면 바꾸지 않습니다.</li>
+<li>"되돌리기"를 한 번 누르면 이전 배치로 돌아갑니다.</li>
+<li>AI의 배치를 쓸 수 없으면 시안을 그대로 두고 "AI 배치에 문제가 있어 바꾸지 않았습니다."라고 알립니다. "다시 시도"나 "닫기"를 누르세요.</li>
 </ul>
 <h3>프리셋 다시 적용</h3>
 <p>"최신 프리셋 다시 적용"은 보고 있는 방향만 다시 읽습니다. 처음 방향을 다시 적용하면 다른 방향의 색, 글꼴, 로고도 함께 바뀝니다. 두 방향이 같아지는 크기면 "두 방향이 같아져 다시 적용하지 않았습니다. 프리셋의 크기를 확인해 주세요."라고 나옵니다.</p>
@@ -394,7 +403,7 @@
 <aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
 </div>
 <footer class="foot">
-<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p><a href="https://popsian.com/">첫 화면</a></p>
 <p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
 </footer>
 </body>

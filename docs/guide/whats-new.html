@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>버전별 바뀐 점 - Popsian 사용 가이드</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="guide.css">
 <script src="guide.js"></script>
 </head>
@@ -18,7 +19,7 @@
 <div class="found" hidden><p id="found" role="status" data-count="{n}곳을 찾았습니다." data-none="맞는 제목이 없습니다. 더 짧은 낱말로 찾거나 목차에서 고르세요."></p><ul></ul></div>
 </div>
 <a hreflang="en" lang="en" href="en/whats-new.html">English</a>
-<a class="out" href="https://gloriouslegacy.github.io/popEditor/">내려받기</a>
+<a class="out" href="https://popsian.com/">내려받기</a>
 </header>
 <!-- /guide:header -->
 <div class="frame">
@@ -45,13 +46,21 @@
 <ul>
 <li><a href="trouble.html" data-words="오류 문제 해결 에러">안 될 때</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN 로그아웃 구독">로그인이 필요하다고 나올 때</a></li><li><a href="trouble.html#key" data-words="E_KEY 키 오류 만료">API 키가 거부될 때</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT 사용량 초과 무료 계정">사용 한도에 걸렸을 때</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY 인터넷 서버 바쁨">AI 서버에 연결되지 않을 때</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI 응답 오류 cli 업데이트">AI가 오류를 낼 때</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL 용량 크기 사진 첨부">파일이나 스킬이 너무 클 때</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED 누끼 투명 메모리">사진 배경을 지우지 못할 때</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm 방화벽 포트">로컬 AI가 안 될 때</a></li><li><a href="trouble.html#open" data-words="실행 설치 경고 맥 윈도우 리눅스 업데이트 실패">앱이 열리지 않을 때</a></li></ul></li>
 <li><a href="terms.html" data-words="이용 조건 약관 무료 유료 요금 상업 회사 계약 직원 매출">라이선스</a><ul><li><a href="terms.html#full">라이선스 전문</a></li></ul></li>
-<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전" aria-current="page">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li><li><a href="whats-new.html#v0-24-0">v0.24.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="업데이트 새 기능 새 버전" aria-current="page">버전별 바뀐 점</a><ul><li><a href="whats-new.html#v0-27-0">v0.27.0</a></li><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
 <main>
 <h1 data-words="업데이트 새 기능 새 버전">버전별 바뀐 점</h1>
 <p class="intro">최신 버전이 위에 있습니다.</p>
+
+<h2 id="v0-27-0">v0.27.0</h2>
+<ul>
+<li><a href="export.html#sizes">여러 크기로 만들기</a>에서 세로와 가로가 바뀌는 크기를 AI가 배치합니다. AI 없이 만들려면 "앱 배치"를 고르세요.</li>
+<li>편집 화면의 "방향 메뉴"에서 <a href="edit.html#pair">한 방향을 AI로 다시 배치</a>합니다. "되돌리기"로 이전 배치로 돌아갑니다.</li>
+<li>"AI 배치"와 <a href="make.html#pair">"가로+세로 만들기"</a>의 다른 방향에서 짧은 두 낱말만 다음 줄로 가면 글자를 조금 줄입니다.</li>
+<li>Linux에서 화면 낭독기용 정보에 빠져 있던 오류 이유와 지난 시간을 넣었습니다.</li>
+</ul>
 
 <h2 id="v0-26-0">v0.26.0</h2>
 <ul>
@@ -67,14 +76,6 @@
 <li>시안 생성과 편집 화면의 왼쪽 칸에서 스크롤 막대가 내용을 덮지 않습니다.</li>
 <li>앱 로그에 적던 로고, 폰트, 첨부 그림의 파일 이름을 뺐습니다. 이미 쌓인 로그는 바뀌지 않습니다.</li>
 </ul>
-
-<h2 id="v0-24-0">v0.24.0</h2>
-<ul>
-<li><a href="export.html#store-photo">매장 사진</a> 속 화면이나 포스터 자리에 시안을 넣어 JPG로 저장합니다. 앞을 가린 사람이나 기둥은 칠해서 남깁니다.</li>
-<li>편집 화면의 칸에 글을 치는 동안 AI 답이 와도 치던 글이 사라지지 않습니다.</li>
-<li>애니메이션 파일을 저장한 뒤 긴 파일 이름이 끝까지 보입니다.</li>
-<li>4,000만 화소를 넘는 로고와 일부가 깨진 그림은 넣을 때 바로 알려 줍니다. 전에는 내보낼 때 오류가 났습니다.</li>
-</ul>
 <!-- guide:turn -->
 <nav class="turn" aria-label="앞뒤 쪽">
 <a rel="prev" href="terms.html"><span>앞 쪽</span>라이선스</a>
@@ -84,7 +85,7 @@
 <aside class="here" aria-labelledby="here" hidden><h2 id="here">이 쪽의 차례</h2><ul></ul></aside>
 </div>
 <footer class="foot">
-<p><a href="https://gloriouslegacy.github.io/popEditor/">첫 화면</a></p>
+<p><a href="https://popsian.com/">첫 화면</a></p>
 <p>문의 <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
 </footer>
 </body>

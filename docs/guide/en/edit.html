@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Edit a design - Popsian User Guide</title>
+<link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../guide.css">
 <script src="../guide.js"></script>
 </head>
@@ -18,7 +19,7 @@
 <div class="found" hidden><p id="found" role="status" data-count="Results: {n}" data-none="No matching title. Try a shorter word or choose from the contents."></p><ul></ul></div>
 </div>
 <a hreflang="ko" lang="ko" href="../edit.html">한국어</a>
-<a class="out" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Download</a>
+<a class="out" href="https://popsian.com/en/index.html">Download</a>
 </header>
 <!-- /guide:header -->
 <div class="frame">
@@ -45,7 +46,7 @@
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li><li><a href="whats-new.html#v0-24-0">v0.24.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-27-0">v0.27.0</a></li><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -88,6 +89,14 @@
 <li>Adding or deleting clears the undo history.</li>
 <li>If you delete the first orientation, the project list shows the size and picture of the one that is left.</li>
 <li>A square design has no other orientation, so it has no such button.</li>
+</ul>
+<h3>Rearrange an orientation with AI</h3>
+<p>In the "Orientation menu", click "Rearrange Landscape with AI" or "Rearrange Portrait with AI", then click "Rearrange" in the window. AI sets new text sizes and positions based on the current design in the other orientation.</p>
+<ul>
+<li>Positions, sizes, rotation, and photo crops set only in this orientation change. Locked layers move too. The orientation it is based on stays as it is.</li>
+<li>It uses the AI selected in the AI panel on the left. This can take about a minute. If you click "Cancel" while waiting, nothing is changed.</li>
+<li>Click "Undo" once to go back to the earlier layout.</li>
+<li>If the AI layout cannot be used, the design stays as it is and you see "The AI layout had a problem, so nothing was changed." Click "Try again" or "Close".</li>
 </ul>
 <h3>Reapply a preset</h3>
 <p>"Reapply latest preset" reloads only the orientation you are on. Reapplying the first orientation also updates the colors, fonts, and logo of the other. If the new size would give both the same orientation, you see "Both sides would have the same orientation, so the preset wasn't reapplied. Check the preset size."</p>
@@ -394,7 +403,7 @@
 <aside class="here" aria-labelledby="here" hidden><h2 id="here">On this page</h2><ul></ul></aside>
 </div>
 <footer class="foot">
-<p><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></p>
+<p><a href="https://popsian.com/en/index.html">Home</a></p>
 <p>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
 </footer>
 </body>

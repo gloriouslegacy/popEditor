@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Export and print - Popsian User Guide</title>
+<link rel="icon" type="image/png" href="../favicon.png">
 <link rel="stylesheet" href="../guide.css">
 <script src="../guide.js"></script>
 </head>
@@ -18,7 +19,7 @@
 <div class="found" hidden><p id="found" role="status" data-count="Results: {n}" data-none="No matching title. Try a shorter word or choose from the contents."></p><ul></ul></div>
 </div>
 <a hreflang="ko" lang="ko" href="../export.html">한국어</a>
-<a class="out" href="https://gloriouslegacy.github.io/popEditor/en/index.html">Download</a>
+<a class="out" href="https://popsian.com/en/index.html">Download</a>
 </header>
 <!-- /guide:header -->
 <div class="frame">
@@ -45,7 +46,7 @@
 <ul>
 <li><a href="trouble.html" data-words="error trouble troubleshooting fix help">Common problems</a><ul><li><a href="trouble.html#login" data-words="E_LOGIN logged out subscription">Login required</a></li><li><a href="trouble.html#key" data-words="E_KEY key error expired">API key rejected</a></li><li><a href="trouble.html#limit" data-words="E_LIMIT quota exceeded free account">Usage limit reached</a></li><li><a href="trouble.html#network" data-words="E_NETWORK E_AI_BUSY internet offline server busy">Cannot connect to the AI server</a></li><li><a href="trouble.html#response" data-words="E_BAD_RESPONSE E_CLI response error cli update">The AI returns an error</a></li><li><a href="trouble.html#too-big" data-words="E_FILE_SIZE E_FILE_SIZE_KIB E_SKILL_TOTAL size large photo attachment">A file or skill is too big</a></li><li><a href="trouble.html#cutout" data-words="E_CUTOUT_DOWNLOAD E_CUTOUT_MODEL E_CUTOUT_FAILED remove background cutout transparent memory">A photo background is not removed</a></li><li><a href="trouble.html#local" data-words="E_LOCAL_OFF E_LOCAL_MODEL E_LOCAL_LENGTH ollama lm studio vllm firewall port">A local AI does not work</a></li><li><a href="trouble.html#open" data-words="run install warning mac windows linux update failed">The app does not open</a></li></ul></li>
 <li><a href="terms.html" data-words="terms of use free paid price commercial business company agreement employees revenue">License</a><ul><li><a href="terms.html#full">Full license text</a></li></ul></li>
-<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li><li><a href="whats-new.html#v0-24-0">v0.24.0</a></li></ul></li>
+<li><a href="whats-new.html" data-words="update new features release notes changes">What's new</a><ul><li><a href="whats-new.html#v0-27-0">v0.27.0</a></li><li><a href="whats-new.html#v0-26-0">v0.26.0</a></li><li><a href="whats-new.html#v0-25-0">v0.25.0</a></li></ul></li>
 </ul>
 </nav>
 <!-- /guide:toc -->
@@ -90,7 +91,7 @@
 <p>"Warnings found" means some required text is missing, something crosses the safe margin, or a fallback font is used somewhere. After checking, you can still click "Export anyway".</p>
 
 <h2 id="file-info" data-words="ai label metadata photo location exif">Information kept in the file</h2>
-<p>When you export a design that AI made or changed, the file info says it was made with AI. The image does not show it, and the name of the AI and your request are not included. A design also gets this label if you paste in layers copied from a design that used AI, or add the <a href="edit.html#pair">other orientation</a> with "AI layout".</p>
+<p>When you export a design that AI made or changed, the file info says it was made with AI. The image does not show it, and the name of the AI and your request are not included. A design also gets this label if you paste in layers copied from a design that used AI. The same goes for designs where you add the <a href="edit.html#pair">other orientation</a> or make <a href="#sizes">other sizes</a> with "AI layout", or <a href="edit.html#pair">rearrange an orientation with AI</a>.</p>
 <p>The label may be lost if another program saves the file again. Designs made without AI do not get it.</p>
 <p>A photo's capture information (location and device) stays only in SVG files, and even there it is removed from adjusted photos. PNG, JPG, PDF, .ai, and animated files do not have it, and neither does the JPG of a <a href="#store-photo">store photo</a>.</p>
 
@@ -120,23 +121,32 @@
 </ul>
 
 <h2 id="sizes" data-words="resize resolution social instagram youtube banner book cover a4 paper sizes">Make other sizes</h2>
-<p>Each size becomes a new project, and the original stays as it is. No AI is used.</p>
+<p>Each size becomes a new project, and the original stays as it is. AI can lay out sizes that switch between portrait and landscape.</p>
 <ol class="steps">
 <li>Click "Make other sizes" in the ⋯ menu on a project card, on the "Save &amp; export" card in the Editor, on the Export screen, or on the generated designs. From generated designs, the design you chose is saved as a project too.</li>
 <li>Pick as many as you like from "My presets" and "Standard sizes". If a size already exists, the window shows "Already exists", and picking it makes one more.</li>
-<li>Click the button that shows the count, such as "Make 3". If the shape differs a lot, you are asked to check the layout.</li>
+<li>If you pick a size that switches between portrait and landscape, "Layout" appears. Choose "AI layout" or "App layout".</li>
+<li>Click the button that shows the count, such as "Make 3". If the app lays out a size whose shape differs a lot, you are asked to check the layout.</li>
 </ol>
 <figure>
-<div class="shot"><img src="../img/en/19-sizes-pick.webp" alt="The Make other sizes window. Social Square is selected under My presets, Instagram story and YouTube thumbnail under Standard sizes, and the Make 3 button is at the bottom." width="1280" height="800" loading="lazy"></div>
-<figcaption>Three sizes selected</figcaption>
+<div class="shot"><img src="../img/en/19-sizes-pick.webp" alt="The Make other sizes window. Social Square is selected under My presets, Instagram story and YouTube thumbnail under Standard sizes. Layout, set to AI layout, and the Make 3 button are at the bottom." width="1280" height="800" loading="lazy"></div>
+<figcaption>Three sizes selected. "Layout" appears because YouTube thumbnail is landscape.</figcaption>
 </figure>
 <h3>When portrait and landscape change</h3>
-<p>When you make a landscape size from a portrait design, or a portrait size from a landscape design, a design that can be split is divided into two halves and placed large. Going from portrait to landscape, the top goes to the left. Going from landscape to portrait, the left goes to the top.</p>
+<p>When you make a landscape size from a portrait design, or a portrait size from a landscape design, choose a "Layout". It starts as "AI layout". The app always lays out square sizes and sizes in the same orientation as the original.</p>
+<p>With "AI layout", AI sets new text sizes and positions.</p>
+<ul>
+<li>Sizes with a similar shape need only one request to the AI. Each request can take about a minute. With two requests, the window says "This can take about 2 minutes."</li>
+<li>In the Editor, it uses the AI selected in the AI panel on the left. On the Projects and Export screens it uses the last AI used in that project, and for generated designs, the AI that made them. If there is none or it cannot be used, it uses the <a href="ai.html#default">default AI</a> from Settings. The window shows the name and model.</li>
+<li>If the AI cannot lay it out, the window shows why and stops. Click "Try again" or "Make with App layout". Clicking "Cancel" while waiting also stops it. Sizes already made stay.</li>
+<li>A size marked "The AI layout had a problem, so the app laid it out." uses App layout. Open a size marked "Something is covered." and check it.</li>
+</ul>
+<p>"App layout" works right away, without AI. A design that can be split is divided into two halves and placed large. Going from portrait to landscape, the top goes to the left. Going from landscape to portrait, the left goes to the top.</p>
 <ul>
 <li>A design that cannot be split is laid out as before.</li>
 <li>Changing only the direction of the same paper, such as A4 portrait to landscape, looks almost the same as before.</li>
 <li>Making a size from the first original works better than using a size you made as the new original.</li>
-<li>A project with <a href="edit.html#pair">both orientations</a> uses the one that matches the new size. For a square size it uses the one you are on in the Editor, and the first one elsewhere. The new project has one orientation.</li>
+<li>A project with <a href="edit.html#pair">both orientations</a> has no "Layout". It uses the one that matches the new size. For a square size it uses the one you are on in the Editor, and the first one elsewhere. The new project has one orientation.</li>
 </ul>
 <p>Standard sizes come in five groups and use the colors, fonts, and logo of the original project.</p>
 <div class="wrap"><table>
@@ -338,7 +348,7 @@
 <aside class="here" aria-labelledby="here" hidden><h2 id="here">On this page</h2><ul></ul></aside>
 </div>
 <footer class="foot">
-<p><a href="https://gloriouslegacy.github.io/popEditor/en/index.html">Home</a></p>
+<p><a href="https://popsian.com/en/index.html">Home</a></p>
 <p>Contact <a href="mailto:popsianadmin@gmail.com">popsianadmin@gmail.com</a></p>
 </footer>
 </body>
